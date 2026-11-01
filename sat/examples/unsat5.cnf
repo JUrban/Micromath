@@ -1,0 +1,7 @@
+c A small unsatisfiable example, retaining both pair-tree roots.
+p cnf 4 5
+1 2 0
+-1 3 0
+-2 3 0
+-3 0
+4 -4 0

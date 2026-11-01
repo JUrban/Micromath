@@ -1,0 +1,288 @@
+# Regression tests and auxiliary test programs; included by the root Makefile.
+
+build/tests/test: $(COMMON) build/tests/test.o
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
+
+build/tests/test-ite: $(COMMON) build/tests/test-ite.o
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
+
+build/tests/test-eq: $(COMMON) build/tests/test-eq.o
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
+
+build/tests/test-ctx: $(COMMON) build/tests/test-ctx.o
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
+
+build/tests/test-quant: $(COMMON) build/proof-stream.o build/prover/proof-export.o \
+    build/prover/record-proof.o build/tests/test-quant.o
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
+
+build/tests/test-binder-extensionality: $(COMMON) build/tests/test-binder-extensionality.o
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
+
+build/tests/test-iunion-context: $(COMMON) build/proof-stream.o build/prover/proof-export.o \
+    build/prover/record-proof.o build/tests/test-iunion-context.o
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
+
+build/tests/test-set: $(COMMON) build/tests/test-set.o
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
+
+build/tests/test-functions: $(COMMON) build/prover/proving-cantor-bernstein.o \
+    build/prover/proving-cantor-bernstein-graph.o build/prover/proving-functions.o \
+    build/tests/test-functions.o
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
+
+build/tests/test-proof-cache: $(COMMON) build/proof-stream.o build/prover/proof-export.o \
+    build/prover/record-proof.o build/tests/test-proof-cache.o
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
+
+build/tests/test-proof-equality: $(COMMON) build/proof-stream.o build/prover/proof-export.o \
+    build/prover/record-proof.o build/tests/test-proof-equality.o
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
+
+build/tests/test-proof-profile: build/prover/proof-profile.o build/tests/test-proof-profile.o
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
+
+build/tests/test-proof-recipes: $(COMMON) build/proof-stream.o build/prover/proof-export.o \
+    build/prover/record-proof.o build/tests/test-proof-recipes.o
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
+
+build/tests/test-proof-constants: $(COMMON) build/proof-stream.o build/prover/proof-export.o \
+    build/prover/record-proof.o build/tests/test-proof-constants.o
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
+
+build/tests/test-math-recipes: $(COMMON) build/prover/proving-cantor-bernstein.o \
+    build/prover/proving-cantor-bernstein-graph.o build/prover/proving-functions.o \
+    build/proof-stream.o build/prover/proof-export.o build/prover/record-proof.o \
+    build/tests/test-math-recipes.o
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
+
+build/tests/test-logic: $(COMMON) build/tests/test-logic.o
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
+
+build/tests/test-theory: build/kernel.o build/prover/theory.o build/tests/test-theory.o
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
+
+build/tests/test-axioms: build/kernel.o build/axiom-declarations.o build/axioms.o \
+    build/tests/test-axioms.o
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
+
+build/tests/sat/prove-clauses: $(BOOLEAN) build/theorem-dump.o build/proof-stream.o \
+    build/prover/proof-export.o build/prover/record-proof.o build/sat/clauses.o build/sat/prover.o \
+    build/sat/proving-clauses.o build/tests/sat/prove-clauses.o build/proof-file.o
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
+
+build/tests/sat/check-clauses: build/kernel.o build/theorem-dump.o build/proof-stream.o \
+    build/sat/clauses.o build/tests/sat/check-clauses.o build/proof-file.o
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
+
+build/tests/sat/test-equality: $(BOOLEAN) build/proof-stream.o build/prover/proof-export.o \
+    build/prover/record-proof.o build/sat/equality.o build/tests/sat/test-equality.o
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
+
+build/tests/optimize-proof: build/kernel.o build/theorem-dump.o build/proof-stream.o \
+    build/prover/proof-export.o build/prover/proof-profile.o build/prover/record-proof.o \
+    build/tests/support/optimize-proof.o build/proof-file.o
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
+
+build/tests/test-theorem-dump: build/kernel.o build/print-dump-library.o build/theorem-dump.o \
+    build/tests/test-theorem-dump.o
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
+
+build/tests/test-print-theorems: build/kernel.o build/print-dump-library.o build/tests/test-print-theorems.o
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
+
+build/tests/test-print-expanded: build/kernel.o build/print-dump-library.o build/tests/test-print-expanded.o
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
+
+build/tests/test-setup: $(BOOTSTRAP) build/tests/test-setup.o
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
+
+build/tests/test-fol: $(COMMON) build/tests/test-fol.o
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
+
+build/tests/test-preimage: $(COMMON) build/prover/proving-cantor-bernstein.o \
+    build/prover/proving-cantor-bernstein-graph.o build/prover/proving-functions.o \
+    build/prover/proving-cantor-bernstein-functions.o build/prover/proving-preimage-fixed.o \
+    build/prover/proving-preimage.o build/tests/test-preimage.o
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
+
+build/tests/test-ite-rewrite: $(COMMON) build/proof-stream.o build/prover/proof-export.o \
+    build/prover/record-proof.o build/tests/test-ite-rewrite.o
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
+
+check-universes: build-axioms print-dump build-cantor-bernstein-challenge prove-cantor-bernstein check-solution sat/build-challenge sat/prove-lrat
+	python3 tests/test-universes.py
+
+check-fragments: build-axioms print-dump build-cantor-bernstein-challenge prove-cantor-bernstein check-solution
+	python3 tests/test-fragments.py
+
+check-sat: check-proof-compression sat/build-challenge build/tests/sat/prove-clauses \
+    build/tests/sat/check-clauses sat/prove-lrat sat/disprove-model build/tests/sat/test-equality \
+    check-solution build-axioms print-dump
+	python3 tests/sat/test-encoding.py
+	python3 tests/sat/test-clauses.py
+	./build/tests/sat/test-equality
+	python3 tests/sat/test-lrat.py
+	python3 tests/sat/test-model.py
+	python3 tests/sat/test-foundation.py
+
+check-proof-compression: sat/build-challenge build/tests/sat/prove-clauses \
+    build/tests/sat/check-clauses sat/prove-lrat check-solution build-axioms \
+    build/tests/optimize-proof
+	python3 tests/test-proof-compression.py
+
+check-proof-export: build/tests/optimize-proof check-solution
+	python3 tests/test-proof-export.py
+
+check-replay: check-solution build-cantor-bernstein-challenge build-axioms print-dump
+	python3 tests/test-proof-replay.py
+
+check-cantor-bernstein-replay: check-replay check-proof-export prove-cantor-bernstein \
+    build/tests/test-functions build/tests/test-preimage
+	./build/tests/test-functions
+	! ./build/tests/test-functions bad-projection-value
+	! ./build/tests/test-functions bad-projection-member
+	! ./build/tests/test-functions bad-projection-guard
+	./build/tests/test-preimage
+	python3 tests/test-cantor-bernstein-replay.py
+
+check-dump: build/tests/test-theorem-dump build-axioms print-dump
+	./build/tests/test-theorem-dump
+	python3 tests/test-print-dump.py
+	python3 tests/test-print-levels.py
+
+check: check-determinism check-file-errors check-fragments check-universes check-sat build/tests/test-ite-rewrite \
+    check-dump check-cantor-bernstein-replay build/tests/test-proof-cache \
+    build/tests/test-proof-equality build/tests/test-proof-profile build/tests/test-proof-recipes \
+    build/tests/test-proof-constants build/tests/test-math-recipes build/tests/test-print-expanded \
+    build/tests/test-print-theorems build-axioms build/tests/test-axioms build/tests/test-setup \
+    build/tests/test build/tests/test-ite build/tests/test-eq build/tests/test-ctx \
+    build/tests/test-quant build/tests/test-binder-extensionality build/tests/test-iunion-context build/tests/test-set build/tests/test-logic build/tests/test-theory \
+    build/tests/test-fol
+	./build/tests/test-proof-cache
+	./build/tests/test-proof-profile
+	./build/tests/test-ite-rewrite
+	! ./build/tests/test-ite-rewrite bad-selection
+	! ./build/tests/test-ite-rewrite bad-condition
+	! ./build/tests/test-ite-rewrite bad-chain
+	! ./build/tests/test-ite-rewrite bad-operation
+	! ./build/tests/test-ite-rewrite bad-round
+	! ./build/tests/test-ite-rewrite bad-nested-opaque
+	! ./build/tests/test-ite-rewrite bad-opaque
+	! ./build/tests/test-ite-rewrite bad-support
+	! ./build/tests/test-ite-rewrite bad-truth
+	./build/tests/test-proof-equality
+	! ./build/tests/test-proof-equality bad-guard
+	! ./build/tests/test-proof-equality bad-argument
+	! ./build/tests/test-proof-equality bad-reverse
+	./build/tests/test-proof-recipes
+	! ./build/tests/test-proof-recipes bad-comp
+	! ./build/tests/test-proof-recipes bad-right-comp
+	! ./build/tests/test-proof-recipes bad-binary-comp
+	! ./build/tests/test-proof-recipes bad-round
+	./build/tests/test-proof-constants
+	./build/tests/test-math-recipes
+	! ./build/tests/test-math-recipes bad-inverse
+	! ./build/tests/test-math-recipes bad-quant-one
+	! ./build/tests/test-math-recipes bad-quant-two
+	! ./build/tests/test-math-recipes bad-quant-three
+	! ./build/tests/test-math-recipes bad-quant-all
+	! ./build/tests/test-math-recipes bad-set-image-one
+	! ./build/tests/test-math-recipes bad-set-image-two
+	! ./build/tests/test-math-recipes bad-set-select-one
+	! ./build/tests/test-math-recipes bad-set-select-two
+	./build/tests/test-print-expanded
+	./build/tests/test-print-theorems
+	./build/tests/test-axioms
+	./build/tests/test-axioms memoization
+	! ./build/tests/test-axioms repeat
+	! ./build/tests/test-axioms overwrite-axiom
+	! ./build/tests/test-axioms overwrite-definition
+	! ./build/tests/test-axioms overwrite-derived
+	./build/tests/test-setup
+	./build/tests/test-setup duplicate-import
+	! ./build/tests/test-setup bad-import
+	./build/tests/test
+	./build/tests/test-ite
+	./build/tests/test-eq
+	./build/tests/test-ctx
+	./build/tests/test-quant
+	./build/tests/test-binder-extensionality
+	./build/tests/test-iunion-context
+	./build/tests/test-set
+	./build/tests/test-logic
+	! ./build/tests/test-logic bad-close
+	! ./build/tests/test-logic bad-round
+	! ./build/tests/test-logic bad-weaken
+	! ./build/tests/test-logic bad-eq-rewrite-guard
+	! ./build/tests/test-logic bad-eq-rewrite-source
+	! ./build/tests/test-logic bad-eq-argument
+	! ./build/tests/test-logic bad-congruence-guard
+	! ./build/tests/test-logic bad-apply-guard
+	! ./build/tests/test-logic bad-apply-argument
+	! ./build/tests/test-logic bad-contradiction-guard
+	! ./build/tests/test-logic bad-contradiction-claims
+	! ./build/tests/test-logic bad-cases-guard
+	! ./build/tests/test-logic bad-cases-result
+	! ./build/tests/test-logic bad-witness
+	! ./build/tests/test-logic bad-inverse
+	! ./build/tests/test-logic bad-set-inverse
+	! ./build/tests/test-logic bad-membership
+	./build/tests/test-theory
+	./build/tests/test-fol
+	! ./build/tests/test-fol bad-all
+	! ./build/tests/test-fol bad-exists
+	! ./build/tests/test-fol bad-atoms
+	! ./build/tests/test-fol bad-rebased
+	! ./build/tests/test-fol bad-extract
+	! ./build/tests/test-fol bad-round
+
+check-file-errors: build-axioms build-cantor-bernstein-challenge prove-cantor-bernstein print-dump check-solution \
+    build/tests/optimize-proof sat/build-challenge sat/disprove-model sat/prove-lrat \
+    build/tests/sat/prove-clauses build/tests/sat/check-clauses
+	python3 tests/test-file-errors.py
+
+.PHONY: tests check-universes check-fragments check-sat check-proof-compression check-proof-export check-replay check-cantor-bernstein-replay check-dump check check-file-errors
+tests: build/tests/test build/tests/test-ite build/tests/test-eq build/tests/test-ctx \
+    build/tests/test-quant build/tests/test-set \
+    build/tests/test-functions build/tests/test-proof-cache build/tests/test-proof-equality \
+    build/tests/test-proof-profile build/tests/test-proof-recipes build/tests/test-proof-constants \
+    build/tests/test-math-recipes build/tests/test-logic build/tests/test-theory \
+    build/tests/test-axioms build/tests/sat/prove-clauses build/tests/sat/check-clauses \
+    build/tests/sat/test-equality build/tests/optimize-proof build/tests/test-theorem-dump \
+    build/tests/test-print-theorems build/tests/test-print-expanded build/tests/test-setup \
+    build/tests/test-fol build/tests/test-preimage \
+    build/tests/test-ite-rewrite
+
+.PHONY: check-determinism
+check-determinism: $(PROGRAMS)
+	python3 tests/test-deterministic-builders.py

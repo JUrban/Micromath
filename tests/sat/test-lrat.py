@@ -1,0 +1,143 @@
+"""RUP translation fixtures checked by the independent, unchanged kernel checker."""
+from pathlib import Path
+import re
+import struct
+import subprocess
+import tempfile
+
+
+def run(*args):
+    return subprocess.run(args, capture_output=True, check=True)
+
+
+def instructions(data):
+    assert data[:8] == b'MLPROOF\1'
+    i = 8
+    while data[i]:
+        op = data[i]
+        i += 1
+        args = []
+        for _ in range({1: 1, 2: 5, 3: 3, 4: 3, 5: 2, 6: 5, 7: 5}[op]):
+            value = shift = 0
+            while True:
+                byte = data[i]
+                i += 1
+                value |= (byte & 127) << shift
+                if byte < 128:
+                    break
+                shift += 7
+            args.append(value)
+        yield op, args
+    assert i + 1 == len(data)
+
+
+with tempfile.TemporaryDirectory(prefix='sat-rup-') as directory:
+    root = Path(directory)
+    axioms, cnf, dump, lrat, proof = [root / name for name in
+                                    ('axioms.dump', 'input.cnf', 'challenge.dump', 'input.lrat', 'solution.proof')]
+    run('./build-axioms', '--boolean', str(axioms))
+    passed = rejected = 0
+
+    def setup(n, clauses):
+        cnf.write_text(f'p cnf {n} {len(clauses)}\n' + ''.join(
+            ' '.join(map(str, c + [0])) + '\n' for c in clauses))
+        run('./sat/build-challenge', str(axioms), str(cnf), str(dump))
+        cnf.unlink()  # No CNF needed by the translator.
+
+    def translate(text, raw=False):
+        lrat.write_text(text)
+        result = run('./sat/prove-lrat', str(dump), str(lrat), str(proof),
+                     *(['--raw'] if raw else []))
+        assert run('./check-solution', str(dump), str(proof)).stdout == b'challenge proven\n'
+        return result.stderr.decode(), proof.read_bytes()
+
+    def check(n, clauses, text):
+        global passed
+        setup(n, clauses)
+        compact, data = translate(text)
+        raw, trace = translate(text, True)
+        assert int(re.search(r'exported (\d+)', compact)[1]) <= int(re.search(r'exported (\d+)', raw)[1])
+        joins, calls = map(int, re.search(r'Fused OR nodes (\d+): (\d+) calls', raw).groups())
+        assert calls <= 14 * joins, raw
+        # Decode the ORIGINAL snapshot, then watch only the concrete RUP
+        # phase for forbidden Boolean-predicate/implication transport and
+        # syntactic double negation. The shared preparation is separate.
+        snapshot = dump.read_bytes()
+        _, count = struct.unpack_from('<2Q', snapshot, 8)
+        defs = {s: (f, a, b) for s, f, a, b in
+                (struct.unpack_from('<4Q', snapshot, 24 + 32 * i) for i in range(count))}
+        offset = 16 + 32 * count + 8
+        names = {}
+        nn, = struct.unpack_from('<Q', snapshot, offset)
+        offset += 8
+        for _ in range(nn):
+            s, length = struct.unpack_from('<2Q', snapshot, offset)
+            offset += 16
+            names[snapshot[offset:offset + length].decode()] = s
+            offset += length
+        phases = re.search(r'Preparation (\d+), initial clause proofs (\d+), initial clause import/global facts (\d+)', raw)
+        start = sum(map(int, phases.groups()))
+        for i, (op, args) in enumerate(instructions(trace), 1):
+            if op != 2:
+                continue
+            s, f, a, b, _ = args
+            if i > start:
+                assert f not in (names.get('eq'), names['implies']), (i, args)
+                if f == names['not']:
+                    assert a != names['not'] and not (a in defs and defs[a][0] == names['not']), (i, args, defs.get(a))
+            defs[s] = (f, a, b)
+        passed += 1
+        return compact, len(data)
+
+    xor = [[1, 2], [-1, 2], [1, -2], [-1, -2]]
+    xor_proof = '5 2 0 1 2 0\n6 -2 0 3 4 0\n7 0 5 6 0\n'
+    check(2, xor, xor_proof)
+    check(2, [[1, 1, 2], [-1, -1, 2], [1, -2], [-1, -2]], xor_proof)
+    check(2, xor, '5 1 -1 0 0\n6 2 0 1 2 0\n7 -2 0 3 4 0\n8 0 6 7 0\n')
+    check(2, xor, '5 1 -1 2 -2 1 -1 2 -2 0 0\n6 2 0 1 2 0\n7 -2 0 3 4 0\n8 0 6 7 0\n')
+    check(2, xor, '5 -1 -2 0 4 0\n6 2 0 1 2 0\n7 -2 0 3 5 0\n8 0 6 7 0\n')
+    check(2, xor, '5 2 2 0 1 2 0\n6 -2 0 3 4 0\n7 0 5 6 0\n')
+    check(2, xor, '5 2 0 1 2 0\n5 d 1 2 0\n1000000000 -2 0 3 4 0\n1000000001 0 5 1000000000 0\n')
+    check(0, [[]], '')
+    check(1, [[1], [-1]], '3 0 1 2 0\n')
+    check(4, [[1, 2], [-1, 3], [-2, 3], [-3], [4, -4]], Path('sat/examples/unsat5.lrat').read_text())
+    for n in (8, 32, 128):
+        chain = [[1, 2]] + [[-i, i + 1] for i in range(2, n)] + [[-n, 1]]
+        clauses = chain + [[-x for x in c] for c in chain]
+        text = f'{2*n+1} 1 0 ' + ' '.join(map(str, range(1, n + 1))) + ' 0\n'
+        text += f'{2*n+2} -1 0 ' + ' '.join(map(str, range(n + 1, 2*n + 1))) + ' 0\n'
+        text += f'{2*n+3} 0 {2*n+1} {2*n+2} 0\n'
+        log, size = check(n, clauses, text)
+        print(f'Chain {n}: {size} bytes; {log.splitlines()[-1]}')
+    for n in (16, 64, 256):
+        clauses = [list(range(1, n + 1))] + [[-i] for i in range(1, n + 1)]
+        text = f'{n+2} 1 0 1 0\n{n+3} 0 {n+2} 2 0\n'
+        log, size = check(n, clauses, text)
+        print(f'Wide {n}: {size} bytes; {log.splitlines()[-1]}')
+
+    setup(2, xor)
+    for text in (
+        '5 2 0 0\n',                     # Missing conflict.
+        '5 0 1 0\n',                     # Nonunit hint.
+        '5 2 0 999 0\n',                 # Unknown hint.
+        '5 2 0 5 0\n',                   # Self reference.
+        '5 2 0 -1 0\n',                  # RAT.
+        '4 2 0 1 2 0\n',                 # Reused addition ID.
+        '5 d 1 0\n6 2 0 1 2 0\n',       # Deleted hint.
+        '5 d 999 0\n',                   # Invalid deletion.
+        '5 3 0 1 2 0\n',                 # Variable bound.
+        '5 2 0 1 2',                      # Missing terminator.
+        '9223372036854775808 2 0 1 2 0\n',
+        '5 2 0 1 2 0\n',                 # No empty clause/contradiction.
+    ):
+        lrat.write_text(text)
+        result = subprocess.run(['./sat/prove-lrat', str(dump), str(lrat), str(proof)], capture_output=True)
+        assert result.returncode and result.stderr, text
+        rejected += 1
+    setup(0, [])
+    lrat.write_text('1 0 0\n')
+    result = subprocess.run(['./sat/prove-lrat', str(dump), str(lrat), str(proof)], capture_output=True)
+    assert result.returncode
+    rejected += 1
+
+print(f'Passed {passed} RUP fixtures in raw and compact modes; rejected {rejected} invalid inputs.')

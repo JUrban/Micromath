@@ -1,0 +1,269 @@
+"""Independent miniature dumps exercise presentation, including capture avoidance."""
+import struct
+import subprocess
+
+
+def u64(n):
+    return struct.pack('<Q', n)
+
+
+def table(entries):
+    return u64(len(entries)) + b''.join(u64(s) + u64(len(t)) + t for s, t in entries)
+
+
+class Dump:
+    def __init__(self):
+        self.names, self.syntax, self.infix, self.bodies = [], [], [], []
+        self.last = 1
+
+    def atom(self, name, arity=2, binds=0, op=None):
+        self.last += 1
+        s = self.last
+        self.names.append((s, name.encode()))
+        self.syntax.append((s, arity, binds))
+        if op:
+            self.infix.append((s, op.encode()))
+        return s
+
+    def term(self, f, x, y=None, name=None):
+        self.last += 1
+        s = self.last
+        self.bodies.append((s, f, x, x if y is None else y))
+        if name:
+            self.names.append((s, name.encode()))
+        return s
+
+    def bytes(self):
+        return (b'MLMETA\0\3' + u64(self.last) + u64(len(self.bodies))
+                + b''.join(struct.pack('<4Q', *b) for b in self.bodies)
+                + table(self.names) + table(self.infix) + u64(0)
+                + u64(len(self.syntax)) + b''.join(struct.pack('<QBB', *a) for a in self.syntax))
+
+    def print(self, level=8):
+        p = subprocess.run(['./print-dump', '-l', str(level), '-'], input=self.bytes(), capture_output=True)
+        assert p.returncode == 0, p.stderr
+        return p.stdout.decode(), p.stderr.decode()
+
+
+d = Dump()
+p0, p1 = d.atom('p0', 1), d.atom('p1', 1)
+f = d.atom('f')
+t = d.atom('true', 0)
+d.term(f, 0, 1, 'challenge')
+raw, warnings = d.print(0)
+assert raw == f's{d.last} = s{f} X Y\nlast symbol: s{d.last}\n' and not warnings
+assert d.print(1)[0] == f'declare challenge\nchallenge = s{f} X Y\n'
+assert d.print(2)[0] == 'declare f\ndef challenge = f X Y\n'
+assert d.print(3)[0] == 'declare f\ndef challenge = f X Y\n'
+assert d.print(6)[0] == 'declare (f X Y)\ndef (challenge X Y) = f X Y\n'
+# Multiple IDs assigned a checker role must warn, not fail, at all levels >=1.
+d.atom('true', 0)
+for level in range(1, 9):
+    assert 'multiple symbols named true' in d.print(level)[1]
+assert not d.print(0)[1]
+# A metadata-only future reference must also be checked, without inventing an allocation.
+d.syntax.append((2**64-1, 0, 0))
+assert 's18446744073709551615' in d.print(1)[1]
+assert not d.print(0)[1]
+
+
+# All duplicate spellings warn once, regardless of checker role. The index
+# sorts names and IDs without changing the supplied metadata or rendering.
+d = Dump()
+a = d.atom('same')
+b = d.atom('true', 0)
+c = d.atom('same')
+e = d.atom('true', 0)
+f = d.atom('same')
+d.term(a, c, f, 'answer')
+d.names.reverse()
+for level in range(1, 9):
+    printed, warnings = d.print(level)
+    assert warnings == (f'Warning: multiple symbols named same: s{a} s{c} s{f}\n'
+                        f'Warning: multiple symbols named true: s{b} s{e}\n'), warnings
+    assert printed
+assert not d.print(0)[1]
+assert 'def answer = same same same\n' in d.print(2)[0]
+
+
+# Reserve all generated binder/projection names, not just particular examples.
+for name in ('b0', 'b42', 'b007', 'X0', 'X010', 'Y1', 'Y11001', 's123'):
+    d = Dump()
+    d.atom(name)
+    for level in (1, 8):
+        p = subprocess.run(['./print-dump', '-l', str(level), '-'], input=d.bytes(), capture_output=True)
+        assert p.returncode and not p.stdout and b'reserved' in p.stderr, (name, p.stderr)
+    assert not d.print(0)[1]
+for name in ('b', 'b42tail', 'X2', 'Y012', 'X010tail', 's123tail'):
+    d = Dump()
+    d.atom(name)
+    assert not d.print()[1]
+
+# Validate UTF-8 independently of the locale. Valid scalar boundaries and
+# non-ASCII operators survive byte-for-byte; malformed sequences fail early.
+valid_operators = [' ∈ ', ' ⊆ ', ' 😀 ', '\u0080', '\u07ff', '\u0800',
+                   '\ud7ff', '\ue000', '\uffff', '\U00010000', '\U0010ffff']
+invalid_operators = [b'\x80', b'\xc0\x80', b'\xc1\xbf', b'\xc2', b'\xc2A',
+                     b'\xe0\x80\x80', b'\xe2\x88', b'\xed\xa0\x80', b'\xed\xbf\xbf',
+                     b'\xf0\x80\x80\x80', b'\xf0\x90\x80', b'\xf4\x90\x80\x80',
+                     b'\xf5\x80\x80\x80', b'\xf8', b'\xff']
+for operator in [s.encode() for s in valid_operators] + invalid_operators:
+    d = Dump()
+    f = d.atom('f')
+    d.infix.append((f, operator))
+    d.term(f, 0, 1, 'answer')
+    p = subprocess.run(['./print-dump', '-l', '4', '-'], input=d.bytes(), capture_output=True)
+    if operator in invalid_operators:
+        assert p.returncode and not p.stdout and b'valid UTF-8' in p.stderr, (operator, p.stderr)
+        assert not d.print(3)[1]  # Prefix printing does not use operator text.
+    else:
+        assert p.returncode == 0 and not p.stderr and operator in p.stdout, (operator, p.stderr)
+
+
+def setup():
+    d = Dump()
+    p0, p1 = d.atom('p0', 1), d.atom('p1', 1)
+    and_ = d.atom('and', op=' && ')
+    not_ = d.atom('not', 1)
+    false = d.atom('false', 0)
+    all_ = d.atom('all', 1, 1)
+    lift = d.atom('ctxLift', 1)
+    bvar = d.atom('bvar0', 0)
+    let = d.atom('let', 2, 2)
+    u, v = d.atom('u', 0), d.atom('v', 0)
+    return d, p0, p1, and_, not_, false, all_, lift, bvar, let, u, v
+
+
+d, p0, p1, and_, not_, false, all_, lift, bvar, let, u, v = setup()
+x10 = d.term(p0, p1)
+y0, y1 = d.term(p0, 1), d.term(p1, 1)
+d.term(and_, x10, d.term(and_, y0, y1), 'answer')
+assert ' = (X10 && (Y0 && Y1))\n' in d.print(5)[0]
+# Binary repeated operands survive, unary second operands and constant operands disappear.
+d.term(and_, 0, 0, 'repeated')
+d.term(not_, 0, 1, 'unary')
+d.term(false, 0, 1, 'constant')
+d.bodies += [(not_, not_, 0, 0), (false, false, 1, 1)]
+six = d.print(6)[0]
+assert ' = (X && X)\n' in six and ' = not X\n' in six and ' = false\n' in six
+assert 'axiom (not X Y) doesn\'t depend on Y\n' in six
+assert 'axiom (false X Y) doesn\'t depend on X\n' in six
+
+# Binders reset their spelling for independent sibling arguments. Lifting
+# removes exactly one context, and an empty context keeps ctxLift explicit.
+d, p0, p1, and_, not_, false, all_, lift, bvar, let, u, v = setup()
+d.term(all_, d.term(and_, bvar, d.term(lift, 0)), name='bound')
+d.term(lift, 0, name='unboundLift')
+s = d.print(7)[0]
+assert ' = all (b0. b0 && X)\n' in s, s
+assert ' = ctxLift X\n' in s
+
+# Composition supplies a new environment on the left. Reset both binder
+# depth and substituted values there, in prefix as well as infix notation.
+for op in (None, ' ** '):
+    d, p0, p1, and_, not_, false, all_, lift, bvar, let, u, v = setup()
+    comp = d.atom('ctxComp', op=op)
+    d.term(all_, d.term(comp, 0, 1), name='composed')
+    d.term(all_, d.term(comp, d.term(lift, bvar), bvar), name='lifted')
+    d.term(all_, d.term(comp, d.term(all_, 0), 1), name='nested')
+    for level in (7, 8):
+        printed = d.print(level)[0]
+        if op:
+            assert ' = all (b0. X ** (Y b0))\n' in printed, printed
+            assert ' = all (b0. (ctxLift bvar) ** b0)\n' in printed, printed
+            assert ' = all (b0. (all (b0. X b0)) ** (Y b0))\n' in printed, printed
+        else:
+            assert ' = all (b0. ctxComp X (Y b0))\n' in printed, printed
+            assert ' = all (b0. ctxComp (ctxLift bvar) b0)\n' in printed, printed
+            assert ' = all (b0. ctxComp (all (b0. X b0)) (Y b0))\n' in printed, printed
+
+# Consecutive let substitutions append their values to the free variable's
+# current arguments, preserving the projection suffix and outer binder.
+d, p0, p1, and_, not_, false, all_, lift, bvar, let, u, v = setup()
+x10 = d.term(p0, p1)
+inner = d.term(let, v, x10)
+outer = d.term(let, u, inner)
+d.term(all_, outer, name='substitution')
+assert ' = all (b0. X10 b0 u v)\n' in d.print(8)[0], d.print(8)
+assert 'let u (b1. let v (b2. X10 b0 b1 b2))' in d.print(7)[0], d.print(7)
+# Values are interpreted in their original context, not the extended body.
+d.term(all_, d.term(let, bvar, d.term(let, bvar, 0)), name='capture')
+assert ' = all (b0. X b0 b0 b0)\n' in d.print(8)[0], d.print(8)
+# A let with a non-variable body gets assignment notation.
+d.term(all_, d.term(let, u, d.term(and_, bvar, d.term(lift, 0))), name='assignment')
+assert ' = all (b0. let b1 := u; b1 && (X b0))\n' in d.print(8)[0], d.print(8)
+# Function-position projection paths remain visibly separated from arguments.
+d.term(x10, u, v, 'higherOrder')
+assert ' = (X10) u v\n' in d.print(8)[0], d.print(8)
+# A nested let value containing a quantifier must not inherit a substitution
+# removed by ctxLift. An omitted outer substitution should stay omitted.
+scoped_value = d.term(all_, 0)
+spine = d.term(lift, d.term(let, scoped_value, 0))
+d.term(let, u, spine, 'liftSubstitution')
+assert ' = (X (all (b0. X b0)))\n' in d.print(8)[0], d.print(8)
+
+# Declarations use standalone term rendering, and occur once, immediately
+# before the equation that first exposes the name. Unused metadata is silent.
+d, p0, p1, and_, not_, false, all_, lift, bvar, let, u, v = setup()
+d.term(all_, d.term(and_, bvar, d.term(lift, 0)), name='bound')
+assert d.print(7)[0] == (
+    'declare (all (b0. X b0))\n'
+    'declare (X && Y)\n'
+    'def (bound X Y) = all (b0. b0 && X)\n')
+d.term(not_, u, v, 'unary')
+d.term(false, u, v, 'constant')
+d.term(not_, u, v, 'again')
+assert d.print(7)[0].splitlines()[3:] == [
+    'declare (not X)', 'declare u', 'def (unary X Y) = not u',
+    'declare false', 'def (constant X Y) = false',
+    'def (again X Y) = not u']
+assert 'declare v\n' in d.print(5)[0]  # Visible before arity hints apply.
+
+# A definition on a later line does not suppress a declaration at first use.
+d = Dump()
+f, g = d.atom('f'), d.atom('g')
+d.bodies = [(f, g, 0, 1), (g, f, 0, 1), (f, g, 0, 1)]
+assert d.print(3)[0] == (
+    'declare f\ndeclare g\naxiom f = g X Y\n'
+    'def g = f X Y\naxiom f = g X Y\n')
+
+# A rendered independence equation exposes its head; its declaration still
+# follows ordinary arity rules rather than the special equation notation.
+d = Dump()
+f = d.atom('f', 1)
+d.bodies = [(f, f, 0, 0)]
+assert d.print(6)[0] == "declare (f X)\naxiom (f X Y) doesn't depend on Y\n"
+
+# Collapsed variable-body lets do not expose let or invent declarations for
+# projected variables; an ordinary let does expose it, using standalone form.
+d, p0, p1, and_, not_, false, all_, lift, bvar, let, u, v = setup()
+d.term(let, u, 0, 'applied')
+d.term(let, v, d.term(and_, bvar, 0), 'assigned')
+assert d.print(8)[0] == (
+    'declare u\ndef (applied X Y) = (X u)\n'
+    'declare (Y X)\ndeclare v\ndeclare (X && Y)\n'
+    'def (assigned X Y) = let b0 := v; b0 && (X b0)\n')
+
+# Definition heads preserve let's name, using assignment notation at level 8
+# while ordinary variable-body uses still collapse to application.
+d = Dump()
+f = d.atom('f')
+let = d.term(f, 0, 1, 'let')
+d.syntax.append((let, 2, 2))
+d.term(let, 0, 1, 'use')
+assert d.print(7)[0] == (
+    'declare (f X Y)\ndef (let X (b0. Y b0)) = f X Y\n'
+    'def (use X Y) = let X (b0. Y b0)\n')
+assert d.print(8)[0] == (
+    'declare (f X Y)\ndef (let b0 := X; Y b0) = f X Y\n'
+    'def (use X Y) = (Y X)\n')
+
+for program in ('./print-dump', './build-axioms'):
+    a = subprocess.run([program, '-h'], capture_output=True)
+    b = subprocess.run([program, '--help'], capture_output=True)
+    assert a.returncode == b.returncode == 0 and a.stdout == b.stdout and not a.stderr
+assert subprocess.run(['./build-axioms', '--fragment', 'bool', '-h'], capture_output=True).returncode == 0
+for value in ('-1', '9', '1x', '01', ''):
+    p = subprocess.run(['./print-dump', '-l', value, '-'], input=d.bytes(), capture_output=True)
+    assert p.returncode and not p.stdout
+print('All nine printing levels, syntax metadata, warnings, binders and let scopes passed.')

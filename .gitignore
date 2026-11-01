@@ -1,0 +1,33 @@
+# Local solver checkout; obtain it separately when generating LRAT inputs.
+/sat/cadical/
+
+# Build products.
+/build/
+*.o
+*.d
+/build-axioms
+/build-cantor-bernstein-challenge
+/print-dump
+/prove-cantor-bernstein
+/check-solution
+/sat/build-challenge
+/sat/prove-lrat
+/sat/disprove-model
+
+# Generated statements, proofs, logs, and Python caches.
+*.umd
+*.ump
+*.umd.zst
+*.ump.zst
+*.dump
+*.proof
+*.proof.zst
+*.log
+__pycache__/
+*.pyc
+
+# Local editor/agent state.
+.claude/
+.codex/
+.agents/
+.aws/

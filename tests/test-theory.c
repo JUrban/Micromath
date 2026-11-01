@@ -1,0 +1,131 @@
+#include <stdio.h>
+#include "theory.h"
+
+static unsigned char model[65536];
+static size_t model_allocate(size_t count) {
+  size_t run = 0;
+  for (size_t i = 1; i < sizeof(model); ++i) {
+    run = model[i] == 0 ? run + 1 : 0;
+    if (run == count) {
+      size_t first = i - count + 1;
+      for (size_t j = first; j <= i; ++j) model[j] = 1;
+      return first;
+    }
+  }
+  theory_require(false, "allocator reference model capacity");
+  return 0;
+}
+
+static void allocator_stress(Symbol a) {
+  for (size_t i = 1; i < sizeof(model); ++i) model[i] = theory_is_reserved(i) ? 2 : 0;
+  struct { Theorem first; size_t count; ScratchMark mark; } blocks[4096];
+  size_t depth = 0;
+  uint32_t random = 0x82af1243;
+  ScratchMark initial = theory_scratch_mark();
+  for (unsigned step = 0; step < 4096; ++step) {
+    random ^= random << 13; random ^= random >> 17; random ^= random << 5;
+    if (!depth || random % 5 < 3) {
+      size_t count = step == 0 ? 20000 : 1 + random % 129;
+      ScratchMark mark = theory_scratch_mark();
+      Theorem first = theory_scratch_reserve(count);
+      theory_require(first == model_allocate(count), "indexed allocation agrees with linear first-fit model");
+      blocks[depth].first = first; blocks[depth].count = count; blocks[depth].mark = mark;
+      ++depth;
+      if (random % 7 == 0) {
+        Theorem kept = first + (random >> 8) % count;
+        theory_require(rule_refl(a, kept), "allocator stress retained body");
+        theory_keep(kept);
+        model[kept] = 2;
+      }
+    } else {
+      size_t to = (random >> 8) % depth;
+      theory_scratch_reset(blocks[to].mark);
+      while (depth > to) {
+        --depth;
+        for (size_t i = blocks[depth].first; i < blocks[depth].first + blocks[depth].count; ++i)
+          if (model[i] == 1) model[i] = 0;
+      }
+    }
+  }
+  theory_scratch_reset(initial);
+  for (size_t i = 1; i < sizeof(model); ++i)
+    if (model[i] == 2) theory_require(theory_is_reserved(i), "stress reservations survive reset");
+}
+
+static void multiple_results(Symbol a, Symbol b) {
+  ScratchMark outer=theory_scratch_mark();
+  Theorem old=theory_scratch_reserve(1);
+  theory_require(rule_refl(a,old),"older multiple-return result");
+  ScratchMark mark=theory_scratch_mark();
+  Theorem block=theory_scratch_reserve(64);
+  for (size_t i=0;i<64;++i) theory_require(rule_refl(i%2 ? a : b,block+i),"multiple return bodies");
+  Theorem keep[]={old,block+1,block+32,block+1};
+  size_t reserved=theory_reserved_count();
+  theory_scratch_return_many(mark,4,keep);
+  theory_require(theory_scratch_mark()==mark+2 && theory_reserved_count()==reserved,"multiple return deduplicates local results");
+  for (size_t i=0;i<80;++i) {
+    Theorem t=theory_scratch_reserve(1);
+    theory_require(t!=old && t!=block+1 && t!=block+32 && rule_refl(b,t),"multiple results survive scratch reuse");
+  }
+  theory_require(get_thm(old)->out==a && get_thm(block+1)->out==a && get_thm(block+32)->out==b,"multiple result statements");
+  theory_scratch_reset(mark);
+  theory_require(theory_scratch_reserve(64)==block,"multiple result slots are released");
+  theory_scratch_reset(mark);
+  /* More surviving results than the original number of allocation blocks. */
+  Theorem many=theory_scratch_reserve(128), all[128];
+  for (size_t i=0;i<128;++i) {
+    all[i]=many+i;
+    theory_require(rule_refl(a,all[i]),"many return bodies");
+  }
+  theory_scratch_return_many(mark,128,all);
+  theory_require(theory_scratch_mark()==mark+128,"multiple return grows block metadata");
+  theory_scratch_return_many(mark,0,NULL);
+  theory_require(theory_scratch_reserve(128)==many,"empty return releases all results");
+  theory_scratch_reset(outer);
+}
+int main(void) {
+  theory_require(init(), "kernel initialization");
+  Symbol f = theory_opaque("f"), g = theory_opaque("g"), a = theory_opaque("a"), b = theory_opaque("b");
+  enum { count = 2048 };
+  Symbol forward[count], reversed[count], other[count], previous = b;
+  for (unsigned i = 0; i < count; ++i) {
+    forward[i] = get_thm(theory_define(f, a, previous))->out;
+    reversed[i] = get_thm(theory_define(f, previous, a))->out;
+    other[i] = get_thm(theory_define(g, a, previous))->out;
+    theory_require(forward[i] != reversed[i] && forward[i] != other[i], "definition keys include f,x,y");
+    previous = forward[i];
+  }
+  size_t reserved = theory_reserved_count(), symbols = theory_symbol_count();
+  previous = b;
+  for (unsigned i = 0; i < count; ++i) {
+    Theorem t = theory_define(f, a, previous);
+    ThmBody h = *get_thm(t);
+    theory_require(h.out == forward[i] && h.f == f && h.x == a && h.y == previous, "definition survives rehash");
+    theory_require(get_thm(theory_define(f, previous, a))->out == reversed[i], "reversed key survives rehash");
+    theory_require(get_thm(theory_define(g, a, previous))->out == other[i], "operator key survives rehash");
+    previous = forward[i];
+  }
+  theory_require(theory_reserved_count() == reserved && theory_symbol_count() == symbols,
+                 "indexed lookup allocates no duplicate definitions");
+
+  ScratchMark mark = theory_scratch_mark();
+  Theorem block = theory_scratch_reserve(7);
+  theory_require(rule_refl(a, block + 2), "retained result");
+  Theorem kept = theory_keep(block + 2);
+  theory_scratch_reset(mark);
+  Theorem three = theory_scratch_reserve(3);
+  theory_require(three == block + 3, "multi-slot allocation skips short free hole");
+  Theorem one = theory_scratch_reserve(1), next = theory_scratch_reserve(1);
+  theory_require(one == block && next == block + 1, "skipped holes remain usable below reservations");
+  Theorem two = theory_scratch_reserve(2);
+  theory_require(two == block + 6, "free run across old allocation end");
+  theory_scratch_reset(mark);
+  theory_require(theory_scratch_reserve(2) == block, "release restores first free position");
+  theory_require(theory_is_reserved(kept) && get_thm(kept)->out == a, "reserved theorem survives reuse");
+  theory_scratch_reset(mark);
+  multiple_results(a,b);
+  allocator_stress(a);
+  theory_require(theory_scratch_mark() == 0, "theory scratch released");
+  printf("Passed definition-index checks for %u terms and 4096 allocator operations against a first-fit model.\n", 3 * count);
+  return 0;
+}

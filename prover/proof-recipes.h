@@ -1,0 +1,75 @@
+#ifndef PROOF_RECIPES_H
+#define PROOF_RECIPES_H
+#include "theory.h"
+
+/* A shared recipe proves a universally quantified lemma once, then applies
+ * that theorem instead of repeating its derivation. Three parameters are
+ * encoded by p0(X),p1(X),Y and instantiated with pair(a,b),c. More parameters
+ * use balanced nested pairs with projections derived from X and Y. No hypotheses
+ * or fresh axioms are admitted. Descriptors are copied; callbacks and names
+ * must remain valid throughout the scope. */
+typedef struct {
+  const char *name;
+  unsigned arity;
+  bool equation; /* canonical lhs=rhs(X,Y), rather than lhs=f(x,y) */
+  Theorem (*derive)(Symbol,Symbol,Symbol);
+  /* Optional fixed operator: derive_for(parameter,a,b,c). Each operator
+   * gets its own shared theorem and is kept as a constructor on instantiation. */
+  Theorem (*derive_for)(Symbol,Symbol,Symbol,Symbol);
+  Symbol parameter;
+  /* Arbitrary arity, packed as balanced pair trees over the two kernel
+   * arguments. Supply exactly one of derive, derive_for, derive_many. */
+  Theorem (*derive_many)(const Symbol *arguments);
+} ProofRecipe;
+typedef struct { uint64_t applications, builds; } ProofRecipeStats;
+
+/* Constructors are the operators of the recipe's term vocabulary. They are
+ * applied, not unfolded, even if they themselves have definitions. Other
+ * template expressions are unfolded, including preexisting axiom subterms.
+ * Registered constants stop substitution regardless of their symbol ID.
+ * Each instance also shares up to 128 recursive application proofs, borrowing
+ * them only until that instance ends. A full application table simply stops
+ * storing new entries; it never adds theorem copies or permanent reservations.
+ * The scope owns temporary slots for the shared lemmas. End invalidates all
+ * its scratch results. When disabled or full, use the original derivation. */
+void proof_recipes_begin(size_t capacity, const Symbol *constructors, size_t constructor_count);
+/* Complete vocabulary for Boolean, context, quantifier and set schemas.
+ * mathematical=false disables derive_many callbacks, retaining small recipes. */
+void proof_recipes_begin_standard(size_t capacity, bool mathematical);
+void proof_recipes_begin_boolean(size_t capacity);
+void proof_recipes_enable_mathematical(bool enabled);
+void proof_recipes_end(void);
+ProofRecipeStats proof_recipes_stats(void);
+Theorem proof_recipe_apply(const ProofRecipe *recipe, Symbol a, Symbol b, Symbol c);
+Theorem proof_recipe_apply_many(const ProofRecipe *recipe, const Symbol *arguments);
+
+#define RECIPE1(name) \
+  static Theorem name##_derive(Symbol a); \
+  static Theorem name##_recipe(Symbol a, Symbol b, Symbol c) { \
+    (void)b; (void)c; return name##_derive(a); \
+  } \
+  Theorem name(Symbol a) { \
+    static const ProofRecipe r={#name,.arity=1,.equation=true,.derive=name##_recipe}; \
+    return proof_recipe_apply(&r,a,Y,Y); \
+  } \
+  static Theorem name##_derive(Symbol a)
+#define RECIPE2_AS(name, is_equation) \
+  static Theorem name##_derive(Symbol a, Symbol b); \
+  static Theorem name##_recipe(Symbol a, Symbol b, Symbol c) { \
+    (void)c; return name##_derive(a,b); \
+  } \
+  Theorem name(Symbol a, Symbol b) { \
+    static const ProofRecipe r={#name,.arity=2,.equation=is_equation,.derive=name##_recipe}; \
+    return proof_recipe_apply(&r,a,b,Y); \
+  } \
+  static Theorem name##_derive(Symbol a, Symbol b)
+#define RECIPE2(name) RECIPE2_AS(name, true)
+#define RECIPE3_AS(name, is_equation) \
+  static Theorem name##_derive(Symbol a, Symbol b, Symbol c); \
+  Theorem name(Symbol a, Symbol b, Symbol c) { \
+    static const ProofRecipe r={#name,.arity=3,.equation=is_equation,.derive=name##_derive}; \
+    return proof_recipe_apply(&r,a,b,c); \
+  } \
+  static Theorem name##_derive(Symbol a, Symbol b, Symbol c)
+#define RECIPE3(name) RECIPE3_AS(name, true)
+#endif
