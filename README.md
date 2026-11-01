@@ -61,7 +61,7 @@ For SAT, only one of the axiom dump and DIMACS inputs may use stdin.
 **A.** Currently, there is no code for parsing the proofs, or statements. Prover's state can be dumped to a straightforward binary format (`.umd` -- MicroMath Dump), and proofs can be exported into a binary proof format (`.ump` -- MicroMath Proof) as well. More on the formats in [Formats.md](Formats.md). To be able to understand the output of `print-dump`, read Mathematics.md.
 
 **Q.** How much of this is Vibe-coded?
-**A.** Almost everything (I know that for many people, this is discouraging). Nevertheless, the design is of the system is done by me (human), the small kernel is human-written, as well as Mathematics.md. By the way, the AI coders behave much more competent when they have a logic to rely on ;-).
+**A.** Almost everything (I know that for many people, this is discouraging). Nevertheless, the design is of the system is done by me (human, Mirek Olšák), the small kernel is human-written, as well as Mathematics.md. By the way, the AI coders behave much more competent when they have a logic to rely on ;-).
 
 **Q.** What source files do I need to check to trust it?
 **A.** `kernel.c`, `kernel.h` for the kernel including its dump / load. A challenge is checked with `check-solution.c` depending on `theorem-dump.c` (loading metadata to tell what is `true`, `false`, or `challenge`), and on `proof-stream.c` replaying the proof file through kernel. To trust the axioms & challenge, either you need to check how they are built in `axioms.c` (called by `build-axioms.c`, using `axiom-declarations.c`) & `challenge-cantor-bernstein.c`, or how they are printed using `print-dump.c`.
