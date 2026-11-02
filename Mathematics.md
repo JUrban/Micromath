@@ -47,6 +47,7 @@ these `.umd` files can then be printed with
 ./print-dump -l 8 cantor-bernstein.umd
 ```
 Let us explain the levels.
+
 0. This is how the kernel sees the state. All symbols are represented with indices, and the kernel assigns them no special meaning except `X = s0`, `Y = s1`.
 1. This is what the checker sees. The checker is aware only of 3 more constants: `true`, `false`, and `challenge`. The checker accepts a challenge as proven if it is provided kernel steps to prove `true = challenge X Y`, and disproven, if it is provided kernel steps to prove `false = challenge a b` for some nodes `a`, `b`.
 2. The same, only using user names (saved in the metadata). Also, the equalities are automatically classified for better readability as `axiom` / `def`. An equality is considered a definition by the printer, if the output constant is more recent than all the constants in the body, and it was not defined before.
