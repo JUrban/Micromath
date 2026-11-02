@@ -251,9 +251,16 @@ static void set_axioms_init(void) {
   s->regularity = axiom_assume(boolean.True, boolean.Impl, nonempty,
                         axiom_define(quantifiers.ExistsAnd, in_x, minimal));
 
+  /* Transitive containment also gives the least transitive cover by
+   * separation inside any cover. Neither existence statement needs infinity. */
+  s->Bigunion = axiom_define(s->Iunion, X, context.Bvar0);
+  s->IsTransitiveSet = axiom_define(s->Subset, s->Bigunion, X);
+  Symbol covers = axiom_define(s->Subset, lift_x, context.Bvar0);
+  Symbol transitive = axiom_define_unary(s->IsTransitiveSet, context.Bvar0);
+  s->transitive_cover = axiom_assume(boolean.True, quantifiers.ExistsAnd, covers, transitive);
+
   /* Auxiliary set operations, in the order used in Mathematics.md. */
   s->Singleton = axiom_define(s->Upair, X, X);
-  s->Bigunion = axiom_define(s->Iunion, X, context.Bvar0);
   Symbol selected = axiom_define(conditional.Ite, Y,
     axiom_define(boolean.Pair, axiom_define_unary(s->Singleton, context.Bvar0), boolean.False));
   s->Select = axiom_define(s->Iunion, X, selected);
@@ -346,10 +353,10 @@ void axioms_declare_universes(const char *spec) {
   u->pair = implies(members, in(app(boolean.Pair, boolean.P0, boolean.P1), universe));
   u->upair = implies(members, in(app(sets.Upair, boolean.P0, boolean.P1), universe));
 
-  /* Here X=base, Y=a. Transitivity is a in U -> a subset U. */
+  /* Here X=base, Y=a. */
   Symbol member = in(Y, u->RawUniv);
   u->powerset = implies(member, in(unary(sets.Powerset, Y), u->RawUniv));
-  u->transitive = implies(member, app(sets.Subset, Y, u->RawUniv));
+  u->transitive = axiom_assume(boolean.True, sets.IsTransitiveSet, u->RawUniv, u->RawUniv);
 
   /* X=pair(I,F), Y=base; p1(X) is already a body in the extended context.
    * I in U and all(b in I. F(b) in U) -> iunion(I,F) in U.

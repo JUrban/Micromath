@@ -34,9 +34,9 @@ stages = [
     ('context', 20, {'ctxId', 'ctxComp', 'let', 'bvar0', 'ctxTail', 'ctxLift'}),
     ('equality', 29, {'ite', 'roundBool', 'eq'}),
     ('quantifiers', 32, {'choice', 'exists', 'all', 'existsAnd', 'allImpl'}),
-    ('finitary', 42, {'in', 'upair', 'iunion', 'powerset', 'subset', 'disjoint', 'singleton',
+    ('finitary', 43, {'in', 'upair', 'iunion', 'powerset', 'subset', 'disjoint', 'singleton', 'isTransitiveSet',
                        'select', 'bigunion', 'image', 'union2', 'intersect2', 'two', 'cartProd'}),
-    ('universes', 51, {'rawUniv', 'UBD0', 'UBD1', 'isUnivBase'}),
+    ('universes', 52, {'rawUniv', 'UBD0', 'UBD1', 'isUnivBase'}),
 ]
 with tempfile.TemporaryDirectory(prefix='mini-logic-fragments-') as directory:
     root = Path(directory)

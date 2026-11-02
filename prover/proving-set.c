@@ -14,6 +14,7 @@ Symbol set_disjoint(Symbol a, Symbol b) { return term(sets.Disjoint, a, b); }
 Symbol set_singleton(Symbol a) { return unary(sets.Singleton, a); }
 Symbol set_select(Symbol set, Symbol predicate) { return term(sets.Select, set, predicate); }
 Symbol set_bigunion(Symbol set) { return unary(sets.Bigunion, set); }
+Symbol set_is_transitive(Symbol set) { return unary(sets.IsTransitiveSet, set); }
 Symbol set_image(Symbol set, Symbol body) { return term(sets.Image, set, body); }
 Symbol set_union2(Symbol a, Symbol b) { return term(sets.Union2, a, b); }
 Symbol set_intersect2(Symbol a, Symbol b) { return term(sets.Intersect2, a, b); }
@@ -107,6 +108,11 @@ PROFILE_PROOF(set_truth, (void), ()) {
 PROFILE_PROOF(set_regularity, (Symbol a), (a)) {
   ScratchMark mark = theory_scratch_mark();
   return theory_scratch_return(mark, instance(sets.regularity, a, Y));
+}
+
+PROFILE_PROOF(set_transitive_cover, (Symbol a), (a)) {
+  ScratchMark mark = theory_scratch_mark();
+  return theory_scratch_return(mark, instance(sets.transitive_cover, a, Y));
 }
 
 PROFILE_PROOF(set_singleton_contains, (Symbol a), (a)) {

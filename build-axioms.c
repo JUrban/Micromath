@@ -86,6 +86,7 @@ int main(int argc, char **argv) {
     {sets.In, "in", 2, 0, " ∈ "}, {sets.Upair, "upair", 2, 0, NULL},
     {sets.Iunion, "iunion", 2, 2, NULL}, {sets.Powerset, "powerset", 1, 0, NULL},
     {sets.Subset, "subset", 2, 0, " ⊆ "}, {sets.Disjoint, "disjoint", 2, 0, NULL},
+    {sets.IsTransitiveSet, "isTransitiveSet", 1, 0, NULL},
     {sets.Singleton, "singleton", 1, 0, NULL}, {sets.Select, "select", 2, 2, NULL},
     {sets.Bigunion, "bigunion", 1, 0, NULL}, {sets.Image, "image", 2, 2, NULL},
     {sets.Union2, "union2", 2, 0, " ∪ "}, {sets.Intersect2, "intersect2", 2, 0, " ∩ "},

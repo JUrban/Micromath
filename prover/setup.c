@@ -57,6 +57,8 @@ static void set_metadata(void) {
   theory_unary(sets.Singleton, sets.singleton_unary);
   sets.bigunion_unary = theory_keep(definition_diagonal(sets.Bigunion, projection, theory_node(context.Bvar0).constant));
   theory_unary(sets.Bigunion, sets.bigunion_unary);
+  Theorem transitive = theory_keep(definition_diagonal(sets.IsTransitiveSet, sets.bigunion_unary, projection));
+  theory_unary(sets.IsTransitiveSet, transitive);
 }
 
 static void derive_ite_diagonal(void) {

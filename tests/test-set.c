@@ -36,6 +36,7 @@ static void definitions_at(Symbol a, Symbol b) {
   exact(set_definition(sets.Select, a, b), set_select(a, b),
         set_iunion(a, ite(b, set_singleton(context.Bvar0), boolean.False)));
   exact(set_definition(sets.Bigunion, a, b), set_bigunion(a), set_iunion(a, context.Bvar0));
+  exact(set_definition(sets.IsTransitiveSet, a, b), set_is_transitive(a), set_subset(set_bigunion(a), a));
   exact(set_definition(sets.Image, a, b), set_image(a, b), set_iunion(a, set_singleton(b)));
   exact(set_definition(sets.Union2, a, b), set_union2(a, b), set_bigunion(set_upair(a, b)));
   exact(set_definition(sets.Intersect2, a, b), set_intersect2(a, b), set_select(a, in_b));
@@ -54,6 +55,8 @@ static void laws_at(Symbol element, Symbol a, Symbol b, Symbol body) {
   exact(set_empty(element), set_in(element, boolean.False), boolean.False);
   expect(set_regularity(a), boolean.True, boolean.Impl, unary(boolean.Not, eq_value(a, boolean.False)),
          quant_exists_and(set_in(context.Bvar0, ctx_lift(a)), set_disjoint(context.Bvar0, ctx_lift(a))));
+  expect(set_transitive_cover(a), boolean.True, quantifiers.ExistsAnd,
+         set_subset(ctx_lift(a), context.Bvar0), set_is_transitive(context.Bvar0));
   exact(set_singleton_contains(a), set_in(a, set_singleton(a)), boolean.True);
   exact(set_singleton_membership(element, a), set_in(element, set_singleton(a)), eq_value(element, a));
   exact(set_image_membership(element, a, body), set_in(element, set_image(a, body)),

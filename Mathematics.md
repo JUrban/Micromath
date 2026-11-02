@@ -350,10 +350,21 @@ We also assume regularity: every nonempty set contains an element disjoint with 
 def (disjoint X Y) = not (exists (b0. (b0 ∈ X) && (b0 ∈ Y)))
 axiom true = ((not (X = false)) => (exists (b0. (b0 ∈ X) && (disjoint b0 X))))
 ```
-and add a few standard definitions
+and the existence of transitive cover
+```
+def (bigunion X) = iunion X (b0. b0)
+def (isTransitiveSet X) = (bigunion X ⊆ X)
+axiom true = exists (b0. X ⊆ b0 && isTransitiveSet b0)
+```
+Transitive cover is the base for building transitive closure (by intersecting all possible covers).
+In ZFC, the existence of a transitive closure is provable, but not without assuming infinity (which we don't necessarily assume). Regularity and the existence of a transitive closure / cover are together equivalent to membership induction
+```
+(all (b0. (all (b1. b1 ∈ b0 => (X b1))) => (X b0))) => all (b0. X b0)
+```
+
+Finally, we add a few standard definitions.
 ```
 def (singleton X) = upair X X
-def (bigunion X) = iunion X (b0. b0)
 def (select X (b0. Y b0)) = iunion X (b0. ite (Y b0) ((singleton b0), false))
 def (image X (b0. Y b0)) = iunion X (b0. singleton (Y b0))
 def (X ∪ Y) = bigunion (upair X Y)
@@ -383,7 +394,7 @@ The idea is to define a single predicate `isUnivBase` (the only part depending o
 axiom true = (((X0 ∈ (rawUniv Y)) && (X1 ∈ (rawUniv Y))) => ((X0, X1) ∈ (rawUniv Y)))
 axiom true = (((X0 ∈ (rawUniv Y)) && (X1 ∈ (rawUniv Y))) => ((upair X0 X1) ∈ (rawUniv Y)))
 axiom true = ((Y ∈ (rawUniv X)) => ((powerset Y) ∈ (rawUniv X)))
-axiom true = ((Y ∈ (rawUniv X)) => (Y ⊆ (rawUniv X)))
+axiom true = isTransitiveSet (rawUniv X)
 axiom true = (((X0 ∈ (rawUniv Y)) && (all (b0. (b0 ∈ X0) -> ((X1 b0) ∈ (rawUniv Y))))) => ((iunion X0 (b0. X1 b0)) ∈ (rawUniv Y)))
 ```
 This means that `rawUniv X` should always form a Grothendieck universe. However, so far none of this guarantees that `rawUniv X` is nonempty, or that they should be distinct.

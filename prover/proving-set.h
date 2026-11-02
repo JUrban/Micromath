@@ -13,6 +13,7 @@ Symbol set_disjoint(Symbol a, Symbol b);
 Symbol set_singleton(Symbol a);
 Symbol set_select(Symbol set, Symbol predicate);
 Symbol set_bigunion(Symbol set);
+Symbol set_is_transitive(Symbol set);
 Symbol set_image(Symbol set, Symbol body);
 Symbol set_union2(Symbol a, Symbol b);
 Symbol set_intersect2(Symbol a, Symbol b);
@@ -36,10 +37,12 @@ Theorem set_truth(void);           /* True = upair(False,False) */
 Theorem set_regularity(Symbol a);
 /* True = Impl(not(eq(a,False)),
  *   existsAnd(in(bvar0,lift(a)),disjoint(bvar0,lift(a)))) */
+Theorem set_transitive_cover(Symbol a);
+/* True = existsAnd(subset(lift(a),bvar0),isTransitiveSet(bvar0)). */
 
 /* Expand a defined set operation, keeping its constituent named operations
  * intact. Supports Subset, Disjoint, Singleton, Select, Bigunion, Image,
- * Union2, and Intersect2. Unary operations ignore the second argument. */
+ * Union2, Intersect2, and IsTransitiveSet. Unary operations ignore the second argument. */
 Theorem set_definition(Symbol operation, Symbol first, Symbol second);
 Theorem set_singleton_contains(Symbol a); /* in(a,singleton(a)) = True */
 Theorem set_singleton_membership(Symbol element, Symbol a);

@@ -120,6 +120,9 @@ class Evaluator:
         if name == 'allImpl':
             return lambda env: T if all(x(pair(a, env)) != T or y(pair(a, env)) == T
                                         for a in self.domain) else F
+        if name == 'existsAnd':
+            return lambda env: T if any(x(pair(a, env)) == T and y(pair(a, env)) == T
+                                        for a in self.domain) else F
         if name == 'rawUniv':
             return lambda env: self.universes.get(x(env), F)
         f, a, b = self.s.defs[node]
@@ -133,6 +136,11 @@ class Evaluator:
         assert out == self.s.names['true'] and f == self.s.names['implies']
         return (self.function(a, x, y)(env), self.function(b, x, y)(env))
 
+    def equation(self, theorem, x, y, env):
+        out, f, a, b = theorem
+        return (self.function(out, x, y)(env),
+                self.function(f, self.function(a, x, y), self.function(b, x, y))(env))
+
 
 with tempfile.TemporaryDirectory(prefix='mini-logic-universes-') as directory:
     root = Path(directory)
@@ -141,6 +149,23 @@ with tempfile.TemporaryDirectory(prefix='mini-logic-universes-') as directory:
     original = Snapshot(core)
     assert {'two', 'cartProd'} <= original.names.keys()
     assert Evaluator(original).value('two') == TWO
+    # Transitivity is union(A) subset A, and the cover axiom lifts its free
+    # set across the existential binder. Test actual finite interpretations,
+    # rather than only checking that the intended names occur in the dump.
+    e = Evaluator(original, domain=(F, T, TWO, frozenset({T})))
+    assert all(e.value('isTransitiveSet', a) == T for a in (F, T, TWO))
+    assert e.value('isTransitiveSet', frozenset({T})) == F
+    cover, = [h for h in original.axioms if h[0] == original.names['true']
+              and h[1] == original.names['existsAnd']]
+    ambient = pair('ambient', 'tail')
+    source = lambda env: frozenset({T}) if env == ambient else frozenset({TWO})
+    assert e.equation(cover, source, lambda env: F, ambient) == (T, T)
+    assert e.equation(cover, lambda env: frozenset({TWO}), lambda env: F, ambient) == (T, F)
+    printed = run('./print-dump', core, '-l', '8').stdout
+    bigunion = printed.index(b'def (bigunion X)')
+    transitive = printed.index(b'def (isTransitiveSet X)')
+    containment = printed.index('axiom true = existsAnd (b0. X ⊆ b0) (b0. isTransitiveSet b0)'.encode())
+    assert bigunion < transitive < containment < printed.index(b'def (singleton X)')
     checks = 0
     for spec in [str(i) for i in range(66)] + ['0000', '00013', str(2**64), '1'+'0'*1000, 'w', 'V']:
         run('./build-axioms', '--universes', spec, dump)
@@ -223,10 +248,12 @@ with tempfile.TemporaryDirectory(prefix='mini-logic-universes-') as directory:
     e.universes[base] = frozenset({F, T, TWO})  # powerset(T) = TWO
     second = lambda env: T
     assert e.implication(s.axioms[-5], root_base, second, ambient) == (T, T)
-    assert e.implication(s.axioms[-4], root_base, second, ambient) == (T, T)
+    assert s.axioms[-4] == (s.names['true'], s.names['isTransitiveSet'],
+                           s.names['rawUniv'], s.names['rawUniv'])
+    assert e.equation(s.axioms[-4], root_base, second, ambient) == (T, T)
     e.universes[base] = frozenset({T})
     assert e.implication(s.axioms[-5], root_base, second, ambient) == (T, F)
-    assert e.implication(s.axioms[-4], root_base, second, ambient) == (T, F)
+    assert e.equation(s.axioms[-4], root_base, second, ambient) == (T, F)
 
     # With the unrestricted base predicate, nonemptiness and injectivity
     # impose exactly their advertised conditions, without X in rawUniv(X).

@@ -49,10 +49,10 @@ extern QuantifierAxioms quantifiers;
 typedef struct {
   Symbol In, Upair, Iunion, Powerset;
   Symbol Subset, Disjoint, Singleton, Select, Bigunion, Image, Union2, Intersect2;
-  Symbol Two, CartProd;
+  Symbol Two, CartProd, IsTransitiveSet;
   Theorem in_proposition, powerset_unary, singleton_unary, bigunion_unary;
   Theorem upair_membership, extensionality, powerset_membership, indexed_union;
-  Theorem empty, truth, regularity;
+  Theorem empty, truth, regularity, transitive_cover;
 } SetAxioms;
 
 extern SetAxioms sets;
