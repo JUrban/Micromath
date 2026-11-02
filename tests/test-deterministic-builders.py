@@ -22,11 +22,12 @@ if len(compilers) < 2:
     print('Only one C compiler available; comparing its -O0 and -O2 builds.')
 
 sources = ('kernel.c', 'axiom-declarations.c', 'axioms.c', 'theorem-dump.c',
-           'build-axioms.c', 'challenge-cantor-bernstein.c', 'sat/build-challenge.c')
+           'build-axioms.c', 'challenge-cantor-bernstein.c', 'sat/build-challenge.c', 'smt/build-challenge.c')
 programs = {
     'axioms': ('kernel.c', 'axiom-declarations.c', 'axioms.c', 'theorem-dump.c', 'build-axioms.c'),
     'cb': ('kernel.c', 'theorem-dump.c', 'challenge-cantor-bernstein.c'),
     'sat': ('kernel.c', 'theorem-dump.c', 'sat/build-challenge.c'),
+    'smt': ('kernel.c', 'theorem-dump.c', 'smt/build-challenge.c'),
 }
 
 
@@ -62,6 +63,10 @@ def construct(path, cnfs):
             name = 'sat-' + foundation + '-' + case
             files[name] = path / (name + '.umd')
             run(path / 'sat', files[foundation], cnf, files[name])
+    for foundation in ('axioms-equality', 'axioms-universes'):
+        name = 'smt-' + foundation
+        files[name] = path / (name + '.umd')
+        run(path / 'smt', files[foundation], 'smt/example.primo', files[name])
     return files
 
 

@@ -42,6 +42,14 @@ void proof_recipes_end(void);
 ProofRecipeStats proof_recipes_stats(void);
 Theorem proof_recipe_apply(const ProofRecipe *recipe, Symbol a, Symbol b, Symbol c);
 Theorem proof_recipe_apply_many(const ProofRecipe *recipe, const Symbol *arguments);
+/* Normalize application subterms using already proved out=f(x,y) facts.
+ * The facts are consumed by ordinary kernel substitutions. They must remain
+ * live during the call; no equations are asserted or inferred from names.
+ * Matching is exact on (f,x,y), using the first matching fact, bottom-up
+ * through the template; it is not a general rewrite or congruence-closure pass.
+ * This contract also applies with recipe sharing disabled or exhausted. */
+Theorem proof_recipe_apply_facts(const ProofRecipe *recipe,const Symbol *arguments,
+                                size_t fact_count,const Theorem *facts);
 
 #define RECIPE1(name) \
   static Theorem name##_derive(Symbol a); \

@@ -20,6 +20,8 @@ Theorem sat_finish(Symbol cnf, Symbol clause, Theorem false_complement);
 Theorem sat_opposites(Theorem positive, Theorem negative, Symbol variable);
 Theorem sat_false_alias(Theorem fact, Theorem alias);
 Theorem sat_false_collapse(Theorem false_fact, Theorem absorption);
+/* False=And(mask,clause), True=clause(X,Y) -> False=mask(X,Y). */
+Theorem sat_false_global(Theorem fact, Theorem truth);
 /* false=mask(X,Y), plus mask=And(a,b), gives false=And(a,b). */
 Theorem sat_false_unfold(Theorem equality, Theorem application);
 #endif

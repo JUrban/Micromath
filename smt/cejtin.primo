@@ -1,0 +1,21 @@
+(primo-conflicts
+  (version 1)
+  (logic QF_UF)
+  (signature
+    (declare-sort U 0)
+    (declare-fun a () U)
+    (declare-fun b () U)
+    (declare-fun c () U)
+    (declare-fun x () U)
+    (declare-fun f (U) U)
+    (declare-fun primo_cnf_0 () Bool))
+  (cnf
+    (clause (not primo_cnf_0) (= a x))
+    (clause (not primo_cnf_0) (= x c))
+    (clause primo_cnf_0 (not (= a x)) (not (= x c)))
+    (clause primo_cnf_0 (= a b))
+    (clause (not (= (f a) (f b))))
+    (clause (not (= (f a) (f c)))))
+  (conflicts
+    (conflict (= a b) (not (= (f a) (f b))))
+    (conflict (= x c) (= a x) (not (= (f a) (f c))))))

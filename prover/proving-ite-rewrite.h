@@ -27,11 +27,16 @@ ConditionalEquation conditional_symmetry(ConditionalEquation a);
 ConditionalEquation conditional_transitive(ConditionalEquation a, ConditionalEquation b);
 ConditionalEquation conditional_congruence(Symbol op, ConditionalEquation a, ConditionalEquation b);
 ConditionalEquation conditional_argument(Symbol op, ConditionalEquation a, Symbol fixed, bool second);
+/* Substitution in let's value only. The body may be an arbitrary function. */
+ConditionalEquation conditional_let(ConditionalEquation a, Symbol body);
 ConditionalEquation conditional_endpoints(ConditionalEquation a, Theorem left, Theorem right);
 /* Boolean goals require the selection gate, not the ambient condition, to
  * be rounded. A requested equality goal is proved by native ite propagation
  * through Eq from reflexivity; it is not an intermediate representation. */
 Theorem conditional_predicate(ConditionalEquation a);
+/* Alternative boundary form: condition=And(condition,eq(left,right)). */
+Theorem conditional_predicate_meet(ConditionalEquation a);
+Theorem conditional_predicate_meet_with_round(ConditionalEquation a,Theorem proposition);
 Theorem conditional_truth(Theorem statement, ConditionalEquation a);
 /* Explicit proposition proof must be exactly gate=round(gate). */
 Theorem conditional_predicate_with_round(ConditionalEquation a, Theorem proposition);

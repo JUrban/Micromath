@@ -3,6 +3,7 @@
 #include <string.h>
 #include "proving-logic.h"
 #include "proving-set-context.h"
+#include "proving-meet.h"
 
 static Theorem wrong_membership(Symbol element, void *data) {
   (void)data;
@@ -21,6 +22,11 @@ static void arrow(Theorem t, Symbol guard, Symbol claim) {
   ++checks;
 }
 
+static void order(Theorem t,Symbol a,Symbol b) {
+  ThmBody h=*get_thm(t);
+  theory_require(h.out==a && h.f==boolean.And && h.x==a && h.y==b,"raw order theorem");
+  ++checks;
+}
 static void rules_at(Symbol p, Symbol q, Symbol r) {
   ScratchMark mark = theory_scratch_mark();
   /* p,q,r are deliberately opaque and have no rounding laws. */
@@ -40,6 +46,21 @@ static void rules_at(Symbol p, Symbol q, Symbol r) {
         boolean.True, term(boolean.Impl, p, p));
   arrow(logic_from_truth(r, proof_symm(bool_implies_refl(p))), r, term(boolean.Impl, p, p));
 
+  /* Both implication encodings work without rounding any opaque value. */
+  Symbol meet=term(boolean.And,p,q),outer=term(boolean.And,meet,r);
+  Theorem mp=meet_projection(p,q,false),mq=meet_projection(p,q,true);
+  order(mp,meet,p); order(mq,meet,q);
+  order(meet_conjoin(mp,mq),meet,meet);
+  order(meet_chain(meet_projection(meet,r,false),mp),outer,p);
+  order(meet_from_implication(logic_extract(meet,p)),meet,p);
+  order(meet_from_truth(p,proof_symm(bool_implies_refl(q))),p,term(boolean.Impl,q,q));
+  order(meet_rewrite(mp,proof_symm(bool_and_idempotent(p))),meet,term(boolean.And,p,p));
+  Symbol impossible=term(boolean.And,p,unary(boolean.Not,p));
+  exact(meet_refute(meet_projection(p,unary(boolean.Not,p),false),
+    meet_projection(p,unary(boolean.Not,p),true)),boolean.True,unary(boolean.Not,impossible));
+  Symbol empty=term(boolean.And,p,boolean.False);
+  exact(meet_refute_false(meet_projection(p,boolean.False,true)),boolean.True,unary(boolean.Not,empty));
+
   /* Eliminate an opaque, unrounded disjunction under a common guard. */
   Symbol either=term(boolean.Or,p,q);
   Symbol both=term(boolean.And,term(boolean.Impl,p,r),term(boolean.Impl,q,r));
@@ -57,6 +78,10 @@ static void rules_at(Symbol p, Symbol q, Symbol r) {
   Theorem assumed_contradiction=logic_assume(contradiction);
   arrow(logic_contradiction(logic_and_left(assumed_contradiction),
     logic_and_right(assumed_contradiction),r),contradiction,r);
+  exact(logic_refute(logic_and_left(assumed_contradiction),logic_and_right(assumed_contradiction)),
+    boolean.True,unary(boolean.Not,contradiction));
+  arrow(logic_extract(term(boolean.And,p,q),p),term(boolean.And,p,q),p);
+  arrow(logic_extract(term(boolean.And,p,q),q),term(boolean.And,p,q),q);
 
   /* A reflexive operand needs no binary congruence, but the raw guard is
    * still preserved and the changing operand still needs propagation. */
@@ -121,6 +146,18 @@ int main(int argc, char **argv) {
       Symbol guard=term(boolean.And,p,q);
       logic_contradiction(logic_and_left(logic_assume(guard)),logic_and_right(logic_assume(guard)),r);
     }
+    else if (!strcmp(argv[1], "bad-refute-guard"))
+      logic_refute(logic_assume(p),logic_assume(unary(boolean.Not,p)));
+    else if (!strcmp(argv[1], "bad-refute-claims")) {
+      Symbol guard=term(boolean.And,p,q);
+      logic_refute(logic_extract(guard,p),logic_extract(guard,q));
+    }
+    else if (!strcmp(argv[1], "bad-meet-chain"))
+      meet_chain(meet_projection(p,q,false),meet_projection(q,r,false));
+    else if (!strcmp(argv[1], "bad-meet-conjoin"))
+      meet_conjoin(meet_projection(p,q,false),meet_projection(q,r,false));
+    else if (!strcmp(argv[1], "bad-meet-refute"))
+      meet_refute(meet_projection(p,q,false),meet_projection(p,q,true));
     else if (!strcmp(argv[1], "bad-cases-guard"))
       logic_or_cases(logic_assume(term(boolean.Or,p,q)),logic_assume(p),logic_assume(q));
     else if (!strcmp(argv[1], "bad-cases-result")) {

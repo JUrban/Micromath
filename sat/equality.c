@@ -278,3 +278,16 @@ Theorem sat_opposites(Theorem positive, Theorem negative, Symbol variable) {
   Theorem r=sat_false_collapse(both,identity);
   return theory_scratch_return(mark,r);
 }
+
+Theorem sat_false_global(Theorem fact,Theorem truth) {
+  ScratchMark mark=theory_scratch_mark();
+  ThmBody h=*get_thm(fact),t=*get_thm(truth);
+  theory_require(h.out==boolean.False && h.f==boolean.And && t.out==boolean.True &&
+    t.f==h.y && t.x==X && t.y==Y,"SAT globally true clause");
+  Theorem mask=proof_refl(h.x),zero=proof_refl(boolean.False);
+  /* Substitute True=clause directly into False=mask&clause. */
+  Theorem product=sub1(fact,mask,truth,zero);
+  Theorem identity=sat_and(h.x,boolean.True);
+  Theorem result=sub2(identity,mask,proof_refl(boolean.True),product);
+  return theory_scratch_return(mark,result);
+}

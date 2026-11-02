@@ -180,7 +180,15 @@ check-dump: build/tests/test-theorem-dump build-axioms print-dump
 	python3 tests/test-print-dump.py
 	python3 tests/test-print-levels.py
 
-check: check-determinism check-file-errors check-fragments check-universes check-sat build/tests/test-ite-rewrite \
+.PHONY: check-smt
+check-smt: smt/build-challenge smt/check-conflicts smt/prove-cnf smt/prove-conflicts smt/prove-lrat check-solution build-axioms print-dump
+	python3 tests/smt/test-encoding.py
+	python3 tests/smt/test-conflicts.py
+	python3 tests/smt/test-solver.py
+	python3 tests/smt/test-conflict-proofs.py
+	python3 tests/smt/test-full-proof.py
+
+check: check-determinism check-file-errors check-fragments check-universes check-sat check-smt build/tests/test-ite-rewrite \
     check-dump check-cantor-bernstein-replay build/tests/test-proof-cache \
     build/tests/test-proof-equality build/tests/test-proof-profile build/tests/test-proof-recipes \
     build/tests/test-proof-constants build/tests/test-math-recipes build/tests/test-print-expanded \
@@ -196,6 +204,8 @@ check: check-determinism check-file-errors check-fragments check-universes check
 	! ./build/tests/test-ite-rewrite bad-chain
 	! ./build/tests/test-ite-rewrite bad-operation
 	! ./build/tests/test-ite-rewrite bad-round
+	! ./build/tests/test-ite-rewrite bad-meet-round
+	! ./build/tests/test-ite-rewrite bad-meet-opaque
 	! ./build/tests/test-ite-rewrite bad-nested-opaque
 	! ./build/tests/test-ite-rewrite bad-opaque
 	! ./build/tests/test-ite-rewrite bad-support
@@ -251,6 +261,11 @@ check: check-determinism check-file-errors check-fragments check-universes check
 	! ./build/tests/test-logic bad-apply-argument
 	! ./build/tests/test-logic bad-contradiction-guard
 	! ./build/tests/test-logic bad-contradiction-claims
+	! ./build/tests/test-logic bad-refute-guard
+	! ./build/tests/test-logic bad-refute-claims
+	! ./build/tests/test-logic bad-meet-chain
+	! ./build/tests/test-logic bad-meet-conjoin
+	! ./build/tests/test-logic bad-meet-refute
 	! ./build/tests/test-logic bad-cases-guard
 	! ./build/tests/test-logic bad-cases-result
 	! ./build/tests/test-logic bad-witness

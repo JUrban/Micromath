@@ -2,6 +2,7 @@
 #include "proof-recipes.h"
 #include "proof-profile.h"
 #include "proof-cache.h"
+#include "proving-meet.h"
 #define PROFILE_CONDITIONAL(name, args, call) \
   static ConditionalEquation name##_body args; \
   ConditionalEquation name args { \
@@ -167,6 +168,16 @@ PROFILE_CONDITIONAL(conditional_endpoints, (ConditionalEquation a, Theorem left,
   }
   return inherit(mark,a,l.f,r.f,t);
 }
+PROFILE_CONDITIONAL(conditional_let, (ConditionalEquation a, Symbol body), (a, body)) {
+  check(a); ScratchMark mark=theory_scratch_mark();
+  Theorem t;
+  if (!a.selection)
+    t=bool_implication_transitive(a.proof,eq_let_substitution(a.left,a.right,body));
+  else
+    t=proof_trans(proof_symm(ctx_let_ite(a.gate,a.left,a.right,body)),
+      proof_congruence(context.Let,a.proof,proof_refl(body)));
+  return inherit(mark,a,ctx_let(a.left,body),ctx_let(a.right,body),t);
+}
 /* Internally use the named roundBool constructor. This keeps connective
  * schemas binary and avoids expanding ite/Pair at every node of the guard.
  * Atoms stop the traversal; their arguments need not be propositions. */
@@ -245,17 +256,32 @@ PROFILE_PROOF(conditional_predicate_with_round, (ConditionalEquation a, Theorem 
   check(a); check_round(a.gate,round);
   if (!a.selection) return a.proof;
   ScratchMark mark=theory_scratch_mark();
-  /* A requested equality predicate is a final Boolean goal, like membership:
-   * rewrite reflexive Eq(b,b) to Eq(a,b) through the Eq constructor. */
-  ConditionalEquation back=conditional_symmetry(a);
-  ConditionalEquation goal=conditional_argument(equality_axioms.Eq,back,a.right,false);
-  Theorem truth=logic_from_truth(a.condition,proof_equation(eq_reflexive(a.right)));
-  return theory_scratch_return(mark,conditional_truth_with_round(truth,goal,round));
+  /* Consume a selection only when an equality predicate is requested.
+   * A shared Eq/ite bridge avoids symmetry and a separate truth-mask proof. */
+  Theorem t=eq_conditional_intro(a.gate,a.left,a.right,a.proof);
+  t=proof_rewrite_arguments(t,proof_symm(round),proof_refl(eq_value(a.left,a.right)));
+  if (a.gate!=a.condition) t=bool_implication_transitive(support(a),t);
+  return theory_scratch_return(mark,t);
 }
 PROFILE_PROOF(conditional_predicate, (ConditionalEquation a), (a)) {
   check(a); if (!a.selection) return a.proof;
   ScratchMark mark=theory_scratch_mark();
   return theory_scratch_return(mark,conditional_predicate_with_round(a,guard_proposition(a.gate)));
+}
+Theorem conditional_predicate_meet_with_round(ConditionalEquation a,Theorem round) {
+  check(a); check_round(a.gate,round); ScratchMark mark=theory_scratch_mark();
+  if(!a.selection) return theory_scratch_return(mark,meet_from_implication(a.proof));
+  Theorem selected=eq_conditional_intro_meet(a.gate,a.left,a.right,a.proof);
+  Theorem claim=proof_refl(eq_value(a.left,a.right)),result=theory_scratch_reserve(1);
+  /* Use gate=round(gate) in both the output and first argument. */
+  theory_require(rule_substitute1(selected,round,claim,round,result),"remove rounded order guard");
+  if(a.gate!=a.condition) result=meet_chain(meet_from_implication(support(a)),result);
+  return theory_scratch_return(mark,result);
+}
+Theorem conditional_predicate_meet(ConditionalEquation a) {
+  check(a); ScratchMark mark=theory_scratch_mark();
+  if(!a.selection) return theory_scratch_return(mark,meet_from_implication(a.proof));
+  return theory_scratch_return(mark,conditional_predicate_meet_with_round(a,guard_proposition(a.gate)));
 }
 static Theorem truth_mask_derive(Symbol c, Symbol a, Symbol b) { return ite_mask(c,a,b); }
 static Theorem truth_mask(Symbol c, Symbol a, Symbol b) {

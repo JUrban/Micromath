@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "proving-eq.h"
+#include "proving-meet.h"
 #include "proof-cache.h"
 #include "proof-recipes.h"
 #include "record-proof.h"
@@ -78,6 +79,30 @@ static Symbol constant;
 static Theorem constant_recipe(Symbol a, Symbol b, Symbol c) {
   (void)b; (void)c; return proof_refl(term(boolean.Pair,constant,a));
 }
+static Theorem facts_identity(Symbol a,Symbol b,Symbol unused) {
+  (void)unused; return proof_refl(term(boolean.And,a,b));
+}
+static Theorem facts_projection(Symbol a,Symbol b,Symbol unused) {
+  (void)unused; return meet_projection(a,b,false);
+}
+static Theorem facts_many(const Symbol *a) {
+  return facts_identity(a[0],a[1],Y);
+}
+static void supplied_facts(Symbol a,Symbol b) {
+  ScratchMark mark=theory_scratch_mark();
+  /* Deliberately use a different, equal output instead of a definition.
+   * a=X,b=Y also tests normalization with the identity substitution. */
+  Symbol reversed=term(boolean.And,b,a),args[]={a,b};
+  Theorem fact=proof_instantiate(boolean.commutative,b,a);
+  static const ProofRecipe canonical={.name="fact identity",.arity=2,.equation=true,.derive=facts_identity};
+  static const ProofRecipe raw={.name="fact projection",.arity=2,.derive=facts_projection};
+  static const ProofRecipe many={.name="fact many",.arity=2,.equation=true,.derive_many=facts_many};
+  same(proof_recipe_apply_facts(&canonical,args,1,&fact),(ThmBody){reversed,reversed,X,Y});
+  same(proof_recipe_apply_facts(&raw,args,1,&fact),(ThmBody){reversed,boolean.And,reversed,a});
+  same(proof_recipe_apply_facts(&many,args,1,&fact),(ThmBody){reversed,reversed,X,Y});
+  theory_scratch_reset(mark);
+}
+
 static void copy(Theorem source, Theorem dest) {
   ThmBody h=*get_thm(source);
   Theorem x=proof_refl(h.x), y=proof_refl(h.y), out=proof_refl(h.out);
@@ -196,6 +221,18 @@ int main(int argc, char **argv) {
   same(sample(47,values[0],values[3],values[5]),expected[47][0]);
   theory_require(proof_recipes_stats().builds==1,"bounded recipe fallback");
   proof_recipes_end();
+  /* Supplied theorems must be consumed even without sharing, with a full
+   * cache, and for disabled mathematical recipes. Replay covers every case. */
+  for (unsigned mode=0;mode<4;++mode) {
+    if (mode) proof_recipes_begin_standard(mode==2 ? 1 : 64,mode!=3);
+    if (mode==2) sample(0,a,b,Y); /* Fill the only recipe slot. */
+    for (unsigned j=0;j<cases;++j) {
+      supplied_facts(values[j],values[(j+3)%cases]);
+      supplied_facts(values[j],values[j]);
+    }
+    supplied_facts(X,Y);
+    if (mode) proof_recipes_end();
+  }
   theory_require(theory_scratch_mark()==0,"all recipe scratch released");
   ThmBody final=*get_thm(proof_refl(a));
   theory_require(record_proof_end(),"recipe trace completion");

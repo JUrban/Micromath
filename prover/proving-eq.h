@@ -48,9 +48,12 @@ Theorem eq_rewrite_statement(Theorem equality, Theorem statement);
 
 /* Given True=Impl(c,eq(a,b)), derive I(c,a,b)=b without assuming c=True. */
 Theorem eq_conditional_select(Theorem implication);
+Theorem eq_conditional_select_meet(Theorem premise); /* C=And(C,eq(a,b)) */
 /* Given I(c,a,b)=b, derive True=Impl(round(c),eq(a,b)). The rounded guard
  * is necessary: the converse with raw c requires c=round(c). */
 Theorem eq_conditional_intro(Symbol c, Symbol a, Symbol b, Theorem selection);
+/* I(c,a,b)=b -> round(c)=And(round(c),eq(a,b)). */
+Theorem eq_conditional_intro_meet(Symbol c,Symbol a,Symbol b,Theorem selection);
 /* Under the same implication, derive I(c,f(a,d),f(b,d))=f(b,d).
  * This uses the uniform ite propagation interface for f. */
 Theorem eq_conditional_rewrite(Theorem implication, Symbol f, Symbol fixed);

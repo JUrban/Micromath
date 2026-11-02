@@ -13,6 +13,11 @@
 /sat/build-challenge
 /sat/prove-lrat
 /sat/disprove-model
+/smt/build-challenge
+/smt/check-conflicts
+/smt/prove-conflicts
+/smt/prove-cnf
+/smt/prove-lrat
 
 # Generated statements, proofs, logs, and Python caches.
 *.umd

@@ -1,5 +1,6 @@
 #include "proof-profile.h"
 #include "proof-cache.h"
+#include "proof-recipes.h"
 #include "proving-logic.h"
 
 static ThmBody guarded_body(Theorem t) {
@@ -217,6 +218,9 @@ PROFILE_PROOF(logic_extract, (Symbol guard, Symbol conjunct), (guard, conjunct))
   ScratchMark mark=theory_scratch_mark();
   theory_require(contains_conjunct(guard,conjunct),"requested assumption is not in the explicit guard");
   if (guard==conjunct) return logic_assume(guard);
+  ThmBody h=application(guard,boolean.And);
+  if (conjunct==h.x || conjunct==h.y)
+    return theory_scratch_return(mark,bool_and_projection(h.x,h.y,conjunct!=h.x));
   return theory_scratch_return(mark,bool_implies_intro(guard,conjunct,extract_meet(guard,conjunct)));
 }
 
@@ -297,4 +301,28 @@ PROFILE_PROOF(logic_contradiction, (Theorem positive, Theorem negative, Symbol c
   Theorem both = bool_implications_conjoin(positive, negative);
   return theory_scratch_return(mark,
     bool_implication_transitive(both,bool_contradiction(p.y,conclusion)));
+}
+
+/* (c -> p) && (c -> !p) = !c. Close a refutation directly, rather than
+ * constructing c -> false by a general implication-composition rule. */
+RECIPE2_AS(logic_refutation_equation, false) {
+  ScratchMark mark=theory_scratch_mark();
+  Symbol na=unary(boolean.Not,a),nb=unary(boolean.Not,b);
+  Theorem t=proof_congruence(boolean.And,proof_expand(boolean.Impl,a,b),proof_expand(boolean.Impl,a,nb));
+  t=proof_trans(t,proof_symm(bool_or_distributive(na,b,nb)));
+  Theorem complement=proof_equation_symm(proof_instantiate(boolean.complement,b,Y));
+  t=proof_trans(t,proof_congruence(boolean.Or,proof_refl(na),complement));
+  t=proof_trans(t,bool_or_false(na));
+  return theory_scratch_return(mark,proof_as_application(proof_symm(t),boolean.And,
+    term(boolean.Impl,a,b),term(boolean.Impl,a,nb)));
+}
+PROFILE_PROOF(logic_refute, (Theorem positive, Theorem negative), (positive,negative)) {
+  ScratchMark mark=theory_scratch_mark();
+  ThmBody p=guarded_body(positive),n=guarded_body(negative);
+  theory_require(p.x==n.x && n.y==unary(boolean.Not,p.y),"refutation must have complementary claims");
+  Theorem law=logic_refutation_equation(p.x,p.y);
+  Theorem first=proof_equation(positive),second=proof_equation(negative);
+  Theorem truth=proof_instantiate(boolean.identity,boolean.True,Y),result=theory_scratch_reserve(1);
+  theory_require(rule_substitute2(law,first,second,truth,result),"close complementary implications");
+  return theory_scratch_return(mark,result);
 }

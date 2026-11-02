@@ -43,12 +43,27 @@ ProofRecipeStats proof_recipes_stats(void) { return stats; }
 
 typedef struct { Symbol symbol; Theorem proof; } Memo;
 typedef struct { Symbol f,x,y; Theorem proof; } AppMemo;
-typedef struct { AppMemo apps[128]; size_t app_count; Symbol x,y,operator; bool fixed_operator; Memo local[64], *memo; size_t count,capacity; } Instance;
+typedef struct {
+  const Theorem *facts;
+  size_t fact_count;
+  AppMemo apps[128];
+  size_t app_count;
+  Symbol x,y,operator;
+  bool fixed_operator;
+  Memo local[64], *memo;
+  size_t count,capacity;
+} Instance;
 
 /* Recursive applications share projections and diagonal calls as well as
  * template subexpressions. All borrowed results live until this instance ends. */
 static Theorem application(void *data, Symbol f, Symbol x, Symbol y) {
   Instance *in=data;
+  /* These are established kernel applications, not trusted rewrite hints.
+   * Returning one lets SUB2 normalize a template subterm while instantiating. */
+  for (size_t i=0;i<in->fact_count;++i) {
+    ThmBody h=*get_thm(in->facts[i]);
+    if (h.f==f && h.x==x && h.y==y) return in->facts[i];
+  }
   for (size_t i=0;i<in->app_count;++i) {
     AppMemo *m=&in->apps[i];
     if (m->f==f && m->x==x && m->y==y) return m->proof;
@@ -67,7 +82,7 @@ static Theorem substitute(Instance *in, Symbol s) {
   bool constructor=s<2 || (in->fixed_operator && s==in->operator);
   for (size_t i=0;i<atom_count;++i) constructor|=s==atoms[i];
   Theorem result;
-  if (constructor || node.constant || !node.definition || (in->x==X && in->y==Y))
+  if (constructor || node.constant || !node.definition || (in->x==X && in->y==Y && !in->fact_count))
     result=application(in,s,in->x,in->y);
   else {
     ThmBody h=*get_thm(node.definition);
@@ -112,64 +127,84 @@ static Symbol pack(const Symbol *a, size_t n) {
   return term(boolean.Pair,first,second);
 }
 
-Theorem proof_recipe_apply_many(const ProofRecipe *recipe, const Symbol *arguments) {
+static Theorem derive_formal(const ProofRecipe *recipe) {
+  Symbol local[8], *formal=local;
+  if (recipe->arity>8) {
+    size_t bytes=(size_t)recipe->arity*sizeof(*formal);
+    theory_require(bytes/sizeof(*formal)==recipe->arity,"recipe parameter capacity");
+    formal=malloc(bytes); theory_require(formal!=NULL,"recipe parameter allocation");
+  }
+  size_t left=recipe->arity/2+recipe->arity%2;
+  parameters(formal,left,X);
+  if (recipe->arity>1) parameters(formal+left,recipe->arity-left,Y);
+  Theorem proof=derive(recipe,formal);
+  if (formal!=local) free(formal);
+  ThmBody h=*get_thm(proof);
+  theory_require(!recipe->equation || (h.x==X && h.y==Y),"recipe equality shape");
+  return proof;
+}
+static Theorem apply_recipe(const ProofRecipe *recipe,const Symbol *arguments,
+                            size_t fact_count,const Theorem *facts) {
   theory_require((recipe->derive!=NULL)+(recipe->derive_for!=NULL)+(recipe->derive_many!=NULL)==1,
                  "recipe callback");
   theory_require(arguments && recipe->arity>=1 && (recipe->derive_many || recipe->arity<=3),"recipe arity");
-  if (!entries || (recipe->derive_many && !mathematical)) return derive(recipe,arguments);
+  theory_require(!fact_count || facts,"recipe facts");
+  bool sharing=entries && (!recipe->derive_many || mathematical);
+  if (!sharing && !fact_count) return derive(recipe,arguments);
+  ScratchMark frame=theory_scratch_mark();
   proof_profile_enter(recipe->name);
-  ++stats.applications;
+  if (sharing) ++stats.applications;
   size_t i=0;
-  for (;i<count;++i) if (same(&entries[i].recipe,recipe)) break;
-  if (i==count) {
-    if (count==capacity) {
-      Theorem result=derive(recipe,arguments);
+  if (sharing) for (;i<count;++i) if (same(&entries[i].recipe,recipe)) break;
+  Theorem lemma;
+  if (!sharing || (i==count && count==capacity)) {
+    if (!fact_count) {
+      Theorem result=derive(recipe,arguments); proof_profile_leave();
+      return theory_scratch_return(frame,result);
+    }
+    lemma=derive_formal(recipe);
+  } else {
+    if (i==count) {
+      entries[count++]=(Entry){*recipe,false};
+      proof_profile_enter("recipe build");
+      ScratchMark building=theory_scratch_mark();
+      Theorem proof=derive_formal(recipe);
+      ThmBody h=*get_thm(proof);
+      Theorem u=proof_refl(h.x), v=proof_refl(h.y), out=proof_refl(h.out);
+      theory_require(rule_substitute1(proof,u,v,out,pool+i),"store derived recipe theorem");
+      entries[i].ready=true; ++stats.builds;
+      theory_scratch_reset(building);
       proof_profile_leave();
-      return result;
     }
-    entries[count++]=(Entry){*recipe,false};
-    proof_profile_enter("recipe build");
-    ScratchMark building=theory_scratch_mark();
-    Symbol local[8], *formal=local;
-    if (recipe->arity>8) {
-      size_t bytes=(size_t)recipe->arity*sizeof(*formal);
-      theory_require(bytes/sizeof(*formal)==recipe->arity,"recipe parameter capacity");
-      formal=malloc(bytes); theory_require(formal!=NULL,"recipe parameter allocation");
-    }
-    size_t left=recipe->arity/2+recipe->arity%2;
-    parameters(formal,left,X);
-    if (recipe->arity>1) parameters(formal+left,recipe->arity-left,Y);
-    Theorem proof=derive(recipe,formal);
-    if (formal!=local) free(formal);
-    ThmBody h=*get_thm(proof);
-    theory_require(!recipe->equation || (h.x==X && h.y==Y),"recipe equality shape");
-    Theorem u=proof_refl(h.x), v=proof_refl(h.y), out=proof_refl(h.out);
-    theory_require(rule_substitute1(proof,u,v,out,pool+i),"store derived recipe theorem");
-    entries[i].ready=true; ++stats.builds;
-    theory_scratch_reset(building);
-    proof_profile_leave();
+    theory_require(entries[i].ready,"recursive proof recipe");
+    lemma=pool+i;
   }
-  theory_require(entries[i].ready,"recursive proof recipe");
   proof_profile_enter("recipe instantiate");
-  ScratchMark mark=theory_scratch_mark();
   size_t left=recipe->arity/2+recipe->arity%2;
   Instance in={.x=pack(arguments,left),
                .y=recipe->arity==1 ? Y : pack(arguments+left,recipe->arity-left),
-               .fixed_operator=recipe->derive_for!=NULL,.operator=recipe->parameter};
+               .fixed_operator=recipe->derive_for!=NULL,.operator=recipe->parameter,
+               .facts=facts,.fact_count=fact_count};
   in.memo=in.local; in.capacity=sizeof(in.local)/sizeof(*in.local);
-  ThmBody h=*get_thm(pool+i);
+  ThmBody h=*get_thm(lemma);
   Theorem u=substitute(&in,h.x), v=substitute(&in,h.y), out=substitute(&in,h.out);
   Theorem result=theory_scratch_reserve(1);
-  theory_require(rule_substitute1(pool+i,u,v,out,result),"instantiate shared recipe");
+  theory_require(rule_substitute1(lemma,u,v,out,result),"instantiate shared recipe");
   if (recipe->equation) {
     Theorem rhs=substitute(&in,h.f), dest=theory_scratch_reserve(3);
     unique_out(result,rhs,dest,dest+1);
     result=dest;
   }
   if (in.memo!=in.local) free(in.memo);
-  proof_profile_leave();
-  proof_profile_leave();
-  return theory_scratch_return(mark,result);
+  proof_profile_leave(); proof_profile_leave();
+  return theory_scratch_return(frame,result);
+}
+Theorem proof_recipe_apply_many(const ProofRecipe *recipe,const Symbol *arguments) {
+  return apply_recipe(recipe,arguments,0,NULL);
+}
+Theorem proof_recipe_apply_facts(const ProofRecipe *recipe,const Symbol *arguments,
+                                size_t fact_count,const Theorem *facts) {
+  return apply_recipe(recipe,arguments,fact_count,facts);
 }
 
 Theorem proof_recipe_apply(const ProofRecipe *recipe, Symbol a, Symbol b, Symbol c) {

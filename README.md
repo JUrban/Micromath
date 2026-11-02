@@ -52,6 +52,23 @@ Both challenge builders accept `-` for input or output. For example:
 
 For SAT, only one of the axiom dump and DIMACS inputs may use stdin.
 
+The SMT tools handle single-sort equality clauses and Boolean variables in
+the `.primo` format, with an optional trailing `conflicts` section:
+
+```sh
+./build-axioms --fragment equality smt/axioms.umd
+./smt/build-challenge smt/axioms.umd smt/example.primo smt/example.umd
+./print-dump smt/example.umd
+./smt/prove-cnf smt/example.primo smt/example.cnf smt/example.lrat
+./smt/prove-lrat smt/example.umd smt/example.primo smt/example.lrat smt/example.ump
+./check-solution smt/example.umd smt/example.ump
+```
+
+The input format and function encoding are described in [smt/README.md](smt/README.md),
+along with the C conflict checker, Micromath conflict-proof generator, and
+CaDiCaL/LRAT pipeline. The full proof combines derived congruence clauses with
+RUP replay and is checked against the original challenge dump.
+
 ## Q & A
 
 **Q.** What logic is it based on? How does it build mathematics?
@@ -75,8 +92,7 @@ For SAT, only one of the axiom dump and DIMACS inputs may use stdin.
 ## Building and source layout (by AI)
 
 The build uses GNU make, GCC (or a compatible compiler and linker), and the
-Linux/POSIX C interfaces used by the file tools. `make` builds all eight
-programs shown above. `make check` also needs Python 3; `zstd` is optional for
+Linux/POSIX C interfaces used by the file tools. `make` builds the command-line programs. `make check` also needs Python 3; `zstd` is optional for
 compressed proofs such as `solution.ump.zst`. Determinism checks compare dump
 builders at `-O0` and `-O2`, using both GCC and Clang when available.
 
@@ -89,7 +105,7 @@ in `build-axioms.c`. SAT tools require only the Boolean prefix in their input du
 The kernel, axiom declarations, dump/printer code, challenge construction,
 and independent checker are at the top level. The untrusted proof-generation
 implementation is in `prover/`; SAT translation code and its two input examples
-are in `sat/`. Regression tests are in `tests/`. Build artifacts go into
+are in `sat/`; the SMT encoder and congruence tools are in `smt/`. Regression tests are in `tests/`. Build artifacts go into
 `build/`, apart from the public executables at the paths shown above.
 
 The optional `sat/cadical/` solver checkout is local and ignored by Git. The

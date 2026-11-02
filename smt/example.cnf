@@ -1,0 +1,9 @@
+p cnf 2 3
+c atom 1 "(= a b)"
+c atom 2 "(= (f a) (f b))"
+c clause 1 cnf 1
+1 0
+c clause 2 cnf 2
+-2 0
+c clause 3 conflict 1
+-1 2 0

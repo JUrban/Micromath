@@ -166,32 +166,84 @@ Theorem eq_rewrite_statement(Theorem equality, Theorem statement) {
   return theory_scratch_return(mark, result);
 }
 
+/* Under an equality test, both branches select the same value. */
+RECIPE3_AS(eq_masked_selection, false) {
+  ScratchMark mark=theory_scratch_mark();
+  Symbol e=eq_value(b,c);
+  Theorem t=ite_and_condition(a,e,b,c);
+  t=proof_trans(t,ite_rewrite(proof_refl(a),eq_select(b,c),proof_refl(c)));
+  t=proof_trans(t,ite_diagonal(a,c));
+  return theory_scratch_return(mark,proof_as_application(proof_symm(t),conditional.Ite,
+    term(boolean.And,a,e),term(boolean.Pair,b,c)));
+}
 PROFILE_PROOF(eq_conditional_select, (Theorem implication), (implication)) {
   ScratchMark mark = theory_scratch_mark();
   ThmBody h = *get_thm(implication);
   theory_require(h.out == boolean.True && h.f == boolean.Impl, "expected conditional equality");
   Symbol a, b;
   eq_arguments(h.y, &a, &b);
-  Theorem guard = ite_rewrite(bool_implies_meet(implication), proof_refl(a), proof_refl(b));
-  Theorem result = proof_trans(proof_symm(guard), ite_and_condition(h.x, h.y, a, b));
-  result = proof_trans(result, ite_rewrite(proof_refl(h.x), eq_select(a, b), proof_refl(b)));
-  return theory_scratch_return(mark, proof_trans(result, ite_diagonal(h.x, b)));
+  Theorem law=eq_masked_selection(h.x,a,b);
+  Theorem guard=proof_symm(bool_implies_meet(implication));
+  Symbol branches=term(boolean.Pair,a,b);
+  Theorem pair=proof_refl(branches),selected=proof_app(conditional.Ite,h.x,branches);
+  Theorem result=theory_scratch_reserve(1);
+  theory_require(rule_substitute2(law,guard,pair,selected,result),"import equality into ite");
+  return theory_scratch_return(mark,result);
 }
 
+/* Import an order proof directly, without constructing an implication. */
+Theorem eq_conditional_select_meet(Theorem premise) {
+  ScratchMark mark=theory_scratch_mark(); ThmBody h=*get_thm(premise);
+  theory_require(h.f==boolean.And && h.out==h.x,"expected C=And(C,eq(a,b))");
+  Symbol a,b; eq_arguments(h.y,&a,&b);
+  Theorem law=eq_masked_selection(h.x,a,b),guard=proof_equation(premise);
+  Symbol branches=term(boolean.Pair,a,b);
+  Theorem pair=proof_refl(branches),selected=proof_app(conditional.Ite,h.x,branches),result=theory_scratch_reserve(1);
+  theory_require(rule_substitute2(law,guard,pair,selected,result),"import order proof into ite");
+  return theory_scratch_return(mark,result);
+}
+
+/* A reusable bridge for the final Boolean use of a selection equation:
+ * eq(ite(c,a,b),b) = (round(c) -> eq(a,b)). */
+RECIPE3_AS(eq_selection_test, false) {
+  ScratchMark mark=theory_scratch_mark();
+  Theorem t=proof_congruence(equality_axioms.Eq,proof_refl(ite(a,b,c)),proof_symm(ite_diagonal(a,c)));
+  t=proof_trans(t,ite_congruence(equality_axioms.Eq,a,b,c,c,c));
+  t=proof_trans(t,ite_rewrite(proof_refl(a),proof_refl(eq_value(b,c)),proof_equation_symm(eq_reflexive(c))));
+  t=proof_trans(t,ite_boolean_implies(a,eq_value(b,c)));
+  return theory_scratch_return(mark,proof_as_application(proof_symm(t),equality_axioms.Eq,ite(a,b,c),c));
+}
 PROFILE_PROOF(eq_conditional_intro, (Symbol c, Symbol a, Symbol b, Theorem selection), (c, a, b, selection)) {
-  ScratchMark mark = theory_scratch_mark();
-  exact_body(selection, ite(c, a, b), b);
-  Symbol e = eq_value(a, b);
-  Theorem gate = proof_equation(eq_reflexive(b));
-  gate = proof_trans(gate, proof_congruence(equality_axioms.Eq, proof_symm(selection),
-                                         proof_symm(ite_diagonal(c, b))));
-  gate = proof_trans(gate, ite_congruence(equality_axioms.Eq, c, a, b, b, b));
-  gate = proof_trans(gate, ite_rewrite(proof_refl(c), proof_refl(e),
-                                     proof_equation_symm(eq_reflexive(b))));
-  return theory_scratch_return(mark, gate_implication(c, e, gate));
+  ScratchMark mark=theory_scratch_mark();
+  exact_body(selection,ite(c,a,b),b);
+  Theorem law=eq_selection_test(c,a,b),left=proof_symm(selection),right=proof_refl(b),truth=eq_reflexive(b);
+  Theorem result=theory_scratch_reserve(1);
+  theory_require(rule_substitute2(law,left,right,truth,result),"finish ite equality predicate");
+  return theory_scratch_return(mark,truth_application(result,boolean.Impl,ite_round(c),eq_value(a,b)));
 }
 
-Theorem eq_let_substitution(Symbol a, Symbol b, Symbol body) {
+/* round(c)&eq(a,b) = round(c)&eq(ite(c,a,b),b), in raw And form. */
+RECIPE3_AS(eq_selection_meet, false) {
+  ScratchMark mark=theory_scratch_mark(); Symbol rounded=ite_round(a),e=eq_value(b,c);
+  Theorem test=proof_equation_symm(eq_selection_test(a,b,c));
+  Theorem t=proof_congruence(boolean.And,proof_refl(rounded),test);
+  t=proof_trans(t,bool_implies_absorption(rounded,e));
+  return theory_scratch_return(mark,proof_as_application(proof_symm(t),boolean.And,
+    rounded,eq_value(ite(a,b,c),c)));
+}
+Theorem eq_conditional_intro_meet(Symbol c,Symbol a,Symbol b,Theorem selection) {
+  ScratchMark mark=theory_scratch_mark(); exact_body(selection,ite(c,a,b),b);
+  Theorem law=eq_selection_meet(c,a,b),value=proof_refl(b);
+  Theorem truth=proof_rewrite_arguments(eq_reflexive(b),proof_symm(selection),value);
+  truth=proof_equation(truth);
+  Symbol rounded=ite_round(c);
+  Theorem guard=proof_refl(rounded),identity=proof_instantiate(boolean.identity,rounded,Y),result=theory_scratch_reserve(1);
+  theory_require(rule_substitute2(law,guard,truth,identity,result),"finish ite order predicate");
+  return theory_scratch_return(mark,proof_as_application(result,boolean.And,rounded,eq_value(a,b)));
+}
+
+RECIPE3_AS(eq_let_substitution, false) {
+  Symbol body = c;
   ScratchMark mark = theory_scratch_mark();
   Symbol e = eq_value(a, b), left = ctx_let(a, body), right = ctx_let(b, body);
   /* I(e,left,right) = let(I(e,a,b),body) = let(b,body).

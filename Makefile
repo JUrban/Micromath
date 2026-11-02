@@ -5,11 +5,11 @@ CFLAGS ?= -g -Wall -Wextra
 CPPFLAGS += -I. -Iprover -Isat
 
 PROGRAMS := build-axioms print-dump build-cantor-bernstein-challenge prove-cantor-bernstein check-solution \
-    sat/build-challenge sat/prove-lrat sat/disprove-model
+    sat/build-challenge sat/prove-lrat sat/disprove-model smt/build-challenge smt/check-conflicts smt/prove-cnf smt/prove-conflicts smt/prove-lrat
 
 BOOLEAN = build/kernel.o build/axiom-declarations.o build/axioms.o build/prover/theory.o \
     build/prover/proof-cache.o build/prover/proof-profile.o build/prover/proof-recipes.o \
-    build/prover/proof-constants.o build/prover/setup-bool.o build/prover/proving-bool.o
+    build/prover/proof-constants.o build/prover/setup-bool.o build/prover/proving-bool.o build/prover/proving-meet.o
 BOOTSTRAP = $(BOOLEAN) build/prover/proof-recipes-standard.o build/prover/setup.o \
     build/prover/proving-ctx.o build/prover/proving-ite.o
 COMMON = $(BOOTSTRAP) build/prover/proving-eq.o build/prover/proving-quant.o build/prover/proving-binder.o \
@@ -45,9 +45,30 @@ sat/build-challenge: build/kernel.o build/theorem-dump.o build/sat/build-challen
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
+smt/build-challenge: build/kernel.o build/theorem-dump.o build/smt/build-challenge.o
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
+
+build/smt/primo.o build/smt/congruence.o: CFLAGS += -O2
+smt/check-conflicts: build/smt/primo.o build/smt/congruence.o build/smt/check-conflicts.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
+
+smt/prove-cnf: build/smt/primo.o build/smt/congruence.o build/smt/abstraction.o build/smt/prove-cnf.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
+
+smt/prove-conflicts: $(COMMON) build/smt/primo.o build/smt/congruence.o build/smt/proving-conflicts.o build/smt/prove-conflicts.o \
+    build/theorem-dump.o build/proof-stream.o build/prover/proof-export.o build/prover/record-proof.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
+
+smt/prove-lrat: $(COMMON) build/smt/primo.o build/smt/congruence.o build/smt/abstraction.o \
+    build/smt/proving-conflicts.o build/smt/prove-lrat.o build/sat/clauses.o build/sat/proving-clauses.o \
+    build/sat/equality.o build/sat/lrat.o build/theorem-dump.o build/proof-stream.o \
+    build/prover/proof-export.o build/prover/record-proof.o build/proof-file.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
+
 sat/prove-lrat: build/sat/encoding.o $(BOOLEAN) build/theorem-dump.o build/proof-stream.o \
     build/prover/proof-export.o build/prover/record-proof.o build/sat/clauses.o build/sat/prover.o \
-    build/sat/proving-clauses.o build/sat/equality.o build/sat/prove-lrat.o build/proof-file.o
+    build/sat/proving-clauses.o build/sat/equality.o build/sat/lrat.o build/sat/prove-lrat.o build/proof-file.o
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
 
@@ -73,7 +94,7 @@ prove-cantor-bernstein: $(COMMON) build/prover/proving-cantor-bernstein.o \
 
 include tests/Makefile
 
--include $(wildcard build/*.d build/prover/*.d build/sat/*.d build/tests/*.d build/tests/sat/*.d build/tests/support/*.d)
+-include $(wildcard build/*.d build/prover/*.d build/sat/*.d build/smt/*.d build/tests/*.d build/tests/sat/*.d build/tests/support/*.d)
 
 # User-generated .umd/.ump files and the local solver checkout are preserved.
 clean:

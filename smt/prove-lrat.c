@@ -1,0 +1,131 @@
+#include "primo.h"
+#include "abstraction.h"
+#include "proving-conflicts.h"
+#include "proving-ite-rewrite.h"
+#include "cli-file.h"
+#include "proof-file.h"
+#include "setup.h"
+#include "axiom-declarations.h"
+#include "proof-cache.h"
+#include "proof-recipes.h"
+#include "record-proof.h"
+#include "clauses.h"
+#include "proving-clauses.h"
+#include "equality.h"
+#include "lrat.h"
+#include <inttypes.h>
+#include <stdlib.h>
+#include <string.h>
+
+static Symbol tuple(const Symbol *items,size_t count) {
+  theory_require(count!=0,"nonempty SMT tuple");
+  if(count==1) return *items;
+  size_t left=(count+1)/2;
+  Symbol a=tuple(items,left),b=tuple(items+left,count-left);
+  return term(boolean.Pair,a,b);
+}
+static Symbol *load(const char *path,const Primo *p,SatClauses *s) {
+  theory_require(init(),"initialize expected equality foundation");
+  axioms_declare_fragment(AXIOMS_EQUALITY);
+  Theorem prefix=axioms_theorem_limit();
+  ThmBody *expected=primo_alloc(prefix,sizeof(*expected));
+  for(Theorem t=0;t<prefix;++t) expected[t]=*get_thm(t);
+  if(!sat_clauses_load(path,s)) exit(EXIT_FAILURE);
+  theory_require(get_thm_used_space()>=prefix,"SMT equality foundation required");
+  for(Theorem t=0;t<prefix;++t)
+    theory_require(!memcmp(expected+t,get_thm(t),sizeof(*expected)),"matching SMT equality foundation");
+  free(expected);
+  theory_require(s->count==p->clause_count,"SMT input clause count matches challenge");
+  uint64_t count;
+  theory_require(theorem_metadata_property(&s->metadata,"smt.declarations",&count) && count==p->decl_count,
+    "SMT declaration metadata missing or mismatched; rebuild with smt/build-challenge");
+  Symbol *decls=primo_alloc(p->decl_count,sizeof(*decls));
+  for(size_t i=0;i<p->decl_count;++i) {
+    char key[64]; snprintf(key,sizeof(key),"smt.declaration.%zu",i+1);
+    theory_require(theorem_metadata_property(&s->metadata,key,decls+i) &&
+      decls[i]>Y && decls[i]<=s->last_symbol && s->definitions[decls[i]],"SMT declaration symbol");
+  }
+  theory_import_begin(get_thm_used_space());
+  for(Symbol n=2;n<=s->last_symbol;++n) theory_import_node(n,NULL,s->definitions[n]);
+  return decls;
+}
+static void usage(FILE *out) {
+  fputs("Usage: smt/prove-lrat CHALLENGE.umd INPUT.primo INPUT.lrat SOLUTION.ump[.zst] [--raw]\n"
+        "Prove the original CNF unsatisfiable using global congruence clauses and RUP hints.\n",out);
+}
+int main(int argc,char **argv) {
+  if(argc==2 && (!strcmp(argv[1],"-h") || !strcmp(argv[1],"--help"))) { usage(stdout); return 0; }
+  bool raw=argc==6 && !strcmp(argv[5],"--raw");
+  if(argc!=5 && !raw) { usage(stderr); return 1; }
+  for(int i=1;i<4;++i) if(strcmp(argv[4],"-") && strcmp(argv[i],"-") && primo_same_file(argv[4],argv[i])) {
+    fputs("Proof output must differ from every input path\n",stderr); return 1;
+  }
+  Primo p=primo_load(argv[2],true); Congruence *cc=cc_new(&p);
+  for(size_t i=0;i<p.conflict_count;++i) if(!cc_check(cc,p.conflicts+i,false).contradiction) {
+    fprintf(stderr,"%s:%zu: conflict %zu is consistent under congruence closure\n",p.path,p.conflicts[i].line,i+1);
+    return 1;
+  }
+  SatClauses s; Symbol *decls=load(argv[1],&p,&s);
+  PrimoAbstraction a=primo_abstract(&p);
+  FILE *lrat=cli_fopen(argv[3],"rb"); if(!lrat) return 1;
+  ProofFile output; FILE *out=proof_file_open(&output,argv[4],true); if(!out) return 1;
+  theory_require(raw ? record_proof_begin_raw(out) : record_proof_begin(out),"record full SMT proof");
+  axioms_prove_equality_metadata();
+  size_t functions=0; for(size_t i=0;i<p.decl_count;++i) functions+=p.decls[i].arity!=0;
+  primo_require(functions<=SIZE_MAX-256,"SMT recipe capacity");
+  proof_cache_begin(4096); proof_recipes_begin_standard(256+functions,true);
+  sat_equality_prepare();
+  Symbol *values=primo_alloc(p.term_count,sizeof(*values));
+  for(size_t i=0;i<p.term_count;++i) {
+    PrimoTerm t=p.terms[i]; size_t count=p.decls[t.function].arity;
+    if(!count) values[i]=decls[t.function];
+    else {
+      Symbol *args=primo_alloc(count,sizeof(*args));
+      for(size_t j=0;j<count;++j) args[j]=values[t.args[j]];
+      Symbol packed=tuple(args,count); free(args);
+      values[i]=term(decls[t.function],packed,Y);
+    }
+  }
+  Symbol *variables=primo_alloc(a.variable_count,sizeof(*variables));
+  for(size_t i=0;i<a.atom_count;++i) {
+    PrimoLiteral l=a.atoms[i];
+    variables[i]=l.kind==PRIMO_BOOL ? values[l.a] : eq_value(values[l.a],values[l.b]);
+  }
+  if(!a.atom_count && a.variable_count) variables[0]=X; /* tautology-only DIMACS dummy */
+  uint64_t preparation=record_proof_input_steps();
+  sat_lrat_begin(s.cnf,a.variable_count,variables);
+  Theorem *initial=primo_alloc(s.count,sizeof(*initial)); sat_prove_clauses(&s,initial);
+  for(size_t i=0;i<s.count;++i)
+    sat_lrat_add(i+1,a.clauses[i].literals,a.clauses[i].count,s.clauses[i],initial[i],false);
+  uint64_t original_steps=record_proof_input_steps()-preparation;
+  smt_conflicts_begin(&p,decls,values,true);
+  conditional_equations_use_ite(false);
+  uint64_t before=record_proof_input_steps();
+  for(size_t i=0;i<p.conflict_count;++i) {
+    ScratchMark mark=theory_scratch_mark();
+    Symbol clause=smt_conflict_clause(i);
+    CCResult explanation=cc_check(cc,p.conflicts+i,true);
+    theory_require(explanation.contradiction,"congruence explanation");
+    Theorem truth=theory_keep(smt_prove_conflict(i,&explanation));
+    PrimoSatClause row=a.clauses[p.clause_count+i];
+    sat_lrat_add(p.clause_count+i+1,row.literals,row.count,clause,truth,true);
+    theory_scratch_reset(mark);
+  }
+  uint64_t theory_steps=record_proof_input_steps()-before;
+  Theorem falsity=sat_lrat_replay(lrat,argv[3]);
+  Symbol challenge;
+  theory_require(theorem_metadata_symbol(&s.metadata,"challenge",&challenge),"SMT challenge name");
+  Theorem conclusion=proof_rewrite_arguments(sat_not(boolean.False),falsity,falsity);
+  Theorem result=theory_scratch_reserve(1),c=proof_refl(s.cnf);
+  theory_require(rule_substitute2(s.definitions[challenge],c,c,conclusion,result),"final SMT challenge equality");
+  ThmBody final=*get_thm(result);
+  theory_require(final.out==boolean.True && final.f==challenge && final.x==X && final.y==Y,"SMT final theorem");
+  bool finished=record_proof_end(),closed=proof_file_close(&output);
+  theory_require(finished && closed,"finish SMT certificate");
+  fprintf(stderr,"SMT preparation %" PRIu64 ", original clauses %" PRIu64 ", congruence clauses %" PRIu64 " kernel calls\n",preparation,original_steps,theory_steps);
+  fprintf(stderr,"exported %" PRIu64 " of %" PRIu64 " kernel steps\n",record_proof_steps(),record_proof_input_steps());
+  fclose(lrat); sat_lrat_end(); smt_conflicts_end(); proof_recipes_end(); proof_cache_end();
+  free(initial); free(variables); free(values); free(decls); cc_free(cc);
+  primo_abstraction_free(&a); primo_free(&p); sat_clauses_free(&s);
+  return 0;
+}

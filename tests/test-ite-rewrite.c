@@ -43,6 +43,7 @@ static void laws(Symbol a, Symbol b, Symbol z, bool ite_mode) {
   ConditionalEquation ba=conditional_symmetry(ab); selected(ba,ite_mode);
   ConditionalEquation aa=conditional_transitive(ab,ba); selected(aa,ite_mode);
   same(conditional_predicate(aa),(ThmBody){boolean.True,boolean.Impl,c,eq_value(a,a)});
+  same(conditional_predicate_meet(aa),(ThmBody){c,boolean.And,c,eq_value(a,a)});
   ConditionalEquation both=conditional_congruence(boolean.And,ab,ab); selected(both,ite_mode);
   both=conditional_endpoints(both,bool_and_idempotent(a),bool_and_idempotent(b)); selected(both,ite_mode);
   same(conditional_predicate(both),(ThmBody){boolean.True,boolean.Impl,c,eq_value(a,b)});
@@ -101,6 +102,8 @@ static void combined_gates(Symbol a, Symbol b, Symbol z, bool ite_mode) {
   ConditionalEquation pair=conditional_congruence(boolean.Pair,ab,bz); selected(pair,ite_mode);
   same(conditional_predicate(pair),(ThmBody){boolean.True,boolean.Impl,az.condition,
     eq_value(term(boolean.Pair,a,b),term(boolean.Pair,b,z))});
+  same(conditional_predicate_meet(pair),(ThmBody){az.condition,boolean.And,az.condition,
+    eq_value(term(boolean.Pair,a,b),term(boolean.Pair,b,z))});
   theory_scratch_reset(mark);
 }
 /* Quantifier bodies and predicate arguments deliberately contain opaque
@@ -134,6 +137,8 @@ int main(int argc, char **argv) {
     else if (!strcmp(argv[1],"bad-chain")) conditional_transitive(ab,ab);
     else if (!strcmp(argv[1],"bad-operation")) conditional_argument(context.Comp,ab,z,false);
     else if (!strcmp(argv[1],"bad-round")) conditional_predicate_with_round(ab,proof_refl(a));
+    else if (!strcmp(argv[1],"bad-meet-round")) conditional_predicate_meet_with_round(ab,proof_refl(a));
+    else if (!strcmp(argv[1],"bad-meet-opaque")) conditional_predicate_meet(conditional_refl(z,a));
     else if (!strcmp(argv[1],"bad-opaque")) conditional_predicate(conditional_refl(z,a));
     else if (!strcmp(argv[1],"bad-nested-opaque")) conditional_predicate(conditional_refl(term(boolean.And,eq_value(a,b),z),a));
     else if (!strcmp(argv[1],"bad-support")) { ab.support=logic_assume(z); conditional_symmetry(ab); }

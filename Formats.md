@@ -86,9 +86,11 @@ key length : uint64
 key        : key length bytes
 ```
 
-Keys must be nonempty, unique, and contain no NUL bytes. Unknown keys are preserved when metadata is loaded and written. Values are numbers, not symbol references.
+Keys must be nonempty, unique, and contain no NUL bytes. Unknown keys are preserved when metadata is loaded and written. Values are unsigned integers; their meaning is defined by the producer. The metadata loader does not interpret them as symbol references.
 
 SAT challenge dumps contain the property **`sat.variables`**, holding the declared DIMACS variable count. This includes unused variables and resolves the cases where variables are represented directly by unnamed `X` or `Y`. Clause counts and literals are recovered from the named clause definitions, so the proof and model translators do not need the original DIMACS file.
+
+SMT challenge dumps contain **`smt.declarations`**, the number of source declarations, and **`smt.declaration.1`**, **`smt.declaration.2`**, …, their encoded symbol IDs in signature order. This preserves the association with source names even when the printer names were escaped. The SMT prover validates the IDs, matches the original clause trees, and derives the conflict clauses; these properties introduce no kernel assumptions. Rebuild older SMT dumps to add this metadata. The `.primo` input is still needed for its theory conflicts and LRAT atom numbering.
 
 ### Expected arities and context binders
 
@@ -217,3 +219,13 @@ The resulting dump names projected variables `x1`, `x2`, … except when their e
 `sat/prove-lrat CHALLENGE.umd INPUT.lrat SOLUTION.ump` accepts **text LRAT with RUP additions and deletions**. Original clause IDs follow DIMACS order, starting at `1`. An addition has `id literals... 0 hints... 0`; a deletion has `id d clause_ids... 0`. Addition IDs must increase. Negative RAT hints and binary LRAT are not supported. The translator must establish a contradiction to finish the proof.
 
 `sat/disprove-model CHALLENGE.umd MODEL SOLUTION.ump` accepts a plain signed-integer list, MiniSat's `SAT` model output, or SAT-competition output with `s SATISFIABLE` and `v` lines. A final zero is required. Repeated identical assignments are allowed; conflicting assignments are rejected. Unspecified variables default to false, and that completed assignment must satisfy every clause. The generated disproof records a concrete pair-tree assignment for `X` and `Y`.
+
+## SMT statement inputs
+
+The standalone Primo text format is described in [smt/Primo.md](smt/Primo.md).
+See [smt/README.md](smt/README.md) for conflict checking, propositional reduction,
+and the Micromath statement builder's encoding into `.umd`.
+`smt/prove-lrat CHALLENGE.umd INPUT.primo INPUT.lrat SOLUTION.ump` combines
+congruence proofs and the same text-RUP replay used by SAT. Conflict clauses
+follow the original clause IDs and are proved globally. The final kernel
+fact is `true = challenge X Y` for the original CNF challenge.

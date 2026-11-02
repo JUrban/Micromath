@@ -47,4 +47,7 @@ Theorem logic_eq_rewrite(Theorem statement, Theorem equality);
 Theorem logic_contradiction(Theorem positive, Theorem negative, Symbol conclusion);
 /* p->a, p->not(a) -> p->conclusion; arbitrary Boolean values. */
 
+/* p->a, p->not(a) -> True=not(p)(X,Y), without an intermediate p->false. */
+Theorem logic_refute(Theorem positive, Theorem negative);
+
 #endif

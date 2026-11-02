@@ -13,6 +13,7 @@ void axioms_init_bool(void);
  * Derives metadata from kernel rules; admits no axioms. */
 void axioms_prove_metadata(void);
 void axioms_prove_bool_metadata(void);
+void axioms_prove_equality_metadata(void);
 /* Shared derived-constant helper for setup-bool.c and setup.c. */
 Theorem axioms_derive_constant(Symbol symbol, Theorem first, Theorem second);
 

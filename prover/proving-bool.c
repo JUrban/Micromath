@@ -591,15 +591,22 @@ RECIPE3(bool_implies_distributive) {
   return theory_scratch_return(mark,proof_trans(result,proof_symm(folded)));
 }
 
+static Theorem implications_conjoin_law(Symbol a,Symbol b,Symbol c) {
+  ScratchMark mark=theory_scratch_mark();
+  return theory_scratch_return(mark,proof_as_application(bool_implies_distributive(a,b,c),
+    boolean.And,term(boolean.Impl,a,b),term(boolean.Impl,a,c)));
+}
 Theorem bool_implications_conjoin(Theorem first, Theorem second) {
   ScratchMark mark = theory_scratch_mark();
   ThmBody p = *get_thm(first), q = *get_thm(second);
   theory_require(p.out == boolean.True && q.out == boolean.True &&
                  p.f == boolean.Impl && q.f == boolean.Impl && p.x == q.x,
                  "conjoined implications need the same antecedent");
-  Theorem result=proof_trans(proof_symm(bool_and_idempotent(boolean.True)),
-    proof_congruence(boolean.And,proof_equation(first),proof_equation(second)));
-  result=proof_trans(result,proof_symm(bool_implies_distributive(p.x,p.y,q.y)));
+  static const ProofRecipe recipe={.name="schema conjoin implications",.arity=3,.derive=implications_conjoin_law};
+  Theorem law=proof_recipe_apply(&recipe,p.x,p.y,q.y);
+  Theorem a=proof_equation(first),b=proof_equation(second),truth=proof_instantiate(boolean.identity,boolean.True,Y);
+  Theorem result=theory_scratch_reserve(1);
+  theory_require(rule_substitute2(law,a,b,truth,result),"conjoin implications directly");
   return theory_scratch_return(mark,proof_as_application(result,boolean.Impl,p.x,term(boolean.And,p.y,q.y)));
 }
 
@@ -641,6 +648,13 @@ RECIPE3_AS(bool_implies_chain, false) {
   return theory_scratch_return(mark,proof_as_application(result,boolean.Impl,h,term(boolean.Impl,a,c)));
 }
 
+static Theorem implication_chain_meet(Symbol a,Symbol b,Symbol c) {
+  ScratchMark mark=theory_scratch_mark();
+  Symbol h=term(boolean.And,term(boolean.Impl,a,b),term(boolean.Impl,b,c)),r=term(boolean.Impl,a,c);
+  Theorem t=bool_implies_meet(bool_implies_chain(a,b,c));
+  t=proof_trans(instance_eq(boolean.commutative,r,h),t);
+  return theory_scratch_return(mark,proof_as_application(proof_symm(t),boolean.And,r,h));
+}
 Theorem bool_implication_transitive(Theorem first, Theorem second) {
   ScratchMark mark = theory_scratch_mark();
   ThmBody p = *get_thm(first), q = *get_thm(second);
@@ -649,8 +663,14 @@ Theorem bool_implication_transitive(Theorem first, Theorem second) {
                  "implication composition needs a matching middle formula");
   Theorem premises=proof_trans(proof_symm(bool_and_idempotent(boolean.True)),
     proof_congruence(boolean.And,proof_equation(first),proof_equation(second)));
-  Theorem result=bool_apply_implication(bool_implies_chain(p.x,p.y,q.y),premises);
-  return theory_scratch_return(mark,proof_as_application(result,boolean.Impl,p.x,q.y));
+  static const ProofRecipe recipe={.name="schema implication chain meet",.arity=3,.derive=implication_chain_meet};
+  Theorem law=proof_recipe_apply(&recipe,p.x,p.y,q.y);
+  Symbol conclusion=term(boolean.Impl,p.x,q.y);
+  Theorem value=proof_refl(conclusion),truth=proof_refl(boolean.True);
+  Theorem identity=proof_instantiate(boolean.identity,conclusion,Y),result=theory_scratch_reserve(2);
+  theory_require(rule_substitute1(law,value,premises,premises,result) &&
+    rule_substitute2(identity,value,truth,result,result+1),"compose implications directly");
+  return theory_scratch_return(mark,proof_as_application(result+1,boolean.Impl,p.x,q.y));
 }
 
 static Theorem and_projection_derive(Symbol a, Symbol b, bool second) {

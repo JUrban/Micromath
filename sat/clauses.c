@@ -4,6 +4,12 @@
 #include "clauses.h"
 #include "definitions.h"
 
+static bool clause_name(const char *name) {
+  if (strncmp(name,"cl",2) || !name[2]) return false;
+  for (const char *p=name+2;*p;++p) if (*p<'0' || *p>'9') return false;
+  return true;
+}
+
 static bool tree(const SatClauses *s, Symbol node, size_t first, size_t count, Symbol truth) {
   if (!count || count == 1) {
     ThmBody h = *get_thm(s->definitions[node]);
@@ -40,14 +46,14 @@ bool sat_clauses_load(const char *path, SatClauses *s) {
   for (size_t i = 0; i < s->metadata.name_count; ++i) {
     PrintName n = s->metadata.names[i];
     if (n.symbol > s->last_symbol) goto fail;
-    if (!strncmp(n.name, "cl", 2)) ++s->count;
+    if (clause_name(n.name)) ++s->count;
   }
   s->clauses = calloc(s->count ? s->count : 1, sizeof(*s->clauses));
   s->definitions = calloc((size_t)s->last_symbol + 1, sizeof(*s->definitions));
   if (!s->clauses || !s->definitions) goto fail;
   for (size_t i = 0; i < s->metadata.name_count; ++i) {
     PrintName n = s->metadata.names[i];
-    if (strncmp(n.name, "cl", 2)) continue;
+    if (!clause_name(n.name)) continue;
     if (n.name[2] < '1' || n.name[2] > '9') goto fail;
     size_t id = 0;
     for (const char *p = n.name + 2; *p; ++p) {

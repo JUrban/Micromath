@@ -26,15 +26,20 @@ static void context_metadata(void) {
   theory_unary(context.Keep, keep);
 }
 
+static Theorem round_metadata(Theorem projection) {
+  ThmBody round = *get_thm(theory_node(conditional.RoundBool).definition);
+  Theorem truth_values = definition_diagonal(round.y, boolean.true_constant, boolean.false_constant);
+  Theorem round_unary = theory_keep(definition_diagonal(conditional.RoundBool, projection, truth_values));
+  theory_unary(conditional.RoundBool, round_unary);
+  return round_unary;
+}
+
 static void quantifier_metadata(void) {
   QuantifierAxioms *q = &quantifiers;
   ThmBody exists = *get_thm(theory_node(q->Exists).definition);
   Theorem projection = theory_scratch_reserve(1);
   theory_require(rule_proj1(X, X, projection), "quantifier diagonal projection");
-  ThmBody round = *get_thm(theory_node(conditional.RoundBool).definition);
-  Theorem truth_values = definition_diagonal(round.y, boolean.true_constant, boolean.false_constant);
-  Theorem round_unary = theory_keep(definition_diagonal(conditional.RoundBool, projection, truth_values));
-  theory_unary(conditional.RoundBool, round_unary);
+  Theorem round_unary = round_metadata(projection);
   /* Choice=Choice(RoundBool,RoundBool), and RoundBool=RoundBool(X,X).
    * Substitute the latter into both arguments of the former, then use
    * that same rounding axiom to obtain Choice=Choice(X,X). */
@@ -81,6 +86,17 @@ void axioms_prove_metadata(void) {
   context_metadata();
   quantifier_metadata();
   set_metadata();
+  derive_ite_diagonal();
+  theory_scratch_reset(mark);
+}
+
+void axioms_prove_equality_metadata(void) {
+  ScratchMark mark = theory_scratch_mark();
+  axioms_prove_bool_metadata();
+  context_metadata();
+  Theorem projection = theory_scratch_reserve(1);
+  theory_require(rule_proj1(X, X, projection), "roundBool diagonal projection");
+  round_metadata(projection);
   derive_ite_diagonal();
   theory_scratch_reset(mark);
 }
