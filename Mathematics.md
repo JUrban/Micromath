@@ -28,7 +28,7 @@ The following operations are available in Micromath proofs:
 Alright, and how am I supposed to build math out of these rules, you ask?
 For a start, equality between symbols `u = v` can be represented with a theorem `u = v(X,Y)`, the rules can be used to perform symmetry / transitivity with such equality, or to substitute it inside a theorem.
 
-A given set of axioms is considered contradictory, if they allow proving arbitrary equality, in particular any equality is equivalent to proving `X = Y` (or `true = false` under boolean axioms described later).
+A given set of axioms is considered contradictory, if they allow proving arbitrary equality, in particular this is equivalent to proving `X = Y` (or `true = false` under boolean axioms described later).
 
 In essence, the foundational theory has first-order binary functions, can build terms of them, and can write equations with at most two variables.
 Unary functions are represented with symbols `a` with a theorem `a = a(X,X)` -- that guarantees that `a` doesn't depend on its second argument. Similarly `a = a(Y,Y)` guarantees it doesn't depend on its first argument. When applying a unary function, the common practice is to plug both arguments equal -- `a(t) = a(t,t)`.
