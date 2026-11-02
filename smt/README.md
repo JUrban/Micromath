@@ -32,7 +32,21 @@ input=smt/cejtin.primo
 ./check-solution build/smt-example/challenge.umd build/smt-example/solution.ump
 ```
 
-The final command should print **`challenge proven`**. The files are:
+The final command should print **`challenge proven`**. The prover reports:
+
+```text
+Library preparation: 6744 kernel steps
+CC checking: 288 kernel steps (2 conflicts)
+SAT checking: 1090 kernel steps (5 RUP steps)
+Proof: 3555 exported steps / 8122 executed kernel steps
+```
+
+The three categories partition executed kernel work. Library preparation
+includes generic lemmas derived on first use; lemmas specialized to source
+functions stay in CC checking. SAT checking includes clause setup and the final
+challenge conclusion. Exported steps are counted after certificate slicing.
+
+The files are:
 
 | File | Contents |
 | --- | --- |

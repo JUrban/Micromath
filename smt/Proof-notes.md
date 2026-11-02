@@ -14,10 +14,26 @@ Measured with the bundled CaDiCaL, including all preparation:
 | branching | 8,116 | 3,847 | 35,078 |
 | cejtin | 8,122 | 3,555 | 31,621 |
 
-For `cejtin`, preparation costs 1,248 operations, original-clause setup 503,
-congruence clauses 5,649, RUP replay 716, and the final challenge fold 6.
-Congruence preparation is included in the congruence-clause category. Both
-conflict clauses are consumed through the global-clause path.
+For `cejtin`, the reported executed-work categories are:
+
+| Category | Kernel steps | Contents |
+| --- | ---: | --- |
+| Library preparation | 6,744 | Equality metadata, SAT helpers, and generic templates derived on first use |
+| CC checking | 288 | Source term setup, source-function lemmas, and the two conflict proofs |
+| SAT checking | 1,090 | Atom/clause setup, global-clause registration, five RUP additions, and the final challenge conclusion |
+
+These categories sum to 8,122. Library preparation is classified by what is
+being proved, not when it happens: generic templates first derived inside a
+CC or SAT operation are charged to the library. Nested template builds are
+counted once. A template fixed to a source function is problem-specific and
+stays under CC; generic library lemmas it needs are still accounted separately.
+Only needed templates are prepared, so library cost can vary between problems.
+
+The counts cover kernel proof generation, not parser or union-find runtime.
+The exported total follows certificate slicing; it is not split by category.
+The shared LRAT engine returns structured counters to its caller rather than
+printing them itself. `smt/prove-lrat` shows the summary above; `sat/prove-lrat`
+retains its detailed hint and disjunction counters.
 
 ## Congruence backends
 

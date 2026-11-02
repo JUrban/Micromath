@@ -17,6 +17,33 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* Generic templates belong to the library even when first built inside a
+ * problem-specific function lemma. Count their union, not overlapping totals.
+ * Templates fixed to a source function remain problem-specific CC work. */
+static Symbol library_last;
+static uint64_t library_steps,library_started;
+static size_t library_depth;
+static void library_build(const ProofRecipe *recipe,bool entering) {
+  if (recipe->derive_for && recipe->parameter>library_last) return;
+  if (entering) {
+    if (!library_depth++) library_started=record_proof_input_steps();
+  } else {
+    theory_require(library_depth!=0,"library accounting scope");
+    if (!--library_depth) library_steps+=record_proof_input_steps()-library_started;
+  }
+}
+typedef struct { uint64_t total,library; } CostMark;
+static CostMark cost_mark(void) {
+  theory_require(!library_depth,"completed library accounting scope");
+  return (CostMark){record_proof_input_steps(),library_steps};
+}
+static uint64_t problem_cost(CostMark mark) {
+  CostMark now=cost_mark();
+  uint64_t total=now.total-mark.total,library=now.library-mark.library;
+  theory_require(total>=library,"library work is a subset of recorded work");
+  return total-library;
+}
+
 static Symbol tuple(const Symbol *items,size_t count) {
   theory_require(count!=0,"nonempty SMT tuple");
   if(count==1) return *items;
@@ -27,6 +54,7 @@ static Symbol tuple(const Symbol *items,size_t count) {
 static Symbol *load(const char *path,const Primo *p,SatClauses *s) {
   theory_require(init(),"initialize expected equality foundation");
   axioms_declare_fragment(AXIOMS_EQUALITY);
+  library_last=get_last_const();
   Theorem prefix=axioms_theorem_limit();
   ThmBody *expected=primo_alloc(prefix,sizeof(*expected));
   for(Theorem t=0;t<prefix;++t) expected[t]=*get_thm(t);
@@ -75,6 +103,9 @@ int main(int argc,char **argv) {
   primo_require(functions<=SIZE_MAX-256,"SMT recipe capacity");
   proof_cache_begin(4096); proof_recipes_begin_standard(256+functions,true);
   sat_equality_prepare();
+  library_steps=record_proof_input_steps();
+  proof_recipes_observe_builds(library_build);
+  CostMark term_start=cost_mark();
   Symbol *values=primo_alloc(p.term_count,sizeof(*values));
   for(size_t i=0;i<p.term_count;++i) {
     PrimoTerm t=p.terms[i]; size_t count=p.decls[t.function].arity;
@@ -86,32 +117,31 @@ int main(int argc,char **argv) {
       values[i]=term(decls[t.function],packed,Y);
     }
   }
+  uint64_t cc_steps=problem_cost(term_start);
   Symbol *variables=primo_alloc(a.variable_count,sizeof(*variables));
   for(size_t i=0;i<a.atom_count;++i) {
     PrimoLiteral l=a.atoms[i];
     variables[i]=l.kind==PRIMO_BOOL ? values[l.a] : eq_value(values[l.a],values[l.b]);
   }
   if(!a.atom_count && a.variable_count) variables[0]=X; /* tautology-only DIMACS dummy */
-  uint64_t preparation=record_proof_input_steps();
   sat_lrat_begin(s.cnf,a.variable_count,variables);
   Theorem *initial=primo_alloc(s.count,sizeof(*initial)); sat_prove_clauses(&s,initial);
   for(size_t i=0;i<s.count;++i)
     sat_lrat_add(i+1,a.clauses[i].literals,a.clauses[i].count,s.clauses[i],initial[i],false);
-  uint64_t original_steps=record_proof_input_steps()-preparation;
   smt_conflicts_begin(&p,decls,values,true);
   conditional_equations_use_ite(false);
-  uint64_t before=record_proof_input_steps();
   for(size_t i=0;i<p.conflict_count;++i) {
+    CostMark checking=cost_mark();
     ScratchMark mark=theory_scratch_mark();
     Symbol clause=smt_conflict_clause(i);
     CCResult explanation=cc_check(cc,p.conflicts+i,true);
     theory_require(explanation.contradiction,"congruence explanation");
     Theorem truth=theory_keep(smt_prove_conflict(i,&explanation));
+    cc_steps+=problem_cost(checking);
     PrimoSatClause row=a.clauses[p.clause_count+i];
     sat_lrat_add(p.clause_count+i+1,row.literals,row.count,clause,truth,true);
     theory_scratch_reset(mark);
   }
-  uint64_t theory_steps=record_proof_input_steps()-before;
   Theorem falsity=sat_lrat_replay(lrat,argv[3]);
   Symbol challenge;
   theory_require(theorem_metadata_symbol(&s.metadata,"challenge",&challenge),"SMT challenge name");
@@ -122,8 +152,15 @@ int main(int argc,char **argv) {
   theory_require(final.out==boolean.True && final.f==challenge && final.x==X && final.y==Y,"SMT final theorem");
   bool finished=record_proof_end(),closed=proof_file_close(&output);
   theory_require(finished && closed,"finish SMT certificate");
-  fprintf(stderr,"SMT preparation %" PRIu64 ", original clauses %" PRIu64 ", congruence clauses %" PRIu64 " kernel calls\n",preparation,original_steps,theory_steps);
-  fprintf(stderr,"exported %" PRIu64 " of %" PRIu64 " kernel steps\n",record_proof_steps(),record_proof_input_steps());
+  proof_recipes_observe_builds(NULL);
+  uint64_t total=record_proof_input_steps();
+  theory_require(!library_depth && library_steps<=total && cc_steps<=total-library_steps,"complete SMT cost accounting");
+  uint64_t sat_steps=total-library_steps-cc_steps;
+  SatLratStats stats=sat_lrat_stats();
+  fprintf(stderr,"Library preparation: %" PRIu64 " kernel steps\n",library_steps);
+  fprintf(stderr,"CC checking: %" PRIu64 " kernel steps (%zu conflicts)\n",cc_steps,p.conflict_count);
+  fprintf(stderr,"SAT checking: %" PRIu64 " kernel steps (%" PRIu64 " RUP steps)\n",sat_steps,stats.additions);
+  fprintf(stderr,"Proof: %" PRIu64 " exported steps / %" PRIu64 " executed kernel steps\n",record_proof_steps(),total);
   fclose(lrat); sat_lrat_end(); smt_conflicts_end(); proof_recipes_end(); proof_cache_end();
   free(initial); free(variables); free(values); free(decls); cc_free(cc);
   primo_abstraction_free(&a); primo_free(&p); sat_clauses_free(&s);

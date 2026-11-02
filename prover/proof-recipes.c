@@ -12,6 +12,11 @@ static size_t atom_count;
 static ScratchMark scope;
 static ProofRecipeStats stats;
 static bool mathematical=true;
+static ProofRecipeBuildObserver build_observer;
+void proof_recipes_observe_builds(ProofRecipeBuildObserver observer) { build_observer=observer; }
+static void observe_build(const ProofRecipe *recipe,bool entering) {
+  if (build_observer) build_observer(recipe,entering);
+}
 
 void proof_recipes_begin(size_t size, const Symbol *constructors, size_t constructor_count) {
   theory_require(!entries && size && size<=SIZE_MAX/sizeof(*entries) && constructors &&
@@ -162,18 +167,22 @@ static Theorem apply_recipe(const ProofRecipe *recipe,const Symbol *arguments,
       Theorem result=derive(recipe,arguments); proof_profile_leave();
       return theory_scratch_return(frame,result);
     }
+    observe_build(recipe,true);
     lemma=derive_formal(recipe);
+    observe_build(recipe,false);
   } else {
     if (i==count) {
       entries[count++]=(Entry){*recipe,false};
       proof_profile_enter("recipe build");
       ScratchMark building=theory_scratch_mark();
+      observe_build(recipe,true);
       Theorem proof=derive_formal(recipe);
       ThmBody h=*get_thm(proof);
       Theorem u=proof_refl(h.x), v=proof_refl(h.y), out=proof_refl(h.out);
       theory_require(rule_substitute1(proof,u,v,out,pool+i),"store derived recipe theorem");
       entries[i].ready=true; ++stats.builds;
       theory_scratch_reset(building);
+      observe_build(recipe,false);
       proof_profile_leave();
     }
     theory_require(entries[i].ready,"recursive proof recipe");

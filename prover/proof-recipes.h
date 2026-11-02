@@ -40,6 +40,12 @@ void proof_recipes_begin_boolean(size_t capacity);
 void proof_recipes_enable_mathematical(bool enabled);
 void proof_recipes_end(void);
 ProofRecipeStats proof_recipes_stats(void);
+/* Optional instrumentation around generic template derivation and storage,
+ * including nested builds. Called with entering=true/false in balanced pairs.
+ * Concrete instantiations are outside this scope. Install/clear only when no
+ * recipe call is active; the observer must not perform proof operations. */
+typedef void (*ProofRecipeBuildObserver)(const ProofRecipe *,bool entering);
+void proof_recipes_observe_builds(ProofRecipeBuildObserver observer);
 Theorem proof_recipe_apply(const ProofRecipe *recipe, Symbol a, Symbol b, Symbol c);
 Theorem proof_recipe_apply_many(const ProofRecipe *recipe, const Symbol *arguments);
 /* Normalize application subterms using already proved out=f(x,y) facts.

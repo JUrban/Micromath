@@ -13,6 +13,21 @@ def run(*args, code=0, data=None):
     return p
 
 
+def report(output):
+    # Successful runs have just the ordered, non-overlapping work categories
+    # and the proof-size summary. Lazy library work must not be counted twice.
+    lines = output.stderr.splitlines()
+    assert len(lines) == 4, lines
+    library = re.fullmatch(rb'Library preparation: (\d+) kernel steps', lines[0])
+    cc = re.fullmatch(rb'CC checking: (\d+) kernel steps \((\d+) conflicts\)', lines[1])
+    sat = re.fullmatch(rb'SAT checking: (\d+) kernel steps \((\d+) RUP steps\)', lines[2])
+    proof = re.fullmatch(rb'Proof: (\d+) exported steps / (\d+) executed kernel steps', lines[3])
+    assert library and cc and sat and proof, lines
+    counts = tuple(map(int, (library[1], cc[1], sat[1])))
+    assert sum(counts) == int(proof[2]) and int(proof[1]) <= int(proof[2])
+    return counts, int(cc[2]), int(sat[2])
+
+
 sig = '(declare-const a U) (declare-const b U) (declare-fun f (U) U)'
 cases = [
     ('example', Path('smt/example.primo').read_text()),
@@ -67,8 +82,10 @@ with tempfile.TemporaryDirectory(prefix='micromath-smt-full-') as tmp:
             output = run('./smt/prove-lrat', goal, source, lrat, proof, *flags)
             assert run('./check-solution', goal, proof).stdout == b'challenge proven\n'
             tested += 1
-            if name in ('branching','cejtin','reflexivity'):
-                assert int(re.search(rb'global clause hints (\d+)', output.stderr)[1]) > 0
+            counts, conflicts, additions = report(output)
+            assert conflicts == len(re.findall(r'\(conflict(?=\s|\))', text))
+            assert additions == sum(bool(line.split()) and line.split()[1] != 'd'
+                                    for line in lrat.read_text().splitlines())
         # Removing the theory clauses must leave ordinary propositional inputs
         # insufficient; a valid SAT proof cannot smuggle them in as assumptions.
         if name == 'cejtin':
@@ -83,7 +100,7 @@ with tempfile.TemporaryDirectory(prefix='micromath-smt-full-') as tmp:
     run('./smt/build-challenge', axioms, source, goal)
     lrat.write_text('4 0 1 3 2 0\n')
     result = run('./smt/prove-lrat', goal, source, lrat, proof)
-    assert b'unit hints 2' in result.stderr and b'global clause hints 1' in result.stderr
+    assert report(result)[1:] == (1, 1)
     assert run('./check-solution', goal, proof).stdout == b'challenge proven\n'
     tested += 1
     if shutil.which('zstd'):
@@ -118,6 +135,26 @@ with tempfile.TemporaryDirectory(prefix='micromath-smt-full-') as tmp:
     data[key-16:key-8] = bytes([255])*8
     bad_metadata.write_bytes(data)
     assert b'declaration symbol' in run('./smt/prove-lrat', bad_metadata, source, lrat, proof, code=1).stderr
+    # Adding repeated conflicts and another source function must not charge
+    # source-specific function lemmas to the problem-independent library.
+    signature = sig + ' (declare-fun g (U) U)'
+    f_conflict = '(= a b) (not (= (f a) (f b)))'
+    g_conflict = '(= a b) (not (= (g a) (g b)))'
+    comparisons = []
+    for conflicts in ([f_conflict], [f_conflict, f_conflict, g_conflict]):
+        source.write_text(problem(signature, conflicts,
+            '(clause (= a b)) (clause (not (= (f a) (f b))))'))
+        run('./smt/build-challenge', axioms, source, goal)
+        lrat.write_text(f'{3+len(conflicts)} 0 1 2 3 0\n')
+        result = run('./smt/prove-lrat', goal, source, lrat, proof)
+        counts, checked, additions = report(result)
+        assert checked == len(conflicts) and additions == 1
+        comparisons.append(counts)
+        assert run('./check-solution', goal, proof).stdout == b'challenge proven\n'
+        tested += 1
+    assert comparisons[0][0] == comparisons[1][0], comparisons
+    assert comparisons[1][1] > comparisons[0][1], comparisons
+
     source.write_bytes(Path('smt/example.primo').read_bytes())
     lrat.write_bytes(Path('smt/example.lrat').read_bytes())
     run('./build-axioms', '--fragment', 'finitary', axioms)

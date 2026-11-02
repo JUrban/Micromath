@@ -48,6 +48,7 @@ static size_t round_id,hint_id;
 static Symbol cnf,environment,negated_clause;
 static Theorem cnf_false;
 static uint64_t join_count,join_steps,unit_count,conflict_count,skipped_count,global_hint_count;
+static uint64_t additions,deletions,rup_steps;
 static bool constant_literal(int64_t lit) { return lit==0 || lit==INT64_MIN; }
 static size_t key(int64_t lit) {
   theory_require(!constant_literal(lit),"expected a SAT variable literal");
@@ -308,7 +309,7 @@ void sat_lrat_add(uint64_t id,const int64_t *lits,size_t count,Symbol symbol,The
   ScratchMark mark=theory_scratch_mark(); learn_global(c); theory_scratch_reset(mark);
 }
 Theorem sat_lrat_replay(FILE *file,const char *path) {
-  uint64_t setup_end=record_proof_input_steps(), last_id=table_used, additions=0,deletions=0;
+  uint64_t setup_end=record_proof_input_steps(), last_id=table_used;
   Reader lrat={.path=path,.f=file}; char *w;
   while ((w=word(&lrat))) {
     int64_t id=integer(&lrat,w); if (id<=0) fail(&lrat,"invalid LRAT ID");
@@ -338,17 +339,21 @@ Theorem sat_lrat_replay(FILE *file,const char *path) {
     rup(&lrat,c,hints); free(hints.v); last_id=(uint64_t)id; ++additions;
   }
   if (!cnf_false) fail(&lrat,"no empty clause or global contradiction was proved");
-  uint64_t rup_steps=record_proof_input_steps()-setup_end;
-  fprintf(stderr,"RUP additions %" PRIu64 ", deletions %" PRIu64 ", unit hints %" PRIu64 ", conflicts %" PRIu64 ", redundant hints %" PRIu64 ", global clause hints %" PRIu64 "\n",additions,deletions,unit_count,conflict_count,skipped_count,global_hint_count);
-  fprintf(stderr,"RUP %" PRIu64 " kernel calls; Fused OR nodes %" PRIu64 ": %" PRIu64 " calls\n",rup_steps,join_count,join_steps);
+  rup_steps=record_proof_input_steps()-setup_end;
   free(lrat.line);
   return cnf_false;
 
+}
+SatLratStats sat_lrat_stats(void) {
+  return (SatLratStats){.additions=additions,.deletions=deletions,.unit_hints=unit_count,
+    .conflicts=conflict_count,.redundant_hints=skipped_count,.global_clause_hints=global_hint_count,
+    .kernel_steps=rup_steps,.or_nodes=join_count,.or_steps=join_steps};
 }
 void sat_lrat_end(void) {
   while (all_clauses) { Clause *c=all_clauses; all_clauses=c->next; free(c->literals.v); free(c->nodes); free(c); }
   free(table); table=NULL; table_size=table_used=0;
   free(negatives); free(global); global=NULL; free(local); free(epoch); free(lift_epoch); free(lifted);
   cnf_false=round_id=hint_id=0;
+  additions=deletions=rup_steps=0;
   join_count=join_steps=unit_count=conflict_count=skipped_count=global_hint_count=0;
 }
