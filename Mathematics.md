@@ -161,8 +161,8 @@ The property of "standard constants are applied pointwise" is captured by propag
 axiom ((not X) ** Y) = not (X ** Y)
 axiom ((X0 && X1) ** Y) = ((X0 ** Y) && (X1 ** Y))
 axiom ((X0, X1) ** Y) = ((X0 ** Y), (X1 ** Y))
-axiom (X0 ** Y) = p0 (X ** Y)
-axiom (X1 ** Y) = p1 (X ** Y)
+axiom (p0 X) ** Y = p0 (X ** Y)
+axiom (p1 X) ** Y = p1 (X ** Y)
 ```
 
 This low-level manipulation doesn't yet directly provide multiple variables at one context. For that, we combine the monoid & pairing machinery, and define `let`, `bvar0`, and `ctxLift` as
