@@ -22,6 +22,8 @@ static void context_metadata(void) {
   theory_require(rule_proj1(X, X, projection), "lift diagonal projection");
   Theorem diagonal = theory_keep(definition_diagonal(context.Lift, projection, theory_node(context.Tail).constant));
   theory_unary(context.Lift, diagonal);
+  Theorem keep = theory_keep(definition_diagonal(context.Keep, theory_node(context.Bvar0).constant, diagonal));
+  theory_unary(context.Keep, keep);
 }
 
 static void quantifier_metadata(void) {

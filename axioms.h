@@ -32,7 +32,7 @@ typedef struct {
 extern EqualityAxioms equality_axioms;
 
 typedef struct {
-  Symbol Id, Comp, Let, Bvar0, Tail, Lift;
+  Symbol Id, Comp, Let, Bvar0, Tail, Lift, Keep;
   Theorem id_constant, left_identity, right_identity, associative, let_ite;
 } ContextAxioms;
 

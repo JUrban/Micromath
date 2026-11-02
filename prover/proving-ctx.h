@@ -9,6 +9,7 @@ Symbol ctx_comp(Symbol a, Symbol b);
 Symbol ctx_extend(Symbol value); /* pair(value,ctxId) */
 Symbol ctx_let(Symbol value, Symbol body);
 Symbol ctx_lift(Symbol value);
+Symbol ctx_keep(Symbol map); /* pair(bvar0,ctxLift(map)): preserve the head, map the tail */
 Symbol ctx_bvar(unsigned index); /* bvar(n+1) = ctxLift(bvar(n)) */
 
 Theorem ctx_left_identity(Symbol a);           /* ctxId * a = a */
@@ -25,7 +26,7 @@ Theorem ctx_transport(Theorem truth, Symbol env);
 
 /* Uniform pointwise propagation, including definitions built from pointwise
  * operations. These are not ite propagation laws. ctxId, ctxComp, let,
- * ctxLift, and bvar0 are not pointwise operations in their formal arguments.
+ * ctxLift, ctxKeep, and bvar0 are not pointwise operations in their formal arguments.
  * In particular, formal-constant metadata does NOT imply context stability. */
 bool ctx_is_pointwise(Symbol f);
 Theorem ctx_congruence(Symbol f, Symbol a, Symbol b, Symbol env);

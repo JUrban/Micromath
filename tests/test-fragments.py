@@ -31,7 +31,7 @@ def read(path):
 
 stages = [
     ('bool', 10, {'X', 'Y', 'not', 'and', 'or', 'implies', 'iff', 'xor', 'true', 'false', 'pair', 'p0', 'p1'}),
-    ('context', 20, {'ctxId', 'ctxComp', 'let', 'bvar0', 'ctxTail', 'ctxLift'}),
+    ('context', 20, {'ctxId', 'ctxComp', 'let', 'bvar0', 'ctxTail', 'ctxLift', 'ctxKeep'}),
     ('equality', 29, {'ite', 'roundBool', 'eq'}),
     ('quantifiers', 32, {'choice', 'exists', 'all', 'existsAnd', 'allImpl'}),
     ('finitary', 43, {'in', 'upair', 'iunion', 'powerset', 'subset', 'disjoint', 'singleton', 'isTransitiveSet',

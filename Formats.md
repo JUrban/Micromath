@@ -193,8 +193,8 @@ zstd -dc axioms.umd.zst | ./print-dump -
 | 4 | Use infix notation. |
 | 5 | Compose projections into variables: `p0` → `X0`, `p0 Y` → `Y0`, `p0 p1` → `X10`. |
 | 6 | Honor expected arities, including implicit `X,Y` arguments to bare function symbols. Describe exact independence equations in words. |
-| 7 | Show context arguments as `(b0. body)`, interpret `bvar0` as the innermost variable, and remove one context level under `ctxLift`. Reset the context on the left of `ctxComp`, retaining it on the right. |
-| 8 | Show `let b0 := value; body`; when the body is a variable, append assigned values to its context arguments. |
+| 7 | Show context arguments as `(b0. body)`, interpret `bvar0` as the innermost variable, and remove one context level under `ctxLift`. Reset the context on the left of `ctxComp`, retaining it on the right; reset it in the argument of `ctxKeep`. |
+| 8 | Interpret recognized context maps. Show `let b0 := value; body`; when the body is a variable, append assigned values to its context arguments. |
 
 From level 2, the first equation for an output whose three RHS IDs are strictly smaller is a `def`; other equations are `axiom`. The built-in projections are never definitions. These labels describe the stored equations' shape, not their provenance or a verified distinction between admitted and proved facts.
 
@@ -202,7 +202,9 @@ Before an equation first exposes a named constant, the printer emits `declare TE
 
 At levels 3–5 repeated prefix arguments are displayed once; infix applications retain both arguments. From level 6, arity metadata replaces this heuristic. Built-in projection applications are simplified. Unnamed symbols without definitions receive `s<ID>` names. Symbols above `last_const` always retain explicit names. Omitted definitions that were never expanded also produce a warning.
 
-Infix applications have parentheses, except directly after a binder (pairs retain them). Free variables carry the current context arguments: `(X10 b0 b1)`. Without a context, `bvar0` prints as `bvar` and `ctxLift` remains explicit. At level 8, `b0. let u (b1. let v (b2. X10 b0 b1 b2))` becomes `b0. X10 b0 u v`; the projection suffix is preserved. Substituted values keep their original scope. Named definition heads retain their ordinary call notation, except that level 8 displays the head of the `let` definition as `(let b0 := X; Y b0)`. Its variable-body shortcut is suppressed there to keep the name being defined visible.
+Infix applications have parentheses, except directly after a binder (pairs retain them). Free variables carry the current context arguments: `(X10 b0 b1)`. Without a context, `bvar0` and `ctxLift` retain their full names. At level 8, `b0. let u (b1. let v (b2. X10 b0 b1 b2))` becomes `b0. X10 b0 u v`; the projection suffix is preserved. Substituted values keep their original scope. Named definition heads retain their ordinary call notation, except that level 8 displays the head of the `let` definition as `(let b0 := X; Y b0)`. Its variable-body shortcut is suppressed there to keep the name being defined visible.
+
+Level 8 recognizes maps built from `ctxId`, `ctxTail`, `ctxKeep R`, and `R ** S`. `ctxTail` drops the newest context entry; `ctxKeep R` preserves that entry and applies `R` to the older entries; composition processes `S` before `R`. For example, `X ** ctxKeep(ctxTail)` under `b0,b1` prints as `X b1`. Bound names and substituted values keep their identities after erasure, and new binders do not reuse names still in lexical scope. Maps reaching below the known stack, unrecognized or named map definitions, and bodies containing explicit low-level environment operations retain explicit composition. This processing is confined to level 8; no pair eta law is assumed.
 
 The printed form is for reading. There is currently no parser that reconstructs a dump or proof from it.
 

@@ -170,11 +170,11 @@ for op in (None, ' ** '):
         printed = d.print(level)[0]
         if op:
             assert ' = all (b0. X ** (Y b0))\n' in printed, printed
-            assert ' = all (b0. (ctxLift bvar) ** b0)\n' in printed, printed
+            assert ' = all (b0. (ctxLift bvar0) ** b0)\n' in printed, printed
             assert ' = all (b0. (all (b0. X b0)) ** (Y b0))\n' in printed, printed
         else:
             assert ' = all (b0. ctxComp X (Y b0))\n' in printed, printed
-            assert ' = all (b0. ctxComp (ctxLift bvar) b0)\n' in printed, printed
+            assert ' = all (b0. ctxComp (ctxLift bvar0) b0)\n' in printed, printed
             assert ' = all (b0. ctxComp (all (b0. X b0)) (Y b0))\n' in printed, printed
 
 # Consecutive let substitutions append their values to the free variable's
@@ -258,6 +258,112 @@ assert d.print(8)[0] == (
     'declare (f X Y)\ndef (let b0 := X; Y b0) = f X Y\n'
     'def (use X Y) = (Y X)\n')
 
+# Level 8 interprets only known context maps. Level 7 displays them explicitly.
+d, p0, p1, and_, not_, false, all_, lift, bvar, let, u, v = setup()
+comp = d.atom('ctxComp', op=' ** ')
+identity, tail, keep = d.atom('ctxId', 0), d.atom('ctxTail', 0), d.atom('ctxKeep', 1)
+
+
+def under(body, count):
+    for _ in range(count):
+        body = d.term(all_, body)
+    return body
+
+
+erase = d.term(keep, tail)
+d.term(all_, under(d.term(comp, 0, erase), 1), name='eraseOlder')
+assert ' = all (b0. all (b1. X b1))\n' in d.print(8)[0], d.print(8)
+assert ' = all (b0. all (b1. X ** (ctxKeep ctxTail)))\n' in d.print(7)[0], d.print(7)
+erase_two = d.term(keep, d.term(keep, d.term(comp, tail, tail)))
+d.term(all_, under(d.term(comp, 0, erase_two), 3), name='eraseTwoOlder')
+assert ' = all (b0. all (b1. all (b2. all (b3. X b2 b3))))\n' in d.print(8)[0], d.print(8)
+
+# Exhaust all keep/drop patterns on four entries, preserving their original
+# names and order. Each map contains just a linear number of constructions.
+for mask in range(16):
+    mapping = identity
+    for i in range(4):
+        mapping = d.term(keep, mapping) if mask & (1 << i) else d.term(comp, mapping, tail)
+    d.term(all_, under(d.term(comp, 0, mapping), 3), name=f'selection{mask}')
+    args = ''.join(f' b{i}' for i in range(4) if mask & (1 << i))
+    expected = f'def (selection{mask} X Y) = all (b0. all (b1. all (b2. all (b3. X{args}))))\n'
+    assert expected in d.print(8)[0], (mask, d.print(8))
+
+# Composition runs right-to-left; reversing these two maps changes the result.
+d.term(all_, under(d.term(comp, 0, d.term(comp, erase, tail)), 2), name='rightFirst')
+d.term(all_, under(d.term(comp, 0, d.term(comp, tail, erase)), 2), name='reverseOrder')
+s = d.print(8)[0]
+assert 'def (rightFirst X Y) = all (b0. all (b1. all (b2. X b1)))\n' in s, s
+assert 'def (reverseOrder X Y) = all (b0. all (b1. all (b2. X b0)))\n' in s, s
+
+# Non-variable bodies use the selected stack too. A new binder must not reuse
+# b1 merely because erasure shortened the stack to one entry.
+body = d.term(and_, bvar, d.term(lift, 0))
+d.term(all_, under(d.term(comp, body, erase), 1), name='mappedBody')
+d.term(all_, under(d.term(comp, d.term(all_, 0), erase), 1), name='freshBinder')
+s = d.print(8)[0]
+assert 'def (mappedBody X Y) = all (b0. all (b1. b1 && X))\n' in s, s
+assert 'def (freshBinder X Y) = all (b0. all (b1. all (b2. X b1 b2)))\n' in s, s
+
+# Explicit ctxKeep arguments describe the older environment, so they reset
+# their context even at level 7 (including nested binders in the argument).
+d.term(all_, d.term(keep, 0), name='explicitKeep')
+d.term(all_, d.term(keep, d.term(all_, 0)), name='explicitKeepBinder')
+for level in (7, 8):
+    s = d.print(level)[0]
+    assert 'def (explicitKeep X Y) = all (b0. ctxKeep X)\n' in s, s
+    assert 'def (explicitKeepBinder X Y) = all (b0. ctxKeep (all (b0. X b0)))\n' in s, s
+
+# Substitutions retain their original scopes, even when those entries are
+# subsequently erased. Here u=b0 and v=b1, then both old entries are dropped.
+x10 = d.term(p0, p1)
+mapped = d.term(comp, x10, erase_two)
+applied = d.term(let, d.term(lift, bvar), d.term(let, d.term(lift, bvar), mapped))
+d.term(all_, under(applied, 1), name='eraseAfterLet')
+s = d.print(8)[0]
+assert 'def (eraseAfterLet X Y) = all (b0. all (b1. X10 b0 b1))\n' in s, s
+assert 'let' in next(line for line in d.print(7)[0].splitlines() if line.startswith('def (eraseAfterLet'))
+# Also handle ordinary values and a let introduced after erasure.
+applied = d.term(let, u, d.term(let, v, d.term(comp, 0, erase_two)))
+d.term(all_, under(applied, 1), name='valuesAfterErasure')
+d.term(all_, under(d.term(comp, d.term(let, u, 0), erase), 1), name='letAfterErasure')
+s = d.print(8)[0]
+assert 'def (valuesAfterErasure X Y) = all (b0. all (b1. X u v))\n' in s, s
+assert 'def (letAfterErasure X Y) = all (b0. all (b1. X b1 u))\n' in s, s
+
+# Unknown maps, named definitions, and maps reaching below the known stack
+# retain explicit composition. A failed dry run must not hide the outer let.
+named_map = d.term(keep, tail, name='opaqueMap')
+too_deep = d.term(comp, tail, tail)
+bad_keep = d.term(keep, too_deep)
+for name, mapping in [('unknownMap', u), ('namedMap', named_map),
+                      ('tooDeep', too_deep), ('failedKeep', bad_keep)]:
+    d.term(all_, d.term(comp, 0, mapping), name=name)
+    line = next(line for line in d.print(8)[0].splitlines() if line.startswith(f'def ({name} '))
+    assert ' ** ' in line and 'X ** ' in line, line
+d.term(let, u, d.term(comp, 0, too_deep), name='failedLetMap')
+assert 'def (failedLetMap X Y) = let b0 := u; X ** (ctxTail ** ctxTail)\n' in d.print(8)[0], d.print(8)
+d.term(comp, 0, identity, name='identityMap')
+assert 'def (identityMap X Y) = X\n' in d.print(8)[0], d.print(8)
+# Low-level environment objects must not lose a composition merely because
+# their standalone tokens do not show context arguments. No pair eta is used.
+d.term(all_, d.term(comp, identity, tail), name='environmentObject')
+d.term(all_, d.term(comp, d.term(and_, 0, identity), tail), name='environmentInBody')
+d.term(comp, 0, d.term(keep, identity), name='unknownPair')
+s = d.print(8)[0]
+assert 'def (environmentObject X Y) = all (b0. ctxId ** ctxTail)\n' in s, s
+assert 'def (environmentInBody X Y) = all (b0. (X && ctxId) ** ctxTail)\n' in s, s
+assert 'def (unknownPair X Y) = (X ** (ctxKeep ctxId))\n' in s, s
+# Conservatively explicit nested compositions must also keep their let.
+nested = d.term(comp, d.term(comp, 0, identity), identity)
+d.term(let, u, nested, name='explicitNested')
+assert 'def (explicitNested X Y) = let b0 := u;' in d.print(8)[0], d.print(8)
+# All symbol IDs, including the maximum future ID, remain genuine values.
+d.term(let, 2**64-1, 0, name='futureValue')
+printed, warnings = d.print(8)
+assert ' = (X s18446744073709551615)\n' in printed, printed
+assert 'symbols above kernel last_const' in warnings, warnings
+
 for program in ('./print-dump', './build-axioms'):
     a = subprocess.run([program, '-h'], capture_output=True)
     b = subprocess.run([program, '--help'], capture_output=True)
@@ -266,4 +372,4 @@ assert subprocess.run(['./build-axioms', '--fragment', 'bool', '-h'], capture_ou
 for value in ('-1', '9', '1x', '01', ''):
     p = subprocess.run(['./print-dump', '-l', value, '-'], input=d.bytes(), capture_output=True)
     assert p.returncode and not p.stdout
-print('All nine printing levels, syntax metadata, warnings, binders and let scopes passed.')
+print('All nine printing levels, syntax metadata, warnings, binders, context erasures and let scopes passed.')

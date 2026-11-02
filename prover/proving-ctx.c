@@ -7,6 +7,7 @@ Symbol ctx_comp(Symbol a, Symbol b) { return term(context.Comp, a, b); }
 Symbol ctx_extend(Symbol value) { return term(boolean.Pair, value, context.Id); }
 Symbol ctx_let(Symbol value, Symbol body) { return term(context.Let, value, body); }
 Symbol ctx_lift(Symbol value) { return unary(context.Lift, value); }
+Symbol ctx_keep(Symbol map) { return unary(context.Keep, map); }
 Symbol ctx_bvar(unsigned index) {
   Symbol result = context.Bvar0;
   while (index--) result = ctx_lift(result);

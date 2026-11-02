@@ -43,6 +43,7 @@ int main(int argc, char **argv) {
   expect(boolean.false_constant, boolean.False, boolean.False, X, X);
   expect(conditional.diagonal, Y, conditional.Ite, X, term(boolean.Pair, Y, Y));
   expect(theory_node(conditional.RoundBool).unary, conditional.RoundBool, conditional.RoundBool, X, X);
+  expect(theory_node(context.Keep).unary, context.Keep, context.Keep, X, X);
   expect(quantifiers.choice_unary, quantifiers.Choice, quantifiers.Choice, X, X);
   theory_require(quantifiers.choice_unary >= axioms_theorem_limit(), "choice unarity is derived after declarations");
   size_t reserved = theory_reserved_count(), symbols = theory_symbol_count();

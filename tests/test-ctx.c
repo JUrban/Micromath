@@ -98,6 +98,26 @@ int main(void) {
   equality(proof_equation(proof_app(context.Bvar0, a, b)), context.Bvar0, context.Bvar0);
   equality(proof_equation(proof_app(context.Tail, a, b)), context.Tail, context.Tail);
   equality(proof_equation(proof_app(context.Lift, a, b)), ctx_lift(a), ctx_lift(a));
+  equality(proof_equation(proof_app(context.Keep, a, b)), ctx_keep(a), ctx_keep(a));
+
+  /* Mapping under a preserved head needs no pointwise law for the map,
+   * and no pair eta law for the arbitrary ambient environment. */
+  Symbol stack = term(boolean.Pair, b, env);
+  equality(ctx_normalize(ctx_keep(a), stack), ctx_comp(ctx_keep(a), stack),
+           term(boolean.Pair, b, ctx_comp(a, env)));
+  Symbol erase = ctx_keep(context.Tail);
+  stack = term(boolean.Pair, c, term(boolean.Pair, b, env));
+  Symbol retained = term(boolean.Pair, c, env);
+  equality(ctx_normalize(erase, stack), ctx_comp(erase, stack), retained);
+  equality(ctx_normalize(ctx_comp(a, erase), stack), ctx_comp(ctx_comp(a, erase), stack),
+           ctx_comp(a, retained));
+  Symbol erase_two = ctx_keep(ctx_keep(ctx_comp(context.Tail, context.Tail)));
+  stack = term(boolean.Pair, c, term(boolean.Pair, b,
+          term(boolean.Pair, a, term(boolean.Pair, a, env))));
+  retained = term(boolean.Pair, c, term(boolean.Pair, b, env));
+  equality(ctx_normalize(erase_two, stack), ctx_comp(erase_two, stack), retained);
+  equality(ctx_normalize(ctx_keep(context.Id), env), ctx_comp(ctx_keep(context.Id), env),
+           term(boolean.Pair, unary(boolean.P0, env), unary(boolean.P1, env)));
   theory_scratch_reset(mark);
 
   Symbol composite = ite(X, boolean.And, unary(boolean.Not, Y));
@@ -109,7 +129,7 @@ int main(void) {
     propagation(functions[i], X, Y, ctx_extend(a));
   }
   Symbol nonpointwise[] = { context.Id, context.Comp, context.Bvar0, context.Tail,
-                            context.Lift, context.Let, a };
+                            context.Lift, context.Keep, context.Let, a };
   for (size_t i = 0; i < sizeof(nonpointwise) / sizeof(nonpointwise[0]); ++i)
     theory_require(!ctx_is_pointwise(nonpointwise[i]), "context-dependent operations are not pointwise");
   theory_require(axioms_ctx_congruence(context.Comp) == 0 &&

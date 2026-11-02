@@ -24,7 +24,7 @@ typedef struct {
   Node **pending;
   size_t pending_count;
   unsigned level;
-  Symbol p0, p1, bvar, lift, let, pair, comp;
+  Symbol p0, p1, bvar, lift, let, pair, comp, id, tail, keep;
 } Printer;
 #define ABSENT UINT64_MAX
 
@@ -131,19 +131,31 @@ static bool variable(Printer *p, Symbol s, char *path, size_t *n) {
   return true;
 }
 
-/* Scope is normally just a depth. Only level 8 needs an optional substitution
- * overlay, to print a variable's let arguments without inventing binders.
- * Each value remembers its original scope, preventing variable capture. */
+/* Entries are bound names, or (at level 8) substituted values with their
+ * original scopes. Fresh binder names are independent of the stack length:
+ * lifting and erasure must not reuse names still in lexical scope. */
 typedef struct Binding Binding;
-typedef struct { unsigned depth; const Binding *values; } Scope;
-struct Binding { unsigned index; Symbol value; Scope scope; const Binding *next; };
+typedef struct { unsigned depth, fresh; const Binding *values; bool explicit_maps; } Scope;
+struct Binding { unsigned index; bool assigned; Symbol value; Scope scope; const Binding *next; };
+static Scope scope_push(Scope scope, Binding *entry, bool assigned, Symbol value) {
+  *entry=(Binding){scope.fresh,assigned,value,scope,scope.values};
+  scope.values=entry;
+  ++scope.depth;
+  if (!assigned) ++scope.fresh;
+  return scope;
+}
+static Scope scope_pop(Scope scope) {
+  --scope.depth;
+  scope.values=scope.values->next;
+  return scope;
+}
 typedef enum { TOP, NESTED, BINDER_BODY, HEAD, DEFINITION_HEAD } Position;
 static bool symbol(Printer *, Symbol, Scope, Position);
 static bool body(Printer *, ThmBody, Scope, Position);
 static bool application(Printer *, ThmBody, Scope, Position);
 static bool context_special(Printer *, ThmBody, Scope, Position, bool *handled);
 static bool context_variable(Printer *, const char *, size_t, Scope, Position);
-static bool bound_variable(Printer *, unsigned, Scope);
+static bool bound_variable(Printer *, const Binding *);
 
 static bool print_variable(Printer *p, const char *path, size_t n, Scope scope, Position pos) {
   if (p->level >= 7) return context_variable(p,path,n,scope,pos);
@@ -151,8 +163,9 @@ static bool print_variable(Printer *p, const char *path, size_t n, Scope scope, 
 }
 static bool argument(Printer *p, Symbol s, Scope scope, bool binds) {
   if (p->level < 7 || !binds) return symbol(p,s,scope,NESTED);
-  if (fprintf(p->out,"(b%u. ",scope.depth) < 0) return false;
-  ++scope.depth;
+  if (fprintf(p->out,"(b%u. ",scope.fresh) < 0) return false;
+  Binding entry;
+  scope=scope_push(scope,&entry,false,0);
   return symbol(p,s,scope,BINDER_BODY) && fputc(')',p->out) != EOF;
 }
 static bool body(Printer *p, ThmBody h, Scope scope, Position pos) {
@@ -172,8 +185,12 @@ static bool body(Printer *p, ThmBody h, Scope scope, Position pos) {
 }
 static bool application(Printer *p, ThmBody h, Scope scope, Position pos) {
   Node *f=node(p,h.f);
-  /* Composition supplies its own environment to the left operand. */
-  Scope first=p->level >= 7 && h.f == p->comp ? (Scope){0} : scope;
+  /* Explicit maps supply their own environment. Level 8 intercepts only
+   * compositions whose map it can fully interpret on the known stack. */
+  Scope first=p->level >= 7 && h.f != ABSENT && (h.f == p->comp || h.f == p->keep) ? (Scope){0} : scope;
+  Scope second=scope;
+  if (h.f != ABSENT && h.f == p->comp) second.explicit_maps=true;
+  if (h.f != ABSENT && h.f == p->keep) first.explicit_maps=true;
   unsigned arity=p->level >= 6 ? f->arity : (h.x == h.y && !f->infix ? 1 : 2);
   const char *op=p->level >= 4 && arity == 2 ? f->infix : NULL;
   bool parens=arity && (pos == NESTED || pos == HEAD || op);
@@ -182,11 +199,11 @@ static bool application(Printer *p, ThmBody h, Scope scope, Position pos) {
   if (op) {
     expose(p,f);
     if (!argument(p,h.x,first,f->bind_mask & 1) || fputs(op,p->out) == EOF ||
-        !argument(p,h.y,scope,f->bind_mask & 2)) return false;
+        !argument(p,h.y,second,f->bind_mask & 2)) return false;
   } else {
     if (!symbol(p,h.f,scope,HEAD)) return false;
     if (arity && (fputc(' ',p->out) == EOF || !argument(p,h.x,first,f->bind_mask & 1))) return false;
-    if (arity == 2 && (fputc(' ',p->out) == EOF || !argument(p,h.y,scope,f->bind_mask & 2))) return false;
+    if (arity == 2 && (fputc(' ',p->out) == EOF || !argument(p,h.y,second,f->bind_mask & 2))) return false;
   }
   return !parens || fputc(')',p->out) != EOF;
 }
@@ -206,9 +223,8 @@ static bool symbol(Printer *p, Symbol s, Scope scope, Position pos) {
     }
   }
   if (p->level >= 7 && s == p->bvar) {
-    if (scope.depth) return bound_variable(p,scope.depth-1,scope);
-    expose(p,n);
-    return fputs("bvar",p->out) != EOF;
+    if (scope.depth) return bound_variable(p,scope.values);
+    return named_token(p,n);
   }
   if (expandable(n)) {
     n->covered=true;
@@ -221,55 +237,120 @@ static bool symbol(Printer *p, Symbol s, Scope scope, Position pos) {
 
 /* Context presentation (levels 7 and 8). The ordinary renderer above only
  * dispatches special forms and introduces binders according to metadata. */
-static bool bound_variable(Printer *p, unsigned index, Scope scope) {
-  for (const Binding *b=scope.values; b; b=b->next)
-    if (b->index == index) return symbol(p,b->value,b->scope,NESTED);
-  return fprintf(p->out,"b%u",index) >= 0;
+static bool bound_variable(Printer *p, const Binding *entry) {
+  if (entry->assigned) return symbol(p,entry->value,entry->scope,NESTED);
+  return fprintf(p->out,"b%u",entry->index) >= 0;
+}
+static bool context_arguments(Printer *p, const Binding *entry) {
+  return !entry || (context_arguments(p,entry->next) &&
+    fputc(' ',p->out) != EOF && bound_variable(p,entry));
 }
 static bool context_variable(Printer *p, const char *path, size_t n, Scope scope, Position pos) {
   bool parens=scope.depth && pos != BINDER_BODY;
   if (parens && fputc('(',p->out) == EOF) return false;
   if (fwrite(path,1,n,p->out) != n) return false;
-  for (unsigned i=0; i<scope.depth; ++i)
-    if (fputc(' ',p->out) == EOF || !bound_variable(p,i,scope)) return false;
+  if (!context_arguments(p,scope.values)) return false;
   return !parens || fputc(')',p->out) != EOF;
+}
+
+/* Level 8 only: interpret a small language of context maps. The array holds
+ * oldest-to-newest entries; keep saves the head while mapping the tail.
+ * With entries=NULL this is a dry run for variable/let spine recognition.
+ * No map may inspect or erase the unknown ambient context below the stack.
+ * Named definitions other than these constructors remain opaque. */
+static bool context_map(Printer *p, Symbol s, Binding *entries, unsigned *depth) {
+  if (s == p->id && s != ABSENT) return true;
+  if (s == p->tail && s != ABSENT) {
+    if (!*depth) return false;
+    --*depth;
+    return true;
+  }
+  Node *n=node(p,s);
+  if (!expandable(n)) return false;
+  ThmBody h=*get_thm(n->definition);
+  bool ok=false;
+  if (h.f == p->id || h.f == p->tail)
+    ok=context_map(p,h.f,entries,depth);
+  else if (h.f == X || h.f == Y)
+    ok=context_map(p,h.f == X ? h.x : h.y,entries,depth);
+  else if (h.f == p->comp)
+    ok=context_map(p,h.y,entries,depth) && context_map(p,h.x,entries,depth);
+  else if (h.f == p->keep && *depth) {
+    --*depth;
+    Binding head={0};
+    if (entries) head=entries[*depth];
+    ok=context_map(p,h.x,entries,depth);
+    if (ok) {
+      if (entries) entries[*depth]=head;
+      ++*depth;
+    }
+  }
+  if (ok && entries) n->covered=true;
+  return ok;
+}
+/* Low-level environment objects do not display their implicit environment as
+ * arguments. Do not hide a map around them: ctxId ** ctxTail, for instance,
+ * must not turn into the printed token ctxId. Ordinary functions use their
+ * declared pointwise/binder interpretation, as at level 7. */
+static bool context_body(Printer *p, Symbol s) {
+  if (s == p->id || s == p->tail || s == p->keep || s == p->comp) return false;
+  Node *n=node(p,s);
+  if (!expandable(n)) return true;
+  ThmBody h=*get_thm(n->definition);
+  if (h.f == X || h.f == Y) return context_body(p,h.f == X ? h.x : h.y);
+  if (!context_body(p,h.f)) return false;
+  unsigned arity=node(p,h.f)->arity;
+  return (!arity || context_body(p,h.x)) && (arity < 2 || context_body(p,h.y));
 }
 /* Recognize precisely the variable/let/lift spine on which substitution can
  * be displayed by application. Named definitions are never opened here. */
-static bool variable_spine(Printer *p, Symbol s) {
+static bool variable_spine(Printer *p, Symbol s, unsigned depth) {
   char path[p->count+3]; size_t n=0;
   if (variable(p,s,path,&n)) return true;
   if (!expandable(node(p,s))) return false;
   ThmBody h=*get_thm(node(p,s)->definition);
-  if (h.f == p->let) return variable_spine(p,h.y);
-  if (h.f == p->lift || h.f == X) return variable_spine(p,h.x);
-  if (h.f == Y) return variable_spine(p,h.y);
+  if (h.f == p->let) return variable_spine(p,h.y,depth+1);
+  if (h.f == p->lift) return depth && variable_spine(p,h.x,depth-1);
+  if (h.f == p->comp)
+    return context_body(p,h.x) && context_map(p,h.y,NULL,&depth) && variable_spine(p,h.x,depth);
+  if (h.f == X || h.f == Y) return variable_spine(p,h.f == X ? h.x : h.y,depth);
   return false;
 }
 static bool context_special(Printer *p, ThmBody h, Scope scope, Position pos, bool *handled) {
   *handled=true;
   if (p->bvar != ABSENT && h.f == p->bvar) {
-    if (scope.depth) return bound_variable(p,scope.depth-1,scope);
-    expose(p,node(p,h.f));
-    return fputs("bvar",p->out) != EOF;
+    if (scope.depth) return bound_variable(p,scope.values);
+    return named_token(p,node(p,h.f));
   }
   if (p->lift != ABSENT && h.f == p->lift && scope.depth) {
-    --scope.depth;
-    while (scope.values && scope.values->index >= scope.depth) scope.values=scope.values->next;
-    return symbol(p,h.x,scope,pos);
+    return symbol(p,h.x,scope_pop(scope),pos);
+  }
+  if (p->level >= 8 && !scope.explicit_maps && p->comp != ABSENT && h.f == p->comp &&
+      context_body(p,h.x)) {
+    Binding entries[scope.depth+1];
+    unsigned depth=scope.depth;
+    const Binding *entry=scope.values;
+    for (unsigned i=depth; i; --i,entry=entry->next) entries[i-1]=*entry;
+    if (context_map(p,h.y,entries,&depth)) {
+      for (unsigned i=0; i<depth; ++i) entries[i].next=i ? entries+i-1 : NULL;
+      scope.depth=depth;
+      scope.values=depth ? entries+depth-1 : NULL;
+      return symbol(p,h.x,scope,pos);
+    }
   }
   if (p->level >= 8 && p->let != ABSENT && h.f == p->let) {
-    if (pos != DEFINITION_HEAD && variable_spine(p,h.y)) {
-      Binding value={scope.depth,h.x,scope,scope.values};
-      Scope inner={scope.depth+1,&value};
+    if (pos != DEFINITION_HEAD && !scope.explicit_maps && variable_spine(p,h.y,scope.depth+1)) {
+      Binding value;
+      Scope inner=scope_push(scope,&value,true,h.x);
       return symbol(p,h.y,inner,pos);
     }
     bool parens=pos == NESTED || pos == HEAD || pos == DEFINITION_HEAD;
     expose(p,node(p,h.f));
     if (parens && fputc('(',p->out) == EOF) return false;
-    if (fprintf(p->out,"let b%u := ",scope.depth) < 0 || !symbol(p,h.x,scope,NESTED) ||
+    if (fprintf(p->out,"let b%u := ",scope.fresh) < 0 || !symbol(p,h.x,scope,NESTED) ||
         fputs("; ",p->out) == EOF) return false;
-    ++scope.depth;
+    Binding entry;
+    scope=scope_push(scope,&entry,false,0);
     if (!symbol(p,h.y,scope,BINDER_BODY)) return false;
     return !parens || fputc(')',p->out) != EOF;
   }
@@ -417,6 +498,7 @@ bool print_dump(FILE *out, const TheoremMetadata *m, unsigned level, const char 
   if (p.p0 == ABSENT || p.p1 == ABSENT) p.p0=p.p1=ABSENT;
   p.bvar=named(&p,"bvar0"); p.lift=named(&p,"ctxLift"); p.let=named(&p,"let"); p.pair=named(&p,"pair");
   p.comp=named(&p,"ctxComp");
+  p.id=named(&p,"ctxId"); p.tail=named(&p,"ctxTail"); p.keep=named(&p,"ctxKeep");
   failure="output error";
   for (Theorem t=0; t<limit; ++t) {
     ThmBody h=*get_thm(t); if (!nonzero(h)) continue;
@@ -460,7 +542,7 @@ static void usage(FILE *out) {
         "  5  Compose projections into variables (X0, Y1, X10, ...).\n"
         "  6  Use expected arities and describe independence equations.\n"
         "  7  Show context binders, bound variables and lifting.\n"
-        "  8  Show let assignments; apply variable bodies to their assigned values.\n"
+        "  8  Interpret context erasures and let assignments/applications.\n"
         "  -h, --help  Show this help.\n",out);
 }
 int main(int argc, char **argv) {

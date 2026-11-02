@@ -119,6 +119,7 @@ static void context_axioms_init(void) {
   context.Bvar0 = axiom_define_unary(boolean.P0, context.Id);
   context.Tail = axiom_define_unary(boolean.P1, context.Id);
   context.Lift = axiom_define(context.Comp, X, context.Tail);
+  context.Keep = axiom_define(boolean.Pair, context.Bvar0, context.Lift);
 
   context.Let = axiom_define(context.Comp, Y, axiom_define(boolean.Pair, X, context.Id));
 }

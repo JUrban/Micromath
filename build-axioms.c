@@ -75,6 +75,7 @@ int main(int argc, char **argv) {
     {context.Id, "ctxId", 0, 0, NULL}, {context.Comp, "ctxComp", 2, 0, " ** "},
     {context.Let, "let", 2, 2, NULL}, {context.Bvar0, "bvar0", 0, 0, NULL},
     {context.Tail, "ctxTail", 0, 0, NULL}, {context.Lift, "ctxLift", 1, 0, NULL},
+    {context.Keep, "ctxKeep", 1, 0, NULL},
 
     {conditional.Ite, "ite", 2, 0, NULL}, {conditional.RoundBool, "roundBool", 1, 0, NULL},
     {equality_axioms.Eq, "eq", 2, 0, " = "},

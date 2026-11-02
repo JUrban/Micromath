@@ -204,7 +204,7 @@ g A B ** X = g (A ** X) (B ** (bvar0, (ctxLift X)))
 ```
 this would be an implicit assumption, if the printer prints `g` as `g expr1 (b0. expr2)` -- writing second argument of `g` as introducing a bound variable. Note that for all introduced functions in standard axioms, such context propagation is provable. The exact printing algorithm is:
 
-While printing (levels 7 & 8),
+While printing at level 7,
 * the printer remembers the current stack of bound variables
 * entering a binder argument adds a new bound variable to the context, and prints that as a binder `(b1. argument_body)`
 * when encountering `ctxLift` (and the context is nonempty), it doesn't print this function, only removes the last variable from the context
@@ -212,7 +212,35 @@ While printing (levels 7 & 8),
 * when encountering a free variable (`X`, `Y`, or their projections) under context `b0, b1, .., bn`, we think of the variable as a function taking `n+1` arguments, and write `(X b0 b1 ... bn)`.
 * when going inside `ctxComp`, reset the context in its left operand, and keep it in its right.
 
-The difference between levels 7 & 8 is how `let` is treated. On level `7`, it is an ordinary higher-order function. On level `8`, it is considered the standard way to plug any other expression `expr` to a variable, so instead of representing `(let expr X)` as `(let expr (b0. X b0))`, it is written directly as `(X expr)`
+### More advanced context
+
+While `bvar0`, and `ctxLift` are enough to state the axioms of ZFC, or any first-order statement with already established binders, there are second-order expressions where they are insufficient. Consider the Peano induction axiom (just an illustration, Micromath is based on sets, not Peano):
+```
+(P zero && all (x. P x => P (succ x))) => all (x. P x)
+```
+How do we write the `P (succ x)` there, where `P` is a kernel variable (a user name for `X`)? A natural attempt would be `let (succ x) X`, however under context `x`, this translates to `(P x (succ x))`. We would like to insert `ctxLift` somewhere, but wrapping `X` into `ctxLift` drops the argument `(succ x)`, not `x`. Wrapping the entire expressions into `ctxLift` makes `x` in `succ x` inaccessible.
+
+We need to be able to erase the context on deeper levels than just its head. For this, we define
+```
+def (ctxKeep X) = (bvar0, (ctxLift X))
+```
+for editing the context under head. It temporarily removes the context head, applies the context transformation provided by its argument, and restores the head back. Together with context composition, and `ctxTail`, this is a standard way of deleting deeper context items:
+
+| Current context        | Expression                                      | Meaning     |
+|------------------------|-------------------------------------------------|-------------|
+| `b0`, `b1`             | `X ** ctxTail`, `ctxLift X`                     | `(X b0)`    |
+| `b0`, `b1`             | `X ** (ctxKeep ctxTail)`                        | `(X b1)`    |
+| `b0`, `b1`, `b2`, `b3` | `X ** (ctxKeep (ctxKeep (ctxTail ** ctxTail)))` | `(X b2 b3)` |
+
+At level 8, the printer understands this representation, as well as `let` used for substitutions into a variable, so it would print
+```
+(let zero X && all (X => let (succ bvar0) (X ** (ctxKeep ctxTail)))) => all X
+```
+as the intended
+```
+((X zero) && (all (b0. (X b0) => (X (succ b0))))) => (all (b0. X b0))
+```
+Level 7 leaves `ctxKeep` and `ctxTail` explicit; it only resets the printing context inside the argument of `ctxKeep`.
 
 ## Equality, ITE & rounding
 
