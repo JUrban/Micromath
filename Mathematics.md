@@ -172,9 +172,6 @@ def ctxTail = p1 ctxId
 def (ctxLift X) = (X ** ctxTail)
 def (let X Y) = (Y ** (X, ctxId))
 ```
-The idea is that under a deeper context, the argument we are getting is `(d, (c, (b, (a, ...))))`.
-We can either retrieve the head of the list (called bvar0), or drop the head, and pass the tail to a subexpression
-with `ctxLift`.
 
 `let` is a direct example of a second-order function. It can be thought of as a function taking one first-order argument `X : V`, and a second-order argument `Y : V -> V`, and plugs `X` into `Y`. It can be **proven** to satisfy the following:
 ```
