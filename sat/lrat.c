@@ -428,7 +428,11 @@ Theorem sat_lrat_replay(FILE *file,const char *path) {
       int64_t *p=realloc(lits.v,(lits.n+1)*sizeof(*p)); theory_require(p!=NULL,"LRAT literal allocation");
       memmove(p+1,p,lits.n*sizeof(*p)); p[0]=first; lits.v=p; ++lits.n;
     }
-    for (size_t i=0;i<lits.n;++i) key(lits.v[i]);
+    for (size_t i=0;i<lits.n;++i) {
+      uint64_t v=(uint64_t)(lits.v[i]<0 ? -lits.v[i] : lits.v[i]);
+      if (v>nvars) fail(&lrat,"fresh SAT variables are unsupported by RUP replay; regenerate CaDiCaL LRAT with --no-factor");
+      key(lits.v[i]);
+    }
     Numbers hints=numbers(&lrat);
     Clause *c=new_clause((uint64_t)id,lits,0);
     rup(&lrat,c,hints); free(hints.v); last_id=(uint64_t)id; ++additions;

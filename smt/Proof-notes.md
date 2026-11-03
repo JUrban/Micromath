@@ -37,6 +37,27 @@ retains its detailed hint and disjunction counters.
 
 ## RUP costs and slot allocation
 
+The November 3 replay reproductions exposed two separate issues:
+
+* Goel's first learned unit was already globally known. Weakening
+  `false = M && L` by `L` must return `false = (M && L) && L`, keeping the
+  new assumption term explicit. The template evaluator instead used the
+  supplied fact again in the conclusion and returned `false = false && L`.
+  Supplied facts now simplify inner derivation steps; the outer application
+  and conclusion arguments retain their normal shapes. Memo entries track
+  dependence on supplied facts, so unaffected evaluations remain shared.
+  The analogous absorption case is covered too.
+* Some CaDiCaL builds enable bounded variable addition, introducing extension
+  variables outside the supported RUP format. `prove-cnf` now explicitly passes
+  `--no-factor`. Existing extension traces are rejected with their file/line
+  and regeneration instructions; no extension or RAT rule was added.
+
+The original Goel trace independently replays with 602,370 exported steps
+(7,910,209 bytes). Regenerating SEQ with the corrected solver invocation gives
+782,398 exported steps (10,483,002 bytes). Both raw proofs independently replay
+as well. Small regression fixtures cover both unit polarities without needing
+the large local reproduction archive; solver tests check the explicit option.
+
 A **RUP clause addition** is a whole learned-clause derivation, potentially
 containing many unit hints and one contradiction hint. The hint counters
 classify the implementation under its current assumptions, not the high-level

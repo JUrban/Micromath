@@ -35,10 +35,10 @@ input=smt/cejtin.primo
 The final command should print **`challenge proven`**. The prover reports:
 
 ```text
-Library preparation: 7072 kernel steps
+Library preparation: 7076 kernel steps
 CC checking: 288 kernel steps (2 conflicts)
 SAT checking: 235 kernel steps (5 RUP clause additions, 4 unit hints, 1 contradiction hints)
-Proof: 3503 exported steps / 7595 executed kernel steps
+Proof: 3511 exported steps / 7599 executed kernel steps
 ```
 
 The three categories partition executed kernel work. Library preparation
@@ -62,8 +62,12 @@ The challenge builder ignores the `conflicts` section: conflicts are proved,
 not admitted as axioms. Each is checked independently using only its own
 assumptions. The full prover derives it as a globally true disjunction and
 uses that theorem directly during unit propagation. It shares SAT's RUP replay
-implementation. Text LRAT additions and deletions are supported; RAT hints and
-binary LRAT are not.
+implementation. Text LRAT additions and deletions are supported; RAT hints,
+extension variables and binary LRAT are not. `prove-cnf` passes `--no-factor`
+to CaDiCaL to disable bounded variable addition, which can introduce extension
+variables even when LRAT output is enabled. When generating LRAT separately,
+use `--lrat --no-binary --no-factor`; an existing trace with extension variables
+needs to be regenerated.
 
 If `prove-cnf` exits with code `2`, the Boolean abstraction is satisfiable:
 the supplied conflicts do not establish UNSAT. More conflicts may be needed;

@@ -51,7 +51,9 @@ int main(int argc,char **argv) {
   pid_t child=fork();
   if(!child) {
     dup2(fileno(log),STDOUT_FILENO);dup2(fileno(log),STDERR_FILENO);
-    execlp(solver,solver,"-q","-n","--lrat","--no-binary",argv[2],proof_tmp,(char *)NULL);
+    /* Bounded variable addition emits extension/RAT steps, outside our
+     * RUP-only replay. Do not depend on the chosen CaDiCaL build's default. */
+    execlp(solver,solver,"-q","-n","--lrat","--no-binary","--no-factor",argv[2],proof_tmp,(char *)NULL);
     fprintf(stderr,"Cannot execute %s: %s\n",solver,strerror(errno));_exit(127);
   }
   if(child<0) goto done;

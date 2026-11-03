@@ -22,6 +22,11 @@ int main(void) {
   Theorem fa=sat_false_weaken(sat_block(c,a,true),nb), fb=sat_block(ca,b,true);
   expect(fa,boolean.False,boolean.And,mask,a);
   expect(fb,boolean.False,boolean.And,mask,b);
+  /* Coincident arguments: the supplied falsity also matches the new mask,
+   * but that mask must remain explicit in the conclusion. */
+  Theorem blocked=sat_block(c,a,true);
+  Symbol repeated=get_thm(sat_and(ca,a))->out;
+  expect(sat_false_weaken(blocked,a),boolean.False,boolean.And,repeated,a);
   Theorem clause=proof_app(boolean.Or,a,b), joined=sat_false_or(clause,fa,fb);
   expect(joined,boolean.False,boolean.And,mask,get_thm(clause)->out);
   SatOrCache cache={0};
@@ -115,6 +120,8 @@ int main(void) {
     Theorem absorption=proof_equation(proof_instantiate3(boolean.associative,c,lit,lit));
     absorption=proof_trans(absorption,proof_congruence(boolean.And,proof_refl(c),bool_and_idempotent(lit)));
     absorption=proof_as_application(proof_symm(absorption),boolean.And,m,lit);
+    Symbol extended=get_thm(sat_and(m,lit))->out;
+    expect(sat_absorb_weaken(absorption,lit),extended,boolean.And,extended,lit);
     unsigned warm=5+(i%2)+(i>=2 ? 5 : 0);
     start=record_proof_input_steps();
     expect(sat_unit_global(absorption),boolean.False,boolean.And,m,neg);

@@ -139,8 +139,8 @@ Theorem sat_not(Symbol x) {
 typedef struct {
   Symbol a,b;
   const Theorem *facts;
-  size_t nf,used;
-  struct { Symbol s; Theorem t; } memo[64];
+  size_t nf,used,fact_uses;
+  struct { Symbol s; Theorem t; bool uses_fact; } memo[64];
 } Instance;
 static Theorem evaluate(Instance *in, Symbol s);
 static Theorem simple(Theorem law, Symbol a) {
@@ -155,7 +155,7 @@ Theorem sat_and(Symbol a, Symbol b) {
 static Theorem application(Instance *in, Symbol f, Symbol a, Symbol b) {
   for (size_t i=0;i<in->nf;++i) {
     ThmBody h=*get_thm(in->facts[i]);
-    if (h.f==f && h.x==a && h.y==b) return in->facts[i];
+    if (h.f==f && h.x==a && h.y==b) { ++in->fact_uses; return in->facts[i]; }
   }
   if (f==boolean.Not) {
     Theorem r=sat_not(a);
@@ -171,7 +171,11 @@ static Theorem application(Instance *in, Symbol f, Symbol a, Symbol b) {
   return proof_app(f,a,b);
 }
 static Theorem evaluate(Instance *in, Symbol s) {
-  for (size_t i=0;i<in->used;++i) if (in->memo[i].s==s) return in->memo[i].t;
+  for (size_t i=0;i<in->used;++i) if (in->memo[i].s==s) {
+    in->fact_uses+=in->memo[i].uses_fact;
+    return in->memo[i].t;
+  }
+  size_t before=in->fact_uses;
   Theorem r;
   TheoryNode node=theory_node(s);
   if (s<=Y || s==boolean.And || s==boolean.Or || s==boolean.Not || s==boolean.P0 ||
@@ -184,7 +188,8 @@ static Theorem evaluate(Instance *in, Symbol s) {
     r=sub2(node.definition,a,b,app);
   }
   theory_require(in->used<64,"SAT equation template capacity");
-  in->memo[in->used].s=s; in->memo[in->used++].t=r;
+  in->memo[in->used].s=s; in->memo[in->used].t=r;
+  in->memo[in->used++].uses_fact=in->fact_uses!=before;
   return r;
 }
 static Theorem instance(Theorem law, Symbol a, Symbol b, const Theorem *facts, size_t nf) {
@@ -192,12 +197,22 @@ static Theorem instance(Theorem law, Symbol a, Symbol b, const Theorem *facts, s
   Instance in={.a=a,.b=b,.facts=facts,.nf=nf};
   ThmBody h=*get_thm(law);
   Theorem u=evaluate(&in,h.x), v=h.x==h.y ? u : evaluate(&in,h.y);
+  /* Supplied facts reduce the template's inner applications. The outer
+   * application establishes the result and must keep its normal shape. */
+  in.nf=0;
   Theorem app=application(&in,h.f,get_thm(u)->out,get_thm(v)->out);
   Theorem r=sub2(law,u,v,app);
   if (h.out==boolean.And || h.out==boolean.Or || h.out==boolean.Not)
     return theory_scratch_return(mark,r);
   ThmBody out=*get_thm(theory_node(h.out).definition);
   theory_require(out.out==h.out,"SAT template conclusion definition");
+  /* Consume supplied facts inside the derivation, but preserve the argument
+   * shapes of the conclusion. In weakening, extra may equal the falsified
+   * literal: rewriting mask&extra to False here would lose the caller's mask.
+   * Reuse only memo entries independent of supplied facts. */
+  size_t kept=0;
+  for (size_t i=0;i<in.used;++i) if (!in.memo[i].uses_fact) in.memo[kept++]=in.memo[i];
+  in.used=kept;
   u=evaluate(&in,out.x); v=out.x==out.y ? u : evaluate(&in,out.y);
   r=sub1(theory_node(h.out).definition,u,v,r);
   return theory_scratch_return(mark,r);

@@ -115,7 +115,8 @@ with tempfile.TemporaryDirectory(prefix='primo-solver-') as directory:
         ('print("s SATISFIABLE"); raise SystemExit(10)', 2, b'do not establish UNSAT'),
         ('import sys; print("bad option", file=sys.stderr); raise SystemExit(1)', 1, b'bad option'),
     ):
-        fake.write_text('#!/usr/bin/env python3\n' + script + '\n'); fake.chmod(0o755)
+        fake.write_text('#!/usr/bin/env python3\nimport sys\n'
+                        'assert "--no-factor" in sys.argv\n' + script + '\n'); fake.chmod(0o755)
         result = run('./smt/prove-cnf', source, cnf, lrat, '--cadical', fake, code=code)
         assert message in result.stdout + result.stderr
         assert lrat.read_text() == 'preserved proof' and not list(root.glob('.primo-*'))

@@ -116,6 +116,12 @@ with tempfile.TemporaryDirectory(prefix='sat-rup-') as directory:
         log, size = check(width + 2, clauses, text)
         print(f'Learned width {width}: {size} bytes; {log.splitlines()[-1]}')
     check(2, xor, xor_proof)
+    # Re-derive an already globally known unit, before any global
+    # contradiction exists. Its negation is both the weakened literal and
+    # the new RUP assumption; do not simplify that assumption mask to False.
+    for lit in (1, -1):
+        check(3, [[lit], [2, 3], [-2, 3], [2, -3], [-2, -3]],
+              f'6 {lit} 0 1 0\n7 3 0 2 3 0\n8 -3 0 4 5 0\n9 0 7 8 0\n')
     # Binary terminal conflicts and duplicate units use their specialized paths.
     for positive in (True, False):
         lit = 1 if positive else -1
@@ -162,6 +168,8 @@ with tempfile.TemporaryDirectory(prefix='sat-rup-') as directory:
         lrat.write_text(text)
         result = subprocess.run(['./sat/prove-lrat', str(dump), str(lrat), str(proof)], capture_output=True)
         assert result.returncode and result.stderr, text
+        if text == '5 3 0 1 2 0\n':
+            assert b'fresh SAT variables' in result.stderr and b'--no-factor' in result.stderr
         rejected += 1
     setup(0, [])
     lrat.write_text('1 0 0\n')
