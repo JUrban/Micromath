@@ -3,7 +3,7 @@
 Micromath uses two binary formats:
 
 - **`.umd` — Micromath dump:** the kernel state, followed by symbol names and other metadata. An axiom dump supplies the starting theory; a challenge dump also contains the statement to prove.
-- **`.ump` — Micromath proof:** instructions replayed against a particular challenge dump. The same format represents a proof or a disproof.
+- **`.ump` — Micromath proof:** instructions replayed against a particular dump. The same format represents a proof, a disproof, or a proof of inconsistency.
 
 Both formats have a mandatory eight-byte header at the beginning. File extensions are conventions; the header determines whether the contents have the expected format. Neither format contains a checksum or a cryptographic identifier for its corresponding file.
 
@@ -74,7 +74,7 @@ There is no terminating NUL byte. Embedded NUL bytes are rejected. Infix text pr
 
 The printer requires identifier names and at most one name per symbol. Multiple IDs bearing the same name produce a warning at levels 1–8 listing all their IDs; printing continues. Duplicate detection sorts an index of the name entries and scans adjacent entries. Reserved name patterns are `s[0-9]+` for automatic names, `b[0-9]+` for bound variables, and `[XY][01]+` for projected variables. Infix entries must refer to named symbols and contain nonempty text without line breaks. These presentation conventions are checked by the printer, rather than by the kernel.
 
-The checker resolves the three names `true`, `false`, and `challenge`. Each must occur exactly once across all name entries, and the three IDs must be distinct, greater than `1`, and no greater than the loaded kernel's `last_const`. These bounds are checked before proof replay, so the proof cannot allocate a symbol to fill one of these roles. Other names, infix text, arities and binder flags do not affect the checker's verdict.
+For challenge verdicts, the checker resolves the three names `true`, `false`, and `challenge`. Each must occur exactly once across all name entries, and the three IDs must be distinct, greater than `1`, and no greater than the loaded kernel's `last_const`. These bounds are checked before proof replay, so the proof cannot allocate a symbol to fill one of these roles. The inconsistency verdict uses only the kernel projections `X` and `Y`, independently of symbol names. Other names, infix text, arities and binder flags do not affect the checker's verdict.
 
 ### Numeric properties
 
@@ -151,7 +151,7 @@ Destinations use the kernel's normal overwrite semantics and may coincide with s
 
 The explicit `END` instruction is mandatory. Unknown opcodes, unsupported versions, incomplete operands, integer overflow, failed kernel operations, and bytes after `END` cause rejection. A stream must establish at least one theorem; allocating opaque symbols alone is insufficient.
 
-### Proofs, disproofs, and the final verdict
+### Proofs, disproofs, inconsistency, and the final verdict
 
 Run:
 
@@ -159,17 +159,18 @@ Run:
 ./check-solution challenge.umd solution.ump
 ```
 
-The checker loads the trusted dump, resolves the three role names, and requires a theorem defining `challenge`: its output is the challenge ID and all three RHS symbol IDs are smaller. It then replays the proof.
+The checker loads the trusted dump and replays the proof. To enable challenge verdicts, it also checks the three role names and looks for a theorem defining `challenge` in the initial dump: its output is the challenge ID and all three RHS symbol IDs are smaller. These requirements do not apply to the inconsistency verdict.
 
 The final fact is the result of the last theorem-producing instruction, regardless of its destination slot. Later `OPAQUE` instructions do not change it.
 
 | Final fact | Output |
 | --- | --- |
+| `X = Y(X,Y)`, exactly `{0,1,0,1}` | `Inconsistency proven!` |
 | `true = challenge(X,Y)` | `challenge proven` |
 | `false = challenge(a,b)`, for any symbol IDs `a,b` | `challenge disproven` |
 | Anything else, or any load/replay failure | `invalid solution` |
 
-The first two verdicts exit successfully; `invalid solution` exits with failure. Diagnostics go to stderr, and the verdict goes to stdout.
+The first three verdicts exit successfully; `invalid solution` exits with failure. Diagnostics go to stderr, and the verdict goes to stdout. The inconsistency verdict takes precedence and requires no `true`, `false`, or `challenge` names or challenge definition. It still requires a valid dump and complete successful proof replay; a stored inconsistency alone, an earlier inconsistency followed by another final fact, or a malformed proof does not suffice.
 
 Proofs depend on the initial symbol IDs and theorem slots of their challenge dump. The header identifies the format, not the intended challenge. The checker establishes a result relative to the dump actually supplied.
 

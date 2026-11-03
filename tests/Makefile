@@ -163,7 +163,11 @@ check-proof-compression: sat/build-challenge build/tests/sat/prove-clauses \
 check-proof-export: build/tests/optimize-proof check-solution
 	python3 tests/test-proof-export.py
 
-check-replay: check-solution build-cantor-bernstein-challenge build-axioms print-dump
+build/tests/prove-inconsistency: $(BOOLEAN) build/theorem-dump.o build/proof-stream.o \
+    build/prover/proof-export.o build/prover/record-proof.o build/tests/prove-inconsistency.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
+
+check-replay: check-solution build-cantor-bernstein-challenge build-axioms print-dump build/tests/prove-inconsistency
 	python3 tests/test-proof-replay.py
 
 check-cantor-bernstein-replay: check-replay check-proof-export prove-cantor-bernstein \

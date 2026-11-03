@@ -17,7 +17,8 @@ int main(int argc, char **argv) {
   Symbol truth, falsity, challenge;
   ThmBody last;
   bool ok = challenge_file && proof && load_theorem_snapshot(challenge_file, &metadata) &&
-    fgetc(challenge_file) == EOF && !ferror(challenge_file) &&
+    fgetc(challenge_file) == EOF && !ferror(challenge_file);
+  bool named = ok &&
     theorem_metadata_symbol(&metadata, "true", &truth) &&
     theorem_metadata_symbol(&metadata, "false", &falsity) &&
     theorem_metadata_symbol(&metadata, "challenge", &challenge) &&
@@ -28,15 +29,19 @@ int main(int argc, char **argv) {
     truth <= get_last_const() && falsity <= get_last_const() && challenge <= get_last_const();
   /* The trusted challenge must actually contain a definition for its goal. */
   bool defined = false;
-  if (ok) for (Theorem t = 0; t < get_thm_used_space(); ++t) {
+  if (named) for (Theorem t = 0; t < get_thm_used_space(); ++t) {
     ThmBody h = *get_thm(t);
     if (h.out == challenge && h.f < challenge && h.x < challenge && h.y < challenge) defined = true;
   }
-  ok = ok && defined && proof_stream_replay(proof, &last);
+  ok = ok && proof_stream_replay(proof, &last);
   if (challenge_file && fclose(challenge_file) != 0) ok = false;
   if (proof && !proof_file_close(&proof_file)) ok = false;
   free_theorem_metadata(&metadata);
-  if (ok && last.f == challenge) {
+  if (ok && last.out == X && last.f == Y && last.x == X && last.y == Y) {
+    puts("Inconsistency proven!");
+    return 0;
+  }
+  if (ok && defined && last.f == challenge) {
     if (last.out == truth && last.x == X && last.y == Y) { puts("challenge proven"); return 0; }
     if (last.out == falsity) { puts("challenge disproven"); return 0; }
   }

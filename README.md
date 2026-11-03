@@ -89,6 +89,14 @@ RUP replay and is checked against the original challenge dump.
 **Q.** Are all the axioms necessary?
 **A.** Some of it is needed low-level plumbing (e.g. assuming that a symbol is unary). Sometimes they are indeed just convenience, for example assuming `true = {0}`. On the other hand, some convenience axioms are just stronger versions of otherwise important axiom, for example `false = (X ∈ false)` says that `false` is an empty set but also guarantees an empty set to exist. I don't see how to cut down the number of axioms significantly, while offering reasonably usable logic (at least for stating challenges without complex extra layer). If you have better ideas how to set up the axiomatic basis for Micromath, let me know.
 
+**Q.** I want AI to break this system. What should I instruct it?
+**A.** Prove inconsistency from any officially generated axioms. That is get
+```
+./build-axioms <arbitrary_legal_options> axioms.umd
+./check-solution axioms.umd <arbitrary_malicious_proof_file>
+```
+to report "Inconsistency proven!"
+
 ## Building and source layout (by AI)
 
 The build uses GNU make, GCC (or a compatible compiler and linker), and the

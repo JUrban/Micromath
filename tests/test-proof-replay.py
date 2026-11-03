@@ -110,6 +110,33 @@ with tempfile.TemporaryDirectory(prefix="mini-logic-replay-") as directory:
     # must not let an out-of-range challenge pass the role check.
     check(snapshot((5, 0, 2, 1), [(2, b"true"), (3, b"false"), (5, b"challenge")]), valid)
 
+    # A universal X=Y conclusion needs no named semantic roles. Start with
+    # actual Boolean axioms plus true=false; the proof derives X=false=Y.
+    subprocess.run(["./build/tests/prove-inconsistency", str(challenge), str(solution)], check=True)
+    inconsistent, contradiction = challenge.read_bytes(), solution.read_bytes()
+    check(inconsistent, contradiction, "Inconsistency proven!")  # No challenge name.
+    count, = struct.unpack_from("<Q", inconsistent, 16)
+    kernel_end = 24 + 32 * count
+    nameless = inconsistent[:kernel_end] + u64(0) + u64(0)
+    check(nameless, contradiction, "Inconsistency proven!")
+    # Irrelevant/ambiguous role names cannot change a kernel inconsistency.
+    names = [(2, b"true"), (2**32, b"true")]
+    duplicate_names = (inconsistent[:kernel_end] + u64(len(names)) +
+                       b"".join(u64(s) + u64(len(n)) + n for s, n in names) + u64(0))
+    check(duplicate_names, contradiction, "Inconsistency proven!")
+    # Restore consistency by replacing just the extra axiom with reflexivity.
+    repaired = bytearray(nameless)
+    extra = 24 + 32 * (count - 1)
+    truth, falsity, _, _ = struct.unpack_from("<4Q", repaired, extra)
+    struct.pack_into("<4Q", repaired, extra, truth, truth, 0, 1)
+    check(repaired, contradiction)
+    check(nameless, contradiction[:-1])
+    check(nameless, contradiction + b"extra")
+    check(nameless, contradiction[:-1] + b"\xff\0")  # Invalid instruction after X=Y.
+    check(nameless, contradiction[:-1] + op(5, 0, count) + b"\0")  # Final fact must be X=Y.
+    check(nameless, stream(op(4, 2, 0, count)))  # X=Y(2,X) is just a projection.
+    check(nameless, stream())  # A dump alone is not a proof.
+
     # The real statement builder must only append fresh definitions; all
     # original axioms, symbol numbers, names and notation survive unchanged.
     axioms = root / "axioms.dump"
