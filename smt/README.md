@@ -35,10 +35,10 @@ input=smt/cejtin.primo
 The final command should print **`challenge proven`**. The prover reports:
 
 ```text
-Library preparation: 7076 kernel steps
+Library preparation: 7067 kernel steps
 CC checking: 288 kernel steps (2 conflicts)
-SAT checking: 235 kernel steps (5 RUP clause additions, 4 unit hints, 1 contradiction hints)
-Proof: 3511 exported steps / 7599 executed kernel steps
+SAT checking: 233 kernel steps (5 RUP clause additions, 4 unit hints, 1 contradiction hints, 0 unused additions skipped)
+Proof: 3511 exported steps / 7588 executed kernel steps
 ```
 
 The three categories partition executed kernel work. Library preparation
@@ -47,6 +47,9 @@ functions stay in CC checking. SAT checking includes clause setup and the final
 challenge conclusion. Each RUP clause addition can process several hints: a unit
 hint derives a literal, and a contradiction hint finishes the refutation under
 the negated candidate clause. Cached global units can make some hints redundant.
+For seekable LRAT files, a dependency pass skips unused clause additions before
+generating their kernel proofs. The skipped count is separate from the number
+of generated RUP additions. Nonseekable streams retain one-pass replay.
 Exported steps are counted after certificate slicing.
 
 The files are:

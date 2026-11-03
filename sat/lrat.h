@@ -10,12 +10,16 @@
 void sat_lrat_begin(Symbol cnf,size_t count,const Symbol *variables);
 void sat_lrat_add(uint64_t id,const int64_t *literals,size_t count,Symbol clause,
                   Theorem premise,bool globally_true);
-/* Returns False=cnf(X,Y). No recording/scope ownership is taken here. */
+/* Returns False=cnf(X,Y). Seekable input gets a dependency pass that skips
+ * unused additions (syntax/references are still checked). Learned global
+ * units are conservative roots. No recording/scope ownership is taken here. */
 Theorem sat_lrat_replay(FILE *input,const char *path);
-/* additions counts whole RUP clause derivations; unit_hints and conflicts
- * count actual propagation/contradiction hints (excluding satisfied hints). */
+/* additions counts generated RUP clause derivations; unused_additions counts
+ * skipped input additions. unit_hints and conflicts count actual propagation/
+ * contradiction hints (excluding satisfied hints). */
 typedef struct {
   uint64_t additions,deletions,unit_hints,conflicts,redundant_hints,global_clause_hints;
+  uint64_t unused_additions;
   uint64_t kernel_steps,or_nodes,or_steps;
 } SatLratStats;
 /* Replay is silent on success. The frontend chooses how to present these

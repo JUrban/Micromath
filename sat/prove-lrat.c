@@ -55,7 +55,7 @@ int main(int argc, char **argv) {
   bool closed = proof_file_close(&proof_file);
   theory_require(finished && closed,"finish solution proof");
   SatLratStats stats=sat_lrat_stats();
-  fprintf(stderr,"RUP additions %" PRIu64 ", deletions %" PRIu64 ", unit hints %" PRIu64 ", conflicts %" PRIu64 ", redundant hints %" PRIu64 ", global clause hints %" PRIu64 "\n",stats.additions,stats.deletions,stats.unit_hints,stats.conflicts,stats.redundant_hints,stats.global_clause_hints);
+  fprintf(stderr,"RUP additions %" PRIu64 ", unused additions skipped %" PRIu64 ", deletions %" PRIu64 ", unit hints %" PRIu64 ", conflicts %" PRIu64 ", redundant hints %" PRIu64 ", global clause hints %" PRIu64 "\n",stats.additions,stats.unused_additions,stats.deletions,stats.unit_hints,stats.conflicts,stats.redundant_hints,stats.global_clause_hints);
   fprintf(stderr,"RUP %" PRIu64 " kernel calls; Fused OR nodes %" PRIu64 ": %" PRIu64 " calls\n",stats.kernel_steps,stats.or_nodes,stats.or_steps);
   fprintf(stderr,"Preparation %" PRIu64 ", initial clause proofs %" PRIu64 ", initial clause import/global facts %" PRIu64 ", RUP %" PRIu64 " kernel calls\n",prepared,initial_steps,setup_end-prepared-initial_steps,rup_steps);
   fprintf(stderr,"exported %" PRIu64 " of %" PRIu64 " kernel steps\n",record_proof_steps(),record_proof_input_steps());

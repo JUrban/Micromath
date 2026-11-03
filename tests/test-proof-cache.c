@@ -9,6 +9,12 @@ static void same_body(Theorem t, ThmBody expected) {
   theory_require(!memcmp(get_thm(t), &expected, sizeof(expected)), "cached theorem body");
 }
 
+static Theorem supplied_application(void *data,Symbol f,Symbol x,Symbol y) {
+  Theorem fact=*(Theorem *)data;
+  ThmBody h=*get_thm(fact);
+  return h.f==f && h.x==x && h.y==y ? fact : proof_app(f,x,y);
+}
+
 /* Independent recursive reference, without local or global memoization. */
 static Theorem reference_substitute(Symbol s, Symbol x, Symbol y) {
   ScratchMark mark=theory_scratch_mark();
@@ -79,6 +85,64 @@ static void local_substitution(Symbol f, Symbol a, Symbol b) {
   theory_scratch_reset(mark);
 }
 
+static void shared_derivation(Symbol a,Symbol b,const Symbol *heads,size_t count) {
+  Symbol args[]={X,Y,a,b,boolean.Pair,term(boolean.Pair,a,b)};
+  /* Compare all application normal forms against the unshared builder. */
+  ThmBody expected[16][6][6];
+  theory_require(count<=16,"shared application test capacity");
+  for (size_t i=0;i<count;++i) for (size_t j=0;j<6;++j) for (size_t k=0;k<6;++k) {
+    ScratchMark mark=theory_scratch_mark();
+    expected[i][j][k]=*get_thm(proof_app(heads[i],args[j],args[k]));
+    theory_scratch_reset(mark);
+  }
+  size_t reserved=theory_reserved_count();
+  proof_share_begin();
+  for (unsigned pass=0;pass<2;++pass) {
+    uint64_t before=record_proof_input_steps();
+    for (size_t i=0;i<count;++i) for (size_t j=0;j<6;++j) for (size_t k=0;k<6;++k) {
+      ScratchMark mark=theory_scratch_mark();
+      same_body(proof_app(heads[i],args[j],args[k]),expected[i][j][k]);
+      theory_scratch_reset(mark);
+    }
+    if (pass) theory_require(record_proof_input_steps()==before,
+      "shared applications survive scratch resets without copying");
+  }
+  /* Keep and retain both transfer ownership without copying; the remaining
+   * entries must disappear at end, including after hash-table growth. */
+  Theorem kept=theory_keep(proof_refl(a)), retained=theory_retain(proof_refl(b));
+  uint64_t before=record_proof_input_steps();
+  theory_require(proof_refl(a)==kept && proof_refl(b)==retained &&
+    record_proof_input_steps()==before,"shared identities reuse the same slots");
+  proof_share_end();
+  same_body(kept,(ThmBody){a,a,X,Y}); same_body(retained,(ThmBody){b,b,X,Y});
+  theory_require(theory_reserved_count()==reserved+2,"shared scope releases temporary reservations");
+  theory_release(retained); theory_retain(kept); theory_release(kept);
+  theory_require(theory_reserved_count()==reserved,"shared retained result cleanup");
+
+  proof_share_begin();
+  theory_require(!proof_share_get((ThmBody){a,a,X,Y}),"new sharing scope forgets old slots");
+  ScratchMark mark=theory_scratch_mark();
+  before=record_proof_input_steps();
+  same_body(proof_refl(a),(ThmBody){a,a,X,Y});
+  theory_require(record_proof_input_steps()==before+1,"new sharing scope derives its own identity");
+  theory_scratch_reset(mark);
+  proof_share_end();
+  theory_require(theory_reserved_count()==reserved,"repeated sharing scope cleanup");
+
+  /* A recursive callback can deliberately use a different, proved output.
+   * A warmed ordinary application must not suppress that supplied equation. */
+  mark=theory_scratch_mark();
+  Symbol neg_true=unary(boolean.Not,boolean.True);
+  Theorem fact=proof_as_application(proof_symm(bool_evaluate(neg_true)),
+                                   boolean.Not,boolean.True,boolean.True);
+  proof_share_begin();
+  same_body(proof_app(boolean.Not,boolean.True,b),(ThmBody){neg_true,boolean.Not,boolean.True,b});
+  same_body(proof_app_with(boolean.Not,boolean.True,b,supplied_application,&fact),
+            (ThmBody){boolean.False,boolean.Not,boolean.True,b});
+  proof_share_end();
+  theory_scratch_reset(mark);
+}
+
 int main(void) {
   theory_require(init(), "kernel initialization");
   axioms_init();
@@ -92,6 +156,7 @@ int main(void) {
   theory_require(record_proof_begin_raw(trace), "cache test recording");
 
   local_substitution(f,a,b);
+  shared_derivation(a,b,heads,sizeof(heads)/sizeof(*heads));
   /* Constructing a symbol must agree with the proof-producing API without
    * generating any proof steps once the definition exists. */
   for (size_t i=0;i<sizeof(heads)/sizeof(*heads);++i)

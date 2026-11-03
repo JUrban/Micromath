@@ -6,7 +6,8 @@ Run commands from the repository root.
 
 ## Complete proof measurements
 
-Measured with the bundled CaDiCaL, including all preparation:
+Measured with the bundled CaDiCaL, including all preparation, before the
+per-RUP sharing described below:
 
 | Original challenge | Kernel steps | Exported steps | Bytes |
 | --- | ---: | ---: | ---: |
@@ -336,6 +337,158 @@ repeated false leaves, repeated inferred literals, and globally true theory
 clauses. They explicitly check that a hint actually infers a unit: directly
 learning the last literal of a wide clause would instead make that clause a
 terminal conflicting hint under the RUP assumption.
+
+## Sharing application certificates within one RUP derivation
+
+The SAT engine now opens a copy-free theorem-sharing scope for each RUP
+addition, including when called by the SMT prover. Projections, reflexivity,
+constant applications (including their diagonal instances), and ordinary unary
+applications reuse existing theorem handles. Ordinary term definitions already
+have their own interning table. Template callbacks that supply different proved
+outputs retain their behavior; they do not inherit ordinary unary normalization
+from this cache.
+
+The sharing table owns scratch results in place. Nested scratch resets leave
+them valid; finishing the RUP releases the table and its temporary reservations.
+`theory_keep` / `theory_retain` preserve results needed by a learned clause or a
+library lemma. Hits and ownership transfers emit no kernel instructions, and
+the table stores no derivation history. This works with direct `--raw` export.
+
+Compared with recursive binary propagation without this sharing:
+
+| Workload | Executed before | Executed after | Raw bytes before | Raw bytes after |
+| --- | ---: | ---: | ---: | ---: |
+| Pigeonhole 8/7 | 7,285,172 | 6,675,014 | 78,125,806 | 72,005,061 |
+| 32 wide hints, width 256 | 262,637 | 197,222 | 2,659,658 | 2,218,087 |
+| Binary chain, length 4,096 | 378,450 | 337,489 | 4,785,802 | 4,331,150 |
+
+Compact export changes little because it already removed most repeated
+equations: pigeonhole goes from 5,333,111 to 5,332,930 exported steps, and from
+53,039,125 to 53,036,665 bytes. The remaining repeated work can cross RUP
+boundaries or use proof paths outside the shared application builder. This is
+not a global deduplicator or a backwards slice of the unit-propagation hints.
+
+There is a memory tradeoff within a derivation. Peak live theorem slots change
+from 40,026 to 39,171 for pigeonhole, from 31,644 to 33,760 for the wide chain,
+and from 65,629 to 114,805 for the binary chain. Final retained counts are
+unchanged. Hashing also costs CPU time; fewer kernel calls do not guarantee a
+wall-clock speedup. Retaining every SAT substitution result was tested and
+discarded: it saved only another 56,880 calls on pigeonhole and none on these
+two chains, while increasing the binary chain's peak to 163,965 slots.
+
+The small complete SMT examples now take 4,079 (`example`), 7,422 (`branching`),
+and 7,588 (`cejtin`) executed steps. Cejtin divides into 7,067 library, 288 CC,
+and 233 SAT steps; its compact certificate remains 3,511 steps / 31,176 bytes.
+Goel takes 1,125,742 executed / 578,958 exported steps, and regenerated SEQ
+takes 1,018,215 / 705,151.
+
+Verification covers `make check`, all 26 allocator workloads, raw replay of
+the three stress cases above, and both raw and compact replay of Goel and SEQ.
+The cache regression checks table growth, nested scratch resets, zero-call
+hits, ownership transfer, scope cleanup, supplied callback equations, and
+independent raw replay. Measurements are in `build/rup-sharing-verified`,
+`build/rup-sharing-raw`, and `build/rup-sharing-repros`.
+
+## LRAT clause dependency detection
+
+Before kernel replay, the shared SAT engine scans seekable LRAT input, validates
+IDs, deletions, vocabulary and supported hint syntax, and records each addition's
+hint offset. A reverse traversal marks ancestors of the first empty clause.
+Hints are reread from the file; there is no retained hint DAG or kernel proof
+history in this pass. Addition IDs use the existing hash table, including sparse
+IDs. Only needed additions build clause terms and kernel certificates. Deletion
+timing is preserved. The output distinguishes generated additions from skipped
+additions, in both raw and compact modes.
+
+The first learned unit of each polarity is a conservative additional root:
+the prover can consume its global certificate without an explicit LRAT hint,
+even after deleting its clause. Nonseekable streams and traces without an
+explicit empty clause retain the previous behavior. RAT hints still fail during
+the scan, including on discarded additions; extending the dependency analysis
+for RAT remains separate from kernel proof generation.
+
+On pigeonhole 8/7, 337 of 6,928 additions are skipped. The exact final kernel
+dependency graph would also drop 13 of the retained global units. Compared
+with per-RUP sharing alone:
+
+| Measurement | Before | After |
+| --- | ---: | ---: |
+| Executed kernel steps | 6,675,014 | 6,428,764 |
+| Compact exported steps | 5,332,930 | 5,332,500 |
+| Raw proof bytes | 72,005,061 | 69,107,039 |
+| Compact proof bytes | 53,036,665 | 53,042,657 |
+| Peak live theorem slots | 39,171 | 37,268 |
+| Unique derived equations unused by final proof | 203,385 | 175 |
+
+The 175 unused derivations are 130 operations for the 13 conservative unit
+roots, 44 library operations, and one setup operation. All propagation results
+and extracted assumptions inside the retained nonredundant RUP proofs are used.
+Another 1,096,089 executed operations repeat already derived equations; clause
+trimming does not address that separate source of overhead. Compact bytes may
+move slightly in either direction as symbol/slot numbering and first derivations
+change, even when the operation count decreases.
+
+Goel falls from 1,125,742 to 774,751 executed steps (3,592 additions skipped),
+and regenerated SEQ from 1,018,215 to 1,014,519 (four skipped). These SMT runs
+still have 108,844 and 131,953 unique unused derivations respectively. Most are
+eager initial-clause preparation/import (87,070 and 125,514); conservative unit
+roots and their ancestors account for another 21,121 and 4,860. Moving dependency
+analysis ahead of initial-clause preparation is a separate remaining opportunity.
+
+Validation includes `make check`, 26 allocator workloads, raw and compact
+PHP/Goel/SEQ replay, dead dependency chains, wrapped hint lists, sparse IDs,
+deleting implicitly used global units, invalid discarded rows, and FIFO fallback.
+The dead-chain fixture also checks that skipping the additions produces exactly
+the same raw and compact proof bytes as removing them from the input. Measurements
+are in `build/lrat-trimming`, `build/lrat-trimming-raw`, and
+`build/lrat-trimming-repros`.
+
+## bv_decide stress test: bounded translation estimate
+
+The supplied `sat/examples/bv_decide.cnf` has 8,554 declared variables and
+13,770 clauses. Its 62 MiB proof is **binary LRAT**, whereas Micromath currently
+reads text LRAT. Decoding it yields 248,371 additions, 20,576,528 positive hints,
+no negative RAT hints, and no extension variables (maximum variable 8,553).
+The bundled independent LRAT checker verified the complete original binary
+proof in about 2.2 seconds. All additions survive dependency trimming, so no
+alternative CaDiCaL proof was needed for compatibility.
+
+Temporary sampling drivers used the production proof routines and dependency
+pass, stopping at a RUP boundary and closing a **partial** certificate without
+a challenge conclusion. The raw prefixes independently replay through the
+kernel; they are not complete proofs of the challenge.
+
+| Raw prefix | Kernel steps | Certificate bytes |
+| --- | ---: | ---: |
+| 2,000 additions | 990,314 | 12,911,510 |
+| 20,000 additions | 9,171,046 | 119,726,291 |
+| 60,000 additions | 125,464,177 | 1,668,695,875 |
+
+The largest sample took about 58 seconds, including dependency planning, and
+peaked at 331 MiB RSS. It covers 24.2% of the additions but only 11.2% of the
+hints: the early preprocessing clauses are much cheaper. Later sampled blocks
+cost about 53–54 kernel operations per hint. Models using hint counts, hinted
+clause widths, binary-hint counts and candidate sizes predict about 1.09 billion
+operations; simple width-scaled estimates give 1.14–1.16 billion. A cautious
+full-run budget is **1.1–1.3 billion steps and 15–18 GB uncompressed raw output**.
+Generation would likely take roughly ten minutes, with additional allowance for
+later memory/allocator costs. A few GiB of generator memory is plausible but
+was not established by a full run.
+
+Compact export is substantially more memory-intensive. A smaller run stopped
+at 19,000 additions and 796 MiB RSS: 7,107,182 executed operations became
+6,036,253 exported steps / 80,783,351 bytes. This diagnostic kept all currently
+reserved certificates as roots, so it did not incorrectly slice the prefix to
+only its last theorem. The complete compact certificate might be around
+0.9–1.1 billion steps / 13–16 GB, but that estimate is less representative than
+the raw sample. Retaining the complete export DAG would plausibly require memory
+on the order of 100 GB, making raw streaming the practical current option on
+this machine.
+
+No complete Micromath translation was attempted. The converted input, logs,
+sampling sources and extrapolation script are in `build/bv-decide-stress`;
+`estimate.json` records the measurements and models. The large partial
+certificates were deleted after independent replay, freeing 1.88 GB.
 
 ## Theorem-slot residency (SAT and SMT)
 

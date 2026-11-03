@@ -20,12 +20,12 @@ def report(output):
     assert len(lines) == 4, lines
     library = re.fullmatch(rb'Library preparation: (\d+) kernel steps', lines[0])
     cc = re.fullmatch(rb'CC checking: (\d+) kernel steps \((\d+) conflicts\)', lines[1])
-    sat = re.fullmatch(rb'SAT checking: (\d+) kernel steps \((\d+) RUP clause additions, (\d+) unit hints, (\d+) contradiction hints\)', lines[2])
+    sat = re.fullmatch(rb'SAT checking: (\d+) kernel steps \((\d+) RUP clause additions, (\d+) unit hints, (\d+) contradiction hints, (\d+) unused additions skipped\)', lines[2])
     proof = re.fullmatch(rb'Proof: (\d+) exported steps / (\d+) executed kernel steps', lines[3])
     assert library and cc and sat and proof, lines
     counts = tuple(map(int, (library[1], cc[1], sat[1])))
     assert sum(counts) == int(proof[2]) and int(proof[1]) <= int(proof[2])
-    return counts, int(cc[2]), int(sat[2])
+    return counts, int(cc[2]), int(sat[2]) + int(sat[5])
 
 
 sig = '(declare-const a U) (declare-const b U) (declare-fun f (U) U)'
@@ -84,7 +84,7 @@ with tempfile.TemporaryDirectory(prefix='micromath-smt-full-') as tmp:
             tested += 1
             counts, conflicts, additions = report(output)
             if name in ('empty', 'false', 'many-false'):
-                assert b'0 unit hints, 0 contradiction hints)' in output.stderr
+                assert b'0 unit hints, 0 contradiction hints,' in output.stderr
             assert conflicts == len(re.findall(r'\(conflict(?=\s|\))', text))
             assert additions == sum(bool(line.split()) and line.split()[1] != 'd'
                                     for line in lrat.read_text().splitlines())
@@ -108,7 +108,7 @@ with tempfile.TemporaryDirectory(prefix='micromath-smt-full-') as tmp:
         # Reclaiming CC-only term definitions costs four fresh Boolean
         # definitions in later SAT templates; concrete inference is unchanged.
         assert all(cost <= limit for cost, limit in zip(costs, (7076, 288, 235))), costs
-        assert b'4 unit hints, 1 contradiction hints)' in result.stderr
+        assert b'4 unit hints, 1 contradiction hints,' in result.stderr
         assert run('./check-solution', goal, proof).stdout == b'challenge proven\n'
         tested += 1
     # Even once the contradiction is known, every later hint ID is checked.
@@ -129,7 +129,7 @@ with tempfile.TemporaryDirectory(prefix='micromath-smt-full-') as tmp:
     lrat.write_text('4 0 1 3 2 0\n')
     result = run('./smt/prove-lrat', goal, source, lrat, proof)
     assert report(result)[1:] == (1, 1)
-    assert b'2 unit hints, 1 contradiction hints)' in result.stderr
+    assert b'2 unit hints, 1 contradiction hints,' in result.stderr
     assert run('./check-solution', goal, proof).stdout == b'challenge proven\n'
     tested += 1
     if shutil.which('zstd'):
@@ -198,7 +198,7 @@ with tempfile.TemporaryDirectory(prefix='micromath-smt-full-') as tmp:
         for flags in ([],['--raw']):
             result=run('./smt/prove-lrat',goal,source,lrat,proof,*flags)
             assert report(result)[1:] == (1,2)
-            assert b'1 unit hints, 1 contradiction hints)' in result.stderr
+            assert b'1 unit hints, 1 contradiction hints,' in result.stderr
             assert run('./check-solution',goal,proof).stdout == b'challenge proven\n'
             tested+=1
 

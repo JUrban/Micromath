@@ -2,6 +2,7 @@
 #include "lrat.h"
 #include "equality.h"
 #include "record-proof.h"
+#include "proof-cache.h"
 #include "text.h"
 
 typedef struct { Symbol symbol; Theorem definition; size_t left,right,index; SatOrCache cache; } Node;
@@ -9,6 +10,8 @@ typedef struct Clause {
   uint64_t id; Symbol symbol; Theorem absorption,truth;
   char name[32];
   Numbers literals; Node *nodes; size_t used,root;
+  /* Dependency pass: hints stay in the input file, not in a retained DAG. */
+  off_t hint_position; size_t hint_line; bool needed;
   bool active; struct Clause *next;
 } Clause;
 typedef struct { uint64_t id; Clause *clause; } Bucket;
@@ -49,7 +52,7 @@ static Symbol cnf,environment,negated_clause;
 static TheoryRoots *variable_roots,*negative_roots,*cnf_roots;
 static Theorem cnf_false;
 static uint64_t join_count,join_steps,unit_count,conflict_count,skipped_count,global_hint_count;
-static uint64_t additions,deletions,rup_steps;
+static uint64_t additions,deletions,rup_steps,unused_additions;
 static bool constant_literal(int64_t lit) { return lit==0 || lit==INT64_MIN; }
 static size_t key(int64_t lit) {
   theory_require(!constant_literal(lit),"expected a SAT variable literal");
@@ -102,13 +105,16 @@ static size_t build_tree(Clause *c, size_t first, size_t count, bool root, Symbo
   Symbol s=existing ? loaded : fresh(boolean.Or,c->nodes[a].symbol,c->nodes[b].symbol,&d,root ? c->name : NULL);
   return node(c,s,d,a,b,SIZE_MAX);
 }
-static Clause *new_clause(uint64_t id, Numbers list, Symbol loaded) {
-  Clause *c=alloc(1,sizeof(*c)); c->id=id; c->literals=list; c->active=true;
-  snprintf(c->name,sizeof(c->name),"cl%" PRIu64,id);
+static void build_clause(Clause *c, Numbers list, Symbol loaded) {
+  c->literals=list;
+  snprintf(c->name,sizeof(c->name),"cl%" PRIu64,c->id);
   theory_require(list.n<=(SIZE_MAX-3)/2,"clause tree capacity");
   c->nodes=alloc(2*list.n+3,sizeof(*c->nodes));
   c->root=build_tree(c,0,list.n,true,loaded,loaded!=0); c->symbol=c->nodes[c->root].symbol;
-  insert(c); return c;
+}
+static Clause *new_clause(uint64_t id, Numbers list, Symbol loaded) {
+  Clause *c=alloc(1,sizeof(*c)); c->id=id; c->active=true;
+  build_clause(c,list,loaded); insert(c); return c;
 }
 static bool known(int64_t lit) {
   if (constant_literal(lit)) return lit==0;
@@ -326,7 +332,7 @@ static bool direct_binary_unit(Clause *c,Numbers hints) {
   }
   return false;
 }
-static void rup(Reader *r, Clause *c, Numbers hints) {
+static void rup_body(Reader *r, Clause *c, Numbers hints) {
   ScratchMark mark=theory_scratch_mark();
   theory_require(++round_id!=0,"RUP generation overflow");
   bool singleton=c->literals.n==1, empty=c->literals.n==0;
@@ -412,6 +418,12 @@ static void rup(Reader *r, Clause *c, Numbers hints) {
   theory_scratch_reset(mark);
 }
 
+static void rup(Reader *r, Clause *c, Numbers hints) {
+  proof_share_begin();
+  rup_body(r,c,hints);
+  proof_share_end();
+}
+
 void sat_lrat_begin(Symbol formula,size_t count,const Symbol *atoms) {
   theory_require(!table && !global,"LRAT session already active");
   theory_require(count<=SIZE_MAX/2 && count<=INT64_MAX,"SAT variable capacity");
@@ -444,40 +456,124 @@ static void release_clause(Clause *c) {
   for (size_t i=0;c->nodes && i<c->used;++i) sat_or_cache_release(&c->nodes[i].cache);
   free(c->literals.v); c->literals=(Numbers){0}; free(c->nodes); c->nodes=NULL;
 }
+
+typedef struct {
+  uint64_t id; bool deletion; Numbers literals,hints;
+  off_t hint_position; size_t hint_line;
+} LratStep;
+/* Common parsing for the dependency scan and replay. Even discarded rows
+ * must have valid syntax, vocabulary, and supported (positive RUP) hints. */
+static bool read_step(Reader *r,LratStep *step,bool positions) {
+  char *w=word(r); if (!w) return false;
+  *step=(LratStep){0};
+  int64_t id=integer(r,w); if (id<=0) fail(r,"invalid LRAT ID");
+  step->id=(uint64_t)id;
+  w=word(r); if (!w) fail(r,"incomplete LRAT line");
+  if (!strcmp(w,"d")) { step->deletion=true; step->hints=numbers(r); return true; }
+  int64_t first=integer(r,w);
+  if (first) {
+    step->literals=numbers(r); Numbers *a=&step->literals;
+    theory_require(a->n<SIZE_MAX/sizeof(*a->v)-1,"LRAT literal count");
+    int64_t *p=realloc(a->v,(a->n+1)*sizeof(*p)); theory_require(p!=NULL,"LRAT literal allocation");
+    memmove(p+1,p,a->n*sizeof(*p)); p[0]=first; a->v=p; ++a->n;
+  }
+  for (size_t i=0;i<step->literals.n;++i) {
+    int64_t lit=step->literals.v[i]; uint64_t v=(uint64_t)(lit<0 ? -lit : lit);
+    if (v>nvars) fail(r,"fresh SAT variables are unsupported by RUP replay; regenerate CaDiCaL LRAT with --no-factor");
+    key(lit);
+  }
+  if (positions) {
+    off_t end=ftello(r->f);
+    if (end<0) fail(r,"cannot locate LRAT hints");
+    /* getline has read the whole current line. Its unconsumed suffix has
+     * not yet been tokenized, so its length recovers the next byte offset. */
+    step->hint_position=end-(off_t)strlen(r->cursor);
+    step->hint_line=r->number;
+  }
+  step->hints=numbers(r);
+  for (size_t i=0;i<step->hints.n;++i)
+    if (step->hints.v[i]<0) fail(r,"RAT hints are not supported; expected positive RUP hints");
+  return true;
+}
+static Clause *active_clause(Reader *r,int64_t id,bool deletion) {
+  Clause *c=id>0 ? lookup((uint64_t)id) : NULL;
+  if (!c || !c->active) fail(r,deletion ? "deleting unknown or deleted clause" : "unknown, deleted, or self-referencing hint");
+  return c;
+}
+/* This is a clause-level plan, independent of kernel recording. Monotone
+ * addition IDs let one reverse traversal mark all ancestors of the target.
+ * Store only offsets and marks per clause; reread needed hint lists from disk.
+ * Learned units are also roots: replay may use their global certificates
+ * without an explicit LRAT hint. Only the first unit of each polarity matters.
+ * Nonseekable input retains the original one-pass behavior. */
+static bool plan_dependencies(FILE *file,const char *path,uint64_t initial) {
+  off_t start=ftello(file);
+  if (start<0) { clearerr(file); return false; }
+  Reader r={.path=path,.f=file}; LratStep step;
+  uint64_t last=initial; Clause *target=NULL;
+  bool *units=alloc(2*nvars,sizeof(*units));
+  for (size_t i=0;i<2*nvars;++i) units[i]=global[i]!=0;
+  while (read_step(&r,&step,true)) {
+    if (step.deletion) {
+      for (size_t i=0;i<step.hints.n;++i) active_clause(&r,step.hints.v[i],true)->active=false;
+    } else {
+      if (step.id<=last) fail(&r,"addition IDs must increase");
+      /* Validate before insertion, rejecting forward and self references. */
+      for (size_t i=0;i<step.hints.n;++i) active_clause(&r,step.hints.v[i],false);
+      Clause *c=alloc(1,sizeof(*c)); c->id=step.id; c->active=true;
+      c->hint_position=step.hint_position; c->hint_line=step.hint_line; insert(c);
+      if (!target && !step.literals.n) target=c;
+      if (!target && step.literals.n==1) {
+        size_t k=key(-step.literals.v[0]);
+        if (!units[k]) { c->needed=true; units[k]=true; }
+      }
+      last=step.id;
+    }
+    free(step.literals.v); free(step.hints.v);
+  }
+  free(units);
+  if (target) target->needed=true;
+  for (Clause *c=all_clauses;c && c->id>initial;c=c->next) {
+    /* Traces may finish with opposing units instead of an explicit empty
+     * clause. Preserve the existing replay in that case. */
+    if (!target) c->needed=true;
+    if (!c->needed) continue;
+    if (fseeko(file,c->hint_position,SEEK_SET)) fail(&r,"cannot seek to LRAT hints");
+    r.cursor=NULL; r.number=c->hint_line-1;
+    Numbers hints=numbers(&r);
+    for (size_t i=0;i<hints.n;++i) {
+      Clause *parent=lookup((uint64_t)hints.v[i]);
+      theory_require(parent && parent->id<c->id,"RUP dependency order"); parent->needed=true;
+    }
+    free(hints.v);
+  }
+  for (Clause *c=all_clauses;c;c=c->next) c->active=c->id<=initial;
+  if (fseeko(file,start,SEEK_SET)) fail(&r,"cannot rewind LRAT input");
+  free(r.line); return true;
+}
 Theorem sat_lrat_replay(FILE *file,const char *path) {
   uint64_t setup_end=record_proof_input_steps(), last_id=table_used;
-  Reader lrat={.path=path,.f=file}; char *w;
-  while ((w=word(&lrat))) {
-    int64_t id=integer(&lrat,w); if (id<=0) fail(&lrat,"invalid LRAT ID");
-    w=word(&lrat); if (!w) fail(&lrat,"incomplete LRAT line");
-    if (!strcmp(w,"d")) {
-      Numbers ids=numbers(&lrat);
-      for (size_t i=0;i<ids.n;++i) {
-        Clause *c=ids.v[i]>0 ? lookup((uint64_t)ids.v[i]) : NULL;
-        if (!c || !c->active) fail(&lrat,"deleting unknown or deleted clause");
+  bool planned=plan_dependencies(file,path,last_id);
+  Reader lrat={.path=path,.f=file}; LratStep step;
+  while (read_step(&lrat,&step,false)) {
+    if (step.deletion) {
+      for (size_t i=0;i<step.hints.n;++i) {
+        Clause *c=active_clause(&lrat,step.hints.v[i],true);
         c->active=false; ++deletions;
         release_clause(c);
       }
-      free(ids.v); theory_collect_definitions(false);
-      theory_report_slots("rup-delete",(uint64_t)id); continue;
+      free(step.hints.v); theory_collect_definitions(false);
+      theory_report_slots("rup-delete",step.id); continue;
     }
-    if ((uint64_t)id<=last_id) fail(&lrat,"addition IDs must increase");
-    /* The first literal was already read to distinguish a deletion. */
-    Numbers lits={0}; int64_t first=integer(&lrat,w);
-    if (first) {
-      lits=numbers(&lrat);
-      theory_require(lits.n<SIZE_MAX/sizeof(*lits.v)-1,"LRAT literal count");
-      int64_t *p=realloc(lits.v,(lits.n+1)*sizeof(*p)); theory_require(p!=NULL,"LRAT literal allocation");
-      memmove(p+1,p,lits.n*sizeof(*p)); p[0]=first; lits.v=p; ++lits.n;
-    }
-    for (size_t i=0;i<lits.n;++i) {
-      uint64_t v=(uint64_t)(lits.v[i]<0 ? -lits.v[i] : lits.v[i]);
-      if (v>nvars) fail(&lrat,"fresh SAT variables are unsupported by RUP replay; regenerate CaDiCaL LRAT with --no-factor");
-      key(lits.v[i]);
-    }
-    Numbers hints=numbers(&lrat);
-    Clause *c=new_clause((uint64_t)id,lits,0);
-    rup(&lrat,c,hints); free(hints.v); last_id=(uint64_t)id; ++additions;
+    if (step.id<=last_id) fail(&lrat,"addition IDs must increase");
+    Clause *c=planned ? lookup(step.id) : NULL;
+    last_id=step.id;
+    if (planned) {
+      theory_require(c && !c->active,"planned LRAT addition"); c->active=true;
+      if (!c->needed) { free(step.literals.v); free(step.hints.v); ++unused_additions; continue; }
+      build_clause(c,step.literals,0);
+    } else c=new_clause(step.id,step.literals,0);
+    rup(&lrat,c,step.hints); free(step.hints.v); ++additions;
     theory_collect_definitions(false);
     theory_report_slots("rup-clause",c->id);
   }
@@ -489,6 +585,7 @@ Theorem sat_lrat_replay(FILE *file,const char *path) {
 }
 SatLratStats sat_lrat_stats(void) {
   return (SatLratStats){.additions=additions,.deletions=deletions,.unit_hints=unit_count,
+    .unused_additions=unused_additions,
     .conflicts=conflict_count,.redundant_hints=skipped_count,.global_clause_hints=global_hint_count,
     .kernel_steps=rup_steps,.or_nodes=join_count,.or_steps=join_steps};
 }
@@ -499,6 +596,6 @@ void sat_lrat_end(void) {
   free(table); table=NULL; table_size=table_used=0;
   free(negatives); free(global); global=NULL; free(local); free(epoch); free(lift_epoch); free(lifted);
   cnf_false=round_id=hint_id=0;
-  additions=deletions=rup_steps=0;
+  additions=deletions=rup_steps=unused_additions=0;
   join_count=join_steps=unit_count=conflict_count=skipped_count=global_hint_count=0;
 }

@@ -296,6 +296,12 @@ Theorem theory_keep(Theorem result) {
 Theorem theory_cache_reserve(void) {
   Theorem t=theory_reserve(1); slots[t]=SLOT_CACHE; return t;
 }
+bool theory_cache_adopt(Theorem t) {
+  theory_require(t && t<slot_capacity && slots[t]!=SLOT_FREE,"cache adoption");
+  if (slots[t]!=SLOT_SCRATCH) return false;
+  slots[t]=SLOT_CACHE; --scratch_live; ++reserved_count;
+  return true;
+}
 void theory_cache_release(Theorem t) {
   theory_require(theory_is_reserved(t) && (slots[t]==SLOT_CACHE || slots[t]==SLOT_KEPT_CACHE),
     "cache theorem lifetime");

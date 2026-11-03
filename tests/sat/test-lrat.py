@@ -1,5 +1,6 @@
 """RUP translation fixtures checked by the independent, unchanged kernel checker."""
 from pathlib import Path
+import os
 import re
 import struct
 import subprocess
@@ -91,6 +92,38 @@ with tempfile.TemporaryDirectory(prefix='sat-rup-') as directory:
 
     xor = [[1, 2], [-1, 2], [1, -2], [-1, -2]]
     xor_proof = '5 2 0 1 2 0\n6 -2 0 3 4 0\n7 0 5 6 0\n'
+    # Two dead nonunit additions form their own dependency chain. Hint lists
+    # cross lines/comments to exercise the byte offsets in the reverse pass.
+    trim_clauses=xor + [[3,4,5], [3,4,-5]]
+    trim_prefix='7 3 4 0\nc wrapped hints\n5\n6 0\n8 3 4 6 0 7 0\n8 d 7 8 0\n'
+    trim_suffix='9 2 0 1 2 0\n10 -2 0 3 4 0\n11 0 9 10 0\n'
+    log,_=check(6,trim_clauses,trim_prefix+trim_suffix)
+    assert 'RUP additions 3, unused additions skipped 2,' in log,log
+    for raw in (False,True):
+        _,trimmed=translate(trim_prefix+trim_suffix,raw)
+        _,minimal=translate(trim_suffix,raw)
+        assert trimmed==minimal, 'dead additions generate no terms or proof steps'
+    # Nonseekable input uses the one-pass fallback and proves the same goal.
+    fifo=root/'pipe.lrat'; os.mkfifo(fifo)
+    for raw in (False,True):
+        p=subprocess.Popen(['./sat/prove-lrat',str(dump),str(fifo),str(proof),
+                            *(['--raw'] if raw else [])],stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+        with fifo.open('w') as f: f.write(trim_prefix+trim_suffix)
+        stdout,stderr=p.communicate(timeout=20)
+        assert p.returncode==0,(stdout,stderr)
+        assert b'RUP additions 5, unused additions skipped 0,' in stderr
+        assert run('./check-solution',str(dump),str(proof)).stdout==b'challenge proven\n'
+    # Discarded additions still have their syntax and references checked.
+    for bad in ('7 3 4 0 999 0\n', '7 3 4 0 7 0\n', '7 3 4 0 -5 0\n',
+                '7 7 0 5 6 0\n', '7 d 5 0\n8 3 4 0 5 6 0\n'):
+        lrat.write_text(bad+trim_suffix)
+        p=subprocess.run(['./sat/prove-lrat',str(dump),str(lrat),str(proof)],capture_output=True)
+        assert p.returncode and p.stderr,bad
+        rejected+=1
+    # Global learned units remain available implicitly, including after their
+    # clause is deleted. No explicit empty clause retains the old behavior.
+    check(1,[[1,1],[-1,-1]],'3 1 0 1 0\n3 d 3 0\n4 0 2 0\n')
+    check(2,xor,'5 2 0 1 2 0\n6 -2 0 3 4 0\n')
     # Learn a genuinely new binary clause by resolving two ternary clauses.
     # Both literal assumptions are needed before either hint becomes unit.
     log, size = check(3, [[1, 2, 3], [1, 2, -3], [-1, 2], [1, -2], [-1, -2]],

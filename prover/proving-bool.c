@@ -63,15 +63,39 @@ void eq_symm(Theorem eq, Theorem dest, Theorem scratch) {
 }
 
 PROFILE_PROOF(proof_refl, (Symbol s), (s)) {
+  Theorem shared=proof_share_get((ThmBody){s,s,X,Y});
+  if (shared) return shared;
   Theorem cached=proof_cache_identity(s);
   if (cached) return cached;
   ScratchMark mark = theory_scratch_mark();
   Theorem t = theory_scratch_reserve(1);
   theory_require(rule_refl(s, t), "reflexivity");
+  proof_share_save(t);
   return theory_scratch_return(mark, t);
 }
 
-Theorem proof_app_with(Symbol f, Symbol x, Symbol y, ProofApplication apply, void *data) {
+/* Constant substitution through the ordinary application interface lets a
+ * derivation share projections and diagonal instances as well as its final
+ * application. The fixed-destination subst_const remains for legacy callers. */
+static Theorem shared_constant(Symbol f, Symbol x, Symbol y) {
+  Theorem laws=theory_node(f).constant, p, value;
+  bool diagonal=false;
+  if (x==X || x==Y) {
+    p=proof_app(X,x,y); value=laws+(x==Y);
+  } else if (y==X || y==Y) {
+    ++laws; p=proof_app(Y,x,y); value=theory_node(f).constant+(y==Y);
+  } else if (x==y) {
+    value=proof_app(f,x,X); p=proof_app(X,x,X); diagonal=true;
+  } else {
+    ++laws; value=proof_app(f,y,y); p=proof_app(Y,x,y);
+  }
+  Theorem result=theory_scratch_reserve(1);
+  theory_require(diagonal ? rule_substitute1(laws,p,p,value,result) :
+                           rule_substitute2(laws,p,p,value,result),"shared constant application");
+  return result;
+}
+
+static Theorem application_body(Symbol f, Symbol x, Symbol y, ProofApplication apply, void *data) {
   theory_require(apply!=NULL,"application callback");
   theory_require(f < theory_symbol_count() && x < theory_symbol_count() && y < theory_symbol_count(),
                 "application symbols");
@@ -87,6 +111,7 @@ Theorem proof_app_with(Symbol f, Symbol x, Symbol y, ProofApplication apply, voi
     Theorem law = theory_node(f).constant;
     if (x == X && y == X) return law;
     if (x == Y && y == Y) return law + 1;
+    if (proof_share_active()) return shared_constant(f,x,y);
     Theorem t = theory_scratch_reserve(3);
     subst_const(theory_node(f).constant, x, y, t, t + 1);
     return t;
@@ -117,14 +142,38 @@ Theorem proof_app_with(Symbol f, Symbol x, Symbol y, ProofApplication apply, voi
   return theory_define(f, x, y);
 }
 
+Theorem proof_app_with(Symbol f, Symbol x, Symbol y, ProofApplication apply, void *data) {
+  if (!proof_share_active()) return application_body(f,x,y,apply,data);
+  if (x==X && y==Y) return proof_refl(f);
+  TheoryNode n=theory_node(f);
+  /* Other applications may use callback-supplied equations inside unary
+   * normalization. Do not replace those with a cached ordinary normal form.
+   * Ordinary definitions are already interned and need no second cache. */
+  if (f>Y && !n.constant)
+    return application_body(f,x,y,apply,data);
+  Symbol out=f==X ? x : f==Y ? y : f;
+  Theorem shared=proof_share_get((ThmBody){out,f,x,y});
+  if (shared) return shared;
+  Theorem result=application_body(f,x,y,apply,data);
+  proof_share_save(result);
+  return result;
+}
+
 static Theorem ordinary_application(void *data, Symbol f, Symbol x, Symbol y) {
   (void)data;
   return proof_app(f,x,y);
 }
 
 PROFILE_PROOF(proof_app, (Symbol f, Symbol x, Symbol y), (f, x, y)) {
+  bool share_unary=proof_share_active() && theory_node(f).unary && !theory_node(f).constant;
+  if (share_unary) {
+    Theorem shared=proof_share_get((ThmBody){term(f,x,y),f,x,y});
+    if (shared) return shared;
+  }
   ScratchMark mark=theory_scratch_mark();
-  return theory_scratch_return(mark,proof_app_with(f,x,y,ordinary_application,NULL));
+  Theorem result=proof_app_with(f,x,y,ordinary_application,NULL);
+  if (share_unary) proof_share_save(result);
+  return theory_scratch_return(mark,result);
 }
 
 Symbol term(Symbol f, Symbol x, Symbol y) {

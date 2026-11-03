@@ -185,8 +185,8 @@ int main(int argc,char **argv) {
   SatLratStats stats=sat_lrat_stats();
   fprintf(stderr,"Library preparation: %" PRIu64 " kernel steps\n",library_steps);
   fprintf(stderr,"CC checking: %" PRIu64 " kernel steps (%zu conflicts)\n",cc_steps,p.conflict_count);
-  fprintf(stderr,"SAT checking: %" PRIu64 " kernel steps (%" PRIu64 " RUP clause additions, %" PRIu64 " unit hints, %" PRIu64 " contradiction hints)\n",
-    sat_steps,stats.additions,stats.unit_hints,stats.conflicts);
+  fprintf(stderr,"SAT checking: %" PRIu64 " kernel steps (%" PRIu64 " RUP clause additions, %" PRIu64 " unit hints, %" PRIu64 " contradiction hints, %" PRIu64 " unused additions skipped)\n",
+    sat_steps,stats.additions,stats.unit_hints,stats.conflicts,stats.unused_additions);
   fprintf(stderr,"Proof: %" PRIu64 " exported steps / %" PRIu64 " executed kernel steps\n",record_proof_steps(),total);
   fclose(lrat); sat_lrat_end(); proof_recipes_end(); proof_cache_end();
   theory_collect_definitions(true);

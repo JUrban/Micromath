@@ -50,6 +50,9 @@ void theory_release(Theorem result);
 /* Cache-owned reservation, allocated only when filled. keep/retain transfers
  * it to the caller; cache release then leaves that retained result alone. */
 Theorem theory_cache_reserve(void);
+/* Adopt scratch in place as a cache-owned slot; false for an already reserved
+ * theorem. keep/retain can preserve the result when the cache ends. */
+bool theory_cache_adopt(Theorem result);
 void theory_cache_release(Theorem result);
 /* Definition collection is opt-in, at proof boundaries. Ordinary live
  * theorems root their terms. Also register symbol arrays retained by C code;

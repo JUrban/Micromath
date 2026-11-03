@@ -21,4 +21,15 @@ Theorem proof_cache_identity(Symbol symbol);
 Theorem proof_cache_get(ProofCacheKey key);
 void proof_cache_put(ProofCacheKey key, Theorem result, uint64_t started);
 
+/* Copy-free sharing within one derivation. Results are read-only and survive nested scratch
+ * resets until end; keep/retain any that must outlive the scope. Only scratch
+ * results are adopted: existing library laws and mutable reserved workspaces
+ * are never owned by this cache. No eviction, no retained derivation history.
+ * May coexist with the copying cache above; sharing scopes may not nest. */
+void proof_share_begin(void);
+void proof_share_end(void);
+bool proof_share_active(void);
+Theorem proof_share_get(ThmBody equation);
+void proof_share_save(Theorem result);
+
 #endif

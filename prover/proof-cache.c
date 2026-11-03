@@ -1,4 +1,5 @@
 #include <stdlib.h>
+#include <string.h>
 #include "proof-cache.h"
 
 typedef struct {
@@ -94,4 +95,53 @@ void proof_cache_put(ProofCacheKey key, Theorem result, uint64_t started) {
   e->key=key; e->epoch=theory_metadata_epoch(); e->valid=true;
   e->symbols[0]=key.a; e->symbols[1]=key.b; e->symbols[2]=key.c;
   ++stats.stores;
+}
+
+typedef struct { ThmBody body; Theorem theorem; } Shared;
+static Shared *shared;
+static size_t shared_capacity,shared_count;
+static bool sharing;
+
+static size_t shared_bucket(ThmBody h,size_t capacity) {
+  uint64_t v=h.out*UINT64_C(0x9e3779b97f4a7c15)^h.f;
+  v=(v^h.x)*UINT64_C(0x9e3779b97f4a7c15);
+  return (size_t)mix(v^h.y)&(capacity-1);
+}
+static size_t shared_find(ThmBody h) {
+  size_t i=shared_bucket(h,shared_capacity);
+  while (shared[i].theorem && memcmp(&shared[i].body,&h,sizeof(h)))
+    i=(i+1)&(shared_capacity-1);
+  return i;
+}
+void proof_share_begin(void) {
+  theory_require(!sharing,"nested theorem sharing scope");
+  sharing=true;
+}
+bool proof_share_active(void) { return sharing; }
+Theorem proof_share_get(ThmBody h) {
+  return sharing && shared_count ? shared[shared_find(h)].theorem : 0;
+}
+void proof_share_save(Theorem result) {
+  if (!sharing || theory_is_reserved(result)) return;
+  ThmBody h=*get_thm(result);
+  if (proof_share_get(h)) return;
+  theory_require(theory_cache_adopt(result),"shared scratch result");
+  if (shared_count>=shared_capacity/2) {
+    size_t next=shared_capacity ? shared_capacity*2 : 64;
+    theory_require(next>shared_capacity && next<=SIZE_MAX/sizeof(*shared),"shared theorem capacity");
+    Shared *old=shared; size_t old_capacity=shared_capacity;
+    shared=calloc(next,sizeof(*shared));
+    theory_require(shared!=NULL,"shared theorem allocation");
+    shared_capacity=next;
+    for (size_t i=0;i<old_capacity;++i) if (old[i].theorem)
+      shared[shared_find(old[i].body)]=old[i];
+    free(old);
+  }
+  shared[shared_find(h)]=(Shared){h,result}; ++shared_count;
+}
+void proof_share_end(void) {
+  theory_require(sharing,"theorem sharing scope end");
+  for (size_t i=0;i<shared_capacity;++i) if (shared[i].theorem)
+    theory_cache_release(shared[i].theorem);
+  free(shared); shared=NULL; shared_capacity=shared_count=0; sharing=false;
 }
