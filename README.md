@@ -95,7 +95,10 @@ RUP replay and is checked against the original challenge dump.
 ./build-axioms <arbitrary_legal_options> axioms.umd
 ./check-solution axioms.umd <arbitrary_malicious_proof_file>
 ```
-to report "Inconsistency proven!"
+to report
+```
+Inconsistency proven!
+```
 
 ## Building and source layout (by AI)
 
