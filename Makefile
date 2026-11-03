@@ -1,7 +1,7 @@
 # Micromath: build the programs used in README.md.
 .DEFAULT_GOAL := all
 CC = gcc
-CFLAGS ?= -g -Wall -Wextra
+CFLAGS ?= -O2 -g -Wall -Wextra
 CPPFLAGS += -I. -Iprover -Isat
 
 PROGRAMS := build-axioms print-dump build-cantor-bernstein-challenge prove-cantor-bernstein check-solution proof-slots \
@@ -49,7 +49,6 @@ smt/build-challenge: build/kernel.o build/theorem-dump.o build/smt/build-challen
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
-build/smt/primo.o build/smt/congruence.o: CFLAGS += -O2
 smt/check-conflicts: build/smt/primo.o build/smt/congruence.o build/smt/check-conflicts.o
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
