@@ -47,6 +47,10 @@ ProofRecipeStats proof_recipes_stats(void);
 typedef void (*ProofRecipeBuildObserver)(const ProofRecipe *,bool entering);
 void proof_recipes_observe_builds(ProofRecipeBuildObserver observer);
 Theorem proof_recipe_apply(const ProofRecipe *recipe, Symbol a, Symbol b, Symbol c);
+/* Return the proved formal template itself (packed projections of X/Y).
+ * Specialized instantiators can consume it without a redundant identity
+ * instantiation. The handle has the same lifetime as other recipe results. */
+Theorem proof_recipe_template(const ProofRecipe *recipe);
 Theorem proof_recipe_apply_many(const ProofRecipe *recipe, const Symbol *arguments);
 /* Normalize application subterms using already proved out=f(x,y) facts.
  * The facts are consumed by ordinary kernel substitutions. They must remain

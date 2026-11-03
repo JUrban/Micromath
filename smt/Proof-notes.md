@@ -10,19 +10,19 @@ Measured with the bundled CaDiCaL, including all preparation:
 
 | Original challenge | Kernel steps | Exported steps | Bytes |
 | --- | ---: | ---: | ---: |
-| example | 4,271 | 2,047 | 17,238 |
-| branching | 8,116 | 3,847 | 35,078 |
-| cejtin | 8,122 | 3,555 | 31,621 |
+| example | 4,079 | 2,063 | 17,376 |
+| branching | 7,447 | 3,705 | 33,774 |
+| cejtin | 7,595 | 3,503 | 31,351 |
 
 For `cejtin`, the reported executed-work categories are:
 
 | Category | Kernel steps | Contents |
 | --- | ---: | --- |
-| Library preparation | 6,744 | Equality metadata, SAT helpers, and generic templates derived on first use |
+| Library preparation | 7,072 | Equality metadata, SAT helpers, and generic templates derived on first use |
 | CC checking | 288 | Source term setup, source-function lemmas, and the two conflict proofs |
-| SAT checking | 1,090 | Atom/clause setup, global-clause registration, five RUP additions, and the final challenge conclusion |
+| SAT checking | 235 | Atom/clause setup, global-clause registration, five RUP additions, and the final challenge conclusion |
 
-These categories sum to 8,122. Library preparation is classified by what is
+These categories sum to 7,595. Library preparation is classified by what is
 being proved, not when it happens: generic templates first derived inside a
 CC or SAT operation are charged to the library. Nested template builds are
 counted once. A template fixed to a source function is problem-specific and
@@ -34,6 +34,226 @@ The exported total follows certificate slicing; it is not split by category.
 The shared LRAT engine returns structured counters to its caller rather than
 printing them itself. `smt/prove-lrat` shows the summary above; `sat/prove-lrat`
 retains its detailed hint and disjunction counters.
+
+## RUP costs and slot allocation
+
+A **RUP clause addition** is a whole learned-clause derivation, potentially
+containing many unit hints and one contradiction hint. The hint counters
+classify the implementation under its current assumptions, not the high-level
+mathematics. In `cejtin`, **four binary clauses derive four learned units**.
+The implementation derives those units directly from globally known literals,
+without negating the proposed unit first. These are counted as four unit hints.
+The last inference uses a ternary theory clause to derive the empty clause,
+counted as one contradiction hint. All binary hints use dedicated paths,
+including terminal conflicts, global theory clauses, and repeated literals.
+
+The complete cost is 7,072 library steps, 288 CC steps, and 235 SAT steps.
+The library includes 2,029 steps preparing equality substitution for `let`,
+2,915 for equality transitivity under an assumption, and 2,128 for metadata,
+Boolean helpers, conjunction descent and other shared rules. These are generic
+proofs prepared once, not costs of repeatedly processing a concrete clause.
+
+The 235 SAT steps break down as follows:
+
+| Work | Kernel steps |
+| --- | ---: |
+| Original CNF-to-clause absorption theorems | 81 |
+| Two initial global unit facts | 26 |
+| Four binary-clause inferences | 85 |
+| Final ternary-clause contradiction | 37 |
+| RUP environment and negated-candidate assumptions | 0 |
+| Converting the learned units to their global form | 0 |
+| Final challenge conclusion | 6 |
+
+Conjunction descent prepares two generic lemmas once, costing **135 library
+steps** in this run. Their concrete instances share `pair(cnf,A)`, its
+projection proofs, and the reductions of `A && B` to the actual node and of
+`cnf && node` to `cnf`. Two final kernel substitutions yield both child
+absorptions. Each conjunction node costs **13 operations**: nine for packing
+and projections, two for those reductions, and two for the child conclusions.
+For six clauses, the five nodes cost 65; fixed setup costs 16, totalling 81.
+Previously separate child instantiations cost 126 per problem.
+
+Packing `(A,B)` and using `cnf` as the other argument was also tested. Its
+per-node cost was the same 13, but its generic lemmas were slightly costlier:
+`cejtin` used four more library steps, one more instance step, and ten more
+exported steps than the retained packing. Sharing the two instantiations is
+the saving; changing which pair is packed is not required.
+
+The standalone clause benchmark starts without the SMT prover's already
+prepared Boolean helpers. It reports its entire **347-step library** separately
+from concrete CNF instances. For at least two clauses in these fixtures, the
+instance cost is `20 + 13 * (clauses - 1)`; its fixed setup is four steps higher
+than the SMT case because it has no cached X/Y identity proofs.
+
+| Clauses | Library steps | Instance steps |
+| --- | ---: | ---: |
+| 64 | 347 | 839 |
+| 128 | 347 | 1,671 |
+| 256 | 347 | 3,335 |
+| 1,024 | 347 | 13,319 |
+
+Negated learned clauses use the dual shared descent. Given
+`false = environment && (A || B)`, both child facts are obtained by instantiating
+the existing identities
+`environment && child = (environment && (A || B)) && child` together. The pair
+`(environment,A)`, its projections, and the parent-falsity proof are shared.
+Each OR node costs **23 executed steps instead of 35**: nine for packing and
+projections, two to consume the clause definition and parent fact, eight to
+instantiate `false && child = false`, and four for the two conclusions.
+An already-defined packing pair saves one step. No new library lemma is needed.
+For a fresh clause with k leaves, the splitting traversal is linear, with
+`k-1` internal nodes; creating the initial negated-clause environment and
+canonicalizing any aliases are separate costs.
+
+In an isolated measurement before making binary propagation the default,
+the regression in `tests/sat/test-lrat.py` learns `(x1 || x2)` from
+`(x1 || x2 || x3)` and `(x1 || x2 || !x3)`, then refutes the CNF using the
+other three binary XOR clauses. The **library remains 1,549 steps** (including
+generic templates built lazily); **per-problem work drops from 501 to 489**.
+The latter consists of 72 initial clause-proof steps, 409 concrete RUP steps,
+and eight conclusion steps. The CLI's chronological RUP count is 555 because
+it also includes 146 steps preparing a generic binary-unit template.
+
+| Learned clauses tested | Executed before → after | Exported steps | Bytes before → after |
+| --- | ---: | ---: | ---: |
+| One binary, then units/empty | 2,050 → 2,038 | 1,233 | 9,321 → 9,345 |
+| Widths 4 down to 1, then unit/empty | 2,711 → 2,639 | 1,723 | 13,732 → 13,710 |
+| Widths 16 down to 1, then unit/empty | 12,336 → 10,896 | 7,962 | 72,090 → 72,090 |
+
+The exporter already shared these repeated premises, so its step counts stayed
+unchanged. Small byte differences come from theorem-slot encodings. Both raw
+and compact certificates are independently replayed. The `cejtin` figures
+are unaffected by this optimization: it learns only units and the empty clause, bypassing
+this splitting traversal entirely.
+
+Initial unit extraction directly consumes `cnf = cnf && L` using one of:
+
+```
+false = (X && Y) && !Y
+false = (X && !Y) && Y
+```
+
+The second form handles negative literals without constructing or eliminating
+a double negation. Both follow from the existing complement and associativity
+proofs; preparing their final shapes costs eight additional library steps in
+this run. A shared proof `false = false(cnf,cnf)` costs four steps once, then
+adapts to each instantiation in two steps. With this cache ready, plain positive
+and negative literals cost five and six calls respectively. Each named-clause
+alias adds five calls. Thus `cejtin`'s two named negative units cost 15 and 11
+steps, down from 22 each; the net reduction including preparation is ten steps.
+The alias conversions are checked kernel proofs, not unchecked substitutions.
+
+The five RUP additions themselves cost 304 steps:
+
+| Learned clause | Hint clause width | New library template | Concrete inference |
+| --- | ---: | ---: | ---: |
+| `a != b` | 2 | 97 | 28 |
+| `primo_cnf_0` | 2 | 111 | 19 |
+| `a = x` | 2 | 112 | 19 |
+| `x = c` | 2 | 0 | 19 |
+| Empty clause | 3 | 0 | 37 |
+
+The masked binary template consumes `M = M && (A || B)` and
+`false = M && A` directly to produce `false = M && !B`. A separate global
+template consumes `true = (A || B)` without constructing a masked absorption:
+`M && (!B && (A || B)) = (M && A) && !B`. The true clause simplifies its
+inner factor to `!B`. Both orientations are prepared lazily. There is also a
+two-parameter template for `(A || A)`, requiring no packed triple.
+
+With warmed clause certificates, the measured core costs are:
+
+| Case | Positive inferred literal | Negative inferred literal |
+| --- | ---: | ---: |
+| Masked binary unit | 14 | 16 |
+| Global binary unit | 18 | 20 |
+| Repeated-literal binary unit | 7 | 9 |
+
+These exclude obtaining premises and preparing templates. A new binary
+packing costs five more operations; global clauses additionally unfold their
+truth certificate once for three operations. Thus the first negative global
+unit in `cejtin` costs 28, and its other three positive units cost 19 each.
+The raw global truth and pair-projection certificates are retained per clause.
+Terminal binary conflicts consume both false facts directly: warmed cores
+cost 12 steps for an absorption premise, or 16 for a globally true clause.
+The final ternary contradiction still costs two distribution nodes (28) and
+removal of its globally true clause (9).
+
+`proof_recipe_template` returns the checked generic theorem itself, avoiding
+an identity instantiation just to obtain the template for a specialized caller.
+Its derivation is charged entirely to library preparation. Reading an already
+cached template performs no kernel operation.
+
+The previous 1,090-step SAT path rebuilt global unit facts after deriving them,
+unnecessarily weakened by `true` at the final contradiction, processed singleton
+aliases through general clause machinery, and finished an empty clause after
+already proving the CNF false. It also instantiated conjunction-descent lemmas
+before doing extra equality conversions. Now those lemmas consume existing
+node definitions and absorption facts during instantiation. Learned units keep
+`false = cnf && !literal` directly; future unit hints use that fact, so the
+unused absorption conversion and wrapper definitions are omitted.
+
+Direct binary propagation is now the default, including when it increases
+one-time preparation. Compared with the earlier contradiction-based `cejtin`
+path, library work rises from 6,752 to 7,072, while problem-specific SAT work
+falls from 417 to 235. Total generation rises by 138 steps; export rises from
+3,479 to 3,503 steps (30,915 to 31,351 bytes on the measured dumps). Generic
+preparation is amortized across further uses of these templates. Every hint ID
+is still validated, including hints following a directly established unit.
+
+The original binary unit path cost 81–84 kernel operations on the chain
+fixtures. A representative 81 consisted of 1 for the extra mask, 16 for its
+complement contradiction, 18 for weakening the known literal, 14 for
+fused distribution, 26 for two absorption weakenings, and 6 for closing and
+unfolding the result. A later conflicting binary hint cost 30 separately.
+
+The specialized path proves the generic identity
+
+```
+((M && (A || B)) && !B) = ((M && A) && !B)
+```
+
+once, with its symmetric counterpart when needed. Given `M = M && (A || B)`
+and `false = M && A`, its instantiation directly produces
+`false = M && !B`. It costs 32–35 operations for a new binary clause on those
+fixtures, excluding the one-time lemma preparation. Of these, 13 extend the
+clause absorption to the RUP environment; the remainder applies the combined
+lemma. Once the clause's pair/projection certificates are cached, that
+application costs 14 operations (16 for an inferred negative literal, including
+double-negation elimination). No equality predicate or modus ponens is used.
+Global theory clauses supply their truth directly rather than a CNF premise.
+The general distributive path remains for longer clauses and duplicate units.
+
+Both paths have linear kernel-operation counts in the processed clause size.
+The C traversal visits the balanced tree once, not once per leaf. Global facts
+are weakened at most once per literal per RUP derivation, and duplicate leaf
+facts at most once per hint. Term and clause lookup use hash tables.
+
+The theorem allocator formerly used a logarithmic free-range tree. It now
+uses segregated free lists, boundary lengths for merging adjacent ranges, and
+fixed-size bitmaps. Selection and coalescing take constant time; marking and
+releasing a block take linear time in its size, with amortized table growth.
+Scratch slots also record their owning frame, avoiding a frame search when
+returning a result. Allocation need not choose the lowest free address; large
+size bins may skip a fitting range behind a shorter head rather than scan it.
+All live and reserved slots remain protected.
+
+Earlier measurements on the same 4,096-variable chain (8,190 unit hints),
+before the subsequent learned-unit and conjunction-descent improvements above,
+with the default build and local median elapsed times:
+
+| Version | Time | Executed steps | Exported steps | Proof bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Before | 1.03 s | 1,254,912 | 729,390 | 9,298,818 |
+| Free-list allocator only | 0.45 s | 1,254,912 | 729,390 | 9,298,818 |
+| Allocator and binary lemma | 0.30 s | 853,741 | 434,634 | 5,631,210 |
+
+The RUP portion alone falls from 671,938 to 270,767 executed steps, including
+lazy lemma preparation. All exported certificates were independently replayed.
+Before the default-path change above, the binary unit helper alone did not
+change `cejtin`: it was used only when a hint
+infers an additional unit within the current environment. The separate
+round-trip removal and descent improvements above reduce its SAT work.
 
 ## Congruence backends
 

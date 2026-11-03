@@ -10,6 +10,8 @@ void sat_lrat_add(uint64_t id,const int64_t *literals,size_t count,Symbol clause
                   Theorem premise,bool globally_true);
 /* Returns False=cnf(X,Y). No recording/scope ownership is taken here. */
 Theorem sat_lrat_replay(FILE *input,const char *path);
+/* additions counts whole RUP clause derivations; unit_hints and conflicts
+ * count actual propagation/contradiction hints (excluding satisfied hints). */
 typedef struct {
   uint64_t additions,deletions,unit_hints,conflicts,redundant_hints,global_clause_hints;
   uint64_t kernel_steps,or_nodes,or_steps;

@@ -149,21 +149,21 @@ static Theorem derive_formal(const ProofRecipe *recipe) {
   return proof;
 }
 static Theorem apply_recipe(const ProofRecipe *recipe,const Symbol *arguments,
-                            size_t fact_count,const Theorem *facts) {
+                            size_t fact_count,const Theorem *facts,bool formal) {
   theory_require((recipe->derive!=NULL)+(recipe->derive_for!=NULL)+(recipe->derive_many!=NULL)==1,
                  "recipe callback");
-  theory_require(arguments && recipe->arity>=1 && (recipe->derive_many || recipe->arity<=3),"recipe arity");
+  theory_require((arguments || formal) && recipe->arity>=1 && (recipe->derive_many || recipe->arity<=3),"recipe arity");
   theory_require(!fact_count || facts,"recipe facts");
   bool sharing=entries && (!recipe->derive_many || mathematical);
-  if (!sharing && !fact_count) return derive(recipe,arguments);
+  if (!sharing && !fact_count && !formal) return derive(recipe,arguments);
   ScratchMark frame=theory_scratch_mark();
   proof_profile_enter(recipe->name);
-  if (sharing) ++stats.applications;
+  if (sharing && !formal) ++stats.applications;
   size_t i=0;
   if (sharing) for (;i<count;++i) if (same(&entries[i].recipe,recipe)) break;
   Theorem lemma;
   if (!sharing || (i==count && count==capacity)) {
-    if (!fact_count) {
+    if (!fact_count && !formal) {
       Theorem result=derive(recipe,arguments); proof_profile_leave();
       return theory_scratch_return(frame,result);
     }
@@ -188,6 +188,10 @@ static Theorem apply_recipe(const ProofRecipe *recipe,const Symbol *arguments,
     theory_require(entries[i].ready,"recursive proof recipe");
     lemma=pool+i;
   }
+  if (formal) {
+    proof_profile_leave();
+    return theory_scratch_return(frame,lemma);
+  }
   proof_profile_enter("recipe instantiate");
   size_t left=recipe->arity/2+recipe->arity%2;
   Instance in={.x=pack(arguments,left),
@@ -209,11 +213,14 @@ static Theorem apply_recipe(const ProofRecipe *recipe,const Symbol *arguments,
   return theory_scratch_return(frame,result);
 }
 Theorem proof_recipe_apply_many(const ProofRecipe *recipe,const Symbol *arguments) {
-  return apply_recipe(recipe,arguments,0,NULL);
+  return apply_recipe(recipe,arguments,0,NULL,false);
 }
 Theorem proof_recipe_apply_facts(const ProofRecipe *recipe,const Symbol *arguments,
                                 size_t fact_count,const Theorem *facts) {
-  return apply_recipe(recipe,arguments,fact_count,facts);
+  return apply_recipe(recipe,arguments,fact_count,facts,false);
+}
+Theorem proof_recipe_template(const ProofRecipe *recipe) {
+  return apply_recipe(recipe,NULL,0,NULL,true);
 }
 
 Theorem proof_recipe_apply(const ProofRecipe *recipe, Symbol a, Symbol b, Symbol c) {

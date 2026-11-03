@@ -108,6 +108,21 @@ static void copy(Theorem source, Theorem dest) {
   Theorem x=proof_refl(h.x), y=proof_refl(h.y), out=proof_refl(h.out);
   theory_require(rule_substitute1(source,x,y,out,dest),"test copies a derived theorem");
 }
+static void template_access(void) {
+  static const ProofRecipe identity={.name="formal identity",.arity=2,.equation=true,.derive=facts_identity};
+  static const ProofRecipe projection={.name="formal projection",.arity=2,.derive=facts_projection};
+  ScratchMark mark=theory_scratch_mark();
+  proof_recipes_begin_boolean(1);
+  same(proof_recipe_template(&identity),(ThmBody){boolean.And,boolean.And,X,Y});
+  uint64_t steps=record_proof_input_steps();
+  same(proof_recipe_template(&identity),(ThmBody){boolean.And,boolean.And,X,Y});
+  theory_require(record_proof_input_steps()==steps,"cached template needs no identity instantiation");
+  /* A full cache and an absent cache still derive a checked formal theorem. */
+  same(proof_recipe_template(&projection),(ThmBody){boolean.And,boolean.And,boolean.And,X});
+  proof_recipes_end();
+  same(proof_recipe_template(&projection),(ThmBody){boolean.And,boolean.And,boolean.And,X});
+  theory_scratch_reset(mark);
+}
 
 int main(int argc, char **argv) {
   theory_require(init(),"kernel initialization");
@@ -138,6 +153,7 @@ int main(int argc, char **argv) {
   FILE *snapshot=tmpfile(), *trace=tmpfile();
   theory_require(snapshot && trace && dump_theorems(snapshot),"recipe snapshot");
   theory_require(record_proof_begin_raw(trace),"recipe recording");
+  template_access();
   enum { kinds=48, cases=8 };
   ThmBody expected[kinds][cases];
   uint64_t start=record_proof_input_steps();

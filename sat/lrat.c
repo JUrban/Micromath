@@ -89,9 +89,9 @@ static size_t build_tree(Clause *c, size_t first, size_t count, bool root, Symbo
       value=loaded;
     }
     leaf=node(c,value,0,SIZE_MAX,SIZE_MAX,count ? first : SIZE_MAX);
-    if (!root) return leaf;
-    Theorem d; Symbol s=fresh(X,value,value,&d,c->name);
-    return node(c,s,d,leaf,SIZE_MAX,SIZE_MAX);
+    /* Imported root aliases were handled above. Learned units/empty clauses
+     * use the literal/False itself: no wrapper definition is needed. */
+    return leaf;
   }
   size_t left=count/2+count%2;
   ThmBody h={0}; Theorem d=0;
@@ -143,8 +143,9 @@ static void assumptions(Clause *c, size_t i, Theorem fact) {
     Theorem eq=proof_equation(n.definition);
     assumptions(c,n.left,proof_rewrite_arguments(fact,proof_refl(environment),eq));
   } else {
-    assumptions(c,n.left,sat_false_split(n.definition,fact,false));
-    assumptions(c,n.right,sat_false_split(n.definition,fact,true));
+    Theorem children=sat_false_split_both(n.definition,fact);
+    assumptions(c,n.left,children);
+    assumptions(c,n.right,children+1);
   }
 }
 static Theorem collapse(Clause *c, size_t i, Symbol mask) {
@@ -168,8 +169,37 @@ static Theorem collapse(Clause *c, size_t i, Symbol mask) {
 /* Returns false=environment or false=And(environment,!unit). All products
  * distributed below have exactly the same opaque mask. */
 static Theorem propagate(Clause *c, int64_t unit) {
-  for (size_t i=0;i<c->literals.n;++i) if (c->literals.v[i]!=unit) known_fact(c->literals.v[i]);
+  /* Materialize cached global facts outside the temporary hint frame.
+   * False is already known and has no cache entry to retain. */
+  for (size_t i=0;i<c->literals.n;++i)
+    if (c->literals.v[i] && c->literals.v[i]!=unit) known_fact(c->literals.v[i]);
   ScratchMark mark=theory_scratch_mark();
+  if (c->literals.n==2) {
+    Node root=c->nodes[c->root];
+    Theorem premise=c->truth ? c->truth : sat_absorb_weaken(c->absorption,negated_clause);
+    if (!unit) {
+      Theorem facts[2];
+      size_t children[]={root.left,root.right};
+      for (unsigned i=0;i<2;++i) {
+        int64_t lit=c->literals.v[i]; Node leaf=c->nodes[children[i]];
+        facts[i]=known_fact(lit);
+        if (leaf.symbol!=literal(lit)) facts[i]=sat_false_alias(facts[i],theory_node(leaf.symbol).definition);
+      }
+      Theorem result=sat_conflict_binary(root.definition,facts[0],facts[1],premise,&c->nodes[c->root].cache);
+      return theory_scratch_return(mark,result);
+    }
+    if (c->literals.v[0]==c->literals.v[1]) {
+      Theorem result=sat_unit_duplicate(root.definition,environment,premise);
+      return theory_scratch_return(mark,result);
+    }
+    bool right=c->literals.v[1]==unit;
+    Node other=c->nodes[right ? root.left : root.right];
+    int64_t lit=c->literals.v[right ? 0 : 1];
+    Theorem known=known_fact(lit);
+    if (other.symbol!=literal(lit)) known=sat_false_alias(known,theory_node(other.symbol).definition);
+    Theorem result=sat_unit_binary(root.definition,known,premise,right,&c->nodes[c->root].cache);
+    return theory_scratch_return(mark,result);
+  }
   Symbol extra=unit ? literal(-unit) : boolean.True;
   Theorem mask_app=unit ? sat_and(environment,extra) : 0;
   Symbol mask=unit ? get_thm(mask_app)->out : environment;
@@ -190,14 +220,12 @@ static Theorem propagate(Clause *c, int64_t unit) {
     /* The clause is true everywhere. Remove it from mask & clause directly;
      * neither cnf absorption nor weakening by the RUP assumptions is needed. */
     r=sat_false_global(falsity,c->truth);
-    ++global_hint_count;
   } else {
     Theorem absorb=sat_absorb_weaken(c->absorption,negated_clause);
     if (unit) absorb=sat_absorb_weaken(absorb,extra);
     r=sat_false_collapse(falsity,absorb);
   }
   if (unit) r=sat_false_unfold(r,mask_app);
-  if (unit) ++unit_count; else ++conflict_count;
   return theory_scratch_return(mark,r);
 }
 static Theorem opposites(int64_t lit) {
@@ -206,9 +234,7 @@ static Theorem opposites(int64_t lit) {
 }
 static Theorem unit_global(Clause *c) {
   int64_t lit=c->literals.v[0];
-  Theorem block=sat_block(cnf,c->symbol,false);
-  Theorem eq=proof_equation(c->absorption);
-  Theorem r=proof_rewrite_arguments(block,proof_symm(eq),proof_refl(literal(-lit)));
+  Theorem r=sat_unit_global(c->absorption);
   ThmBody h=*get_thm(r);
   theory_require(h.out==boolean.False && h.f==boolean.And && h.x==cnf && h.y==literal(-lit),"global literal equation");
   return r;
@@ -230,18 +256,52 @@ static void learn_global(Clause *c) {
     if (global[k^1]) cnf_false=theory_keep(sat_opposites(global[k&~(size_t)1],global[k|1],variables[k/2]));
   }
 }
+/* If the first effective hint directly proves the proposed unit from global
+ * facts, use the CNF itself as the environment. No negated-unit assumption is
+ * needed. This read-only lookahead performs no kernel work; the ordinary hint
+ * loop still validates every ID, including hints after the conclusion. */
+static bool direct_binary_unit(Clause *c,Numbers hints) {
+  int64_t target=c->literals.v[0];
+  for (size_t i=0;i<hints.n;++i) {
+    if (hints.v[i]<=0) return false;
+    Clause *used=lookup((uint64_t)hints.v[i]);
+    if (!used || !used->active || used==c) return false;
+    bool satisfied=false;
+    for (size_t j=0;j<used->literals.n;++j) {
+      int64_t lit=used->literals.v[j];
+      if (lit==INT64_MIN || (!constant_literal(lit) && known(-lit))) { satisfied=true; break; }
+    }
+    if (satisfied) continue;
+    if (used->literals.n!=2) return false;
+    bool found=false;
+    for (unsigned j=0;j<2;++j) {
+      int64_t lit=used->literals.v[j];
+      if (lit==target && !known(lit)) found=true;
+      else if (!known(lit)) return false;
+    }
+    return found;
+  }
+  return false;
+}
 static void rup(Reader *r, Clause *c, Numbers hints) {
   ScratchMark mark=theory_scratch_mark();
   theory_require(++round_id!=0,"RUP generation overflow");
-  Theorem neg=sat_not(c->symbol); negated_clause=get_thm(neg)->out;
-  Theorem env_app=sat_and(cnf,negated_clause); environment=get_thm(env_app)->out;
-  Theorem contradiction=0;
-  if (cnf_false) {
+  bool singleton=c->literals.n==1, empty=c->literals.n==0;
+  bool direct=singleton && !cnf_false && direct_binary_unit(c,hints);
+  negated_clause=(empty || direct) ? boolean.True : singleton ? literal(-c->literals.v[0]) : get_thm(sat_not(c->symbol))->out;
+  Theorem env_app=(empty || direct) ? 0 : sat_and(cnf,negated_clause);
+  environment=(empty || direct) ? cnf : get_thm(env_app)->out;
+  Theorem contradiction=0,learned_unit=0;
+  if (cnf_false && empty) contradiction=cnf_false;
+  else if (cnf_false) {
     Theorem z=sat_and(boolean.False,negated_clause);
     z=proof_rewrite_arguments(z,cnf_false,proof_refl(negated_clause));
     contradiction=proof_trans(proof_equation(z),proof_symm(proof_equation(env_app)));
-  } else {
-    assumptions(c,c->root,sat_block(cnf,c->symbol,true));
+  } else if (!direct) {
+    if (singleton) {
+      int64_t lit=c->literals.v[0];
+      local[key(lit)]=sat_block(cnf,literal(lit),true); epoch[key(lit)]=round_id;
+    } else if (!empty) assumptions(c,c->root,sat_block(cnf,c->symbol,true));
     for (size_t i=0;i<c->literals.n && !contradiction;++i)
       if (known(-c->literals.v[i])) contradiction=opposites(c->literals.v[i]);
   }
@@ -249,7 +309,7 @@ static void rup(Reader *r, Clause *c, Numbers hints) {
     if (hints.v[i]<0) fail(r,"RAT hints are not supported; expected positive RUP hints");
     Clause *used=lookup((uint64_t)hints.v[i]);
     if (!used || !used->active || used==c) fail(r,"unknown, deleted, or self-referencing hint");
-    if (contradiction) continue;
+    if (contradiction || learned_unit) continue;
     int64_t unit=0; bool satisfied=false,multiple=false;
     for (size_t j=0;j<used->literals.n;++j) {
       int64_t lit=used->literals.v[j];
@@ -262,14 +322,37 @@ static void rup(Reader *r, Clause *c, Numbers hints) {
     if (satisfied) { ++skipped_count; continue; } /* Already justified by a global/unit theorem. */
     if (multiple) fail(r,"hint is neither unit nor conflicting");
     Theorem result=propagate(used,unit);
-    if (!unit) contradiction=result;
+    if (used->truth) ++global_hint_count;
+    if (!unit) { ++conflict_count; contradiction=result; }
     else {
+      ++unit_count;
+      if (direct) {
+        theory_require(unit==c->literals.v[0],"direct binary learned unit");
+        learned_unit=result;
+        continue;
+      }
       size_t k=key(-unit); local[k]=result; epoch[k]=round_id;
       if (known(unit)) contradiction=opposites(unit);
     }
   }
-  if (!contradiction) fail(r,"RUP hints do not establish a contradiction");
-  Theorem false_complement=sat_false_unfold(contradiction,env_app);
+  if (!contradiction && !learned_unit) fail(r,"RUP hints do not establish a contradiction");
+  if (empty) {
+    cnf_false=theory_keep(contradiction);
+    theory_scratch_reset(mark);
+    return;
+  }
+  Theorem false_complement=learned_unit ? learned_unit : sat_false_unfold(contradiction,env_app);
+  /* This is already precisely the global unit certificate. Preserve it
+   * before finishing clause absorption instead of reconstructing it later. */
+  if (singleton) {
+    size_t k=key(-c->literals.v[0]);
+    if (!global[k]) global[k]=theory_keep(false_complement);
+    /* Future unit hints are satisfied by this global fact. Keep its native
+     * form; constructing cnf=cnf&clause here would never be consumed. */
+    learn_global(c);
+    theory_scratch_reset(mark);
+    return;
+  }
   Theorem learned=sat_finish(cnf,c->symbol,false_complement);
   if (get_thm(learned)->out!=cnf && environment==cnf) {
     learned=proof_as_application(proof_trans(proof_symm(contradiction),proof_equation(learned)),

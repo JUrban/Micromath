@@ -18,7 +18,9 @@ typedef struct {
  * Failures terminate even in NDEBUG builds. Do not retain get_thm() pointers
  * across kernel calls. Names supplied to theory_opaque must outlive the theory. */
 void theory_require(bool ok, const char *operation);
-/* Protect a consecutive block. Unlike scratch, reserved slots survive resets. */
+/* Protect a consecutive block. Unlike scratch, reserved slots survive resets.
+ * Free-list selection/coalescing is constant-time; marking a block is linear
+ * in its size, with amortized table growth. No address ordering is promised. */
 Theorem theory_reserve(size_t count);
 size_t theory_reserved_count(void);
 bool theory_is_reserved(Theorem theorem);

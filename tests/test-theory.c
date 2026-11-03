@@ -2,18 +2,13 @@
 #include "theory.h"
 
 static unsigned char model[65536];
-static size_t model_allocate(size_t count) {
-  size_t run = 0;
-  for (size_t i = 1; i < sizeof(model); ++i) {
-    run = model[i] == 0 ? run + 1 : 0;
-    if (run == count) {
-      size_t first = i - count + 1;
-      for (size_t j = first; j <= i; ++j) model[j] = 1;
-      return first;
-    }
+static void model_allocate(size_t first,size_t count) {
+  theory_require(first>0 && first<sizeof(model) && count<=sizeof(model)-first,
+                 "allocator reference model capacity");
+  for (size_t i=first;i<first+count;++i) {
+    theory_require(model[i]==0,"allocation overlaps neither scratch nor reserved slots");
+    model[i]=1;
   }
-  theory_require(false, "allocator reference model capacity");
-  return 0;
 }
 
 static void allocator_stress(Symbol a) {
@@ -28,7 +23,7 @@ static void allocator_stress(Symbol a) {
       size_t count = step == 0 ? 20000 : 1 + random % 129;
       ScratchMark mark = theory_scratch_mark();
       Theorem first = theory_scratch_reserve(count);
-      theory_require(first == model_allocate(count), "indexed allocation agrees with linear first-fit model");
+      model_allocate(first,count);
       blocks[depth].first = first; blocks[depth].count = count; blocks[depth].mark = mark;
       ++depth;
       if (random % 7 == 0) {
@@ -50,6 +45,27 @@ static void allocator_stress(Symbol a) {
   theory_scratch_reset(initial);
   for (size_t i = 1; i < sizeof(model); ++i)
     if (model[i] == 2) theory_require(theory_is_reserved(i), "stress reservations survive reset");
+}
+
+static void returned_ownership(Symbol a,Symbol b) {
+  ScratchMark outer=theory_scratch_mark();
+  theory_scratch_reserve(3);
+  ScratchMark inner=theory_scratch_mark();
+  Theorem block=theory_scratch_reserve(7),result=block+3;
+  theory_require(rule_refl(a,result),"returned interior result");
+  theory_require(theory_scratch_return(inner,result)==result &&
+    theory_scratch_mark()==inner+1,"interior result owns surviving frame");
+  ScratchMark newer=theory_scratch_mark();
+  theory_scratch_reserve(65);
+  theory_require(theory_scratch_return(newer,result)==result &&
+    theory_scratch_mark()==newer,"older result needs no new frame");
+  theory_require(theory_scratch_return(outer,result)==result &&
+    theory_scratch_mark()==outer+1,"return transfers result to outer frame");
+  Theorem overwrite=theory_scratch_reserve(128);
+  for (size_t i=0;i<128;++i)
+    theory_require(overwrite+i!=result && rule_refl(b,overwrite+i),"returned slot stays protected");
+  theory_require(get_thm(result)->out==a,"returned theorem body survives reuse");
+  theory_scratch_reset(outer);
 }
 
 static void multiple_results(Symbol a, Symbol b) {
@@ -120,12 +136,13 @@ int main(void) {
   Theorem two = theory_scratch_reserve(2);
   theory_require(two == block + 6, "free run across old allocation end");
   theory_scratch_reset(mark);
-  theory_require(theory_scratch_reserve(2) == block, "release restores first free position");
+  theory_require(theory_scratch_reserve(2) == block, "release makes the small hole reusable");
   theory_require(theory_is_reserved(kept) && get_thm(kept)->out == a, "reserved theorem survives reuse");
   theory_scratch_reset(mark);
+  returned_ownership(a,b);
   multiple_results(a,b);
   allocator_stress(a);
   theory_require(theory_scratch_mark() == 0, "theory scratch released");
-  printf("Passed definition-index checks for %u terms and 4096 allocator operations against a first-fit model.\n", 3 * count);
+  printf("Passed definition-index checks for %u terms and 4096 allocator operations against a slot-ownership model.\n", 3 * count);
   return 0;
 }

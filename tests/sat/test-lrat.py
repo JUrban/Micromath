@@ -91,7 +91,36 @@ with tempfile.TemporaryDirectory(prefix='sat-rup-') as directory:
 
     xor = [[1, 2], [-1, 2], [1, -2], [-1, -2]]
     xor_proof = '5 2 0 1 2 0\n6 -2 0 3 4 0\n7 0 5 6 0\n'
+    # Learn a genuinely new binary clause by resolving two ternary clauses.
+    # Both literal assumptions are needed before either hint becomes unit.
+    log, size = check(3, [[1, 2, 3], [1, 2, -3], [-1, 2], [1, -2], [-1, -2]],
+                      '6 1 2 0 1 2 0\n7 2 0 6 3 0\n8 -2 0 4 5 0\n9 0 7 8 0\n')
+    print(f'Learned binary: {size} bytes; {log.splitlines()[-1]}')
+    # The same learned clause, using binary hints under its two assumptions.
+    check(3, [[1, 3], [2, -3], [-1, 2], [1, -2], [-1, -2]],
+          '6 1 2 0 1 2 0\n7 2 0 6 3 0\n8 -2 0 4 5 0\n9 0 7 8 0\n')
+    # Deeper assumption trees: first learn a wide clause, then its prefixes,
+    # using (x1 | !xi) to eliminate each last literal. Finish with !x1.
+    for width in (4, 16):
+        clause = list(range(1, width + 1))
+        clauses = [clause + [width + 1], clause + [-width - 1]]
+        clauses += [[1, -i] for i in range(2, width + 1)]
+        clauses += [[-1, width + 2], [-1, -width - 2]]
+        ident = len(clauses) + 1
+        text = f'{ident} ' + ' '.join(map(str, clause)) + ' 0 1 2 0\n'
+        for last in range(width, 1, -1):
+            text += f'{ident+1} ' + ' '.join(map(str, range(1, last))) + f' 0 {ident} {last+1} 0\n'
+            ident += 1
+        text += f'{ident+1} -1 0 {width+2} {width+3} 0\n'
+        text += f'{ident+2} 0 {ident} {ident+1} 0\n'
+        log, size = check(width + 2, clauses, text)
+        print(f'Learned width {width}: {size} bytes; {log.splitlines()[-1]}')
     check(2, xor, xor_proof)
+    # Binary terminal conflicts and duplicate units use their specialized paths.
+    for positive in (True, False):
+        lit = 1 if positive else -1
+        check(1, [[lit, lit], [-lit, -lit]], f'3 {lit} 0 1 0\n4 0 2 0\n')
+    check(2, [[1], [2], [-1, -2]], '4 0 3 0\n')
     check(2, [[1, 1, 2], [-1, -1, 2], [1, -2], [-1, -2]], xor_proof)
     check(2, xor, '5 1 -1 0 0\n6 2 0 1 2 0\n7 -2 0 3 4 0\n8 0 6 7 0\n')
     check(2, xor, '5 1 -1 2 -2 1 -1 2 -2 0 0\n6 2 0 1 2 0\n7 -2 0 3 4 0\n8 0 6 7 0\n')

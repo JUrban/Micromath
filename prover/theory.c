@@ -9,10 +9,16 @@ static uint64_t metadata_epoch;
 enum { SLOT_FREE, SLOT_RESERVED, SLOT_SCRATCH };
 static unsigned char *slots;
 static size_t slot_capacity, reserved_count, scratch_live, scratch_peak;
-/* A first-fit free-range index. It indexes slot availability only; it
- * neither retains proofs nor imposes a scratch/reserved address boundary. */
-typedef struct { size_t prefix, suffix, longest; } FreeRun;
+/* Free ranges have boundary lengths and intrusive links at their first slot.
+ * Exact bins cover sizes 1..31; larger bins cover powers-of-two ranges.
+ * Two fixed-size bitmaps select a bin without scanning slots or a tree.
+ * In a live scratch slot, length instead records its owning scratch frame. */
+typedef struct { size_t length, previous, next; } FreeRun;
 static FreeRun *free_runs;
+enum { SMALL_BIN_BITS=5, SMALL_BINS=(1<<SMALL_BIN_BITS)-1, FREE_BINS=SMALL_BINS+64-SMALL_BIN_BITS };
+static size_t free_heads[FREE_BINS];
+static uint64_t free_bins[2];
+_Static_assert(sizeof(size_t)<=sizeof(uint64_t), "theorem slot index width");
 
 typedef struct { Symbol f, x, y, out; } DefinitionEntry;
 static DefinitionEntry *definitions;
@@ -60,69 +66,87 @@ void theory_require(bool ok, const char *operation) {
 /* Both kinds of allocation use the same pool. No slot boundary is fixed:
  * reserved theorems and currently live scratch are protected, and every
  * other slot can be reused. Index zero remains the invalid theorem handle. */
-static FreeRun combine_runs(FreeRun left, FreeRun right, size_t half) {
-  size_t cross = left.suffix + right.prefix;
-  size_t longest = left.longest > right.longest ? left.longest : right.longest;
-  return (FreeRun){ left.prefix == half ? half + right.prefix : left.prefix,
-                    right.suffix == half ? half + left.suffix : right.suffix,
-                    cross > longest ? cross : longest };
+static unsigned free_bin(size_t count) {
+  if (count<=SMALL_BINS) return (unsigned)count-1;
+  unsigned logarithm=63-(unsigned)__builtin_clzll(count);
+  return SMALL_BINS+logarithm-SMALL_BIN_BITS;
+}
+
+static void unlink_free(size_t first) {
+  FreeRun h=free_runs[first];
+  unsigned bin=free_bin(h.length);
+  if (h.previous) free_runs[h.previous].next=h.next;
+  else free_heads[bin]=h.next;
+  if (h.next) free_runs[h.next].previous=h.previous;
+  if (!free_heads[bin]) free_bins[bin/64]&=~(UINT64_C(1)<<(bin%64));
+}
+
+static void link_free(size_t first,size_t count) {
+  unsigned bin=free_bin(count);
+  size_t next=free_heads[bin];
+  free_runs[first]=(FreeRun){.length=count,.next=next};
+  free_runs[first+count-1].length=count;
+  if (next) free_runs[next].previous=first;
+  free_heads[bin]=first;
+  free_bins[bin/64]|=UINT64_C(1)<<(bin%64);
+}
+
+/* Coalesce only the two neighbours. Interior free slots need no metadata. */
+static void release_slots(size_t first,size_t count) {
+  size_t end=first+count;
+  memset(slots+first,SLOT_FREE,count);
+  if (first>1 && slots[first-1]==SLOT_FREE) {
+    size_t left=free_runs[first-1].length;
+    first-=left;
+    unlink_free(first);
+  }
+  if (end<slot_capacity && slots[end]==SLOT_FREE) {
+    size_t right=free_runs[end].length;
+    unlink_free(end);
+    end+=right;
+  }
+  link_free(first,end-first);
 }
 
 static void grow_slots(void) {
-  size_t next = slot_capacity ? slot_capacity * 2 : 64;
-  theory_require(next > slot_capacity && next <= SIZE_MAX / (2 * sizeof(FreeRun)), "theorem slot capacity");
-  unsigned char *p = realloc(slots, next);
-  theory_require(p != NULL, "theorem slot allocation");
-  memset(p + slot_capacity, SLOT_FREE, next - slot_capacity);
-  slots = p;
-  slots[0] = SLOT_RESERVED; /* Invalid handle, never allocatable. */
-  FreeRun *tree = calloc(2 * next, sizeof(*tree));
-  theory_require(tree != NULL, "free-range index allocation");
-  for (size_t i = 0; i < next; ++i) {
-    size_t available = slots[i] == SLOT_FREE;
-    tree[next + i] = (FreeRun){ available, available, available };
-  }
-  for (size_t level = next / 2, half = 1; level; level /= 2, half *= 2)
-    for (size_t i = level; i < 2 * level; ++i)
-      tree[i] = combine_runs(tree[2 * i], tree[2 * i + 1], half);
-  free(free_runs);
-  free_runs = tree;
-  slot_capacity = next;
+  size_t old=slot_capacity, next=old ? old*2 : 64;
+  theory_require(next>old && next<=SIZE_MAX/sizeof(*free_runs), "theorem slot capacity");
+  unsigned char *p=realloc(slots,next);
+  theory_require(p!=NULL,"theorem slot allocation");
+  slots=p;
+  FreeRun *runs=realloc(free_runs,next*sizeof(*runs));
+  theory_require(runs!=NULL,"free-list allocation");
+  free_runs=runs;
+  slot_capacity=next;
+  slots[0]=SLOT_RESERVED; /* Invalid handle, never allocatable. */
+  release_slots(old ? old : 1,next-(old ? old : 1));
 }
 
-static void update_free(size_t node, size_t low, size_t size, size_t first, size_t end, bool available) {
-  if (end <= low || low + size <= first) return;
-  if (first <= low && low + size <= end) {
-    size_t run = available ? size : 0;
-    free_runs[node] = (FreeRun){ run, run, run };
-    return;
-  }
-  size_t half = size / 2;
-  /* Uniform nodes encode a lazy update. Expand it only on a partial write. */
-  if (free_runs[node].longest == 0 || free_runs[node].longest == size) {
-    size_t run = free_runs[node].longest ? half : 0;
-    free_runs[2 * node] = free_runs[2 * node + 1] = (FreeRun){ run, run, run };
-  }
-  update_free(2 * node, low, half, first, end, available);
-  update_free(2 * node + 1, low + half, half, first, end, available);
-  free_runs[node] = combine_runs(free_runs[2 * node], free_runs[2 * node + 1], half);
-}
-
-static size_t find_free(size_t node, size_t low, size_t size, size_t count) {
-  if (free_runs[node].prefix >= count) return low;
-  size_t half = size / 2;
-  if (free_runs[2 * node].longest >= count) return find_free(2 * node, low, half, count);
-  if (free_runs[2 * node].suffix + free_runs[2 * node + 1].prefix >= count)
-    return low + half - free_runs[2 * node].suffix;
-  return find_free(2 * node + 1, low + half, half, count);
+static size_t find_free(size_t count) {
+  unsigned bin=free_bin(count);
+  size_t first=free_heads[bin];
+  if (first && free_runs[first].length>=count) return first;
+  /* A large bin can contain shorter ranges. Skip that bin rather than
+   * searching its list; the next bin is guaranteed to fit. Allocation is
+   * bounded good-fit, not lowest-address first-fit. Small bins are exact. */
+  ++bin;
+  unsigned word=bin/64;
+  uint64_t available=free_bins[word] & (UINT64_MAX<<(bin%64));
+  if (!available && !word) { word=1; available=free_bins[1]; }
+  if (!available) return 0;
+  return free_heads[64*word+(unsigned)__builtin_ctzll(available)];
 }
 
 static Theorem allocate_slots(size_t count, unsigned char kind) {
-  theory_require(count != 0, "theorem slot count");
-  while (!slot_capacity || free_runs[1].longest < count) grow_slots();
-  size_t first = find_free(1, 0, slot_capacity, count);
-  memset(slots + first, kind, count);
-  update_free(1, 0, slot_capacity, first, first + count, false);
+  theory_require(count!=0,"theorem slot count");
+  size_t first;
+  while (!(first=find_free(count))) grow_slots();
+  size_t length=free_runs[first].length;
+  unlink_free(first);
+  memset(slots+first,kind,count);
+  if (length>count) link_free(first+count,length-count);
+  if (kind==SLOT_SCRATCH)
+    for (size_t i=first;i<first+count;++i) free_runs[i].length=scratch_depth;
   return first;
 }
 
@@ -161,13 +185,13 @@ static void release_scratch(ScratchMark mark, Theorem keep) {
   theory_require(mark <= scratch_depth, "scratch reset");
   while (scratch_depth > mark) {
     ScratchBlock block = scratch_blocks[--scratch_depth];
-    for (size_t i = 0; i < block.count; ++i) {
-      Theorem t = block.first + i;
-      if (slots[t] == SLOT_SCRATCH && t != keep) {
-        slots[t] = SLOT_FREE;
-        update_free(1, 0, slot_capacity, t, t + 1, true);
-        --scratch_live;
-      }
+    size_t end=block.first+block.count, t=block.first;
+    while (t<end) {
+      if (slots[t]!=SLOT_SCRATCH || t==keep) { ++t; continue; }
+      size_t first=t++;
+      while (t<end && slots[t]==SLOT_SCRATCH && t!=keep) ++t;
+      release_slots(first,t-first);
+      scratch_live-=t-first;
     }
   }
 }
@@ -177,19 +201,14 @@ void theory_scratch_reset(ScratchMark mark) { release_scratch(mark, 0); }
 Theorem theory_scratch_return(ScratchMark mark, Theorem result) {
   theory_require(mark <= scratch_depth && result != 0 &&
                  result < slot_capacity && slots[result] != SLOT_FREE, "scratch return");
-  bool local = false;
-  if (slots[result] == SLOT_SCRATCH)
-    for (size_t i = mark; i < scratch_depth; ++i) {
-      ScratchBlock block = scratch_blocks[i];
-      if (result >= block.first && result - block.first < block.count) {
-        local = true;
-        break;
-      }
-    }
+  bool local=slots[result]==SLOT_SCRATCH && free_runs[result].length>=mark;
   release_scratch(mark, result);
   /* At least one block was removed if the result was local, so there is
    * already capacity for the one surviving slot. No theorem is copied. */
-  if (local) scratch_blocks[scratch_depth++] = (ScratchBlock){ result, 1 };
+  if (local) {
+    free_runs[result].length=scratch_depth;
+    scratch_blocks[scratch_depth++] = (ScratchBlock){ result, 1 };
+  }
   return result;
 }
 
@@ -207,10 +226,7 @@ void theory_scratch_return_many(ScratchMark mark, size_t count, const Theorem *r
     bool found=false;
     for (size_t k=0;k<n;++k) found|=local[k]==t;
     if (found || slots[t]!=SLOT_SCRATCH) continue;
-    for (size_t i=mark;i<scratch_depth;++i) {
-      ScratchBlock b=scratch_blocks[i];
-      if (t>=b.first && t-b.first<b.count) { local[n++]=t; break; }
-    }
+    if (free_runs[t].length>=mark) local[n++]=t;
   }
   theory_require(n<=SIZE_MAX-mark && mark+n<=SIZE_MAX/sizeof(*scratch_blocks),"scratch return capacity");
   if (mark+n>scratch_capacity) {
@@ -224,6 +240,7 @@ void theory_scratch_return_many(ScratchMark mark, size_t count, const Theorem *r
   theory_scratch_reset(mark);
   for (size_t j=0;j<n;++j) {
     slots[local[j]]=SLOT_SCRATCH;
+    free_runs[local[j]].length=scratch_depth;
     scratch_blocks[scratch_depth++]=(ScratchBlock){local[j],1};
   }
   free(local);

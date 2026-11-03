@@ -35,16 +35,19 @@ input=smt/cejtin.primo
 The final command should print **`challenge proven`**. The prover reports:
 
 ```text
-Library preparation: 6744 kernel steps
+Library preparation: 7072 kernel steps
 CC checking: 288 kernel steps (2 conflicts)
-SAT checking: 1090 kernel steps (5 RUP steps)
-Proof: 3555 exported steps / 8122 executed kernel steps
+SAT checking: 235 kernel steps (5 RUP clause additions, 4 unit hints, 1 contradiction hints)
+Proof: 3503 exported steps / 7595 executed kernel steps
 ```
 
 The three categories partition executed kernel work. Library preparation
 includes generic lemmas derived on first use; lemmas specialized to source
 functions stay in CC checking. SAT checking includes clause setup and the final
-challenge conclusion. Exported steps are counted after certificate slicing.
+challenge conclusion. Each RUP clause addition can process several hints: a unit
+hint derives a literal, and a contradiction hint finishes the refutation under
+the negated candidate clause. Cached global units can make some hints redundant.
+Exported steps are counted after certificate slicing.
 
 The files are:
 

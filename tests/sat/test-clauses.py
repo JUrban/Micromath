@@ -49,7 +49,10 @@ with tempfile.TemporaryDirectory(prefix='sat-clause-proofs-') as directory:
                 assert failed.returncode and not failed.stdout and failed.stderr
             proof.write_bytes(valid)
         checks += 1
-        return steps, len(valid)
+        library, instances = map(int, re.search(
+            rb'library (\d+) kernel steps, clause instances (\d+) kernel steps', generated.stderr).groups())
+        assert library + instances == steps  # This benchmark exports the raw trace.
+        return steps, len(valid), library, instances
 
     check(0, [])
     check(0, [[]])
@@ -62,6 +65,11 @@ with tempfile.TemporaryDirectory(prefix='sat-clause-proofs-') as directory:
         costs[n] = check(4, [[1, -2, 3] if i % 3 else [-4] for i in range(n)])
     assert costs[128][0] < 2 * costs[64][0]
     assert costs[256][0] < 2 * costs[128][0]
+    # Each new conjunction contributes one shared 13-call instantiation for
+    # both children. Its generic library is independent of the CNF size.
+    for n in (128, 256):
+        assert costs[n][2] == costs[n//2][2]
+        assert costs[n][3] - costs[n//2][3] == 13 * (n//2)
     # Same conjunction shape, radically different leaf bodies: the proof
     # works on named clauses without walking their literal trees.
     narrow = check(4, [[1] for _ in range(9)])
@@ -78,4 +86,5 @@ with tempfile.TemporaryDirectory(prefix='sat-clause-proofs-') as directory:
 print(f'Passed {checks} independent clause-proof batches, malformed/missing-goal rejection, '
       'literal-width independence and linear proof growth.')
 for n in (64, 128, 256, 1024):
-    print(f'  {n} clauses: {costs[n][0]} kernel steps, {costs[n][1]} bytes (complete batch).')
+    print(f'  {n} clauses: library {costs[n][2]}, instances {costs[n][3]} kernel steps; '
+          f'{costs[n][0]} exported steps, {costs[n][1]} bytes (complete batch).')

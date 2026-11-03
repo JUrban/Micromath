@@ -20,7 +20,7 @@ def report(output):
     assert len(lines) == 4, lines
     library = re.fullmatch(rb'Library preparation: (\d+) kernel steps', lines[0])
     cc = re.fullmatch(rb'CC checking: (\d+) kernel steps \((\d+) conflicts\)', lines[1])
-    sat = re.fullmatch(rb'SAT checking: (\d+) kernel steps \((\d+) RUP steps\)', lines[2])
+    sat = re.fullmatch(rb'SAT checking: (\d+) kernel steps \((\d+) RUP clause additions, (\d+) unit hints, (\d+) contradiction hints\)', lines[2])
     proof = re.fullmatch(rb'Proof: (\d+) exported steps / (\d+) executed kernel steps', lines[3])
     assert library and cc and sat and proof, lines
     counts = tuple(map(int, (library[1], cc[1], sat[1])))
@@ -83,6 +83,8 @@ with tempfile.TemporaryDirectory(prefix='micromath-smt-full-') as tmp:
             assert run('./check-solution', goal, proof).stdout == b'challenge proven\n'
             tested += 1
             counts, conflicts, additions = report(output)
+            if name in ('empty', 'false', 'many-false'):
+                assert b'0 unit hints, 0 contradiction hints)' in output.stderr
             assert conflicts == len(re.findall(r'\(conflict(?=\s|\))', text))
             assert additions == sum(bool(line.split()) and line.split()[1] != 'd'
                                     for line in lrat.read_text().splitlines())
@@ -93,6 +95,30 @@ with tempfile.TemporaryDirectory(prefix='micromath-smt-full-') as tmp:
             partial.write_text(text[:text.index('  (conflicts')] + ')')
             run('./smt/prove-lrat', goal, partial, lrat, proof, code=1)
 
+    # Fixed cejtin trace: guard against rebuilding already available global
+    # units or hiding per-instance savings in extra library preparation.
+    source.write_text(Path('smt/cejtin.primo').read_text())
+    run('./smt/build-challenge', axioms, source, goal)
+    lrat.write_text('9 -4 0 5 7 0\n9 d 7 0\n10 1 0 9 4 0\n'
+                    '11 2 0 10 1 0\n12 3 0 10 2 0\n13 0 12 11 6 8 0\n')
+    for flags in ([], ['--raw']):
+        result = run('./smt/prove-lrat', goal, source, lrat, proof, *flags)
+        costs, conflicts, additions = report(result)
+        assert conflicts == 2 and additions == 5
+        assert all(cost <= limit for cost, limit in zip(costs, (7072, 288, 235))), costs
+        assert b'4 unit hints, 1 contradiction hints)' in result.stderr
+        assert run('./check-solution', goal, proof).stdout == b'challenge proven\n'
+        tested += 1
+    # Even once the contradiction is known, every later hint ID is checked.
+    valid = lrat.read_text()
+    # Direct binary learning must also validate later hints on that same line.
+    for trailing in ('999', '-7', '9'):
+        lrat.write_text(valid.replace('9 -4 0 5 7 0', f'9 -4 0 5 7 {trailing} 0', 1))
+        run('./smt/prove-lrat', goal, source, lrat, proof, code=1)
+    for extra in ('14 1 0 999 0\n', '14 0 -1 0\n', '14 1 0 14 0\n'):
+        lrat.write_text(valid + extra)
+        run('./smt/prove-lrat', goal, source, lrat, proof, code=1)
+
     # Explicit RUP hint uses a global theory clause to infer a unit, then
     # uses an original clause for the final conflict (instead of global units).
     source.write_text(problem(sig, ['(= a b) (not (= (f a) (f b)))'],
@@ -101,6 +127,7 @@ with tempfile.TemporaryDirectory(prefix='micromath-smt-full-') as tmp:
     lrat.write_text('4 0 1 3 2 0\n')
     result = run('./smt/prove-lrat', goal, source, lrat, proof)
     assert report(result)[1:] == (1, 1)
+    assert b'2 unit hints, 1 contradiction hints)' in result.stderr
     assert run('./check-solution', goal, proof).stdout == b'challenge proven\n'
     tested += 1
     if shutil.which('zstd'):
