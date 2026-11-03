@@ -167,13 +167,35 @@ static Theorem collapse(Clause *c, size_t i, Symbol mask) {
   }
   return theory_scratch_return(mark,result);
 }
+/* A unique remaining literal selects a path through the OR tree. Falsify
+ * each sibling under the original environment, then retain the selected
+ * branch using the binary lemma. The disjoint siblings are visited once. */
+static Theorem descend_unit(Clause *c,size_t i,size_t target,Theorem premise) {
+  ScratchMark mark=theory_scratch_mark();
+  Node n=c->nodes[i];
+  theory_require(n.left!=SIZE_MAX && n.right!=SIZE_MAX,"unit descent OR node");
+  /* Nodes are stored in postorder, with the whole left subtree preceding
+   * the right subtree. target is the selected leaf's node index. */
+  bool right=target>n.left;
+  size_t selected=right ? n.right : n.left, sibling=right ? n.left : n.right;
+  Theorem known=collapse(c,sibling,environment);
+  Theorem result=sat_unit_binary(n.definition,known,premise,right,&c->nodes[i].cache);
+  if (selected!=target) {
+    Theorem absorption=sat_finish(environment,c->nodes[selected].symbol,result);
+    result=descend_unit(c,selected,target,absorption);
+  }
+  return theory_scratch_return(mark,result);
+}
 /* Returns false=environment or false=And(environment,!unit). All products
  * distributed below have exactly the same opaque mask. */
 static Theorem propagate(Clause *c, int64_t unit) {
   /* Materialize cached global facts outside the temporary hint frame.
    * False is already known and has no cache entry to retain. */
-  for (size_t i=0;i<c->literals.n;++i)
-    if (c->literals.v[i] && c->literals.v[i]!=unit) known_fact(c->literals.v[i]);
+  size_t occurrences=0;
+  for (size_t i=0;i<c->literals.n;++i) {
+    if (c->literals.v[i]==unit) ++occurrences;
+    else if (c->literals.v[i]) known_fact(c->literals.v[i]);
+  }
   ScratchMark mark=theory_scratch_mark();
   if (c->literals.n==2) {
     Node root=c->nodes[c->root];
@@ -201,6 +223,26 @@ static Theorem propagate(Clause *c, int64_t unit) {
     Theorem result=sat_unit_binary(root.definition,known,premise,right,&c->nodes[c->root].cache);
     return theory_scratch_return(mark,result);
   }
+  if (unit && occurrences==1 && c->literals.n>2) {
+    theory_require(++hint_id!=0,"hint generation overflow");
+    size_t target=SIZE_MAX;
+    for (size_t i=0;i<c->used;++i) {
+      Node n=c->nodes[i];
+      if (n.index==SIZE_MAX) continue;
+      int64_t lit=c->literals.v[n.index];
+      if (lit==unit) target=i;
+      else if (lit) {
+        size_t k=key(lit);
+        lifted[k]=known_fact(lit); lift_epoch[k]=hint_id;
+      }
+    }
+    theory_require(target!=SIZE_MAX,"unit descent target");
+    Theorem premise=c->truth ? c->truth : sat_absorb_weaken(c->absorption,negated_clause);
+    Theorem result=descend_unit(c,c->root,target,premise);
+    return theory_scratch_return(mark,result);
+  }
+  /* Repeated unit literals can occur in both branches. In that case neither
+   * branch is false under M alone; retain the general masked proof. */
   Symbol extra=unit ? literal(-unit) : boolean.True;
   Theorem mask_app=unit ? sat_and(environment,extra) : 0;
   Symbol mask=unit ? get_thm(mask_app)->out : environment;

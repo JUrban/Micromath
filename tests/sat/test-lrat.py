@@ -150,6 +150,26 @@ with tempfile.TemporaryDirectory(prefix='sat-rup-') as directory:
         log, size = check(n, clauses, text)
         print(f'Wide {n}: {size} bytes; {log.splitlines()[-1]}')
 
+    # A wide clause actually infers a fresh unit. Walk both sides of odd and
+    # even OR trees, with positive/negative targets and repeated false leaves.
+    for width in (3, 4, 9, 32):
+        for position in (0, width//2, width-1):
+            for sign in (1, -1):
+                unit=sign*(position+1)
+                wide=list(range(1,width+1)); wide[position]=unit
+                clauses=[wide]+[[-i] for i in range(1,width+1) if i!=abs(unit)]
+                clauses += [[-unit,width+1],[-width-1]]
+                log,_=check(width+1,clauses,
+                      f'{width+3} {width+1} 0 1 {width+1} 0\n'
+                      f'{width+4} 0 {width+3} {width+2} 0\n')
+                assert 'unit hints 1,' in log, log
+    # Repeated inferred literals may lie in both branches: neither sibling
+    # is false under M, so the general path must remain available.
+    for wide in ([1,2,3,1], [1,2,1,3,1], [1,2,2,3,3]):
+        log,_=check(4,[wide,[-2],[-3],[-1,4],[-4]],
+                    '6 4 0 1 4 0\n7 0 6 5 0\n')
+        assert 'unit hints 1,' in log, log
+
     setup(2, xor)
     for text in (
         '5 2 0 0\n',                     # Missing conflict.

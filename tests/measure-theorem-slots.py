@@ -139,6 +139,28 @@ for name in ('example', 'branching', 'cejtin'):
     smt('smt-' + name, Path(f'smt/{name}.primo').read_text())
 
 if not args.quick:
+    for n in (4, 16, 64, 256):
+        # Learn n+1: the wide hint first infers n, then (-n | n+1) conflicts
+        # with the RUP assumption. The initial unit -(n+1) closes the proof.
+        # Inferring n directly would only test a terminal conflicting hint.
+        clauses=[list(range(1,n+1))]+[[-i] for i in range(1,n)]
+        clauses += [[-n,n+1],[-n-1]]
+        sat(f'sat-wide-unit-{n}',n+1,clauses,
+            f'{n+3} {n+1} 0 1 {n+1} 0\n{n+4} 0 {n+3} {n+2} 0\n')
+        # A chain keeps every one of 32 wide unit hints in the final proof,
+        # separating cold template preparation from repeated applications.
+        rounds=32
+        clauses=[[-i] for i in range(1,n-1)]+[[n-1]]
+        previous=n-1; hints=[]
+        for i in range(rounds):
+            target=n+2*i; output=target+1
+            clauses += [[-previous]+list(range(1,n-1))+[target],[-target,output]]
+            hints.append((output,n+2*i,n+2*i+1)); previous=output
+        clauses.append([-previous]); initial=len(clauses)
+        trace=''.join(f'{initial+i+1} {out} 0 {wide} {gate} 0\n'
+                      for i,(out,wide,gate) in enumerate(hints))
+        trace+=f'{initial+rounds+1} 0 {initial+rounds} {initial} 0\n'
+        sat(f'sat-wide-chain-{n}',previous,clauses,trace)
     for n in (128, 1024, 4096):
         clauses = [[1, 2]] + [[-i, i+1] for i in range(2, n)] + [[-n, 1]]
         clauses += [[-x for x in c] for c in clauses]

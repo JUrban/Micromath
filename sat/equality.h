@@ -31,6 +31,8 @@ Theorem sat_block(Symbol mask, Symbol literal, bool negated_first);
  * Separate positive/negative schemas avoid double negation; a single mutable
  * reserved certificate shares False's diagonal instantiation for the mask. */
 Theorem sat_unit_global(Theorem absorption);
+/* False=And(mask,!clause) -> mask=And(mask,clause). Six warm calls for an
+ * existing ordinary complement; one reusable right-identity proof per mask. */
 Theorem sat_finish(Symbol cnf, Symbol clause, Theorem false_complement);
 Theorem sat_opposites(Theorem positive, Theorem negative, Symbol variable);
 Theorem sat_false_alias(Theorem fact, Theorem alias);

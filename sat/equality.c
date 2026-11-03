@@ -5,6 +5,8 @@
 static Theorem weak, split[2], block[2], finish, zero_and, and_zero, zero_or, or_zero, excluded;
 static Theorem binary_unit[2], binary_global[2], duplicate_unit, unit_block[2], unit_false_diagonal;
 static Symbol unit_mask;
+static Theorem finish_identity;
+static Symbol finish_mask;
 static Theorem distribute, distribute_left, distribute_right, distribute_out, distribute_either;
 static Symbol A(Symbol a, Symbol b) { return term(boolean.And,a,b); }
 static Symbol O(Symbol a, Symbol b) { return term(boolean.Or,a,b); }
@@ -53,6 +55,7 @@ void sat_equality_prepare(void) {
   binary_unit[0]=binary_unit[1]=unit_false_diagonal=0;
   binary_global[0]=binary_global[1]=0;
   duplicate_unit=0;
+  finish_identity=0;
   ScratchMark mark=theory_scratch_mark();
   and_zero=theory_keep(raw(proof_symm(bool_and_false(X)),boolean.And,X,boolean.False));
   zero_and=theory_keep(raw(proof_trans(proof_symm(bool_and_false(X)),commute(X,boolean.False)),
@@ -502,7 +505,29 @@ Theorem sat_unit_global(Theorem absorption) {
 }
 
 Theorem sat_finish(Symbol cnf, Symbol clause, Theorem false_complement) {
-  return instance(finish,cnf,clause,&false_complement,1);
+  ScratchMark mark=theory_scratch_mark();
+  ThmBody law=*get_thm(finish);
+  Theorem negated=theory_node(law.y).definition;
+  Theorem product=theory_node(get_thm(negated)->x).definition;
+  Theorem negative=theory_node(get_thm(product)->y).definition;
+  Theorem x=proof_app(X,cnf,clause),y=proof_app(Y,cnf,clause);
+  Theorem not_clause=sat_not(clause);
+  ThmBody fact=*get_thm(false_complement);
+  theory_require(fact.out==boolean.False && fact.f==boolean.And && fact.x==cnf &&
+    fact.y==get_thm(not_clause)->out,"SAT finish falsity");
+  Theorem n=sub2(negative,y,y,not_clause);
+  Theorem zero=sub2(product,x,n,false_complement);
+  Theorem truth=sub2(negated,zero,zero,theory_node(boolean.True).definition);
+  /* Every descent level uses the same mask. Keep its right-identity instance
+   * in one reusable slot rather than deriving it for each branch. */
+  if (!finish_identity || finish_mask!=cnf) {
+    if (!finish_identity) finish_identity=theory_reserve(1);
+    Theorem a=proof_app(X,cnf,Y),t=proof_app(boolean.True,cnf,Y);
+    theory_require(rule_substitute1(boolean.identity,a,t,a,finish_identity),"SAT finish mask identity");
+    finish_mask=cnf;
+  }
+  Theorem result=sub2(finish,x,truth,finish_identity);
+  return theory_scratch_return(mark,result);
 }
 Theorem sat_false_alias(Theorem fact, Theorem alias) {
   ScratchMark mark=theory_scratch_mark();

@@ -184,6 +184,24 @@ with tempfile.TemporaryDirectory(prefix='micromath-smt-full-') as tmp:
     assert comparisons[0][0] == comparisons[1][0], comparisons
     assert comparisons[1][1] > comparisons[0][1], comparisons
 
+    # Descend through a globally true ternary theory clause, converting to
+    # masked absorption when its selected child is itself an OR. Place the
+    # inferred equality at every leaf of the unbalanced three-leaf tree.
+    signature='(declare-const a U) (declare-const b U) (declare-const c U) (declare-const p Bool)'
+    literals=['(= a b)','(= b c)','(not (= a c))']
+    for order in ((0,1,2),(0,2,1),(2,0,1)):
+        source.write_text(problem(signature,[' '.join(literals[i] for i in order)],
+            '(clause (= a b)) (clause (= b c)) '
+            '(clause (not (= a c)) p) (clause (not p))'))
+        run('./smt/build-challenge',axioms,source,goal)
+        lrat.write_text('6 4 0 5 3 0\n7 0 6 4 0\n')
+        for flags in ([],['--raw']):
+            result=run('./smt/prove-lrat',goal,source,lrat,proof,*flags)
+            assert report(result)[1:] == (1,2)
+            assert b'1 unit hints, 1 contradiction hints)' in result.stderr
+            assert run('./check-solution',goal,proof).stdout == b'challenge proven\n'
+            tested+=1
+
     source.write_bytes(Path('smt/example.primo').read_bytes())
     lrat.write_bytes(Path('smt/example.lrat').read_bytes())
     run('./build-axioms', '--fragment', 'finitary', axioms)

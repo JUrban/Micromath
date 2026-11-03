@@ -276,6 +276,67 @@ change `cejtin`: it was used only when a hint
 infers an additional unit within the current environment. The separate
 round-trip removal and descent improvements above reduce its SAT work.
 
+## Recursive binary propagation through wider clauses
+
+For a unit hint with one occurrence of the remaining literal, propagation now
+walks the balanced OR tree toward that literal. At each fork it:
+
+1. Proves `false = M && sibling` by distributing **M itself** over the other
+   subtree and consuming its false leaf facts.
+2. Uses the binary unit template to prove `false = M && !selected`.
+3. If the selected subtree is not a literal, converts this to
+   `M = M && selected` and descends again under the same M.
+
+A globally true theory clause uses the global binary template at the root;
+subsequent levels use masked absorption. Sibling subtrees are disjoint, so
+every false leaf and every node in those subtrees is visited once. Finding
+the selected leaf is also linear, using the existing postorder node array;
+there are no repeated subtree searches. Only the logarithmic selected path
+needs binary instantiations and absorption conversions. The old method
+weakened all false facts by the extra assumption `!unit` and distributed
+`M && !unit` through the entire clause.
+
+The intermediate conversion has a specialized instantiator for
+`and = X && !(X && !Y)`. One reusable slot holds `M = M && true`.
+With that identity cached and an existing complement definition, a conversion
+costs six kernel calls, or eight for double-negation elimination. It introduces
+no new axioms, equality predicates or modus-ponens steps.
+
+If the remaining literal occurs more than once, it can occur in both children,
+so neither child is necessarily false under M. Those clauses retain the general
+masked propagation path. Binary duplicate-literal and terminal contradiction
+shortcuts remain unchanged.
+
+Measured against the preceding implementation, with identical input dumps and
+LRAT files; counts include all library and problem preparation:
+
+| Workload | Executed steps, before → after | Exported steps, before → after | Proof bytes, before → after |
+| --- | ---: | ---: | ---: |
+| Pigeonhole 6/5 | 142,591 → 97,852 | 88,248 → 65,951 | 824,555 → 623,814 |
+| Pigeonhole 7/6 | 1,227,761 → 826,447 | 776,297 → 579,748 | 7,392,358 → 5,536,297 |
+| Pigeonhole 8/7 | 11,019,253 → 7,285,172 | 7,158,701 → 5,333,111 | 70,162,589 → 53,039,125 |
+| Goel reproduction | 1,268,391 → 1,185,070 | 602,370 → 578,964 | 7,910,209 → 7,608,781 |
+| SEQ reproduction, `--no-factor` trace | 1,240,003 → 1,090,339 | 782,398 → 705,151 | 10,483,002 → 9,471,832 |
+| 32 wide unit hints, width 4 | 10,215 → 8,206 | 7,168 → 6,032 | 64,859 → 54,858 |
+| 32 wide unit hints, width 16 | 28,750 → 20,981 | 18,049 → 14,609 | 166,457 → 135,376 |
+| 32 wide unit hints, width 64 | 102,886 → 69,773 | 61,559 → 46,599 | 574,081 → 437,132 |
+| 32 wide unit hints, width 256 | 399,430 → 262,637 | 235,609 → 172,265 | 2,223,701 → 1,632,864 |
+
+Preparation is not free: one cold width-4 unit hint raises total execution from
+1,815 to 1,883 steps and export from 640 to 776. At width 16, execution already
+falls (2,679 to 2,567), but export still rises slightly (1,288 to 1,352).
+Both improve at widths 64 and 256. The chain workloads retain all 32 hints in
+the final proof and amortize preparation. Binary-only examples, including
+`cejtin`, have identical step counts and proof bytes.
+
+`tests/measure-theorem-slots.py` now includes both single wide hints and these
+32-hint chains, alongside the other stress workloads. Small regression tests
+exercise left/interior/right leaves of odd and even trees, both polarities,
+repeated false leaves, repeated inferred literals, and globally true theory
+clauses. They explicitly check that a hint actually infers a unit: directly
+learning the last literal of a wide clause would instead make that clause a
+terminal conflicting hint under the RUP assumption.
+
 ## Theorem-slot residency (SAT and SMT)
 
 Reproduce the measurements with:

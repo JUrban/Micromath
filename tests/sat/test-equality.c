@@ -130,6 +130,16 @@ int main(void) {
     expect(sat_unit_global(absorption),boolean.False,boolean.And,m,neg);
     theory_require(record_proof_input_steps()-start==warm,"unit conversion reuses mask constant proof");
   }
+  /* The intermediate descent conversion reuses M=M&True. Its core needs
+   * six operations, or eight when !B is evaluated by double-negation. */
+  for (unsigned negative=0;negative<2;++negative) {
+    Symbol lit=negative ? na : a,m=get_thm(sat_and(c,lit))->out;
+    Theorem falsity=sat_block(c,a,negative);
+    sat_finish(m,lit,falsity);
+    start=record_proof_input_steps();
+    expect(sat_finish(m,lit,falsity),m,boolean.And,m,lit);
+    theory_require(record_proof_input_steps()-start==(negative ? 8 : 6),"warm falsity-to-absorption conversion");
+  }
   Theorem completed=sat_finish(ca,na,sat_block(c,a,true));
   expect(completed,ca,boolean.And,ca,na);
   ThmBody final=*get_thm(completed);
