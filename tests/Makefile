@@ -163,6 +163,10 @@ check-proof-compression: sat/build-challenge build/tests/sat/prove-clauses \
 check-proof-export: build/tests/optimize-proof check-solution
 	python3 tests/test-proof-export.py
 
+.PHONY: check-proof-slots
+check-proof-slots: proof-slots
+	python3 tests/test-proof-slots.py
+
 build/tests/prove-inconsistency: $(BOOLEAN) build/theorem-dump.o build/proof-stream.o \
     build/prover/proof-export.o build/prover/record-proof.o build/tests/prove-inconsistency.o
 	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
@@ -192,7 +196,7 @@ check-smt: smt/build-challenge smt/check-conflicts smt/prove-cnf smt/prove-confl
 	python3 tests/smt/test-conflict-proofs.py
 	python3 tests/smt/test-full-proof.py
 
-check: check-determinism check-file-errors check-fragments check-universes check-sat check-smt build/tests/test-ite-rewrite \
+check: check-determinism check-file-errors check-fragments check-universes check-sat check-smt check-proof-slots build/tests/test-ite-rewrite \
     check-dump check-cantor-bernstein-replay build/tests/test-proof-cache \
     build/tests/test-proof-equality build/tests/test-proof-profile build/tests/test-proof-recipes \
     build/tests/test-proof-constants build/tests/test-math-recipes build/tests/test-print-expanded \

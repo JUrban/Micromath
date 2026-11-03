@@ -10,6 +10,7 @@
 /print-dump
 /prove-cantor-bernstein
 /check-solution
+/proof-slots
 /sat/build-challenge
 /sat/prove-lrat
 /sat/disprove-model

@@ -4,7 +4,7 @@ CC = gcc
 CFLAGS ?= -g -Wall -Wextra
 CPPFLAGS += -I. -Iprover -Isat
 
-PROGRAMS := build-axioms print-dump build-cantor-bernstein-challenge prove-cantor-bernstein check-solution \
+PROGRAMS := build-axioms print-dump build-cantor-bernstein-challenge prove-cantor-bernstein check-solution proof-slots \
     sat/build-challenge sat/prove-lrat sat/disprove-model smt/build-challenge smt/check-conflicts smt/prove-cnf smt/prove-conflicts smt/prove-lrat
 
 BOOLEAN = build/kernel.o build/axiom-declarations.o build/axioms.o build/prover/theory.o \
@@ -81,6 +81,9 @@ sat/disprove-model: build/sat/encoding.o $(BOOLEAN) build/theorem-dump.o build/p
 check-solution: build/kernel.o build/theorem-dump.o build/proof-stream.o build/check-solution.o \
     build/proof-file.o
 	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
+
+proof-slots: build/kernel.o build/proof-stream.o build/proof-file.o build/proof-slots.o
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
 prove-cantor-bernstein: $(COMMON) build/prover/proving-cantor-bernstein.o \

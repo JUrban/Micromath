@@ -174,6 +174,8 @@ The first three verdicts exit successfully; `invalid solution` exits with failur
 
 Proofs depend on the initial symbol IDs and theorem slots of their challenge dump. The header identifies the format, not the intended challenge. The checker establishes a result relative to the dump actually supplied.
 
+`proof-slots FILE.ump` prints the highest zero-based theorem slot read or written in a proof, or `none` if there are no theorem operands. It also accepts `.ump.zst` and uncompressed stdin (`-`). It scans in constant memory, validates the encoding, and does not replay the proof. Symbol IDs do not count, nor do unused slots in the initial dump.
+
 ## Compression and text output
 
 Proof tools accept **`.ump.zst`** for streaming compression through the external `zstd` executable. Writers use level `19`; readers decompress before checking the `MLPROOF` header. Other output suffixes produce ordinary uncompressed proofs. A proof path of `-` selects uncompressed stdin or stdout where the command supports it. Decompressor failure is checked even if it emitted a complete proof first.
