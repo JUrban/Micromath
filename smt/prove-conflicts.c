@@ -85,10 +85,11 @@ static Symbol statement(void) {
   smt_conflicts_begin(&input,decls,values,meet_mode);
   for(size_t i=0;i<n;++i) {
     named_goals[i]=smt_conflict_clause(i); char name[64]; snprintf(name,sizeof(name),"conflict%zu",i+1);
-    theory_require(theorem_metadata_add_name(&metadata,named_goals[i],name),"conflict name");
+    theory_require(theorem_metadata_add_name(&metadata,named_goals[i],name) &&
+      theorem_metadata_add_syntax(&metadata,named_goals[i],2,2),"conflict metadata");
   }
   Symbol goal=balanced(boolean.And,named_goals,n,boolean.True);
-  return named_definition(X,goal,goal,"challenge",2,0,false);
+  return named_definition(X,goal,goal,"challenge",2,2,false);
 }
 static Theorem join(const Theorem *proofs,size_t n) {
   if(!n) return proof_refl(boolean.True);

@@ -133,6 +133,9 @@ with tempfile.TemporaryDirectory(prefix='micromath-smt-') as directory:
         for i, (out, f, a, b) in enumerate(additions, old_last+1):
             assert out == i and out > max(f, a, b)
         assert all(s <= last for s in names.values())
+        for name, symbol in names.items():
+            if name in ('cnf', 'challenge') or (name.startswith('cl') and name[2:].isdigit()):
+                assert syntax[symbol] == (2, 2)  # Y carries function bodies, including in clauses.
         printed = run('./print-dump', '-', data=p.stdout)
         assert not printed.stderr, printed.stderr
         return dump, printed.stdout.decode(), p
@@ -161,7 +164,7 @@ with tempfile.TemporaryDirectory(prefix='micromath-smt-') as directory:
     assert names['a'] != 0 and names['f'] != names['let']
     assert syntax[names['a']] == (1, 0) and syntax[names['f']] == (2, 2)
     assert 'def (a X) = X\n' in text
-    assert 'def (cl1 X Y) = ((a X) = (f (a X) (b0. Y b0)))\n' in text
+    assert 'def (cl1 X (b0. Y b0)) = ((a X) = (f (a X) (b0. Y b0)))\n' in text
 
     # Boolean helpers share the X selector tree with object constants and
     # retain their source names. They are used directly as Boolean leaves.
@@ -173,7 +176,7 @@ with tempfile.TemporaryDirectory(prefix='micromath-smt-') as directory:
     mixed, text, _ = encode(problem(bool_signature, bool_clauses))
     assert 'def (flag X) = X01\n' in text and 'def (flag2 X) = X11\n' in text
     assert 'def (a X) = X00\n' in text and 'def (b X) = X10\n' in text
-    assert 'def (cl1 X Y) = ((flag X) || ((f (a X) (b0. Y b0)) = (b X)))\n' in text
+    assert 'def (cl1 X (b0. Y b0)) = ((flag X) || ((f (a X) (b0. Y b0)) = (b X)))\n' in text
     for a, flag, b, flag2, f0, f1 in product(range(2), repeat=6):
         f = lambda x, t=(f0, f1): t[x]
         expected = bool((flag or f(a) == b) and (not flag or flag2) and (not flag2 or a != b))

@@ -371,7 +371,7 @@ static Symbol named_tree(Symbol op, const Symbol *items, size_t count, Symbol em
     Symbol root=count ? items[0] : empty;
     s=fresh(X,root,root);
   }
-  label(s,name,2,0); return s;
+  label(s,name,2,2); return s;
 }
 static Symbol read_problem(FILE *file, const char *path) {
   reader=(Reader){.file=file,.path=path,.line=1}; take(); next();
@@ -467,7 +467,7 @@ int main(int argc, char **argv) {
   if (!in) return EXIT_FAILURE;
   Symbol cnf=read_problem(in,argv[2]);
   if (in != stdin) require(fclose(in) == 0,"close problem input");
-  label(fresh(Not,cnf,cnf),"challenge",2,0);
+  label(fresh(Not,cnf,cnf),"challenge",2,2);
   FILE *out=!strcmp(argv[3],"-") ? stdout : cli_fopen(argv[3],"wb");
   if (!out) return EXIT_FAILURE;
   require(dump_theorem_snapshot_metadata(out,&metadata),"write challenge dump");

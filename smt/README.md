@@ -73,9 +73,12 @@ LRAT refutation.
 To inspect the encoded challenge or check just the theory conflicts:
 
 ```sh
-./print-dump build/smt-example/challenge.umd
+./print-dump -l 5 build/smt-example/challenge.umd
 ./smt/check-conflicts smt/cejtin.primo
 ```
+
+Level 5 is recommended for SMT: it shows infix operators and composed
+projection variables, without the arity and context rendering of higher levels.
 
 `check-conflicts` checks no claim about the CNF itself. Add `--stats` for timing
 or `--explain` to also construct the congruence explanation DAG.
@@ -90,6 +93,8 @@ CNF and LRAT outputs must be files. Use `-h` or `--help` for command usage.
 
 Object constants and Boolean variables share a balanced projection tree
 rooted at `X`; positive-arity functions use a separate tree rooted at `Y`.
+Metadata marks the second argument as binding a context variable for source
+functions, clauses, `cnf`, and `challenge`, since `Y` carries function bodies.
 Function applications use `let`, with multiple arguments packed into balanced
 pairs. Clauses are balanced disjunctions named `cl1`, `cl2`, …; `cnf` is their
 balanced conjunction. Empty clauses are `false`, and an empty CNF is `true`.

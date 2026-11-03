@@ -58,7 +58,7 @@ the `.primo` format, with an optional trailing `conflicts` section:
 ```sh
 ./build-axioms --fragment equality smt/axioms.umd
 ./smt/build-challenge smt/axioms.umd smt/example.primo smt/example.umd
-./print-dump smt/example.umd
+./print-dump -l 5 smt/example.umd
 ./smt/prove-cnf smt/example.primo smt/example.cnf smt/example.lrat
 ./smt/prove-lrat smt/example.umd smt/example.primo smt/example.lrat smt/example.ump
 ./check-solution smt/example.umd smt/example.ump
