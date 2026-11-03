@@ -134,9 +134,10 @@ with tempfile.TemporaryDirectory(prefix='micromath-smt-full-') as tmp:
     tested += 1
     if shutil.which('zstd'):
         zipped = root/'solution.ump.zst'
-        run('./smt/prove-lrat', goal, source, lrat, zipped)
-        assert run('./check-solution', goal, zipped).stdout == b'challenge proven\n'
-        tested += 1
+        for flags in ([], ['--zstd-level', '1'], ['--zstd-level', '1', '--raw']):
+            run('./smt/prove-lrat', goal, source, lrat, zipped, *flags)
+            assert run('./check-solution', goal, zipped).stdout == b'challenge proven\n'
+            tested += 1
 
     for bad in ('', '4 0 1 2 0\n', '4 0 1 -3 2 0\n', '4 0 1 99 2 0\n',
                 '4 d 3 0\n5 0 1 3 2 0\n', '4 0 4 0\n'):

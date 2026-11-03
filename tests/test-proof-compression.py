@@ -24,7 +24,8 @@ with tempfile.TemporaryDirectory(prefix="mini-logic-zstd-") as directory:
     compressed = root / "solution ' $(false); proof.zst"
     run("./build-axioms", "--boolean", axioms)
     run("./sat/build-challenge", axioms, "sat/examples/unsat5.cnf", challenge)
-    for options in ((), ("--raw",)):
+    for options in ((), ("--raw",), ("--zstd-level", "1"),
+                    ("--raw", "--zstd-level", "1"), ("--zstd-level", "3", "--raw")):
         for output in (plain, compressed):
             run("./sat/prove-lrat", challenge, "sat/examples/unsat5.lrat", output, *options)
             assert run("./check-solution", challenge, output).stdout == b"challenge proven\n"
@@ -34,6 +35,13 @@ with tempfile.TemporaryDirectory(prefix="mini-logic-zstd-") as directory:
         assert run("./check-solution", challenge, "-", input=body).stdout == b"challenge proven\n"
         streamed = run("./sat/prove-lrat", challenge, "sat/examples/unsat5.lrat", "-", *options)
         assert streamed.stdout == body
+
+    for options in (("--zstd-level",), ("--zstd-level", "0"),
+                    ("--zstd-level", "20"), ("--zstd-level", "-1"),
+                    ("--zstd-level", "1x"), ("--zstd-level", "999999999999999999")):
+        result = run("./sat/prove-lrat", challenge, "sat/examples/unsat5.lrat",
+                     compressed, *options, ok=False)
+        assert b"--zstd-level requires" in result.stderr
 
     optimized = root / "optimized.proof.zst"
     run("./build/tests/optimize-proof", challenge, compressed, optimized)

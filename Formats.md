@@ -178,7 +178,7 @@ Proofs depend on the initial symbol IDs and theorem slots of their challenge dum
 
 ## Compression and text output
 
-Proof tools accept **`.ump.zst`** for streaming compression through the external `zstd` executable. Writers use level `19`; readers decompress before checking the `MLPROOF` header. Other output suffixes produce ordinary uncompressed proofs. A proof path of `-` selects uncompressed stdin or stdout where the command supports it. Decompressor failure is checked even if it emitted a complete proof first.
+Proof tools accept **`.ump.zst`** for streaming compression through the external `zstd` executable. Writers default to level `19`. Both `sat/prove-lrat` and `smt/prove-lrat` accept `--zstd-level N` (1–19): use `--zstd-level 1` for fast compression, optionally combined with `--raw` for streaming proof export. The level only affects `.zst` output; readers decompress before checking the `MLPROOF` header. Other output suffixes produce ordinary uncompressed proofs. A proof path of `-` selects uncompressed stdin or stdout where the command supports it. Decompressor failure is checked even if it emitted a complete proof first.
 
 The axiom builder, challenge builders, and printer support `-` for stdout and stdin. Use `build-cantor-bernstein-challenge AXIOMS.umd CHALLENGE.umd` for Cantor–Bernstein, or `sat/build-challenge AXIOMS.umd INPUT.cnf CHALLENGE.umd` for SAT. Any path can be `-`; the two SAT inputs cannot both use stdin. Dumps do not have built-in `.zst` handling; an external pipeline can be used:
 

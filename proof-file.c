@@ -27,7 +27,7 @@ static int move_descriptor(int fd) {
   return next;
 }
 
-FILE *proof_file_open(ProofFile *file, const char *path, bool writing) {
+static FILE *open_file(ProofFile *file, const char *path, bool writing, int level) {
   *file = (ProofFile){0};
   const char *mode = writing ? "wb" : "rb";
   const char *operation = writing ? "open for writing" : "open for reading";
@@ -74,7 +74,9 @@ FILE *proof_file_open(ProofFile *file, const char *path, bool writing) {
                                            writing ? STDIN_FILENO : STDOUT_FILENO);
     if (!error) error = posix_spawn_file_actions_adddup2(&actions, target,
                                                        writing ? STDOUT_FILENO : STDIN_FILENO);
-    char *args[] = {"zstd", "-q", writing ? "-19" : "-d", "-c", NULL};
+    char compression[8];
+    snprintf(compression, sizeof(compression), "-%d", level);
+    char *args[] = {"zstd", "-q", writing ? compression : "-d", "-c", NULL};
     if (!error) {
       operation = "start zstd for";
       error = posix_spawnp(&file->child, "zstd", &actions, NULL, args, environ);
@@ -105,4 +107,44 @@ bool proof_file_close(ProofFile *file) {
     file->child = 0;
   }
   return ok;
+}
+
+FILE *proof_file_open(ProofFile *file, const char *path, bool writing) {
+  return open_file(file, path, writing, 19);
+}
+
+FILE *proof_file_open_write(ProofFile *file, const char *path, int level) {
+  if (level < 1 || level > 19) {
+    *file = (ProofFile){0};
+    cli_file_error("invalid zstd level for", path, EINVAL);
+    return NULL;
+  }
+  return open_file(file, path, true, level);
+}
+
+bool proof_file_export_options(int argc, char **argv, int first,
+                               bool *raw, int *level) {
+  *raw = false; *level = 19;
+  for (int i = first; i < argc; ++i) {
+    if (!strcmp(argv[i], "--raw")) *raw = true;
+    else if (!strcmp(argv[i], "--zstd-level")) {
+      if (++i == argc) {
+        fputs("--zstd-level requires an integer from 1 to 19\n", stderr);
+        return false;
+      }
+      /* Strict, bounded decimal parsing; no overflow or trailing junk. */
+      const char *s = argv[i];
+      int n = 0;
+      while (*s >= '0' && *s <= '9' && n <= 19) n = n * 10 + *s++ - '0';
+      if (*s || n < 1 || n > 19) {
+        fputs("--zstd-level requires an integer from 1 to 19\n", stderr);
+        return false;
+      }
+      *level = n;
+    } else {
+      fprintf(stderr, "Unknown proof export option: %s\n", argv[i]);
+      return false;
+    }
+  }
+  return true;
 }

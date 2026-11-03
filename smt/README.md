@@ -97,7 +97,9 @@ projection variables, without the arity and context rendering of higher levels.
 or `--explain` to also construct the congruence explanation DAG.
 
 `prove-lrat` accepts `.ump.zst` output for compression, `-` for proof output
-on stdout, and `--raw` to disable certificate slicing. The statement builder
+on stdout, and `--raw` to disable certificate slicing. Add `--zstd-level 1`
+for fast compression instead of the default level 19 (levels 1–19 are accepted).
+It can be combined with `--raw`. The statement builder
 accepts `-` for any path, with at most one input on stdin. The standalone
 `check-conflicts` and `prove-cnf` tools also accept `-` as input; the latter's
 CNF and LRAT outputs must be files. Use `-h` or `--help` for command usage.

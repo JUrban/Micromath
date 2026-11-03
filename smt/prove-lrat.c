@@ -88,13 +88,15 @@ static Symbol *load(const char *path,const Primo *p,SatClauses *s) {
   return decls;
 }
 static void usage(FILE *out) {
-  fputs("Usage: smt/prove-lrat CHALLENGE.umd INPUT.primo INPUT.lrat SOLUTION.ump[.zst] [--raw]\n"
-        "Prove the original CNF unsatisfiable using global congruence clauses and RUP hints.\n",out);
+  fputs("Usage: smt/prove-lrat CHALLENGE.umd INPUT.primo INPUT.lrat SOLUTION.ump[.zst] [--raw] [--zstd-level N]\n"
+        "Prove the original CNF unsatisfiable using global congruence clauses and RUP hints.\n"
+        "  --raw           Stream steps without certificate slicing.\n"
+        "  --zstd-level N  Compression level 1 (fast) to 19 (default); .zst output only.\n",out);
 }
 int main(int argc,char **argv) {
   if(argc==2 && (!strcmp(argv[1],"-h") || !strcmp(argv[1],"--help"))) { usage(stdout); return 0; }
-  bool raw=argc==6 && !strcmp(argv[5],"--raw");
-  if(argc!=5 && !raw) { usage(stderr); return 1; }
+  bool raw; int level;
+  if(argc<5 || !proof_file_export_options(argc,argv,5,&raw,&level)) { usage(stderr); return 1; }
   for(int i=1;i<4;++i) if(strcmp(argv[4],"-") && strcmp(argv[i],"-") && primo_same_file(argv[4],argv[i])) {
     fputs("Proof output must differ from every input path\n",stderr); return 1;
   }
@@ -107,7 +109,7 @@ int main(int argc,char **argv) {
   theory_report_slots("input",0);
   PrimoAbstraction a=primo_abstract(&p);
   FILE *lrat=cli_fopen(argv[3],"rb"); if(!lrat) return 1;
-  ProofFile output; FILE *out=proof_file_open(&output,argv[4],true); if(!out) return 1;
+  ProofFile output; FILE *out=proof_file_open_write(&output,argv[4],level); if(!out) return 1;
   theory_require(raw ? record_proof_begin_raw(out) : record_proof_begin(out),"record full SMT proof");
   axioms_prove_equality_metadata();
   size_t functions=0; for(size_t i=0;i<p.decl_count;++i) functions+=p.decls[i].arity!=0;

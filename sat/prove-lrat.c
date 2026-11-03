@@ -14,10 +14,19 @@
 #include "record-proof.h"
 #include "lrat.h"
 
+static void usage(FILE *out) {
+  fputs("Usage: sat/prove-lrat CHALLENGE.umd INPUT.lrat SOLUTION.ump[.zst] [--raw] [--zstd-level N]\n"
+        "  --raw           Stream steps without certificate slicing.\n"
+        "  --zstd-level N  Compression level 1 (fast) to 19 (default); .zst output only.\n", out);
+}
+
 int main(int argc, char **argv) {
-  bool raw=argc==5 && !strcmp(argv[4],"--raw");
-  if ((argc!=4 && !raw)) {
-    fputs("Usage: sat/prove-lrat CHALLENGE.umd INPUT.lrat SOLUTION.ump[.zst] [--raw]\n",stderr); return EXIT_FAILURE;
+  if (argc==2 && (!strcmp(argv[1],"-h") || !strcmp(argv[1],"--help"))) {
+    usage(stdout); return 0;
+  }
+  bool raw; int level;
+  if (argc<4 || !proof_file_export_options(argc,argv,4,&raw,&level)) {
+    usage(stderr); return EXIT_FAILURE;
   }
   SatClauses s; sat_prover_load(argv[1],&s); Symbol cnf=s.cnf;
   theory_report_slots("input",0);
@@ -28,7 +37,7 @@ int main(int argc, char **argv) {
   FILE *lrat=cli_fopen(argv[2],"rb"); if (!lrat) return EXIT_FAILURE;
   sat_lrat_begin(cnf,encoding.nvars,encoding.variables);
   ProofFile proof_file;
-  FILE *output=proof_file_open(&proof_file,argv[3],true); if (!output) return EXIT_FAILURE;
+  FILE *output=proof_file_open_write(&proof_file,argv[3],level); if (!output) return EXIT_FAILURE;
   theory_require(raw ? record_proof_begin_raw(output) : record_proof_begin(output),"record RUP proof");
   axioms_prove_bool_metadata();
   proof_recipes_begin_boolean(128);
