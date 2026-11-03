@@ -6,7 +6,9 @@
  * releases clause certificates. The caller must not use them after deletion.
  * Initial literals additionally allow 0=false and INT64_MIN=true, preserving
  * the source tree while DIMACS omits false and represents tautologies by v|!v.
- * LRAT additions accept ordinary nonzero variable literals only. */
+ * LRAT additions accept ordinary nonzero variable literals only.
+ * Prepare proving-signed.h's Boolean library inside proof recording before
+ * adding clauses. It is released by sat_lrat_end. */
 void sat_lrat_begin(Symbol cnf,size_t count,const Symbol *variables);
 void sat_lrat_add(uint64_t id,const int64_t *literals,size_t count,Symbol clause,
                   Theorem premise,bool globally_true);

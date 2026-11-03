@@ -224,7 +224,7 @@ static Theorem instance(Theorem law, Symbol a, Symbol b, const Theorem *facts, s
 Theorem sat_false_or(Theorem clause, Theorem left, Theorem right) {
   return sat_false_or_cached(clause,left,right,NULL);
 }
-static void packed_arguments(Symbol first,Symbol second,Symbol third,SatOrCache *cache,
+void sat_packed_arguments(Symbol first,Symbol second,Symbol third,SatOrCache *cache,
                              Theorem *a,Theorem *b,Theorem *m) {
   SatOrCache temporary={0}; bool persistent=cache!=NULL;
   if (!cache) cache=&temporary;
@@ -255,7 +255,7 @@ Theorem sat_false_or_cached(Theorem clause, Theorem left, Theorem right, SatOrCa
   theory_require(c.f==boolean.Or && l.out==boolean.False && r.out==boolean.False &&
     l.f==boolean.And && r.f==boolean.And && l.x==r.x && l.y==c.x && r.y==c.y,"SAT false disjunction");
   Theorem a,b,y;
-  packed_arguments(c.x,c.y,l.x,cache,&a,&b,&y);
+  sat_packed_arguments(c.x,c.y,l.x,cache,&a,&b,&y);
   Theorem u=sub2(distribute_left,y,a,left), v=sub2(distribute_right,y,b,right);
   Theorem zero=sub2(distribute,u,v,zero_or);
   Theorem either=sub2(distribute_either,a,b,clause);
@@ -321,7 +321,7 @@ Theorem sat_conflict_binary(Theorem clause,Theorem left,Theorem right,Theorem pr
   bool global=p.out==boolean.True && p.f==c.out && p.x==X && p.y==Y;
   if (!global) premise=binary_absorption(c,l.x,premise);
   Theorem a,b,m;
-  packed_arguments(c.x,c.y,l.x,cache,&a,&b,&m);
+  sat_packed_arguments(c.x,c.y,l.x,cache,&a,&b,&m);
   Theorem u=sub2(distribute_left,m,a,left),v=sub2(distribute_right,m,b,right);
   Theorem zero=sub2(distribute,u,v,zero_or);
   Theorem actual=global ? binary_truth(clause,premise,cache) : clause;
@@ -391,7 +391,7 @@ Theorem sat_unit_binary(Theorem clause,Theorem known,Theorem premise,bool right,
   Theorem product=theory_node(global ? get_thm(out)->y : get_thm(out)->x).definition;
   Theorem either=theory_node(get_thm(product)->y).definition;
   Theorem a,b,m;
-  packed_arguments(c.x,c.y,k.x,cache,&a,&b,&m);
+  sat_packed_arguments(c.x,c.y,k.x,cache,&a,&b,&m);
   Theorem other=sub2(theory_node(law.x).definition,m,right ? a : b,known);
   Theorem neg=sat_not(right ? c.y : c.x),unit=right ? b : a;
   Theorem negative=sub2(theory_node(law.y).definition,unit,unit,neg);
@@ -429,7 +429,7 @@ Theorem sat_false_split_both(Theorem clause, Theorem parent) {
   theory_require(c.f==boolean.Or && p.out==boolean.False &&
     p.f==boolean.And && p.y==c.out,"SAT split falsity");
   Theorem m,a,b;
-  packed_arguments(p.x,c.x,c.y,NULL,&m,&a,&b);
+  sat_packed_arguments(p.x,c.x,c.y,NULL,&m,&a,&b);
   Theorem outer=theory_node(get_thm(split[0])->x).definition;
   Theorem inner=theory_node(get_thm(outer)->y).definition;
   Theorem either=sub2(inner,a,b,clause),zero=sub2(outer,m,either,parent);

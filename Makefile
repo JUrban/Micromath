@@ -62,13 +62,13 @@ smt/prove-conflicts: $(COMMON) build/smt/primo.o build/smt/congruence.o build/sm
 
 smt/prove-lrat: $(COMMON) build/smt/primo.o build/smt/congruence.o build/smt/abstraction.o \
     build/smt/proving-conflicts.o build/smt/prove-lrat.o build/sat/clauses.o build/sat/proving-clauses.o \
-    build/sat/equality.o build/sat/lrat.o build/theorem-dump.o build/proof-stream.o \
+    build/sat/equality.o build/sat/proving-signed.o build/sat/lrat.o build/theorem-dump.o build/proof-stream.o \
     build/prover/proof-export.o build/prover/record-proof.o build/proof-file.o
 	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
 
 sat/prove-lrat: build/sat/encoding.o $(BOOLEAN) build/theorem-dump.o build/proof-stream.o \
     build/prover/proof-export.o build/prover/record-proof.o build/sat/clauses.o build/sat/prover.o \
-    build/sat/proving-clauses.o build/sat/equality.o build/sat/lrat.o build/sat/prove-lrat.o build/proof-file.o
+    build/sat/proving-clauses.o build/sat/equality.o build/sat/proving-signed.o build/sat/lrat.o build/sat/prove-lrat.o build/proof-file.o
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
 

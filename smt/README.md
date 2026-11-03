@@ -35,10 +35,10 @@ input=smt/cejtin.primo
 The final command should print **`challenge proven`**. The prover reports:
 
 ```text
-Library preparation: 7067 kernel steps
+Library preparation: 9547 kernel steps
 CC checking: 288 kernel steps (2 conflicts)
-SAT checking: 233 kernel steps (5 RUP clause additions, 4 unit hints, 1 contradiction hints, 0 unused additions skipped)
-Proof: 3511 exported steps / 7588 executed kernel steps
+SAT checking: 240 kernel steps (5 RUP clause additions, 4 unit hints, 1 contradiction hints, 0 unused additions skipped)
+Proof: 3641 exported steps / 10075 executed kernel steps
 ```
 
 The three categories partition executed kernel work. Library preparation
@@ -65,7 +65,10 @@ The challenge builder ignores the `conflicts` section: conflicts are proved,
 not admitted as axioms. Each is checked independently using only its own
 assumptions. The full prover derives it as a globally true disjunction and
 uses that theorem directly during unit propagation. It shares SAT's RUP replay
-implementation. Text LRAT additions and deletions are supported; RAT hints,
+implementation. Propagation uses signed absorption certificates and derived
+OR/implication/NAND clause bodies, avoiding conversions between inferred
+branches and the next inference. Original challenge dumps remain compatible.
+Text LRAT additions and deletions are supported; RAT hints,
 extension variables and binary LRAT are not. `prove-cnf` passes `--no-factor`
 to CaDiCaL to disable bounded variable addition, which can introduce extension
 variables even when LRAT output is enabled. When generating LRAT separately,

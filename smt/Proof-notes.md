@@ -4,6 +4,195 @@ For the end-to-end proving workflow, see [README.md](README.md).
 This document covers the congruence backends, proof costs, and optimization history.
 Run commands from the repository root.
 
+## November 3 resource reports
+
+The `smallest-input`, `smallest-replay`, and `zero-lemmas` archives report
+`Proof export: out of memory` at revision `ac052d9`, with a 3 GiB address-space
+limit, a 256 MiB output-file limit, and a 30-second timeout. All three failures
+were reproduced on that revision from the checksum-verified saved inputs.
+
+At revision `43d852d`, after the SAT sharing and dependency optimizations,
+the first two complete with the default compact exporter under those limits.
+Their certificates independently replay successfully:
+
+| Case | Executed steps | Compact exported steps | Compact bytes | Peak RSS |
+| --- | ---: | ---: | ---: | ---: |
+| smallest-input | 18,800,282 | 15,494,592 | 191,787,421 | 1,625 MiB |
+| smallest-replay | 12,891,557 | 10,663,810 | 130,345,869 | 1,218 MiB |
+| zero-lemmas | incomplete | incomplete | 8 | 2,276 MiB |
+
+The remaining failure is proof-history storage, not live kernel theorems or
+congruence closure. Diagnostic instrumentation found 16,777,216 unique facts
+when the exporter tried to double its fact array to 33,554,432 entries.
+Each `Fact` occupies 88 bytes: the requested array is 2,816 MiB, and the hash
+table already occupies another 512 MiB. Together these exceed the 3 GiB
+address-space limit even before other allocations. The eight-byte output is
+just the header: compact export waits until completion to write instructions.
+
+All three complete using `--raw`, and all three raw certificates were
+independently accepted by `check-solution`:
+
+| Case | Raw exported steps | Raw bytes | Peak RSS | Generation time |
+| --- | ---: | ---: | ---: | ---: |
+| smallest-input | 18,800,282 | 233,535,768 | 57 MiB | 6.0 s |
+| smallest-replay | 12,891,557 | 159,485,655 | 50 MiB | 4.5 s |
+| zero-lemmas | 50,141,104 | 635,858,872 | 119 MiB | 18.4 s |
+
+These timings use the local default build and include slot-statistics logging;
+they are not portable performance guarantees. The zero-lemma raw run needs
+a larger file limit: with the original cap it terminates with `SIGXFSZ` at
+exactly 268,435,456 bytes. The successful run kept the 3 GiB address-space
+limit and raised only the file cap to 1 GiB. `.ump.zst` can also be combined
+with `--raw`, though compression adds runtime; it was not timed here.
+The zero-lemma run uses at most theorem slot 195,878, despite exporting over
+50 million operations.
+
+Thus the recent optimizations resolve two reports under their original limits.
+The third still exceeds the default exporter's memory budget; `--raw` avoids
+that retained history but trades it for a larger certificate. Bounded-memory
+compaction or more compact proof-history storage would require further work.
+
+## Signed SAT propagation: implementation and measurements
+
+The signed absorption approach is now used by both LRAT frontends. The
+implementation is in `sat/proving-signed.c`; every template is formally
+derived from the Boolean axioms with ordinary kernel equality rules. Difference,
+reverse implication, and NAND are definitions. No axioms or checker rules
+were added. The traversal retains the existing balanced order rather than
+sorting signs.
+
+Facts remain `M = And(M,A)` or `M = Diff(M,A)` from inference to inference.
+OR, implication, reverse implication, and NAND templates cover every leaf
+polarity. Direct global-clause unit templates consume the global truth without
+CNF weakening. Warm joins cost eight kernel operations; warm unit inferences
+cost nine, including for global clauses. Splitting a negated clause into both
+child assumptions also costs eight. These bounds are asserted by
+`tests/sat/test-signed.c`, whose entire recorded derivation is independently
+replayed. The original dump encoding is preserved: importing a signed binary
+body for an existing clause symbol costs four or five operations, rather than
+rebuilding its ancestors. Learned clauses use the signed constructors directly.
+
+The following comparison used the same saved CNF/Primo, challenge dump, and
+text LRAT files for the previous executable and the new executable. Every
+successful raw and compact certificate was accepted by `check-solution`.
+Raw proof bytes and times include preparation and final challenge closure.
+MB below means 1,000,000 bytes.
+
+| Problem | Executed steps before → after | Reduction | Raw MB before → after | Raw generation seconds before → after |
+| --- | ---: | ---: | ---: | ---: |
+| PHP 6/5 | 80,699 → 56,915 | 29.5% | 0.735 → 0.532 | 0.025 → 0.016 |
+| PHP 8/7 | 6,428,764 → 4,088,769 | 36.4% | 69.11 → 45.06 | 1.75 → 0.85 |
+| smallest-input | 18,800,282 → 12,219,505 | 35.0% | 233.54 → 160.25 | 4.55 → 2.52 |
+| smallest-replay | 12,891,557 → 8,310,075 | 35.5% | 159.49 → 108.28 | 3.04 → 1.79 |
+| zero-lemmas | 50,141,104 → 31,991,067 | 36.2% | 635.86 → 423.09 | 11.56 → 6.83 |
+
+Raw generation peak RSS for zero-lemmas fell from about 120 MiB to 71 MiB.
+Times are local samples, not portable guarantees. Compact export gives:
+
+| Problem | Exported steps before → after | Compact bytes before → after |
+| --- | ---: | ---: |
+| PHP 8/7 | 5,332,500 → 3,823,362 | 53,042,657 → 38,338,139 |
+| smallest-input | 15,494,592 → 11,763,541 | 191,787,421 → 148,880,064 |
+| smallest-replay | 10,663,810 → 7,870,825 | 130,345,869 → 97,796,224 |
+
+Zero-lemmas still exceeds the compact exporter's 3 GiB address-space limit
+in both versions. Its new raw certificate was verified with a 1 GiB file cap;
+it still exceeds the reports' original 256 MiB output cap. The successful
+compact runs use less memory: smallest-input fell from about 1,625 to 1,299
+MiB, and smallest-replay from 1,219 to 838 MiB.
+
+There is a small-proof tradeoff. Preparing all polarity templates adds roughly
+2,500–3,400 library operations, depending on the surrounding recipe library.
+For `cejtin`, library/CC/SAT work changes from 7,067/288/233 to 9,547/288/240;
+the compact proof grows from 3,511 steps / 31,176 bytes to 3,641 / 32,376.
+For `unsat5`, compact size grows from 542 steps / 2,928 bytes to 600 / 3,252.
+A 256-literal single-unit fixture executes 13,765 → 17,417 operations despite
+its RUP phase improving from 6,173 to 5,424: preparation and imported global
+unit certificates dominate that example. Longer chains improve modestly:
+the 1,024-unit chain uses 85,585 → 83,690 operations, and the width-256 chain
+197,222 → 182,368.
+
+Logs, baseline executables, the measurement script, and JSON tables are under
+`build/signed-benchmark/`. Generated large certificates were removed after
+verification. The complete test suite passes; SAT regression tests also cover
+needed clauses derived after a global contradiction, repeated literals,
+deletions, constants, malformed hints, and both raw and compact replay.
+
+## Signed SAT leaf templates: application-cost study
+
+The preliminary calculation below motivated the implementation above; its
+tree formulas exclude setup and finishing. Let `D(m,a) = m && !a`. Use the fixed forms
+`m = And(m,a)` for a true atom and `m = D(m,a)` for a false atom. Compound
+Boolean expressions use the same two forms. The negative form expresses
+`m => !a`, just as `false = And(m,a)` does, but leaves `m` available when
+consumed inside a substitution.
+
+A small symbolic model checked 39 schedules against the exact operand
+conditions of `rule_substitute1/2`, and checked each assumed Boolean identity
+on all assignments. The implementation subsequently supplied formal kernel proofs.
+The scripts are in `build/sat-representations/count.py` and `leaves.py`.
+
+| Clause node | Facts falsifying its literals | Combine false facts | Infer either remaining literal |
+| --- | --- | ---: | ---: |
+| `A || B` | `!A`, `!B` | 8 | 9 |
+| `A => B` | `A`, `!B` | 8 | 9 |
+| `B => A` | `!A`, `B` | 8 | 9 |
+| `nand(A,B)` | `A`, `B` | 8 | 9 |
+
+Every inferred literal is already in the fixed form expected by every other
+template, including when its polarity changes between occurrences. There is
+no conversion between scalar truth and absorption certificates at leaves or
+between internal nodes. The counts include four packing operations with a
+cached pair and diagonal projection certificates. First preparation of that
+pair and its projections adds five operations per node. They exclude library
+preparation, obtaining the parent's premise under the current mask, aliases,
+and the final contradiction or learned-clause conclusion. Sharing can further
+reduce counts; these are explicit schedules, not optimality lower bounds.
+
+Writing `F+(m,a)=And(m,a)` and `F-(m,a)=D(m,a)`, let `G(a,b)` be the disjunction
+of literals with signs `s,t`. The two uniform identities are:
+
+```text
+D(m,G(a,b)) = F[-t](F[-s](m,a),b)
+F[t](F[-s](m,a),b) = F[-s](And(m,G(a,b)),a)
+```
+
+The first consumes the two falsifying facts. The second consumes the parent
+truth and one falsifying fact, and produces the remaining literal's signed
+absorption certificate directly. Swapping the roles of `a,b` covers the other
+direction. A family storing positive/negative facts as `false = D(m,a)` /
+`false = And(m,a)` instead has 9/10-operation schedules; the family storing
+`true = Impl(m,a)` / `true = Nand(m,a)` also has 9/10. The 10-operation
+schedules additionally assume cached simple zero/identity instances per atom.
+
+Sorting signs and encoding `(A && B && C) => (D || E || F)` fits the same
+scheme. An AND node combines two true children in eight operations and
+infers a false child from a false parent and a true sibling in nine. OR nodes
+and the implication root use the templates above. For a binary tree with
+`n >= 2` literal occurrences and a unique unassigned occurrence at depth `h`,
+the unshared warm traversal costs are therefore:
+
+```text
+all literals falsified: 8*(n-1)
+one literal inferred:  8*(n-1) + h
+```
+
+Both formulas exclude the setup and finishing costs noted above. Empty sign
+groups should not introduce redundant roots: use OR directly for all-positive
+clauses, or NAND over conjunction groups for all-negative clauses. Unit and
+empty clauses need their own cases. Repeated unassigned occurrences need
+normalization or separate templates, as in the current prover.
+
+Sign grouping alone does not reduce the number of binary nodes. It changes
+the inferred literal's depth, which can help the smaller sign group and hurt
+the larger one. It could also expose shared antecedents/consequents across
+clauses, but that benefit has not been measured. Explicit negation nodes can
+already be eliminated from arbitrary balanced clause trees: choose OR,
+implication (in either orientation), or NAND according to the signs of the
+children. The previous `descend_unit` converted a false-product conclusion
+back to absorption with `sat_finish` between levels; the implemented uniform
+templates avoid those conversions independently of sign sorting.
+
 ## Complete proof measurements
 
 Measured with the bundled CaDiCaL, including all preparation, before the

@@ -146,11 +146,12 @@ check-fragments: build-axioms print-dump build-cantor-bernstein-challenge prove-
 	python3 tests/test-fragments.py
 
 check-sat: check-proof-compression sat/build-challenge build/tests/sat/prove-clauses \
-    build/tests/sat/check-clauses sat/prove-lrat sat/disprove-model build/tests/sat/test-equality \
+    build/tests/sat/check-clauses sat/prove-lrat sat/disprove-model build/tests/sat/test-equality build/tests/sat/test-signed \
     check-solution build-axioms print-dump
 	python3 tests/sat/test-encoding.py
 	python3 tests/sat/test-clauses.py
 	./build/tests/sat/test-equality
+	./build/tests/sat/test-signed
 	python3 tests/sat/test-lrat.py
 	python3 tests/sat/test-model.py
 	python3 tests/sat/test-foundation.py
@@ -309,3 +310,8 @@ tests: build/tests/test build/tests/test-ite build/tests/test-eq build/tests/tes
 .PHONY: check-determinism
 check-determinism: $(PROGRAMS)
 	python3 tests/test-deterministic-builders.py
+
+# Every signed leaf polarity is derived from Boolean axioms and replayed.
+build/tests/sat/test-signed: $(BOOLEAN) build/proof-stream.o build/prover/proof-export.o \
+    build/prover/record-proof.o build/sat/equality.o build/sat/proving-signed.o build/tests/sat/test-signed.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@

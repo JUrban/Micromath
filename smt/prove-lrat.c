@@ -12,6 +12,7 @@
 #include "clauses.h"
 #include "proving-clauses.h"
 #include "equality.h"
+#include "proving-signed.h"
 #include "lrat.h"
 #include <inttypes.h>
 #include <stdlib.h>
@@ -112,7 +113,7 @@ int main(int argc,char **argv) {
   size_t functions=0; for(size_t i=0;i<p.decl_count;++i) functions+=p.decls[i].arity!=0;
   primo_require(functions<=SIZE_MAX-256,"SMT recipe capacity");
   proof_cache_begin(4096); proof_recipes_begin_standard(256+functions,true);
-  sat_equality_prepare();
+  sat_signed_begin(); sat_signed_prepare();
   theory_report_slots("library",0);
   library_steps=record_proof_input_steps();
   proof_recipes_observe_builds(library_build);

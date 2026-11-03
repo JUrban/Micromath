@@ -8,7 +8,9 @@ import tempfile
 
 
 def run(*args):
-    return subprocess.run(args, capture_output=True, check=True)
+    result = subprocess.run(args, capture_output=True)
+    assert result.returncode == 0, (args, result.stdout.decode(), result.stderr.decode())
+    return result
 
 
 def instructions(data):
@@ -61,7 +63,7 @@ with tempfile.TemporaryDirectory(prefix='sat-rup-') as directory:
         joins, calls = map(int, re.search(r'Fused OR nodes (\d+): (\d+) calls', raw).groups())
         assert calls <= 14 * joins, raw
         # Decode the ORIGINAL snapshot, then watch only the concrete RUP
-        # phase for forbidden Boolean-predicate/implication transport and
+        # phase for forbidden Boolean-predicate transport and
         # syntactic double negation. The shared preparation is separate.
         snapshot = dump.read_bytes()
         _, count = struct.unpack_from('<2Q', snapshot, 8)
@@ -83,7 +85,7 @@ with tempfile.TemporaryDirectory(prefix='sat-rup-') as directory:
                 continue
             s, f, a, b, _ = args
             if i > start:
-                assert f not in (names.get('eq'), names['implies']), (i, args)
+                assert f != names.get('eq'), (i, args)
                 if f == names['not']:
                     assert a != names['not'] and not (a in defs and defs[a][0] == names['not']), (i, args, defs.get(a))
             defs[s] = (f, a, b)
@@ -92,6 +94,9 @@ with tempfile.TemporaryDirectory(prefix='sat-rup-') as directory:
 
     xor = [[1, 2], [-1, 2], [1, -2], [-1, -2]]
     xor_proof = '5 2 0 1 2 0\n6 -2 0 3 4 0\n7 0 5 6 0\n'
+    # A global contradiction may precede further needed learned clauses.
+    # Both unit polarities and a nonunit still need ordinary kernel proofs.
+    check(3, [[1], [-1]], '3 -2 0 0\n4 2 3 0 3 0\n5 0 4 0\n')
     # Two dead nonunit additions form their own dependency chain. Hint lists
     # cross lines/comments to exercise the byte offsets in the reverse pass.
     trim_clauses=xor + [[3,4,5], [3,4,-5]]

@@ -1,0 +1,96 @@
+#include <string.h>
+#include "setup.h"
+#include "proving-signed.h"
+#include "proving-meet.h"
+#include "proof-recipes.h"
+#include "record-proof.h"
+
+static void expect(Theorem t,Symbol m,Symbol a,bool negative) {
+  ThmBody h=*get_thm(t);
+  theory_require(h.out==m && h.f==sat_signed_filter(negative) && h.x==m && h.y==a,"signed fact shape");
+}
+static Theorem mask(Symbol m,Symbol a,bool negative) { return proof_app(sat_signed_filter(negative),m,a); }
+static Symbol lit(Symbol a,bool negative) { return negative ? unary(boolean.Not,a) : a; }
+int main(void) {
+  theory_require(init(),"init"); axioms_init_bool();
+  Symbol a=theory_opaque("a"),b=theory_opaque("b"),c=theory_opaque("c");
+  FILE *snapshot=tmpfile(),*proof=tmpfile();
+  theory_require(snapshot && proof && dump_theorems(snapshot) && record_proof_begin_raw(proof),"signed test recording");
+  proof_recipes_begin_boolean(128); sat_equality_prepare(); sat_signed_begin();
+  Theorem last=0;
+  for (unsigned signs=0;signs<4;++signs) {
+    ScratchMark mark=theory_scratch_mark();
+    Theorem clause=proof_app(sat_signed_operator(signs),a,b); Symbol g=get_thm(clause)->out;
+    Theorem ma=mask(c,a,!(signs&1)),mb=mask(get_thm(ma)->out,b,!(signs&2)); Symbol m=get_thm(mb)->out;
+    Theorem left=sat_signed_weaken(sat_signed_block(ma),mb),right=sat_signed_block(mb);
+    expect(left,m,a,!(signs&1)); expect(right,m,b,!(signs&2));
+    SatOrCache cache={0};
+    sat_signed_join(signs,clause,left,right,&cache);
+    uint64_t start=record_proof_input_steps();
+    Theorem joined=sat_signed_join(signs,clause,left,right,&cache);
+    expect(joined,m,g,true);
+    theory_require(record_proof_input_steps()-start==8,"signed false join takes eight operations");
+    Theorem children[2]; sat_signed_split(signs,clause,joined,&cache,children);
+    expect(children[0],m,a,!(signs&1)); expect(children[1],m,b,!(signs&2));
+    start=record_proof_input_steps(); sat_signed_split(signs,clause,joined,&cache,children);
+    theory_require(record_proof_input_steps()-start==8,"signed assumption split takes eight operations");
+    sat_or_cache_release(&cache);
+    for (unsigned side=0;side<2;++side) {
+      bool known_negative=!(signs&(side ? 1 : 2)),unit_negative=(signs&(side ? 2 : 1))!=0;
+      Symbol known=side ? a : b,unit=side ? b : a;
+      Theorem first=mask(c,known,known_negative),second=mask(get_thm(first)->out,unit,unit_negative);
+      Symbol mm=get_thm(second)->out;
+      Theorem k=sat_signed_weaken(sat_signed_block(first),second),u=sat_signed_block(second);
+      Theorem positive=u;
+      if (unit_negative) positive=proof_as_application(proof_trans(proof_equation(u),proof_expand(sat_signed_filter(true),mm,unit)),boolean.And,mm,lit(unit,true));
+      Theorem intro=meet_from_implication(bool_or_intro(lit(a,signs&1),lit(b,signs&2),side));
+      Theorem premise=meet_chain(positive,intro);
+      premise=proof_rewrite_arguments(premise,proof_refl(mm),proof_symm(sat_signed_expand(signs,a,b)));
+      SatOrCache uc={0};
+      sat_signed_unit(signs,clause,k,premise,side,&uc);
+      start=record_proof_input_steps();
+      Theorem result=sat_signed_unit(signs,clause,k,premise,side,&uc);
+      expect(result,mm,unit,unit_negative);
+      theory_require(record_proof_input_steps()-start==9,"signed unit takes nine operations");
+      sat_or_cache_release(&uc);
+    }
+    last=theory_keep(joined); theory_scratch_reset(mark);
+  }
+  for (unsigned negative=0;negative<2;++negative) {
+    Theorem first=mask(c,a,negative),second=mask(get_thm(first)->out,a,!negative);
+    Symbol m=get_thm(second)->out;
+    Theorem f=sat_signed_weaken(sat_signed_block(first),second),g=sat_signed_block(second);
+    Theorem contradiction=sat_signed_refute(negative ? g : f,negative ? f : g);
+    ThmBody zero=*get_thm(contradiction);
+    theory_require(zero.out==boolean.False && zero.f==m && zero.x==X && zero.y==Y,"signed contradiction shape");
+    Theorem unfolded=sat_false_unfold(contradiction,second);
+    expect(sat_signed_finish(get_thm(first)->out,a,negative,unfolded),get_thm(first)->out,a,negative);
+    expect(sat_signed_false(m),m,boolean.False,true);
+    Theorem truth=proof_symm(bool_or_complement(a));
+    expect(sat_signed_truth(m,truth),m,get_thm(truth)->f,false);
+  }
+  for (unsigned signs=0;signs<4;++signs) for (unsigned side=0;side<2;++side) {
+    Symbol v=(signs==0 || signs==3) ? lit(a,true) : a;
+    Theorem clause=proof_app(sat_signed_operator(signs),a,v),truth;
+    if (signs==1) truth=proof_symm(bool_implies_refl(a));
+    else truth=proof_symm(proof_trans(sat_signed_expand(signs,a,v),bool_or_complement(lit(a,signs&1))));
+    Symbol known=side ? a : v,unit=side ? v : a;
+    bool nk=!(signs&(side ? 1 : 2)),nu=(signs&(side ? 2 : 1))!=0;
+    Theorem app=mask(c,known,nk),fact=sat_signed_block(app); Symbol m=get_thm(app)->out;
+    SatOrCache cache={0}; sat_signed_unit(signs,clause,fact,truth,side,&cache);
+    uint64_t start=record_proof_input_steps();
+    expect(sat_signed_unit(signs,clause,fact,truth,side,&cache),m,unit,nu);
+    theory_require(record_proof_input_steps()-start==9,"global signed unit takes nine operations");
+    sat_or_cache_release(&cache);
+  }
+  ThmBody final=*get_thm(last);
+  /* Make the selected fact the last recorded instruction. */
+  Theorem end=theory_scratch_reserve(1),x=proof_refl(final.x),y=proof_refl(final.y),out=proof_refl(final.out);
+  theory_require(rule_substitute1(last,x,y,out,end),"last signed test theorem");
+  sat_signed_end(); proof_recipes_end();
+  theory_require(record_proof_end() && !fseek(snapshot,0,SEEK_SET) && load_theorems(snapshot) && !fseek(proof,0,SEEK_SET),"reload signed fixture");
+  ThmBody replayed;
+  theory_require(proof_stream_replay(proof,&replayed) && !memcmp(&final,&replayed,sizeof(final)),"signed template independent replay");
+  fclose(snapshot); fclose(proof);
+  puts("Signed clause joins, splitting, and both unit directions proved and replayed for every polarity.");
+}

@@ -9,6 +9,7 @@
 #include "encoding.h"
 #include "proving-clauses.h"
 #include "equality.h"
+#include "proving-signed.h"
 #include "proof-recipes.h"
 #include "record-proof.h"
 #include "lrat.h"
@@ -30,8 +31,8 @@ int main(int argc, char **argv) {
   FILE *output=proof_file_open(&proof_file,argv[3],true); if (!output) return EXIT_FAILURE;
   theory_require(raw ? record_proof_begin_raw(output) : record_proof_begin(output),"record RUP proof");
   axioms_prove_bool_metadata();
-  proof_recipes_begin_boolean(64);
-  sat_equality_prepare();
+  proof_recipes_begin_boolean(128);
+  sat_signed_begin(); sat_signed_prepare();
   theory_report_slots("library",0);
   uint64_t prepared=record_proof_input_steps();
   Theorem *initial=calloc(s.count ? s.count : 1,sizeof(*initial));
