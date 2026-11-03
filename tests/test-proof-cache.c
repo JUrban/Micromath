@@ -63,8 +63,10 @@ static void local_substitution(Symbol f, Symbol a, Symbol b) {
       same_body(proof_instantiate(law,x,y),expected);
       theory_scratch_reset(mark);
     }
-    theory_require(theory_reserved_count()==reserved,"substitution batches retain no intermediate theorems");
+    theory_require(theory_reserved_count()==reserved+(cached ? proof_cache_stats().occupied : 0),
+      "substitution batches retain only populated cache entries");
     if (cached) proof_cache_end();
+    theory_require(theory_reserved_count()==reserved,"cache releases its lazy reservations");
   }
   ScratchMark mark=theory_scratch_mark();
   Theorem law=theory_node(diamond).definition;
@@ -137,12 +139,15 @@ int main(void) {
   theory_unary(boolean.Not,theory_node(boolean.Not).unary);
   theory_require(proof_cache_get(key)==0, "metadata registration invalidates cached normal forms");
   same_body(proof_substitute(nested,a,b),expected);
+  size_t occupied=proof_cache_stats().occupied;
   proof_cache_end();
-  theory_require(theory_scratch_mark()==outer && theory_reserved_count()==reserved,
+  theory_require(theory_scratch_mark()==outer && theory_reserved_count()==reserved-occupied,
                  "cache scope releases all temporary theorems");
   theory_require(proof_cache_identity(X)==0, "cached identities expire with scope");
   /* A subsequent scope must not see old entries. */
   proof_cache_begin(2);
+  theory_require(!proof_cache_stats().occupied && theory_reserved_count()==reserved-occupied,
+    "empty cache allocates no theorem entries");
   theory_require(proof_cache_get(key)==0, "new cache scope starts empty");
   proof_cache_end();
 
@@ -167,6 +172,9 @@ int main(void) {
   same_body(logic_extract(guard,b),(ThmBody){boolean.True,boolean.Impl,guard,b});
   theory_require(proof_cache_stats().hits>hits,"extraction survives caller reset");
   same_body(logic_weaken(guard,logic_assume(ab)),(ThmBody){boolean.True,boolean.Impl,guard,ab});
+  proof_cache_clear();
+  theory_require(!proof_cache_stats().occupied && proof_cache_identity(X),
+    "phase clear releases entries while retaining the projection identities");
   proof_cache_end();
   theory_require(theory_scratch_mark()==outer,"extraction cache scope cleanup");
 

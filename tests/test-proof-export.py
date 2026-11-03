@@ -133,6 +133,19 @@ with tempfile.TemporaryDirectory(prefix="mini-logic-export-") as directory:
     assert all(code not in (1, 2) for code, _ in kept)
     assert len(kept) <= len(positive)
 
+    # Every definition is needed, but only its immediate successor needs it.
+    # Declaration scheduling must keep replay residency bounded rather than
+    # loading all 2,000 definition theorems before the first substitution.
+    chain = [op(5, 0, 7), op(5, 1, 8), op(5, 2, 21)]
+    previous = 2
+    for symbol in range(5, 2005):
+        chain += [op(2, symbol, previous, 0, 1, 20), op(7, 20, 7, 8, 21, 21)]
+        previous = symbol
+    chain.append(op(7, 2, 7, 8, 21, 22))
+    kept = check(snapshot(extra=(4, previous, 0, 1)), chain)
+    assert sum(code == 2 for code, _ in kept) == 2000
+    assert max(args[-1] for code, args in kept if code != 1) < 16
+
     challenge.write_bytes(snapshot())
     for bad in [b"", stream(), stream(*positive)[:-1], stream(*positive) + b"extra",
                 stream(op(7, 1, 0, 0, 0, 2)), stream(op(8))]:

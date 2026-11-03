@@ -3,10 +3,9 @@
 #include "proving-bool.h"
 #include "proof-profile.h"
 
-typedef struct { ProofRecipe recipe; bool ready; } Entry;
+typedef struct { ProofRecipe recipe; bool ready; Theorem theorem; } Entry;
 static Entry *entries;
 static size_t count, capacity;
-static Theorem pool;
 static Symbol *atoms;
 static size_t atom_count;
 static ScratchMark scope;
@@ -31,7 +30,7 @@ void proof_recipes_begin(size_t size, const Symbol *constructors, size_t constru
   }
   count=0; capacity=size; stats=(ProofRecipeStats){0};
   mathematical=true;
-  scope=theory_scratch_mark(); pool=theory_scratch_reserve(size);
+  scope=theory_scratch_mark();
 }
 void proof_recipes_enable_mathematical(bool enabled) { mathematical = enabled; }
 void proof_recipes_begin_boolean(size_t size) {
@@ -41,8 +40,33 @@ void proof_recipes_begin_boolean(size_t size) {
 }
 void proof_recipes_end(void) {
   theory_require(entries!=NULL,"recipe scope end");
+  for (size_t i=0;i<count;++i) theory_cache_release(entries[i].theorem);
   free(entries); free(atoms); entries=NULL; atoms=NULL; count=capacity=atom_count=0;
   theory_scratch_reset(scope);
+}
+void proof_recipes_retain_boolean(void) {
+  theory_require(entries!=NULL,"recipe scope restriction");
+  size_t symbols=theory_symbol_count();
+  unsigned char *allowed=calloc(symbols,1);
+  theory_require(allowed!=NULL,"recipe vocabulary allocation");
+  Symbol vocabulary[]={X,Y,boolean.True,boolean.False,boolean.Not,boolean.And,boolean.Or,
+    boolean.Impl,boolean.Iff,boolean.Xor,boolean.Pair,boolean.P0,boolean.P1};
+  for (size_t i=0;i<sizeof(vocabulary)/sizeof(*vocabulary);++i) allowed[vocabulary[i]]=1;
+  for (Symbol s=2;s<symbols;++s) if (!allowed[s]) {
+    Theorem t=theory_node(s).definition;
+    if (t) {
+      ThmBody h=*get_thm(t);
+      allowed[s]=allowed[h.f] && allowed[h.x] && allowed[h.y];
+    }
+  }
+  size_t kept=0;
+  for (size_t i=0;i<count;++i) {
+    Entry e=entries[i]; ThmBody h=*get_thm(e.theorem);
+    if (allowed[h.out] && allowed[h.f] && allowed[h.x] && allowed[h.y] &&
+        (!e.recipe.derive_for || allowed[e.recipe.parameter])) entries[kept++]=e;
+    else theory_cache_release(e.theorem);
+  }
+  count=kept; free(allowed);
 }
 ProofRecipeStats proof_recipes_stats(void) { return stats; }
 
@@ -172,21 +196,21 @@ static Theorem apply_recipe(const ProofRecipe *recipe,const Symbol *arguments,
     observe_build(recipe,false);
   } else {
     if (i==count) {
-      entries[count++]=(Entry){*recipe,false};
+      entries[count++]=(Entry){.recipe=*recipe,.theorem=theory_cache_reserve()};
       proof_profile_enter("recipe build");
       ScratchMark building=theory_scratch_mark();
       observe_build(recipe,true);
       Theorem proof=derive_formal(recipe);
       ThmBody h=*get_thm(proof);
       Theorem u=proof_refl(h.x), v=proof_refl(h.y), out=proof_refl(h.out);
-      theory_require(rule_substitute1(proof,u,v,out,pool+i),"store derived recipe theorem");
+      theory_require(rule_substitute1(proof,u,v,out,entries[i].theorem),"store derived recipe theorem");
       entries[i].ready=true; ++stats.builds;
       theory_scratch_reset(building);
       observe_build(recipe,false);
       proof_profile_leave();
     }
     theory_require(entries[i].ready,"recursive proof recipe");
-    lemma=pool+i;
+    lemma=entries[i].theorem;
   }
   if (formal) {
     proof_profile_leave();

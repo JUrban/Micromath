@@ -214,13 +214,22 @@ static void packed_arguments(Symbol first,Symbol second,Symbol third,SatOrCache 
     cache->pair=term(boolean.Pair,first,second);
     cache->first=cache->pair==boolean.Pair ? boolean.pair1 : proof_app(boolean.P0,cache->pair,cache->pair);
     cache->second=cache->pair==boolean.Pair ? boolean.pair2 : proof_app(boolean.P1,cache->pair,cache->pair);
-    if (persistent) { theory_keep(cache->first); theory_keep(cache->second); }
+    if (persistent && cache->pair!=boolean.Pair) {
+      theory_retain(cache->first); theory_retain(cache->second);
+    }
   }
   theory_require(get_thm(cache->first)->out==first && get_thm(cache->second)->out==second,"cached projection endpoints");
   Theorem x=proof_app(X,cache->pair,third), y=proof_app(Y,cache->pair,third);
   *a=sub2(boolean.p0_unary,x,x,cache->first);
   *b=sub2(boolean.p1_unary,x,x,cache->second);
   *m=y;
+}
+void sat_or_cache_release(SatOrCache *cache) {
+  if (cache->pair!=boolean.Pair) {
+    theory_release(cache->first); theory_release(cache->second);
+  }
+  theory_release(cache->truth);
+  *cache=(SatOrCache){0};
 }
 Theorem sat_false_or_cached(Theorem clause, Theorem left, Theorem right, SatOrCache *cache) {
   ScratchMark mark=theory_scratch_mark();
@@ -282,7 +291,7 @@ static Theorem binary_truth(Theorem clause,Theorem premise,SatOrCache *cache) {
   ThmBody c=*get_thm(clause);
   if (cache && cache->truth) return cache->truth;
   Theorem truth=sub1(clause,proof_refl(c.x),proof_refl(c.y),premise);
-  if (cache) cache->truth=theory_keep(truth);
+  if (cache) cache->truth=theory_retain(truth);
   return truth;
 }
 Theorem sat_conflict_binary(Theorem clause,Theorem left,Theorem right,Theorem premise,SatOrCache *cache) {

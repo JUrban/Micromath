@@ -111,6 +111,7 @@ int main(int argc, char **argv) {
   }
   SatClauses s;
   sat_prover_load(argv[1], &s);
+  theory_report_slots("input",0);
   SatEncoding encoding;
   const char *error;
   bool decoded = sat_encoding_read(&s, &encoding, &error);
@@ -144,6 +145,7 @@ int main(int argc, char **argv) {
   theory_require(raw ? record_proof_begin_raw(out) : record_proof_begin(out), "record assignment disproof");
   axioms_prove_bool_metadata();
   prepare_tables();
+  theory_report_slots("library",0);
   uint64_t prepared = record_proof_input_steps();
   roots[0] = assignment_tree(0, left);
   roots[1] = assignment_tree(left, nvars - left);
@@ -151,6 +153,7 @@ int main(int argc, char **argv) {
   Symbol challenge;
   theory_require(theorem_metadata_symbol(&s.metadata, "challenge", &challenge), "challenge name");
   ThmBody result = *get_thm(evaluate(challenge));
+  theory_report_slots("model-end",0);
   theory_require(result.out == boolean.False && result.f == challenge &&
                  result.x == roots[0] && result.y == roots[1], "final SAT disproof");
   bool finished = record_proof_end(), closed = proof_file_close(&output);

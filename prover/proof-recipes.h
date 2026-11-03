@@ -30,7 +30,7 @@ typedef struct { uint64_t applications, builds; } ProofRecipeStats;
  * Each instance also shares up to 128 recursive application proofs, borrowing
  * them only until that instance ends. A full application table simply stops
  * storing new entries; it never adds theorem copies or permanent reservations.
- * The scope owns temporary slots for the shared lemmas. End invalidates all
+ * The scope allocates a slot only when a shared lemma is built. End invalidates all
  * its scratch results. When disabled or full, use the original derivation. */
 void proof_recipes_begin(size_t capacity, const Symbol *constructors, size_t constructor_count);
 /* Complete vocabulary for Boolean, context, quantifier and set schemas.
@@ -39,6 +39,9 @@ void proof_recipes_begin_standard(size_t capacity, bool mathematical);
 void proof_recipes_begin_boolean(size_t capacity);
 void proof_recipes_enable_mathematical(bool enabled);
 void proof_recipes_end(void);
+/* Discard CC/context/set templates, retaining existing Boolean templates so
+ * a following SAT phase does not rebuild them. No kernel calls. */
+void proof_recipes_retain_boolean(void);
 ProofRecipeStats proof_recipes_stats(void);
 /* Optional instrumentation around generic template derivation and storage,
  * including nested builds. Called with entering=true/false in balanced pairs.

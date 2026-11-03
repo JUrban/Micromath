@@ -192,22 +192,29 @@ bool proof_export_write(FILE *out) {
     }
   }
   size_t last_written=NONE;
-  /* Definitions depend only on earlier symbols, so allocate them before the
-   * inference DAG. The kernel permits rules mentioning future symbols. */
-  for (size_t i=0;i<declaration_count;++i) {
-    Declaration *d=&declarations[i];
-    if (!d->mapped) continue;
-    if (d->definition!=NONE && facts[d->definition].needed) {
-      Fact *f=&facts[d->definition];
-      f->slot=slot();
-      uint64_t a[]={d->mapped,symbol(f->body.f),symbol(f->body.x),symbol(f->body.y),f->slot};
-      if (!write_step(out,PROOF_DEFINE,a,5)) return false;
-      last_written=d->definition;
-    } else if (!write_step(out,PROOF_OPAQUE,&d->mapped,1)) return false;
-  }
+  /* Interleave declarations with their original derivations. Loading all
+   * definitions up front needlessly keeps every future term live at once.
+   * Rules may mention future symbols; DEFINE itself still needs all earlier
+   * declarations, including opaque ones, allocated in order. */
+  size_t declared=0;
   for (size_t i=0;i<fact_count;++i) {
     Fact *f=&facts[i];
-    if (!f->needed || !f->op || f->op==PROOF_DEFINE) continue;
+    if (!f->needed || !f->op) continue;
+    if (f->op==PROOF_DEFINE) {
+      size_t through=(size_t)(f->body.out-first_symbol);
+      while (declared<=through) {
+        Declaration *d=&declarations[declared++];
+        if (!d->mapped) continue;
+        if (d->definition!=NONE && facts[d->definition].needed) {
+          require(d->definition==i,"definition declaration order");
+          f->slot=slot();
+          uint64_t a[]={d->mapped,symbol(f->body.f),symbol(f->body.x),symbol(f->body.y),f->slot};
+          if (!write_step(out,PROOF_DEFINE,a,5)) return false;
+          last_written=i;
+        } else if (!write_step(out,PROOF_OPAQUE,&d->mapped,1)) return false;
+      }
+      continue;
+    }
     f->slot=slot();
     uint64_t a[5]; size_t n;
     if (f->op==PROOF_REFL) { a[0]=symbol(f->body.out); a[1]=f->slot; n=2; }
@@ -221,6 +228,10 @@ bool proof_export_write(FILE *out) {
     last_written=i;
     if (f->op==PROOF_SUB1 || f->op==PROOF_SUB2)
       for (unsigned j=0;j<4;++j) consume(f->sources[j]);
+  }
+  while (declared<declaration_count) {
+    Declaration *d=&declarations[declared++];
+    if (d->mapped && !write_step(out,PROOF_OPAQUE,&d->mapped,1)) return false;
   }
   /* A final fact reused from the snapshot still needs an actual proof step.
    * Reproduce it with ordinary kernel rules, never a verdict/select opcode. */

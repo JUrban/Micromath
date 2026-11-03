@@ -31,6 +31,9 @@ ScratchMark theory_scratch_mark(void);
 Theorem theory_scratch_reserve(size_t count);
 void theory_scratch_reset(ScratchMark mark);
 size_t theory_scratch_peak(void);
+/* Optional allocator measurements. MICROMATH_SLOT_STATS=1 emits a JSON row
+ * to stderr at each caller-supplied phase boundary. No kernel calls are made. */
+void theory_report_slots(const char *phase,uint64_t index);
 /* End a function's scratch frame, preserving only its returned theorem in
  * scratch (or returning an earlier theorem unchanged). No theorem is copied. */
 Theorem theory_scratch_return(ScratchMark mark, Theorem result);
@@ -39,11 +42,28 @@ void theory_scratch_return_many(ScratchMark mark, size_t count, const Theorem *r
 /* Reserve an existing result in place so it survives scratch resets.
  * Already reserved results are returned unchanged; no theorem is copied. */
 Theorem theory_keep(Theorem result);
+/* Explicit shared ownership for disposable certificates. All owners must
+ * participate; do not transfer library laws to this interface. Imported
+ * theorems and definition slots remain protected. No kernel calls. */
+Theorem theory_retain(Theorem result);
+void theory_release(Theorem result);
+/* Cache-owned reservation, allocated only when filled. keep/retain transfers
+ * it to the caller; cache release then leaves that retained result alone. */
+Theorem theory_cache_reserve(void);
+void theory_cache_release(Theorem result);
+/* Definition collection is opt-in, at proof boundaries. Ordinary live
+ * theorems root their terms. Also register symbol arrays retained by C code;
+ * the array must remain allocated until its root handle is removed. */
+typedef struct TheoryRoots TheoryRoots;
+TheoryRoots *theory_roots(const Symbol *symbols,size_t count);
+void theory_roots_end(TheoryRoots *roots);
+void theory_collect_definitions(bool force);
 size_t theory_symbol_count(void);
 Symbol theory_opaque(const char *name);
 TheoryNode theory_node(Symbol symbol);
 /* Return out = f(x,y), reusing an existing definition when possible.
- * New definitions are retained; projection/reflexivity results are scratch. */
+ * Definitions are retained until an explicit collection finds them unrooted;
+ * projection/reflexivity results are scratch. */
 Theorem theory_define(Symbol f, Symbol x, Symbol y);
 void theory_constant(Symbol symbol, Theorem two_consecutive_laws);
 void theory_unary(Symbol symbol, Theorem diagonal_law);

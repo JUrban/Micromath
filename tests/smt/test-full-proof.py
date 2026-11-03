@@ -105,7 +105,9 @@ with tempfile.TemporaryDirectory(prefix='micromath-smt-full-') as tmp:
         result = run('./smt/prove-lrat', goal, source, lrat, proof, *flags)
         costs, conflicts, additions = report(result)
         assert conflicts == 2 and additions == 5
-        assert all(cost <= limit for cost, limit in zip(costs, (7072, 288, 235))), costs
+        # Reclaiming CC-only term definitions costs four fresh Boolean
+        # definitions in later SAT templates; concrete inference is unchanged.
+        assert all(cost <= limit for cost, limit in zip(costs, (7076, 288, 235))), costs
         assert b'4 unit hints, 1 contradiction hints)' in result.stderr
         assert run('./check-solution', goal, proof).stdout == b'challenge proven\n'
         tested += 1

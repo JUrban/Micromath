@@ -6,9 +6,35 @@
 static TheoryNode *nodes;
 static size_t capacity, symbol_count = 2;
 static uint64_t metadata_epoch;
-enum { SLOT_FREE, SLOT_RESERVED, SLOT_SCRATCH };
+enum { SLOT_FREE, SLOT_RESERVED, SLOT_SCRATCH, SLOT_CACHE, SLOT_KEPT_CACHE };
 static unsigned char *slots;
+static size_t *references;
+static Symbol *definition_owner;
+static Theorem imported_limit;
+static size_t collected_at;
+struct TheoryRoots { const Symbol *symbols; size_t count; struct TheoryRoots *next; };
+static TheoryRoots *roots;
 static size_t slot_capacity, reserved_count, scratch_live, scratch_peak;
+static size_t live_peak, interval_peak, interval_scratch_peak, slot_extent, node_definitions;
+static void sample_slots(void) {
+  size_t live=reserved_count+scratch_live;
+  if (live>live_peak) live_peak=live;
+  if (live>interval_peak) interval_peak=live;
+  if (scratch_live>interval_scratch_peak) interval_scratch_peak=scratch_live;
+}
+void theory_report_slots(const char *phase,uint64_t index) {
+  static int enabled=-1;
+  if (enabled<0) { const char *s=getenv("MICROMATH_SLOT_STATS"); enabled=s && !strcmp(s,"1"); }
+  if (!enabled) return;
+  fprintf(stderr,"SLOTS {\"phase\":\"%s\",\"index\":%llu,\"reserved\":%zu,\"scratch\":%zu,"
+          "\"definitions\":%zu,\"peak_live\":%zu,\"peak_scratch\":%zu,\"interval_peak\":%zu,"
+          "\"interval_scratch_peak\":%zu,\"extent\":%zu,\"kernel_capacity\":%llu}\n",
+          phase,(unsigned long long)index,reserved_count,scratch_live,node_definitions,
+          live_peak,scratch_peak,interval_peak,interval_scratch_peak,slot_extent,
+          (unsigned long long)get_thm_limit());
+  interval_peak=reserved_count+scratch_live;
+  interval_scratch_peak=scratch_live;
+}
 /* Free ranges have boundary lengths and intrusive links at their first slot.
  * Exact bins cover sizes 1..31; larger bins cover powers-of-two ranges.
  * Two fixed-size bitmaps select a bin without scanning slots or a tree.
@@ -117,6 +143,12 @@ static void grow_slots(void) {
   FreeRun *runs=realloc(free_runs,next*sizeof(*runs));
   theory_require(runs!=NULL,"free-list allocation");
   free_runs=runs;
+  size_t *refs=realloc(references,next*sizeof(*refs));
+  Symbol *owners=realloc(definition_owner,next*sizeof(*owners));
+  theory_require(refs && owners,"slot ownership allocation");
+  references=refs; definition_owner=owners;
+  memset(references+old,0,(next-old)*sizeof(*references));
+  memset(definition_owner+old,0,(next-old)*sizeof(*definition_owner));
   slot_capacity=next;
   slots[0]=SLOT_RESERVED; /* Invalid handle, never allocatable. */
   release_slots(old ? old : 1,next-(old ? old : 1));
@@ -147,17 +179,19 @@ static Theorem allocate_slots(size_t count, unsigned char kind) {
   if (length>count) link_free(first+count,length-count);
   if (kind==SLOT_SCRATCH)
     for (size_t i=first;i<first+count;++i) free_runs[i].length=scratch_depth;
+  if (first+count>slot_extent) slot_extent=first+count;
   return first;
 }
 
 Theorem theory_reserve(size_t count) {
   Theorem result = allocate_slots(count, SLOT_RESERVED);
   reserved_count += count;
+  sample_slots();
   return result;
 }
 
 bool theory_is_reserved(Theorem t) {
-  return t != 0 && t < slot_capacity && slots[t] == SLOT_RESERVED;
+  return t != 0 && t < slot_capacity && slots[t]!=SLOT_FREE && slots[t]!=SLOT_SCRATCH;
 }
 
 size_t theory_reserved_count(void) { return reserved_count; }
@@ -178,6 +212,7 @@ Theorem theory_scratch_reserve(size_t count) {
   scratch_blocks[scratch_depth++] = (ScratchBlock){ result, count };
   scratch_live += count;
   if (scratch_live > scratch_peak) scratch_peak = scratch_live;
+  sample_slots();
   return result;
 }
 
@@ -187,9 +222,9 @@ static void release_scratch(ScratchMark mark, Theorem keep) {
     ScratchBlock block = scratch_blocks[--scratch_depth];
     size_t end=block.first+block.count, t=block.first;
     while (t<end) {
-      if (slots[t]!=SLOT_SCRATCH || t==keep) { ++t; continue; }
+      if (slots[t]!=SLOT_SCRATCH || free_runs[t].length!=scratch_depth || t==keep) { ++t; continue; }
       size_t first=t++;
-      while (t<end && slots[t]==SLOT_SCRATCH && t!=keep) ++t;
+      while (t<end && slots[t]==SLOT_SCRATCH && free_runs[t].length==scratch_depth && t!=keep) ++t;
       release_slots(first,t-first);
       scratch_live-=t-first;
     }
@@ -254,7 +289,100 @@ Theorem theory_keep(Theorem result) {
     --scratch_live;
     ++reserved_count;
   }
+  if (slots[result]==SLOT_CACHE) slots[result]=SLOT_KEPT_CACHE;
   return result;
+}
+
+Theorem theory_cache_reserve(void) {
+  Theorem t=theory_reserve(1); slots[t]=SLOT_CACHE; return t;
+}
+void theory_cache_release(Theorem t) {
+  theory_require(theory_is_reserved(t) && (slots[t]==SLOT_CACHE || slots[t]==SLOT_KEPT_CACHE),
+    "cache theorem lifetime");
+  if (slots[t]==SLOT_KEPT_CACHE || references[t]) slots[t]=SLOT_RESERVED;
+  else { --reserved_count; release_slots(t,1); }
+}
+
+Theorem theory_retain(Theorem result) {
+  theory_require(result && result<slot_capacity && slots[result]!=SLOT_FREE,"retain proof result");
+  if (slots[result]==SLOT_SCRATCH) theory_keep(result);
+  theory_require(references[result]!=SIZE_MAX,"theorem ownership overflow");
+  ++references[result];
+  return result;
+}
+void theory_release(Theorem result) {
+  if (!result) return;
+  theory_require(theory_is_reserved(result) && references[result],"release owned theorem");
+  if (--references[result] || result<imported_limit || definition_owner[result] ||
+      slots[result]==SLOT_CACHE || slots[result]==SLOT_KEPT_CACHE) return;
+  --reserved_count;
+  release_slots(result,1);
+}
+
+TheoryRoots *theory_roots(const Symbol *symbols,size_t count) {
+  theory_require(symbols || !count,"definition root array");
+  TheoryRoots *r=malloc(sizeof(*r));
+  theory_require(r!=NULL,"definition roots allocation");
+  *r=(TheoryRoots){symbols,count,roots}; roots=r;
+  return r;
+}
+void theory_roots_end(TheoryRoots *r) {
+  TheoryRoots **p=&roots;
+  while (*p && *p!=r) p=&(*p)->next;
+  theory_require(*p!=NULL,"definition roots lifetime");
+  *p=r->next; free(r);
+}
+
+void theory_collect_definitions(bool force) {
+  /* Batch linear scans: allow a small fixed nursery plus a fraction of the
+   * retained vocabulary, rather than rescanning the graph for every hint. */
+  if (!force && symbol_count-collected_at<1024+node_definitions/4) return;
+  collected_at=symbol_count;
+  unsigned char *marked=calloc(symbol_count,1);
+  theory_require(marked!=NULL,"definition marking allocation");
+  for (size_t t=1;t<slot_extent;++t) {
+    if (slots[t]==SLOT_FREE) continue;
+    /* Definitions are edges, not roots. Explicit holders and the imported
+     * snapshot protect definitions even without another theorem using them. */
+    if (definition_owner[t] && t>=imported_limit && !references[t]) continue;
+    const ThmBody *h=get_thm(t);
+    Symbol ss[]={h->out,h->f,h->x,h->y};
+    for (unsigned j=0;j<4;++j) if (ss[j]<symbol_count) marked[ss[j]]=1;
+  }
+  for (TheoryRoots *r=roots;r;r=r->next)
+    for (size_t i=0;i<r->count;++i) {
+      theory_require(r->symbols[i]<symbol_count,"live definition root");
+      marked[r->symbols[i]]=1;
+    }
+  /* Definitions only refer backwards: one reverse scan closes all roots. */
+  for (size_t s=symbol_count;s-->2;) if (marked[s] && nodes[s].definition) {
+    ThmBody h=*get_thm(nodes[s].definition);
+    marked[h.f]=marked[h.x]=marked[h.y]=1;
+  }
+  for (size_t s=2;s<symbol_count;++s) if (!marked[s] && nodes[s].definition) {
+    Theorem t=nodes[s].definition;
+    theory_require(!references[t] && t>=imported_limit,"unrooted definition ownership");
+    nodes[s].definition=0; definition_owner[t]=0;
+    --node_definitions; --reserved_count; release_slots(t,1);
+  }
+  free(marked);
+  /* Rebuild interning without dead bodies. A future request for a discarded
+   * body gets a fresh symbol and a genuine kernel definition, never an
+   * unchecked restoration of the old theorem. */
+  DefinitionEntry *old=definitions; size_t old_capacity=definition_capacity;
+  definition_capacity=128;
+  while (definition_capacity/2<node_definitions) definition_capacity*=2;
+  definitions=calloc(definition_capacity,sizeof(*definitions));
+  theory_require(definitions!=NULL,"live definition index allocation");
+  definition_count=0;
+  for (size_t i=0;i<old_capacity;++i) {
+    DefinitionEntry e=old[i];
+    if (!e.out || !nodes[e.out].definition) continue;
+    size_t bucket=definition_bucket(e.f,e.x,e.y,definition_capacity);
+    while (definitions[bucket].out) bucket=(bucket+1)&(definition_capacity-1);
+    definitions[bucket]=e; ++definition_count;
+  }
+  free(old);
 }
 
 static void record_node(Symbol s, const char *name, Theorem definition) {
@@ -269,6 +397,8 @@ static void record_node(Symbol s, const char *name, Theorem definition) {
     capacity = next;
   }
   nodes[s] = (TheoryNode){ .name = name, .definition = definition };
+  if (definition) definition_owner[definition]=s;
+  node_definitions+=definition!=0;
   ++symbol_count;
 }
 
@@ -277,6 +407,7 @@ void theory_import_begin(Theorem theorem_limit) {
                  theorem_limit > 1 && theorem_limit - 1 <= SIZE_MAX,
                  "declaration import requires an unused theory");
   theory_require(theory_reserve((size_t)(theorem_limit - 1)) == 1, "declaration theorem prefix");
+  imported_limit=theorem_limit;
 }
 
 void theory_import_node(Symbol symbol, const char *name, Theorem definition) {

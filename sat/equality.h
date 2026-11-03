@@ -9,6 +9,7 @@ Theorem sat_not(Symbol x);                 /* normalized(x's complement)=Not(x,x
 Theorem sat_and(Symbol a, Symbol b);        /* normalized product=And(a,b) */
 Theorem sat_false_or(Theorem clause, Theorem left, Theorem right);
 typedef struct { Symbol pair; Theorem first,second,truth; } SatOrCache;
+void sat_or_cache_release(SatOrCache *cache);
 /* Lazily retain the two reusable projection certificates for this OR node.
  * First use normally costs 14 calls; subsequent uses cost 9. */
 Theorem sat_false_or_cached(Theorem clause, Theorem left, Theorem right, SatOrCache *cache);

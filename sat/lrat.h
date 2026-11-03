@@ -1,7 +1,9 @@
 #ifndef SAT_LRAT_H
 #define SAT_LRAT_H
 #include "theory.h"
-/* One replay session. Caller owns variables and keeps premise theorems live.
+/* One replay session. Caller owns variables; add transfers ownership of its
+ * premise to the session (shared premises are reference counted). Deletion
+ * releases clause certificates. The caller must not use them after deletion.
  * Initial literals additionally allow 0=false and INT64_MIN=true, preserving
  * the source tree while DIMACS omits false and represents tautologies by v|!v.
  * LRAT additions accept ordinary nonzero variable literals only. */

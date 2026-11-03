@@ -46,6 +46,7 @@ static size_t *epoch,*lift_epoch;
 static Theorem *lifted;
 static size_t round_id,hint_id;
 static Symbol cnf,environment,negated_clause;
+static TheoryRoots *variable_roots,*negative_roots,*cnf_roots;
 static Theorem cnf_false;
 static uint64_t join_count,join_steps,unit_count,conflict_count,skipped_count,global_hint_count;
 static uint64_t additions,deletions,rup_steps;
@@ -252,7 +253,7 @@ static void learn_global(Clause *c) {
     cnf_false=theory_keep(sat_false_collapse(sat_and(cnf,boolean.False),fact));
   } else if (c->literals.n==1 && !c->truth) {
     size_t k=key(-c->literals.v[0]);
-    if (!global[k]) global[k]=theory_keep(unit_global(c));
+    if (!global[k]) global[k]=theory_retain(unit_global(c));
     if (global[k^1]) cnf_false=theory_keep(sat_opposites(global[k&~(size_t)1],global[k|1],variables[k/2]));
   }
 }
@@ -334,6 +335,7 @@ static void rup(Reader *r, Clause *c, Numbers hints) {
       size_t k=key(-unit); local[k]=result; epoch[k]=round_id;
       if (known(unit)) contradiction=opposites(unit);
     }
+    theory_collect_definitions(false);
   }
   if (!contradiction && !learned_unit) fail(r,"RUP hints do not establish a contradiction");
   if (empty) {
@@ -346,7 +348,7 @@ static void rup(Reader *r, Clause *c, Numbers hints) {
    * before finishing clause absorption instead of reconstructing it later. */
   if (singleton) {
     size_t k=key(-c->literals.v[0]);
-    if (!global[k]) global[k]=theory_keep(false_complement);
+    if (!global[k]) global[k]=theory_retain(false_complement);
     /* Future unit hints are satisfied by this global fact. Keep its native
      * form; constructing cnf=cnf&clause here would never be consumed. */
     learn_global(c);
@@ -358,7 +360,7 @@ static void rup(Reader *r, Clause *c, Numbers hints) {
     learned=proof_as_application(proof_trans(proof_symm(contradiction),proof_equation(learned)),
                                   boolean.And,cnf,c->symbol);
   }
-  c->absorption=theory_keep(learned);
+  c->absorption=theory_retain(learned);
   ThmBody h=*get_thm(c->absorption);
   if (h.out!=cnf || h.f!=boolean.And || h.x!=cnf || h.y!=c->symbol) {
     fprintf(stderr,"clause %" PRIu64 ": expected %" PRIu64 "=And(%" PRIu64 ",%" PRIu64 "), got %" PRIu64 "=%" PRIu64 "(%" PRIu64 ",%" PRIu64 ")\n",c->id,cnf,cnf,c->symbol,h.out,h.f,h.x,h.y);
@@ -373,6 +375,9 @@ void sat_lrat_begin(Symbol formula,size_t count,const Symbol *atoms) {
   theory_require(count<=SIZE_MAX/2 && count<=INT64_MAX,"SAT variable capacity");
   cnf=formula; nvars=count; variables=atoms;
   negatives=alloc(nvars,sizeof(*negatives));
+  variable_roots=theory_roots(variables,nvars);
+  negative_roots=theory_roots(negatives,nvars);
+  cnf_roots=theory_roots(&cnf,1);
   global=alloc(2*nvars,sizeof(*global)); local=alloc(2*nvars,sizeof(*local));
   epoch=alloc(2*nvars,sizeof(*epoch)); lift_epoch=alloc(2*nvars,sizeof(*lift_epoch)); lifted=alloc(2*nvars,sizeof(*lifted));
 }
@@ -384,12 +389,18 @@ void sat_lrat_add(uint64_t id,const int64_t *lits,size_t count,Symbol symbol,The
   ThmBody h=*get_thm(premise);
   if(truth) {
     theory_require(h.out==boolean.True && h.f==symbol && h.x==X && h.y==Y,"global clause theorem");
-    c->truth=premise;
+    c->truth=theory_retain(premise);
   } else {
     theory_require(h.out==cnf && h.f==boolean.And && h.x==cnf && h.y==symbol,"initial clause absorption");
-    c->absorption=premise;
+    c->absorption=theory_retain(premise);
   }
   ScratchMark mark=theory_scratch_mark(); learn_global(c); theory_scratch_reset(mark);
+}
+static void release_clause(Clause *c) {
+  theory_release(c->absorption); c->absorption=0;
+  theory_release(c->truth); c->truth=0;
+  for (size_t i=0;c->nodes && i<c->used;++i) sat_or_cache_release(&c->nodes[i].cache);
+  free(c->literals.v); c->literals=(Numbers){0}; free(c->nodes); c->nodes=NULL;
 }
 Theorem sat_lrat_replay(FILE *file,const char *path) {
   uint64_t setup_end=record_proof_input_steps(), last_id=table_used;
@@ -403,9 +414,10 @@ Theorem sat_lrat_replay(FILE *file,const char *path) {
         Clause *c=ids.v[i]>0 ? lookup((uint64_t)ids.v[i]) : NULL;
         if (!c || !c->active) fail(&lrat,"deleting unknown or deleted clause");
         c->active=false; ++deletions;
-        free(c->literals.v); c->literals=(Numbers){0}; free(c->nodes); c->nodes=NULL;
+        release_clause(c);
       }
-      free(ids.v); continue;
+      free(ids.v); theory_collect_definitions(false);
+      theory_report_slots("rup-delete",(uint64_t)id); continue;
     }
     if ((uint64_t)id<=last_id) fail(&lrat,"addition IDs must increase");
     /* The first literal was already read to distinguish a deletion. */
@@ -420,6 +432,8 @@ Theorem sat_lrat_replay(FILE *file,const char *path) {
     Numbers hints=numbers(&lrat);
     Clause *c=new_clause((uint64_t)id,lits,0);
     rup(&lrat,c,hints); free(hints.v); last_id=(uint64_t)id; ++additions;
+    theory_collect_definitions(false);
+    theory_report_slots("rup-clause",c->id);
   }
   if (!cnf_false) fail(&lrat,"no empty clause or global contradiction was proved");
   rup_steps=record_proof_input_steps()-setup_end;
@@ -433,7 +447,9 @@ SatLratStats sat_lrat_stats(void) {
     .kernel_steps=rup_steps,.or_nodes=join_count,.or_steps=join_steps};
 }
 void sat_lrat_end(void) {
-  while (all_clauses) { Clause *c=all_clauses; all_clauses=c->next; free(c->literals.v); free(c->nodes); free(c); }
+  while (all_clauses) { Clause *c=all_clauses; all_clauses=c->next; release_clause(c); free(c); }
+  for (size_t i=0;i<2*nvars;++i) theory_release(global[i]);
+  theory_roots_end(variable_roots); theory_roots_end(negative_roots); theory_roots_end(cnf_roots);
   free(table); table=NULL; table_size=table_used=0;
   free(negatives); free(global); global=NULL; free(local); free(epoch); free(lift_epoch); free(lifted);
   cnf_false=round_id=hint_id=0;

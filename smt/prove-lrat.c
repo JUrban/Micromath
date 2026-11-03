@@ -43,6 +43,15 @@ static uint64_t problem_cost(CostMark mark) {
   theory_require(total>=library,"library work is a subset of recorded work");
   return total-library;
 }
+static void report_slot_caches(const char *phase) {
+  const char *setting=getenv("MICROMATH_SLOT_STATS");
+  if (!setting || strcmp(setting,"1")) return;
+  ProofCacheStats c=proof_cache_stats();
+  ProofRecipeStats r=proof_recipes_stats();
+  fprintf(stderr,"SLOT_CACHES {\"phase\":\"%s\",\"capacity\":%zu,\"occupied\":%zu,"
+          "\"requests\":%" PRIu64 ",\"hits\":%" PRIu64 ",\"recipe_builds\":%" PRIu64 "}\n",
+          phase,c.capacity,c.occupied,c.requests,c.hits,r.builds);
+}
 
 static Symbol tuple(const Symbol *items,size_t count) {
   theory_require(count!=0,"nonempty SMT tuple");
@@ -94,6 +103,7 @@ int main(int argc,char **argv) {
     return 1;
   }
   SatClauses s; Symbol *decls=load(argv[1],&p,&s);
+  theory_report_slots("input",0);
   PrimoAbstraction a=primo_abstract(&p);
   FILE *lrat=cli_fopen(argv[3],"rb"); if(!lrat) return 1;
   ProofFile output; FILE *out=proof_file_open(&output,argv[4],true); if(!out) return 1;
@@ -103,6 +113,7 @@ int main(int argc,char **argv) {
   primo_require(functions<=SIZE_MAX-256,"SMT recipe capacity");
   proof_cache_begin(4096); proof_recipes_begin_standard(256+functions,true);
   sat_equality_prepare();
+  theory_report_slots("library",0);
   library_steps=record_proof_input_steps();
   proof_recipes_observe_builds(library_build);
   CostMark term_start=cost_mark();
@@ -118,6 +129,7 @@ int main(int argc,char **argv) {
     }
   }
   uint64_t cc_steps=problem_cost(term_start);
+  TheoryRoots *value_roots=theory_roots(values,p.term_count);
   Symbol *variables=primo_alloc(a.variable_count,sizeof(*variables));
   for(size_t i=0;i<a.atom_count;++i) {
     PrimoLiteral l=a.atoms[i];
@@ -129,6 +141,7 @@ int main(int argc,char **argv) {
   for(size_t i=0;i<s.count;++i)
     sat_lrat_add(i+1,a.clauses[i].literals,a.clauses[i].count,s.clauses[i],initial[i],false);
   smt_conflicts_begin(&p,decls,values,true);
+  theory_report_slots("sat-input",0);
   conditional_equations_use_ite(false);
   for(size_t i=0;i<p.conflict_count;++i) {
     CostMark checking=cost_mark();
@@ -141,8 +154,21 @@ int main(int argc,char **argv) {
     PrimoSatClause row=a.clauses[p.clause_count+i];
     sat_lrat_add(p.clause_count+i+1,row.literals,row.count,clause,truth,true);
     theory_scratch_reset(mark);
+    theory_collect_definitions(false);
+    theory_report_slots("cc-clause",i+1);
   }
+  theory_report_slots("cc-end",0);
+  report_slot_caches("cc-end");
+  /* CC recipes and memoized guarded facts cannot help propositional replay.
+   * Keep the established clauses, release their construction workspace. */
+  smt_conflicts_end();
+  proof_recipes_retain_boolean(); proof_cache_clear();
+  theory_roots_end(value_roots);
+  theory_collect_definitions(true);
+  theory_report_slots("sat-start",0);
   Theorem falsity=sat_lrat_replay(lrat,argv[3]);
+  theory_report_slots("sat-end",0);
+  report_slot_caches("sat-end");
   Symbol challenge;
   theory_require(theorem_metadata_symbol(&s.metadata,"challenge",&challenge),"SMT challenge name");
   Theorem conclusion=proof_rewrite_arguments(sat_not(boolean.False),falsity,falsity);
@@ -162,7 +188,9 @@ int main(int argc,char **argv) {
   fprintf(stderr,"SAT checking: %" PRIu64 " kernel steps (%" PRIu64 " RUP clause additions, %" PRIu64 " unit hints, %" PRIu64 " contradiction hints)\n",
     sat_steps,stats.additions,stats.unit_hints,stats.conflicts);
   fprintf(stderr,"Proof: %" PRIu64 " exported steps / %" PRIu64 " executed kernel steps\n",record_proof_steps(),total);
-  fclose(lrat); sat_lrat_end(); smt_conflicts_end(); proof_recipes_end(); proof_cache_end();
+  fclose(lrat); sat_lrat_end(); proof_recipes_end(); proof_cache_end();
+  theory_collect_definitions(true);
+  theory_report_slots("released",0);
   free(initial); free(variables); free(values); free(decls); cc_free(cc);
   primo_abstraction_free(&a); primo_free(&p); sat_clauses_free(&s);
   return 0;

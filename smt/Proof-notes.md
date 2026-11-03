@@ -10,19 +10,19 @@ Measured with the bundled CaDiCaL, including all preparation:
 
 | Original challenge | Kernel steps | Exported steps | Bytes |
 | --- | ---: | ---: | ---: |
-| example | 4,079 | 2,063 | 17,376 |
-| branching | 7,447 | 3,705 | 33,774 |
-| cejtin | 7,595 | 3,503 | 31,351 |
+| example | 4,079 | 2,063 | 16,640 |
+| branching | 7,449 | 3,710 | 33,855 |
+| cejtin | 7,599 | 3,511 | 31,176 |
 
 For `cejtin`, the reported executed-work categories are:
 
 | Category | Kernel steps | Contents |
 | --- | ---: | --- |
-| Library preparation | 7,072 | Equality metadata, SAT helpers, and generic templates derived on first use |
+| Library preparation | 7,076 | Equality metadata, SAT helpers, and generic templates derived on first use |
 | CC checking | 288 | Source term setup, source-function lemmas, and the two conflict proofs |
 | SAT checking | 235 | Atom/clause setup, global-clause registration, five RUP additions, and the final challenge conclusion |
 
-These categories sum to 7,595. Library preparation is classified by what is
+These categories sum to 7,599. Library preparation is classified by what is
 being proved, not when it happens: generic templates first derived inside a
 CC or SAT operation are charged to the library. Nested template builds are
 counted once. A template fixed to a source function is problem-specific and
@@ -47,9 +47,9 @@ The last inference uses a ternary theory clause to derive the empty clause,
 counted as one contradiction hint. All binary hints use dedicated paths,
 including terminal conflicts, global theory clauses, and repeated literals.
 
-The complete cost is 7,072 library steps, 288 CC steps, and 235 SAT steps.
+The complete cost is 7,076 library steps, 288 CC steps, and 235 SAT steps.
 The library includes 2,029 steps preparing equality substitution for `let`,
-2,915 for equality transitivity under an assumption, and 2,128 for metadata,
+2,915 for equality transitivity under an assumption, and 2,132 for metadata,
 Boolean helpers, conjunction descent and other shared rules. These are generic
 proofs prepared once, not costs of repeatedly processing a concrete clause.
 
@@ -254,6 +254,116 @@ Before the default-path change above, the binary unit helper alone did not
 change `cejtin`: it was used only when a hint
 infers an additional unit within the current environment. The separate
 round-trip removal and descent improvements above reduce its SAT work.
+
+## Theorem-slot residency (SAT and SMT)
+
+Reproduce the measurements with:
+
+```sh
+python3 tests/measure-theorem-slots.py          # examples and stress tests
+python3 tests/measure-theorem-slots.py --quick  # bundled examples only
+MICROMATH_SLOT_STATS=1 ./smt/prove-lrat challenge.umd input.primo input.lrat solution.ump
+```
+
+The benchmark leaves CSV/JSON results, phase logs, inputs and independently
+checked certificates in `build/theorem-slots` (or `--output DIR`). It uses the
+local CaDiCaL for the named SMT examples and pigeonhole instances; chain
+stresses have explicit LRAT traces. Profiling performs no kernel operations.
+Results include executed/exported steps, proof bytes and generation time.
+
+**Generator peak** counts simultaneously protected theorem slots, including
+reserved facts, definitions, populated caches and scratch work. **Retained**
+is the number of reserved slots after session cleanup. **Replay extent** is
+one plus the largest theorem index needed by the certificate or its snapshot.
+Input/replay extents include slot zero; generator counts exclude that unusable
+handle. All counts include the input theory. Each theorem body occupies 32 bytes.
+
+The following compares the previous permanent-retention implementation with
+reclamation enabled. The last column is the new end-of-session residency.
+
+| Workload | Input slots | Generator peak, before → after | Replay extent, before → after | Retained |
+| --- | ---: | ---: | ---: | ---: |
+| SAT `unsat5` | 45 | 420 → 365 | 137 → 103 | 75 |
+| SAT `sat5` model | 47 | 150 → 150 | 86 → 74 | 76 |
+| SMT `example` | 91 | 4,926 → 614 | 483 → 251 | 127 |
+| SMT `branching` | 125 | 5,210 → 865 | 749 → 356 | 166 |
+| SMT `cejtin` | 114 | 5,180 → 886 | 723 → 336 | 159 |
+| SAT chain, 128 | 919 | 2,574 → 2,141 | 1,520 → 1,230 | 948 |
+| SAT chain, 1024 | 7,191 | 18,702 → 16,477 | 11,376 → 9,292 | 7,220 |
+| SAT chain, 4096 | 28,695 | 73,998 → 65,629 | 45,168 → 36,940 | 28,724 |
+| Pigeonhole 6-5 | 293 | 4,493 → 2,666 | 3,113 → 936 | 325 |
+| Pigeonhole 7-6 | 443 | 35,853 → 7,798 | 24,170 → 2,131 | 475 |
+| Pigeonhole 8-7 | 639 | 313,133 → 40,360 | 204,567 → 8,903 | 671 |
+| SMT conflicts, 32 | 432 | 5,898 → 1,293 | 1,185 → 640 | 474 |
+| SMT conflicts, 256 | 2,896 | 12,842 → 6,342 | 6,113 → 4,224 | 2,938 |
+| SMT conflicts, 1024 | 11,344 | 36,650 → 24,774 | 23,009 → 16,512 | 11,386 |
+| SMT arity, 64 | 658 | 6,703 → 2,408 | 2,000 → 1,358 | 694 |
+| SMT transitivity, 64 | 403 | 6,390 → 2,096 | 1,693 → 1,091 | 439 |
+| SMT arity, 256 | 2,386 | 11,791 → 7,496 | 6,512 → 4,622 | 2,422 |
+| SMT transitivity, 256 | 1,363 | 10,518 → 6,224 | 5,245 → 3,587 | 1,399 |
+
+For the 8/7 pigeonhole case, peak generator residency falls 87% and replay
+extent falls 96%. Kernel capacity is rounded up geometrically and does not
+shrink: the generator now allocates 57,654 bodies (1.76 MiB), versus 437,806
+(13.36 MiB); replay allocates 11,389 (0.35 MiB), versus 291,871 (8.91 MiB).
+These figures exclude allocator metadata, symbol tables, solver data and the
+exporter's proof DAG, which still retains derivation history independently of
+the reusable theorem slots. This is not a bound on total process memory.
+
+### Lifetimes and ownership
+
+* Helper scratch is released on return, and UP facts are released when their
+  learned clause is complete. CC scratch is released after each conflict.
+* Clause absorption theorems, global clause proofs and cached OR projection
+  certificates have explicit shared ownership. LRAT deletion releases those
+  owners; the final owner releases the slot. Global unit facts stay available
+  independently of their original clause. Session cleanup releases the rest.
+* Proof-cache and recipe entries allocate theorem slots only when populated.
+  Ending a cache releases its slots; explicitly retained templates survive.
+  Between CC and SAT, the prover clears guarded memo entries and removes
+  non-Boolean recipes, retaining Boolean lemmas needed by SAT. It does not
+  rebuild the shared Boolean library or retain a 4,096-slot empty pool.
+* Definition collection traces the imported snapshot, live theorem bodies,
+  explicit theorem owners and registered C symbol arrays (including future
+  CC terms and SAT atoms). Definitions only refer to earlier symbols, so a
+  reverse scan closes their dependency graph without recursion. Unreachable
+  definitions lose their slots and their entries in the interning table.
+  If the same body is needed later, a fresh kernel definition proves it;
+  no saved theorem body is asserted back into the kernel.
+* Collection is batched: at propagation/conflict boundaries after roughly
+  1,024 new symbols plus one quarter of the retained definition count, and
+  unconditionally when leaving CC and at final cleanup. This bounds temporary
+  accumulation without rescanning the graph after every elementary operation.
+* Export interleaves definitions with inference steps in their original
+  order. Last-use reference counting can therefore recycle a definition
+  before the next batch is introduced. Opaque declarations still precede any
+  definition that needs them; ordinary rules may mention future symbols.
+
+The remaining peak on the long SAT chain is mostly its input, live clause
+certificates, projection caches and facts needed within its two long RUP
+rounds. On larger SMT workloads the input and globally proved conflict clauses
+remain live for SAT. This change does not pre-scan LRAT to release clauses
+before an explicit deletion or impose a bounded clause-cache eviction policy.
+
+### Proof-work tradeoff and verification
+
+Reclaiming definitions can forgo later sharing of their exact symbol IDs.
+On `cejtin`, four temporary Boolean definitions are recreated during SAT
+library preparation: execution rises from 7,595 to 7,599 steps and export
+from 3,503 to 3,511; concrete CC/SAT costs remain 288/235. Proof bytes fall
+from 31,351 to 31,176 because smaller slot indices use fewer bytes.
+On the 8/7 pigeonhole proof, executed steps rise by 2,457 (0.022%) and exported
+steps by 7,230 (0.101%), while bytes fall from 90,253,816 to 70,162,589.
+The chain stresses add one executed step; the wide-arity and transitivity
+stresses add none. Generation of the largest pigeonhole sample took about
+6.4 seconds here, including export; timings are machine-dependent.
+
+All 18 benchmark certificates were independently replayed. Raw certificates
+were also checked for the 4,096-variable chain, 7/6 pigeonhole and 256-conflict
+SMT workload. Regression tests cover shared ownership, cache handoff, graph
+roots and reclaimed interning entries, plus a 2,000-definition proof whose
+export uses fewer than 16 theorem slots. `make check` also covers the existing
+Cantor–Bernstein and SAT/SMT raw and compact proof workflows.
 
 ## Congruence backends
 

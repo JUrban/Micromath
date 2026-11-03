@@ -19,6 +19,7 @@ int main(int argc, char **argv) {
     fputs("Usage: sat/prove-lrat CHALLENGE.umd INPUT.lrat SOLUTION.ump[.zst] [--raw]\n",stderr); return EXIT_FAILURE;
   }
   SatClauses s; sat_prover_load(argv[1],&s); Symbol cnf=s.cnf;
+  theory_report_slots("input",0);
   SatEncoding encoding;
   const char *error;
   bool decoded = sat_encoding_read(&s, &encoding, &error);
@@ -31,6 +32,7 @@ int main(int argc, char **argv) {
   axioms_prove_bool_metadata();
   proof_recipes_begin_boolean(64);
   sat_equality_prepare();
+  theory_report_slots("library",0);
   uint64_t prepared=record_proof_input_steps();
   Theorem *initial=calloc(s.count ? s.count : 1,sizeof(*initial));
   theory_require(initial!=NULL,"initial clause proofs"); sat_prove_clauses(&s,initial);
@@ -38,7 +40,9 @@ int main(int argc, char **argv) {
   for (size_t i=0;i<s.count;++i)
     sat_lrat_add(i+1,encoding.clauses[i].literals,encoding.clauses[i].count,s.clauses[i],initial[i],false);
   uint64_t setup_end=record_proof_input_steps();
+  theory_report_slots("sat-input",0);
   Theorem cnf_false=sat_lrat_replay(lrat,argv[2]);
+  theory_report_slots("sat-end",0);
   uint64_t rup_steps=record_proof_input_steps()-setup_end;
   Symbol challenge; theory_require(theorem_metadata_symbol(&s.metadata,"challenge",&challenge),"challenge name");
   Theorem conclusion=proof_rewrite_arguments(sat_not(boolean.False),cnf_false,cnf_false);
@@ -55,6 +59,9 @@ int main(int argc, char **argv) {
   fprintf(stderr,"RUP %" PRIu64 " kernel calls; Fused OR nodes %" PRIu64 ": %" PRIu64 " calls\n",stats.kernel_steps,stats.or_nodes,stats.or_steps);
   fprintf(stderr,"Preparation %" PRIu64 ", initial clause proofs %" PRIu64 ", initial clause import/global facts %" PRIu64 ", RUP %" PRIu64 " kernel calls\n",prepared,initial_steps,setup_end-prepared-initial_steps,rup_steps);
   fprintf(stderr,"exported %" PRIu64 " of %" PRIu64 " kernel steps\n",record_proof_steps(),record_proof_input_steps());
-  fclose(lrat); sat_lrat_end(); sat_encoding_free(&encoding); free(initial);
+  fclose(lrat); sat_lrat_end();
+  theory_collect_definitions(true);
+  theory_report_slots("released",0);
+  sat_encoding_free(&encoding); free(initial);
   sat_clauses_free(&s); return 0;
 }
