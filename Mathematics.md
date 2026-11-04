@@ -31,7 +31,7 @@ For a start, equality between symbols `u = v` can be represented with a theorem 
 A given set of axioms is considered contradictory, if they allow proving arbitrary equality, in particular this is equivalent to proving `X = Y` (or `true = false` under boolean axioms described later).
 
 In essence, the foundational theory has first-order binary functions, can build terms of them, and can write equations with at most two variables.
-Unary functions are represented with symbols `a` with a theorem `a = a(X,X)` -- that guarantees that `a` doesn't depend on its second argument. Similarly `a = a(Y,Y)` guarantees it doesn't depend on its first argument. When applying a unary function, the common practice is to plug both arguments equal -- `a(t) = a(t,t)`.
+Unary functions are represented with symbols `a` with a theorem `a = a(X,X)` -- that guarantees that `a` doesn't depend on its second argument. Similarly `a = a(Y,Y)` guarantees it doesn't depend on its first argument. When applying a unary function, the standard convention is to plug both arguments equal -- `a(t) = a(t,t)`.
 
 ## Printing levels
 
