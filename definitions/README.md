@@ -640,9 +640,10 @@ library preparation. Reusing the saved theory exports 35,290 steps for the
 
 ### Rational definitions and challenges
 
-The rational layer contains **definitions and 97 proof challenges**. The
-first pair and equivalence lemmas have kernel proofs; the remaining rational
-arithmetic proofs are in progress. It uses the finitary fragment only.
+The rational layer contains **definitions and 98 proof challenges**. Seventeen
+pair, equivalence, least-denominator, and totalization results have replayable
+kernel proofs; the normalization and arithmetic proofs are in progress. It uses
+the finitary fragment only.
 The standalone builder links the kernel, dump metadata and definition library,
 without prover code, and can only append definitions:
 
@@ -657,9 +658,12 @@ The available proofs can be generated with `./prover/prove-rationals
 challenge.umd solution.ump` and independently replayed with
 `./check-solution challenge.umd solution.ump`. Run `make check-rational-proofs`
 to exercise every implemented rational lemma.
-The proved equivalence laws are reflexivity and symmetry. The arithmetic
-library now also proves cancellation of a positive multiplier. Rational
-transitivity and normalization still need to apply that law to cross products.
+Rational equivalence has checked reflexivity, symmetry, and transitivity
+proofs. Transitivity rearranges cross products and applies the arithmetic
+library's positive-multiplier cancellation theorem. The raw pair encoding has
+checked decoding, injectivity, and validity proofs. The least denominator is
+proved positive for valid codes. Equivalence preservation by normalization
+remains to be completed.
 
 The input may also be a saved theory. Already present definitions are reused;
 `-` works for input/output as with the other challenge builders. Selecting

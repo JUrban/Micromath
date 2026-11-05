@@ -181,8 +181,20 @@ static Theorem evaluate_in(Symbol formula, Symbol env) {
   if (h.f == context.Lift) {
     Theorem d=theory_node(env).definition;
     ThmBody stack=env==boolean.Pair ? (ThmBody){env,env,X,Y} : d ? *get_thm(d) : (ThmBody){0};
-    if (stack.f==boolean.Pair)
-      return theory_scratch_return(mark,proof_trans(ctx_stack_lift(h.x,stack.x,stack.y),evaluate_in(h.x,stack.y)));
+    if (stack.f==boolean.Pair) {
+      Theorem a=ctx_stack_lift(h.x,stack.x,stack.y),b=evaluate_in(h.x,stack.y);
+      /* Earlier axiom nodes may predate a unary declaration: f(X,X) and f
+       * then have distinct symbol IDs although the unary law equates them. */
+      if(get_thm(a)->f!=get_thm(b)->out) {
+        Theorem definition=theory_node(h.x).definition;
+        theory_require(definition!=0,"lift body definition for unary alignment");
+        Theorem bridge=proof_congruence(context.Comp,proof_equation(definition),proof_refl(stack.y));
+        theory_require(get_thm(bridge)->out==get_thm(a)->f && get_thm(bridge)->f==get_thm(b)->out,
+          "lift unary alignment");
+        a=proof_trans(a,bridge);
+      }
+      return theory_scratch_return(mark,proof_trans(a,b));
+    }
     /* Remove one binding before evaluating the lifted expression. Pushing
      * it through ctx_normalize would expand an image to opaque iunion and
      * lose the set-context normalization needed under nested quantifiers. */

@@ -6,11 +6,21 @@ import tempfile
 NAMES = (
     'kuratowski-injective',
     'kuratowski-unpair',
+    'kuratowski-not-natural',
+    'kuratowski-not-integer',
+    'rat-pair-unpair',
+    'rat-pair-injective',
+    'rat-pair-valid',
     'rat-pair-one',
     'rat-pair-components',
     'rat-pair-roundtrip',
     'rat-equivalent-reflexive',
     'rat-equivalent-symmetric',
+    'rat-equivalent-transitive',
+    'rat-least-denominator-positive',
+    'to-rat-identity',
+    'to-rat-outside',
+    'build-rat-invalid-denominator',
 )
 
 def run(*argv):

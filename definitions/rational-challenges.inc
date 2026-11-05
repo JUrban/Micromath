@@ -14,6 +14,9 @@ LAW(kuratowski_unpair,
 LAW(kuratowski_injective,
   Symbol k=require_kuratowski_pair(s);
   ,EQ(EQ(A(k,V0,V1),A(k,P0(R(Y)),P1(R(Y)))),AND(EQ(V0,P0(R(Y))),EQ(V1,P1(R(Y))))))
+LAW(kuratowski_not_natural,
+  Symbol natural=require_natural(s);Symbol k=require_kuratowski_pair(s);
+  ,NOT(U(natural,A(k,R(X),R(Y)))))
 LAW(kuratowski_not_integer,
   Symbol integer=require_integer(s);Symbol k=require_kuratowski_pair(s);
   ,IMP(NOT(EQ(R(Y),ZERO)),NOT(INT(A(k,R(X),R(Y))))))
@@ -303,6 +306,7 @@ LAW(rat_reduce_one,
 static const DefinitionChallenge challenges[]={
   {"kuratowski-unpair","Set pair decoding returns both logical coordinates",{"challenge.rational.kuratowski-unpair.v1",NULL,2,0,challenge_kuratowski_unpair,NULL}},
   {"kuratowski-injective","Set pairs are injective without logical pair eta",{"challenge.rational.kuratowski-injective.v1",NULL,2,0,challenge_kuratowski_injective,NULL}},
+  {"kuratowski-not-natural","A set pair is never a natural ordinal",{"challenge.rational.kuratowski-not-natural.v1",NULL,2,0,challenge_kuratowski_not_natural,NULL}},
   {"kuratowski-not-integer","A set pair with nonzero second coordinate is not an integer",{"challenge.rational.kuratowski-not-integer.v1",NULL,2,0,challenge_kuratowski_not_integer,NULL}},
   {"rat-pair-one","Denominator one is the numerator itself",{"challenge.rational.rat-pair-one.v1",NULL,1,0,challenge_rat_pair_one,NULL}},
   {"rat-pair-unpair","Fraction codes decode on integer/positive-natural inputs",{"challenge.rational.rat-pair-unpair.v1",NULL,2,0,challenge_rat_pair_unpair,NULL}},

@@ -550,23 +550,11 @@ static Theorem numeral_add_at(NumeralProver *p,NumeralNode *a,NumeralNode *b) {
   }
   return theory_scratch_return(mark,t);
 }
-/* Reassociate a product so its radix can be shifted after multiplying the
- * coefficients: (h*s)*b = (h*b)*s. This is a shared kernel equation. */
-static Theorem numeral_product_swap_derive(Symbol h,Symbol s,Symbol b) {
-  Symbol mul=require_integer_mul(state);
-  Theorem t=exact_arithmetic("int-mul-assoc",term(boolean.Pair,h,s),b);
-  t=proof_trans(t,proof_congruence(mul,proof_refl(h),product_commute(s,b)));
-  return proof_trans(t,proof_symm(exact_arithmetic("int-mul-assoc",term(boolean.Pair,h,b),s)));
-}
-static Theorem numeral_product_swap(Symbol h,Symbol s,Symbol b) {
-  static const ProofRecipe recipe={.name="numeral product radix swap.v1",.arity=3,.equation=true,.derive=numeral_product_swap_derive};
-  return proof_recipe_apply(&recipe,h,s,b);
-}
 /* (h*s+l)*b = (h*b)*s + l*b. */
 static Theorem numeral_product_block_derive(const Symbol *v) {
   Symbol h=v[0],s=v[1],l=v[2],b=v[3],mul=require_integer_mul(state),add=require_integer_add(state);
   Theorem t=exact_arithmetic("int-mul-add-left",term(boolean.Pair,term(mul,h,s),l),b);
-  return proof_trans(t,proof_congruence(add,numeral_product_swap(h,s,b),proof_refl(term(mul,l,b))));
+  return proof_trans(t,proof_congruence(add,product_exchange(h,s,b),proof_refl(term(mul,l,b))));
 }
 static Theorem numeral_product_block(Symbol h,Symbol s,Symbol l,Symbol b) {
   static const ProofRecipe recipe={.name="numeral product block.v1",.arity=4,.equation=true,.derive_many=numeral_product_block_derive};
@@ -663,7 +651,7 @@ static Theorem numeral_mul_uncached(NumeralProver *p,NumeralNode *a,NumeralNode 
   Theorem high=numeral_mul_at(p,h,b);
   Theorem shifted=numeral_shift(p,numeral_node(p,get_thm(high)->f),r);
   if (l==p->zero) {
-    Theorem t=numeral_product_swap(h->symbol,r->symbol,b->symbol);
+    Theorem t=product_exchange(h->symbol,r->symbol,b->symbol);
     t=proof_trans(t,proof_congruence(p->mul,high,proof_refl(r->symbol)));
     return proof_trans(t,shifted);
   }

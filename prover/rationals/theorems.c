@@ -34,7 +34,9 @@ static Theorem guarded_exact(Symbol guard,Theorem equality) {
   return logic_from_truth(guard,proof_equation(eq_introduce(equality)));
 }
 static Theorem reflexive(Symbol guard,Symbol a) { return logic_from_truth(guard,proof_equation(eq_reflexive(a))); }
-static Theorem matched(Theorem t,Symbol target) { return logic_rewrite(t,fol_equal(get_thm(t)->y,target)); }
+static Theorem matched(Theorem t,Symbol target) {
+  return get_thm(t)->y==target ? t : logic_rewrite(t,fol_equal(get_thm(t)->y,target));
+}
 static Theorem use(Theorem law,Theorem premise) {
   return bool_implication_transitive(matched(premise,get_thm(law)->x),law);
 }
@@ -46,7 +48,57 @@ static Theorem argument(Symbol op,Theorem equal,Symbol fixed) {
   const ProofRecipe recipe={.name="rational library first argument.v1",.arity=3,.parameter=op,.derive_for=argument_schema};
   return use(proof_recipe_apply(&recipe,d.x,d.y,fixed),equal);
 }
+static Theorem folded_argument_schema(Symbol op,Symbol a,Symbol b,Symbol unused) {
+  (void)unused;FolFold fold;fol_fold_begin(&fold,op);
+  Theorem result=fol_object_congruence(logic_assume(eq_value(a,b)),un(op,context.Bvar0));
+  fol_fold_end(&fold);return result;
+}
+static Theorem folded_argument(Symbol op,Theorem equal) {
+  ThmBody d=app(get_thm(equal)->y,equality_axioms.Eq);
+  const ProofRecipe recipe={.name="rational folded unary congruence.v1",.arity=3,.parameter=op,.derive_for=folded_argument_schema};
+  return use(proof_recipe_apply(&recipe,d.x,d.y,Y),equal);
+}
+static Theorem folded_binary_first_schema(Symbol op,Symbol a,Symbol b,Symbol fixed) {
+  FolFold fold;fol_fold_begin(&fold,op);
+  Theorem result=fol_object_congruence(logic_assume(eq_value(a,b)),term(op,context.Bvar0,ctx_lift(fixed)));
+  fol_fold_end(&fold);return result;
+}
+static Theorem folded_binary_second_schema(Symbol op,Symbol a,Symbol b,Symbol fixed) {
+  FolFold fold;fol_fold_begin(&fold,op);
+  Theorem result=fol_object_congruence(logic_assume(eq_value(a,b)),term(op,ctx_lift(fixed),context.Bvar0));
+  fol_fold_end(&fold);return result;
+}
+static Theorem folded_binary_argument(Symbol op,Theorem equal,Symbol fixed,bool second) {
+  ThmBody d=app(get_thm(equal)->y,equality_axioms.Eq);
+  const ProofRecipe recipe={.name=second?"rational folded binary second.v1":"rational folded binary first.v1",
+    .arity=3,.parameter=op,.derive_for=second?folded_binary_second_schema:folded_binary_first_schema};
+  return use(proof_recipe_apply(&recipe,d.x,d.y,fixed),equal);
+}
+static Theorem arithmetic_fact(const char *name,Symbol x,Symbol y,Symbol target) {
+  const DefinitionChallenge *challenge=arithmetic_challenge(name);
+  theory_require(challenge!=NULL,"rational arithmetic dependency");
+  Theorem law=require_arithmetic_theorem(state,challenge);
+  law=proof_equation(proof_instantiate(law,x,y));
+  return proof_trans(law,fol_equal(get_thm(law)->f,target));
+}
+static Theorem set_fact(const char *name,Symbol x,Symbol y,Symbol target) {
+  const SetTheoryChallenge *challenge=set_theory_challenge(name);
+  theory_require(challenge!=NULL,"rational set dependency");
+  Theorem law=require_set_theory_theorem(state,challenge);
+  law=proof_equation(proof_instantiate(law,x,y));
+  return proof_trans(law,fol_equal(get_thm(law)->f,target));
+}
+static Theorem rational_fact(const char *name,Symbol x,Symbol y,Symbol target) {
+  const DefinitionChallenge *challenge=rational_challenge(name);
+  theory_require(challenge!=NULL,"rational theorem dependency");
+  Theorem law=require_rational_theorem(state,challenge);
+  law=proof_equation(proof_instantiate(law,x,y));
+  return proof_trans(law,fol_equal(get_thm(law)->f,target));
+}
+static Theorem rational_ite_case(Symbol operation,Symbol x,Symbol y,bool yes);
 #include "pairs.inc"
+#include "equivalence.inc"
+#include "normalization.inc"
 static Theorem rational_pair_one(void) {
   Symbol code=require_rational_pair(state),one=boolean.True;
   Symbol raw=ite(eq_value(one,one),X,term(require_kuratowski_pair(state),X,one));
@@ -93,15 +145,25 @@ static Theorem rational_equivalent_symmetric(void) {
 static Theorem derive(const char *name) {
   if (!strcmp(name,"kuratowski-injective")) return eq_introduce(pair_injective(boolean.P0,boolean.P1,un(boolean.P0,Y),un(boolean.P1,Y)));
   if (!strcmp(name,"kuratowski-unpair")) return eq_introduce(pair_decode(X,Y));
+  if (!strcmp(name,"kuratowski-not-natural")) return proof_equation(pair_not_natural(X,Y));
+  if (!strcmp(name,"kuratowski-not-integer")) return pair_not_integer(X,Y);
+  if (!strcmp(name,"rat-pair-unpair")) return rational_pair_unpair(X,Y);
+  if (!strcmp(name,"rat-pair-injective")) return proof_equation(rational_pair_injective());
+  if (!strcmp(name,"rat-pair-valid")) return proof_equation(rational_pair_validity());
   if (!strcmp(name,"rat-pair-one")) return rational_pair_one();
   if (!strcmp(name,"rat-pair-components")) return rational_valid_part(false);
   if (!strcmp(name,"rat-pair-roundtrip")) return rational_valid_part(true);
   if (!strcmp(name,"rat-equivalent-reflexive")) return rational_equivalent_reflexive();
   if (!strcmp(name,"rat-equivalent-symmetric")) return eq_introduce(rational_equivalent_symmetric());
+  if (!strcmp(name,"rat-equivalent-transitive")) return rational_equivalent_transitive();
+  if (!strcmp(name,"rat-least-denominator-positive")) return rational_least_denominator_positive();
+  if (!strcmp(name,"to-rat-identity")) return proof_equation(rational_ite_case(require_to_rat(state),X,X,true));
+  if (!strcmp(name,"to-rat-outside")) return proof_equation(rational_ite_case(require_to_rat(state),X,X,false));
+  if (!strcmp(name,"build-rat-invalid-denominator")) return proof_equation(rational_ite_case(require_build_rat(state),X,Y,false));
   theory_require(false,"unimplemented rational proof");return 0;
 }
 bool rational_proof_available(const DefinitionChallenge *c) {
-  return c && (!strcmp(c->name,"kuratowski-injective") || !strcmp(c->name,"kuratowski-unpair") || !strcmp(c->name,"rat-pair-one") || !strcmp(c->name,"rat-pair-components") || !strcmp(c->name,"rat-pair-roundtrip") || !strcmp(c->name,"rat-equivalent-reflexive") || !strcmp(c->name,"rat-equivalent-symmetric"));
+  return c && (!strcmp(c->name,"kuratowski-injective") || !strcmp(c->name,"kuratowski-unpair") || !strcmp(c->name,"kuratowski-not-natural") || !strcmp(c->name,"kuratowski-not-integer") || !strcmp(c->name,"rat-pair-unpair") || !strcmp(c->name,"rat-pair-injective") || !strcmp(c->name,"rat-pair-valid") || !strcmp(c->name,"rat-pair-one") || !strcmp(c->name,"rat-pair-components") || !strcmp(c->name,"rat-pair-roundtrip") || !strcmp(c->name,"rat-equivalent-reflexive") || !strcmp(c->name,"rat-equivalent-symmetric") || !strcmp(c->name,"rat-equivalent-transitive") || !strcmp(c->name,"rat-least-denominator-positive") || !strcmp(c->name,"to-rat-identity") || !strcmp(c->name,"to-rat-outside") || !strcmp(c->name,"build-rat-invalid-denominator"));
 }
 typedef struct { DefinitionState *state;const DefinitionChallenge *challenge;Symbol symbol; } Request;
 static Theorem build(void *data) {

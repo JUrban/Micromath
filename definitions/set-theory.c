@@ -228,6 +228,11 @@ static Symbol membership_minimum(DefinitionState *s) {
   const DefinitionExpr *chosen=U(minimum,R(X));
   return E(IMP(EX(R(X)),AND(ROUND(A(o.let,chosen,R(X))),AI(IN(B,L(chosen)),NOT(ROUND(R(X)))))));
 }
+static Symbol membership_minimum_context(DefinitionState *s) {
+  Operations o=operations(s); Symbol minimum=require_membership_minimum(s);
+  return E(EQ(A(o.comp,U(minimum,R(X)),R(Y)),
+    U(minimum,A(o.comp,R(X),PAIR(B,L(R(Y)))))));
+}
 static Symbol membership_induction(DefinitionState *s) {
   Operations o=operations(s); Symbol progressive=require_membership_progressive(s);
   return E(IMP(U(progressive,R(X)),ALL(R(X))));
@@ -369,6 +374,7 @@ static const SetTheoryChallenge challenges[]={
   CHALLENGE("tc-idempotent","Transitive closure is idempotent",1,0,tc_idempotent),
   CHALLENGE("tc-monotone","Transitive closure preserves inclusion",2,0,tc_monotone),
   CHALLENGE("membership-minimum","A satisfiable predicate has a membership-minimal witness",1,1,membership_minimum),
+  CHALLENGE("membership-minimum-context","Membership minimum transports through a context",2,1,membership_minimum_context),
   CHALLENGE("membership-induction","Membership induction for an arbitrary predicate",1,1,membership_induction),
   CHALLENGE("nat-zero","Zero is a natural number",0,0,nat_zero),
   CHALLENGE("nat-successor","Successors of natural numbers are natural",1,0,nat_successor),

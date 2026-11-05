@@ -370,6 +370,18 @@ static Theorem product_commute(Symbol a,Symbol b) {
   theory_require(get_thm(result)->f==term(op,b,a),"commuted product endpoint");
   return result;
 }
+/* (a*b)*c = (a*c)*b. Also used by the numeral multiplication algorithm. */
+static Theorem product_exchange_derive(Symbol a,Symbol b,Symbol c) {
+  Symbol mul=require_integer_mul(state);
+  Theorem t=exact_arithmetic("int-mul-assoc",term(boolean.Pair,a,b),c);
+  t=proof_trans(t,proof_congruence(mul,proof_refl(a),product_commute(b,c)));
+  return proof_trans(t,proof_symm(exact_arithmetic("int-mul-assoc",term(boolean.Pair,a,c),b)));
+}
+static Theorem product_exchange(Symbol a,Symbol b,Symbol c) {
+  /* Keep the existing recipe key so saved numeral libraries can reuse it. */
+  static const ProofRecipe recipe={.name="numeral product radix swap.v1",.arity=3,.equation=true,.derive=product_exchange_derive};
+  return proof_recipe_apply(&recipe,a,b,c);
+}
 static Theorem product_distribute(Symbol a,Symbol b,Symbol c) {
   Symbol add=require_integer_add(state);
   Theorem result=product_commute(a,term(add,b,c));

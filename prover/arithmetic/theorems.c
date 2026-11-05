@@ -998,6 +998,41 @@ static Theorem add_successor_left(void) {
 #include "prover/arithmetic/order-multiplication.inc"
 #include "prover/arithmetic/numerals.inc"
 
+Theorem arithmetic_product_exchange(DefinitionState *definitions,Symbol a,Symbol b,Symbol c) {
+  arithmetic_prepare(definitions);
+  return product_exchange(a,b,c);
+}
+Theorem arithmetic_product_normalized(DefinitionState *definitions,Symbol a,Symbol b) {
+  arithmetic_prepare(definitions);
+  Symbol product=term(require_integer_mul(state),a,b);
+  Symbol predicate=un(integer,product),conclusion=eq_value(un(to_int,product),product);
+  Theorem closed=align(arith_law("int-mul-closed",a,b),predicate);
+  Theorem identity=align(arith_law("to-int-identity",product,product),
+    term(boolean.Impl,predicate,conclusion));
+  identity=proof_as_application(identity,boolean.Impl,predicate,conclusion);
+  Theorem equality=bool_apply_implication(identity,closed);
+  return eq_eliminate(proof_as_application(equality,equality_axioms.Eq,un(to_int,product),product));
+}
+
+Theorem arithmetic_congruence_first(DefinitionState *definitions,Symbol operation,Theorem equality,Symbol fixed) {
+  arithmetic_prepare(definitions);
+  return argument_first(operation,equality,fixed);
+}
+Theorem arithmetic_evaluate(DefinitionState *definitions,Symbol witness,Symbol body,Symbol operation) {
+  arithmetic_prepare(definitions);
+  ArithmeticFolds folds;arithmetic_folds_begin(&folds,operation);
+  Theorem result=fol_evaluate(witness,body);
+  arithmetic_folds_end(&folds);
+  return result;
+}
+Theorem arithmetic_exists_intro(DefinitionState *definitions,Symbol quantified,Symbol witness,Theorem at_witness,Symbol operation) {
+  arithmetic_prepare(definitions);
+  ArithmeticFolds folds;arithmetic_folds_begin(&folds,operation);
+  Theorem result=fol_exists_intro(quantified,witness,at_witness);
+  arithmetic_folds_end(&folds);
+  return result;
+}
+
 static Theorem ordered_ring_part(const char *const *names,size_t count) {
   if (count==1) return proof_equation(require_arithmetic_theorem(state,arithmetic_challenge(names[0])));
   size_t half=count/2;

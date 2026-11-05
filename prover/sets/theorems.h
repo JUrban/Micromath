@@ -16,4 +16,6 @@ Theorem require_set_theory_theorem(DefinitionState *, const SetTheoryChallenge *
  * D and P are arbitrary predicate bodies; their evaluations are rounded.
  * Shared proof recipe, also fetched/saved through the active lemma store. */
 Theorem set_theory_restricted_induction(DefinitionState *, Symbol domain, Symbol predicate);
+/* Derived context law for the defined membership-minimum binder. */
+Theorem set_theory_minimum_context(DefinitionState *,Symbol predicate,Symbol environment);
 #endif

@@ -14,7 +14,7 @@ bool _set_thm(uint64_t out, uint64_t f, uint64_t x, uint64_t y, uint64_t thm_i);
 
 Symbol get_last_const();
 Theorem get_thm_limit();
-Theorem get_thm_used_space(); // truncate trailing zeros
+Theorem get_thm_used_space(); // skip trailing zeros
 
 // new constants, zero on failure, otherwise the new constant index
 uint64_t new_node_opaque();

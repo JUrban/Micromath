@@ -310,6 +310,23 @@ static Symbol minimum(Symbol predicate) {
   Symbol function=require_membership_minimum(active_definitions);
   return get_thm(normalize_at(function,predicate,predicate))->out;
 }
+Theorem set_theory_minimum_context(DefinitionState *definitions,Symbol predicate,Symbol environment) {
+  Symbol operation=require_membership_minimum(definitions);
+  if(!theory_node(operation).unary) {
+    Theorem a=normalize_at(operation,X,X),b=normalize_at(operation,X,Y);
+    theory_require(get_thm(a)->out==get_thm(b)->out,"minimum diagonal definition");
+    Theorem diagonal=proof_trans(proof_equation_symm(b),proof_equation(a));
+    diagonal=proof_as_application(diagonal,operation,X,X);
+    theory_unary(operation,theory_keep(diagonal));
+  }
+  Symbol left=ctx_comp(unary(operation,predicate),environment);
+  Symbol right=unary(operation,quant_rebase(predicate,environment));
+  FolFold fold;
+  fol_fold_binder_begin(&fold,operation,1);
+  Theorem result=fol_equal(left,right);
+  fol_fold_end(&fold);
+  return result;
+}
 static Theorem membership_minimum(void) {
   Symbol guard=quant_exists(X), a=fol_witness(guard,true);
   Symbol next=successor(a), bound=closure(next), bad=set_select(bound,X);
@@ -353,6 +370,9 @@ static Theorem membership_minimum(void) {
   theory_require(get_thm(first)->out==to.x && get_thm(first)->f==from.x,"minimum witness evaluation");
   Theorem second=fol_equal(from.y,to.y);
   return logic_rewrite(result,proof_congruence(boolean.And,proof_symm(first),second));
+}
+static Theorem membership_minimum_context(void) {
+  return eq_introduce(set_theory_minimum_context(active_definitions,X,Y));
 }
 static Theorem membership_induction(void) {
   Symbol p=require_membership_progressive(active_definitions);
@@ -973,6 +993,7 @@ static Derivation derivation(const char *name) {
   if (!strcmp(name,"ordinal-member")) return ordinal_member;
   if (!strcmp(name,"ordinal-empty")) return ordinal_empty;
   if (!strcmp(name,"membership-minimum")) return membership_minimum;
+  if (!strcmp(name,"membership-minimum-context")) return membership_minimum_context;
   if (!strcmp(name,"membership-induction")) return membership_induction;
   if (!strcmp(name,"tc-transitive")) return tc_transitive;
   if (!strcmp(name,"tc-monotone")) return tc_monotone;
@@ -1009,6 +1030,10 @@ static Theorem build(void *data) {
   proof_profile_leave();
   Theorem proven=r->derive();
   Theorem equation=proof_equation(proven);
+  if(!strcmp(r->name,"membership-minimum-context") && get_thm(equation)->f!=get_thm(normalized)->out) {
+    Theorem canonical=proof_equation(normalize_at(get_thm(equation)->f,X,Y));
+    equation=proof_trans(equation,proof_symm(canonical));
+  }
   theory_require(get_thm(equation)->f==get_thm(normalized)->out,"matching set-theory statement");
   active_definitions=previous;
   Theorem result=proof_trans(equation,proof_equation(normalized));
