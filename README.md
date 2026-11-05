@@ -6,7 +6,7 @@ Do you think that Lean's kernel is small? That is a lie.
 
 HOL Light, or Metamath Zero are simpler but still far from minimal.
 
-On 100 lines of C code, Micromath's kernel offers nothing more than a calculus for composing binary functions. Yet it already suffices to lay down the foundations for mathematics.
+On 100 lines of C code, Micromath's [kernel](kernel.c) offers nothing more than a calculus for composing binary functions. Yet it already suffices to lay down the foundations for mathematics.
 
 Why is it cool:
 * Truly minimal logical kernel (although compensated by larger axiom base)
