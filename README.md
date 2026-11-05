@@ -1,3 +1,5 @@
+<img src="images/logo.svg" alt="Micromath Logo" width="400"/>
+
 # Micromath
 
 Do you think that Lean's kernel is small? That is a lie.
@@ -21,11 +23,11 @@ make
 ./build-axioms axioms.umd          # store the set theory axioms
 ./print-dump axioms.umd            # print out the generated axioms
 # set up the challenge to prove Cantor-Bernstein theorem
-./build-cantor-bernstein-challenge axioms.umd cantor-bernstein.umd
+./definitions/build-cantor-bernstein-challenge axioms.umd cantor-bernstein.umd
 # print out the axioms followed by the challenge specification
 ./print-dump cantor-bernstein.umd
 # generate the proof for Cantor-Bernstein theorem
-./prove-cantor-bernstein cantor-bernstein.umd cantor-bernstein.ump
+./prover/prove-cantor-bernstein cantor-bernstein.umd cantor-bernstein.ump
 # verify the solution of Cantor-Bernstein theorem
 ./check-solution cantor-bernstein.umd cantor-bernstein.ump
 
@@ -46,7 +48,7 @@ make
 Both challenge builders accept `-` for input or output. For example:
 
 ```sh
-./build-axioms - | ./build-cantor-bernstein-challenge - - | ./print-dump -
+./build-axioms - | ./definitions/build-cantor-bernstein-challenge - - | ./print-dump -
 ./build-axioms --boolean - | ./sat/build-challenge - sat/examples/unsat5.cnf - | ./print-dump -
 ```
 
@@ -81,7 +83,7 @@ RUP replay and is checked against the original challenge dump.
 **A.** Almost everything (I know that for many people, this is discouraging). Nevertheless, the design is of the system is done by me (human, Mirek Olšák), the small kernel is human-written, as well as Mathematics.md. By the way, the AI coders behave much more competent when they have a logic to rely on ;-).
 
 **Q.** What source files do I need to check to trust it?
-**A.** `kernel.c`, `kernel.h` for the kernel including its dump / load. A challenge is checked with `check-solution.c` depending on `theorem-dump.c` (loading metadata to tell what is `true`, `false`, or `challenge`), and on `proof-stream.c` replaying the proof file through kernel. To trust the axioms & challenge, either you need to check how they are built in `axioms.c` (called by `build-axioms.c`, using `axiom-declarations.c`) & `challenge-cantor-bernstein.c`, or how they are printed using `print-dump.c`.
+**A.** `kernel.c`, `kernel.h` for the kernel including its dump / load. A challenge is checked with `check-solution.c` depending on `snapshot.c` (loading the kernel and the fixed `true`, `false`, and `challenge` roles, and skipping extended metadata), and on `proof-stream.c` replaying the proof file through kernel. To trust the axioms & challenge, either you need to check how they are built in `axioms.c` (called by `build-axioms.c`, using `axiom-declarations.c`) & `definitions/cantor-bernstein.c` (using `definitions/functions.c` and `definitions/definition.c`), or how they are printed using `print-dump.c`.
 
 **Q.** How many axioms are used?
 **A.** There are in total 52 = 10 + 10 + 9 + 3 + 11 + 9 axioms in the full setup (not counting auxiliary definitions to state them): 10 axioms about boolean operations & pairing, 10 axioms about context handling, 9 axioms about equality, bool rounding & `ite`, 3 axioms about quantification & choice, 11 axioms about set theory, and 9 axioms about universe handling.
@@ -110,14 +112,94 @@ builders at `-O0` and `-O2`, using both GCC and Clang when available.
 All mathematical axiom fragments are declared in `axioms.c`;
 `axiom-declarations.c` allocates theorem slots and shares definitions by
 scanning kernel theorems, using the same first-definition convention as the
-printer (`definitions.h`). Names and all presentation metadata are specified
-in `build-axioms.c`. SAT tools require only the Boolean prefix in their input dump.
+printer (`definitions.h`). Stable symbol and axiom identifiers are attached
+at declaration; display names and presentation metadata remain in
+`build-axioms.c`. This builder does not link the prover or a definition library.
+SAT tools require only the named Boolean axioms in their input dump.
 
-The kernel, axiom declarations, dump/printer code, challenge construction,
-and independent checker are at the top level. The untrusted proof-generation
-implementation is in `prover/`; SAT translation code and its two input examples
-are in `sat/`; the SMT encoder and congruence tools are in `smt/`. Regression tests are in `tests/`. Build artifacts go into
-`build/`, apart from the public executables at the paths shown above.
+`definitions/` contains on-demand definitions and challenge builders.
+`definitions/auxiliary.c` supplies `xor`, `iff`, `ctxKeep`, `select`, and
+`intersect2`; these are not included in axiom dumps because no axiom needs
+them. Their prover getters and the derived unary law for `ctxKeep` live in
+`prover/core/library.c`. For
+example, `require_cantor_bernstein` requests the definitions of a relation,
+function, inverse, injectivity, domain and image. Each getter first checks its
+stable identifier in the current state or loaded dump; only a missing result
+runs its constructor. Dependencies use the same getters, and cycles are
+rejected. Terms share a hash table. The standalone library only calls
+`new_node_def` in the kernel and does not link any prover code.
+`definitions/build-cantor-bernstein-challenge.c` provides the
+`definitions/build-cantor-bernstein-challenge` command.
+
+`prover/core/load-axioms.c` imports axiom identifiers and checks the same axiom
+descriptions through read-only callbacks, without rebuilding the axioms or
+requiring their original slot numbers. `prover/core/definition-state.c` connects
+the definition getters to the prover's existing shared term table.
+`prover/core/lemma-store.c` provides named theorem getters: check memory and the
+dump, then execute the proof callback if missing, checking its exact statement.
+`require_cantor_bernstein_theorem` is an example. Saved shared proof recipes
+also reuse their formal templates, even when their in-memory cache is full
+or disabled. Saving newly built lemmas is opt-in, so ordinary SAT/SMT proof
+export retains its temporary-theorem reclamation.
+
+To save the prepared library and proved theorem for later development:
+
+```sh
+./prover/prove-cantor-bernstein cantor-bernstein.umd cantor-bernstein.ump --save-state theory.umd
+./check-solution cantor-bernstein.umd cantor-bernstein.ump
+./prover/prove-cantor-bernstein theory.umd resumed.ump --save-state theory-next.umd
+./check-solution theory.umd resumed.ump
+```
+
+The second invocation fetches the saved theorem. Checkpoints preserve retained
+facts, definitions, names and proved normalization laws, clear discarded
+scratch facts, and restore reusable empty slots on load. The public C API is
+in `prover/core/state.h`; other proof modules can use it in the same way. The
+checkpoint remains a trusted `.umd` input, while each `.ump` is checked
+against the dump it started from. See [Formats.md](Formats.md#theory-checkpoints)
+for the checkpoint metadata and lifetime rules.
+
+The [set-theory library](definitions/README.md) builds selectable challenges
+for ordinals, transitive closure, membership minima, induction, and recursion using only
+the finitary fragment. Use `definitions/build-set-theory-challenge --list` to
+list statements and `prover/prove-set-theory --list` to see proof availability.
+Membership recursion and both natural-recursion formulas have independently checked proofs.
+
+The [integer arithmetic library](definitions/README.md#integer-arithmetic) uses
+singleton tags for negative numbers and normalizes all arithmetic inputs.
+`definitions/build-arithmetic-challenge --list` lists its statements;
+All 119 arithmetic challenges have independently checked proofs, including
+`ordered-ring`, which combines 50 core laws into one certificate. Build it with
+`definitions/build-arithmetic-challenge ordered-ring`, and prove it with
+`prover/prove-arithmetic`. This also needs only finitary axioms.
+
+The kernel, axiom declarations, dump/printer code and independent checker are
+at the top level. General definitions and challenges are in `definitions/`;
+the untrusted proof-generation implementation is organized under `prover/`:
+
+| Directory | Contents |
+| --- | --- |
+| `prover/core/` | Term sharing, theorem slots, axiom loading, named lemmas, checkpoints, proof recipes, caching, profiling, and export. |
+| `prover/logic/` | Boolean algebra, context composition, equality, quantifiers, binder extensionality, guarded reasoning, and expression matching. |
+| `prover/sets/` | Basic set laws, context transport, function graphs, and the ordinal/induction/recursion library. |
+| `prover/arithmetic/` | Integer normalization, representation, recursion equations, and arithmetic induction. |
+| `prover/cantor-bernstein/` | The fixed-point and graph construction, optimized preimage proof, alternative function-form proof, and named theorem getter. |
+
+The `prove-*.c` files directly under `prover/` are command-line entry points;
+their executables keep the same paths. Library modules use subject names,
+without a `proving-` prefix. Includes use paths from the repository root, such
+as `prover/logic/bool.h`, so modules need no additional include search paths.
+The `.inc` files contain proof sections included by their owning C modules:
+`sets/recursion.inc` extends `sets/theorems.c`, while
+`cantor-bernstein/fixed-point.inc` shares the fixed-point argument between the
+image and preimage constructions. General graph operations belong in
+`sets/graphs.c`; `cantor-bernstein/functions.c` contains the bridge to that
+particular theorem's injection and bijection predicates.
+
+SAT translation code and its two input examples are in `sat/`; the SMT encoder
+and congruence tools are in `smt/`. Regression tests are in `tests/`. Build
+artifacts go into `build/`, mirroring the source directories, apart from the
+public executables at the paths shown above.
 
 The optional `sat/cadical/` solver checkout is local and ignored by Git. The
 included SAT examples already have their LRAT proof or model, so CaDiCaL is
