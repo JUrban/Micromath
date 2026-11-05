@@ -1,0 +1,494 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Created with Inkscape (http://www.inkscape.org/) -->
+
+<svg
+   width="157.8634mm"
+   height="104.54065mm"
+   viewBox="0 0 157.8634 104.54065"
+   version="1.1"
+   id="svg1"
+   inkscape:version="1.4.4 (dcaf3e7d9e, 2026-05-05)"
+   sodipodi:docname="subst_labels.svg"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <sodipodi:namedview
+     id="namedview1"
+     pagecolor="#ffffff"
+     bordercolor="#999999"
+     borderopacity="1"
+     inkscape:showpageshadow="0"
+     inkscape:pageopacity="0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:document-units="mm"
+     inkscape:zoom="1.1313183"
+     inkscape:cx="289.92724"
+     inkscape:cy="170.59743"
+     inkscape:window-width="1920"
+     inkscape:window-height="1061"
+     inkscape:window-x="0"
+     inkscape:window-y="0"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="layer1" />
+  <defs
+     id="defs1">
+    <marker
+       style="overflow:visible"
+       id="Triangle"
+       refX="0"
+       refY="0"
+       orient="auto-start-reverse"
+       inkscape:stockid="Triangle arrow"
+       markerWidth="1"
+       markerHeight="1"
+       viewBox="0 0 1 1"
+       inkscape:isstock="true"
+       inkscape:collect="always"
+       preserveAspectRatio="xMidYMid">
+      <path
+         transform="scale(0.5)"
+         style="fill:context-stroke;fill-rule:evenodd;stroke:context-stroke;stroke-width:1pt"
+         d="M 5.77,0 -2.88,5 V -5 Z"
+         id="path135" />
+    </marker>
+    <marker
+       style="overflow:visible"
+       id="marker50"
+       refX="0"
+       refY="0"
+       orient="auto-start-reverse"
+       inkscape:stockid="Triangle arrow"
+       markerWidth="1"
+       markerHeight="1"
+       viewBox="0 0 1 1"
+       inkscape:isstock="true"
+       inkscape:collect="always"
+       preserveAspectRatio="xMidYMid">
+      <path
+         transform="scale(0.5)"
+         style="fill:context-stroke;fill-rule:evenodd;stroke:context-stroke;stroke-width:1pt"
+         d="M 5.77,0 -2.88,5 V -5 Z"
+         id="path50" />
+    </marker>
+  </defs>
+  <g
+     inkscape:label="Layer 1"
+     inkscape:groupmode="layer"
+     id="layer1"
+     transform="translate(-16.137148,-74.371208)">
+    <rect
+       style="fill:#bdbdbd;fill-opacity:1;stroke:none;stroke-width:0.787838"
+       id="rect1"
+       width="157.8634"
+       height="104.54065"
+       x="16.137148"
+       y="74.371208" />
+    <g
+       id="g30"
+       transform="matrix(1.5033003,0,0,0.99733592,-49.209436,36.343811)">
+      <rect
+         style="fill:#00a2d5;fill-opacity:1;stroke:#000000;stroke-width:1;stroke-dasharray:none"
+         id="rect9"
+         width="12.481681"
+         height="12.481681"
+         x="76.903419"
+         y="103.97739" />
+      <rect
+         style="fill:#8ce4ff;fill-opacity:1;stroke:#000000;stroke-width:1;stroke-dasharray:none"
+         id="rect10"
+         width="12.481681"
+         height="12.481681"
+         x="89.385101"
+         y="103.97739" />
+      <rect
+         style="fill:#ffe278;fill-opacity:1;stroke:#000000;stroke-width:1;stroke-dasharray:none"
+         id="rect11"
+         width="12.481681"
+         height="12.481681"
+         x="101.86678"
+         y="103.97739" />
+      <rect
+         style="fill:#ffbc74;fill-opacity:1;stroke:#000000;stroke-width:1;stroke-dasharray:none"
+         id="rect12"
+         width="12.481681"
+         height="12.481681"
+         x="114.34846"
+         y="103.97739" />
+      <text
+         xml:space="preserve"
+         style="font-weight:bold;font-size:9.77853px;line-height:1.25;font-family:'Adwaita Sans';-inkscape-font-specification:'Adwaita Sans Bold';text-align:center;text-anchor:middle;fill:#000000;stroke-width:4.07438;stroke-linejoin:bevel"
+         x="147.5887"
+         y="93.49292"
+         id="text15"
+         transform="scale(0.81645576,1.2248061)"><tspan
+           sodipodi:role="line"
+           id="tspan15"
+           style="stroke-width:4.07438"
+           x="147.5887"
+           y="93.49292">b</tspan></text>
+      <text
+         xml:space="preserve"
+         style="font-weight:bold;font-size:9.77853px;line-height:1.25;font-family:'Adwaita Sans';-inkscape-font-specification:'Adwaita Sans Bold';text-align:center;text-anchor:middle;fill:#000000;stroke-width:4.07438;stroke-linejoin:bevel"
+         x="132.19838"
+         y="93.49292"
+         id="text16"
+         transform="scale(0.81645576,1.2248061)"><tspan
+           sodipodi:role="line"
+           id="tspan16"
+           style="stroke-width:4.07438"
+           x="132.19838"
+           y="93.49292">a</tspan></text>
+      <text
+         xml:space="preserve"
+         style="font-weight:bold;font-size:9.77853px;line-height:1.25;font-family:'Adwaita Sans';-inkscape-font-specification:'Adwaita Sans Bold';text-align:center;text-anchor:middle;fill:#000000;stroke-width:4.07438;stroke-linejoin:bevel"
+         x="116.95731"
+         y="93.49292"
+         id="text17"
+         transform="scale(0.81645576,1.2248061)"><tspan
+           sodipodi:role="line"
+           id="tspan17"
+           style="stroke-width:4.07438"
+           x="116.95731"
+           y="93.49292">u</tspan></text>
+      <text
+         xml:space="preserve"
+         style="font-weight:bold;font-size:9.77853px;line-height:1.25;font-family:'Adwaita Sans';-inkscape-font-specification:'Adwaita Sans Bold';text-align:center;text-anchor:middle;fill:#000000;stroke-width:4.07438;stroke-linejoin:bevel"
+         x="101.66966"
+         y="93.49292"
+         id="text18"
+         transform="scale(0.81645576,1.2248061)"><tspan
+           sodipodi:role="line"
+           id="tspan18"
+           style="stroke-width:4.07438"
+           x="101.66966"
+           y="93.49292">û</tspan></text>
+    </g>
+    <g
+       id="g31"
+       transform="matrix(1.5033003,0,0,0.99733592,-49.05327,-0.80987856)">
+      <rect
+         style="fill:#93ff92;fill-opacity:1;stroke:#000000;stroke-width:1;stroke-dasharray:none"
+         id="rect24"
+         width="12.481681"
+         height="12.481681"
+         x="64.317856"
+         y="122.96062" />
+      <rect
+         style="fill:#ff8282;fill-opacity:1;stroke:#000000;stroke-width:1;stroke-dasharray:none"
+         id="rect25"
+         width="12.481681"
+         height="12.481681"
+         x="76.799538"
+         y="122.96062" />
+      <rect
+         style="fill:#8ce4ff;fill-opacity:1;stroke:#000000;stroke-width:1;stroke-dasharray:none"
+         id="rect26"
+         width="12.481681"
+         height="12.481681"
+         x="89.281219"
+         y="122.96062" />
+      <rect
+         style="fill:#ddb3ff;fill-opacity:1;stroke:#000000;stroke-width:1;stroke-dasharray:none"
+         id="rect27"
+         width="12.481681"
+         height="12.481681"
+         x="101.7629"
+         y="122.96062" />
+      <text
+         xml:space="preserve"
+         style="font-weight:bold;font-size:9.77853px;line-height:1.25;font-family:'Adwaita Sans';-inkscape-font-specification:'Adwaita Sans Bold';text-align:center;text-anchor:middle;fill:#000000;stroke-width:4.07438;stroke-linejoin:bevel"
+         x="132.1201"
+         y="108.99188"
+         id="text27"
+         transform="scale(0.81645576,1.2248061)"><tspan
+           sodipodi:role="line"
+           id="tspan27"
+           style="stroke-width:4.07438"
+           x="132.1201"
+           y="108.99188">v</tspan></text>
+      <text
+         xml:space="preserve"
+         style="font-weight:bold;font-size:9.77853px;line-height:1.25;font-family:'Adwaita Sans';-inkscape-font-specification:'Adwaita Sans Bold';text-align:center;text-anchor:middle;fill:#000000;stroke-width:4.07438;stroke-linejoin:bevel"
+         x="116.83007"
+         y="108.99188"
+         id="text28"
+         transform="scale(0.81645576,1.2248061)"><tspan
+           sodipodi:role="line"
+           id="tspan28"
+           style="stroke-width:4.07438"
+           x="116.83007"
+           y="108.99188">u</tspan></text>
+      <text
+         xml:space="preserve"
+         style="font-weight:bold;font-size:9.77853px;line-height:1.25;font-family:'Adwaita Sans';-inkscape-font-specification:'Adwaita Sans Bold';text-align:center;text-anchor:middle;fill:#000000;stroke-width:4.07438;stroke-linejoin:bevel"
+         x="101.51258"
+         y="108.99188"
+         id="text29"
+         transform="scale(0.81645576,1.2248061)"><tspan
+           sodipodi:role="line"
+           id="tspan29"
+           style="stroke-width:4.07438"
+           x="101.51258"
+           y="108.99188">t</tspan></text>
+      <text
+         xml:space="preserve"
+         style="font-weight:bold;font-size:9.77853px;line-height:1.25;font-family:'Adwaita Sans';-inkscape-font-specification:'Adwaita Sans Bold';text-align:center;text-anchor:middle;fill:#000000;stroke-width:4.07438;stroke-linejoin:bevel"
+         x="86.255981"
+         y="108.99188"
+         id="text30"
+         transform="scale(0.81645576,1.2248061)"><tspan
+           sodipodi:role="line"
+           id="tspan30"
+           style="stroke-width:4.07438"
+           x="86.255981"
+           y="108.99188">x</tspan></text>
+    </g>
+    <g
+       id="g37"
+       transform="matrix(1.5033003,0,0,0.99733592,-30.445719,1.3861255)">
+      <rect
+         style="fill:#b153ff;fill-opacity:1;stroke:#000000;stroke-width:1;stroke-dasharray:none"
+         id="rect31"
+         width="12.481681"
+         height="12.481681"
+         x="76.903419"
+         y="103.97739" />
+      <rect
+         style="fill:#ddb3ff;fill-opacity:1;stroke:#000000;stroke-width:1;stroke-dasharray:none"
+         id="rect32"
+         width="12.481681"
+         height="12.481681"
+         x="89.385101"
+         y="103.97739" />
+      <rect
+         style="fill:#ffe278;fill-opacity:1;stroke:#000000;stroke-width:1;stroke-dasharray:none"
+         id="rect33"
+         width="12.481681"
+         height="12.481681"
+         x="101.86678"
+         y="103.97739" />
+      <rect
+         style="fill:#ffbc74;fill-opacity:1;stroke:#000000;stroke-width:1;stroke-dasharray:none"
+         id="rect34"
+         width="12.481681"
+         height="12.481681"
+         x="114.34846"
+         y="103.97739" />
+      <text
+         xml:space="preserve"
+         style="font-weight:bold;font-size:9.77853px;line-height:1.25;font-family:'Adwaita Sans';-inkscape-font-specification:'Adwaita Sans Bold';text-align:center;text-anchor:middle;fill:#000000;stroke-width:4.07438;stroke-linejoin:bevel"
+         x="147.5887"
+         y="93.49292"
+         id="text34"
+         transform="scale(0.81645576,1.2248061)"><tspan
+           sodipodi:role="line"
+           id="tspan34"
+           style="stroke-width:4.07438"
+           x="147.5887"
+           y="93.49292">b</tspan></text>
+      <text
+         xml:space="preserve"
+         style="font-weight:bold;font-size:9.77853px;line-height:1.25;font-family:'Adwaita Sans';-inkscape-font-specification:'Adwaita Sans Bold';text-align:center;text-anchor:middle;fill:#000000;stroke-width:4.07438;stroke-linejoin:bevel"
+         x="132.19838"
+         y="93.49292"
+         id="text35"
+         transform="scale(0.81645576,1.2248061)"><tspan
+           sodipodi:role="line"
+           id="tspan35"
+           style="stroke-width:4.07438"
+           x="132.19838"
+           y="93.49292">a</tspan></text>
+      <text
+         xml:space="preserve"
+         style="font-weight:bold;font-size:9.77853px;line-height:1.25;font-family:'Adwaita Sans';-inkscape-font-specification:'Adwaita Sans Bold';text-align:center;text-anchor:middle;fill:#000000;stroke-width:4.07438;stroke-linejoin:bevel"
+         x="116.95969"
+         y="93.49292"
+         id="text36"
+         transform="scale(0.81645576,1.2248061)"><tspan
+           sodipodi:role="line"
+           id="tspan36"
+           style="stroke-width:4.07438"
+           x="116.95969"
+           y="93.49292">v</tspan></text>
+      <text
+         xml:space="preserve"
+         style="font-weight:bold;font-size:9.77853px;line-height:1.25;font-family:'Adwaita Sans';-inkscape-font-specification:'Adwaita Sans Bold';text-align:center;text-anchor:middle;fill:#000000;stroke-width:4.07438;stroke-linejoin:bevel"
+         x="101.67086"
+         y="93.49292"
+         id="text37"
+         transform="scale(0.81645576,1.2248061)"><tspan
+           sodipodi:role="line"
+           id="tspan37"
+           style="stroke-width:4.07438"
+           x="101.67086"
+           y="93.49292">v̂</tspan></text>
+    </g>
+    <g
+       id="g43"
+       transform="matrix(1.5033003,0,0,0.99733592,-61.980687,-35.280605)">
+      <rect
+         style="fill:#03cb00;fill-opacity:1;stroke:#000000;stroke-width:1;stroke-dasharray:none"
+         id="rect37"
+         width="12.481681"
+         height="12.481681"
+         x="64.317856"
+         y="122.96062" />
+      <rect
+         style="fill:#ff8282;fill-opacity:1;stroke:#000000;stroke-width:1;stroke-dasharray:none"
+         id="rect38"
+         width="12.481681"
+         height="12.481681"
+         x="76.799538"
+         y="122.96062" />
+      <rect
+         style="fill:#00a2d5;fill-opacity:1;stroke:#000000;stroke-width:1;stroke-dasharray:none"
+         id="rect39"
+         width="12.481681"
+         height="12.481681"
+         x="89.281219"
+         y="122.96062" />
+      <rect
+         style="fill:#b153ff;fill-opacity:1;stroke:#000000;stroke-width:1;stroke-dasharray:none"
+         id="rect40"
+         width="12.481681"
+         height="12.481681"
+         x="101.7629"
+         y="122.96062" />
+      <text
+         xml:space="preserve"
+         style="font-weight:bold;font-size:9.77853px;line-height:1.25;font-family:'Adwaita Sans';-inkscape-font-specification:'Adwaita Sans Bold';text-align:center;text-anchor:middle;fill:#000000;stroke-width:4.07438;stroke-linejoin:bevel"
+         x="132.11891"
+         y="108.99188"
+         id="text40"
+         transform="scale(0.81645576,1.2248061)"><tspan
+           sodipodi:role="line"
+           id="tspan40"
+           style="stroke-width:4.07438"
+           x="132.11891"
+           y="108.99188">v̂</tspan></text>
+      <text
+         xml:space="preserve"
+         style="font-weight:bold;font-size:9.77853px;line-height:1.25;font-family:'Adwaita Sans';-inkscape-font-specification:'Adwaita Sans Bold';text-align:center;text-anchor:middle;fill:#000000;stroke-width:4.07438;stroke-linejoin:bevel"
+         x="116.83007"
+         y="108.99188"
+         id="text41"
+         transform="scale(0.81645576,1.2248061)"><tspan
+           sodipodi:role="line"
+           id="tspan41"
+           style="stroke-width:4.07438"
+           x="116.83007"
+           y="108.99188">û</tspan></text>
+      <text
+         xml:space="preserve"
+         style="font-weight:bold;font-size:9.77853px;line-height:1.25;font-family:'Adwaita Sans';-inkscape-font-specification:'Adwaita Sans Bold';text-align:center;text-anchor:middle;fill:#000000;stroke-width:4.07438;stroke-linejoin:bevel"
+         x="101.51258"
+         y="108.99188"
+         id="text42"
+         transform="scale(0.81645576,1.2248061)"><tspan
+           sodipodi:role="line"
+           id="tspan42"
+           style="stroke-width:4.07438"
+           x="101.51258"
+           y="108.99188">t</tspan></text>
+      <text
+         xml:space="preserve"
+         style="font-weight:bold;font-size:9.77853px;line-height:1.25;font-family:'Adwaita Sans';-inkscape-font-specification:'Adwaita Sans Bold';text-align:center;text-anchor:middle;fill:#000000;stroke-width:4.07438;stroke-linejoin:bevel"
+         x="86.255981"
+         y="108.99188"
+         id="text43"
+         transform="scale(0.81645576,1.2248061)"><tspan
+           sodipodi:role="line"
+           id="tspan43"
+           style="stroke-width:4.07438"
+           x="86.255981"
+           y="108.99188">x̂</tspan></text>
+    </g>
+    <g
+       id="g49"
+       transform="matrix(1.5033003,0,0,0.99733592,-61.980687,36.299754)">
+      <rect
+         style="fill:#03cb00;fill-opacity:1;stroke:#000000;stroke-width:1;stroke-dasharray:none"
+         id="rect43"
+         width="12.481681"
+         height="12.481681"
+         x="64.317856"
+         y="122.96062" />
+      <rect
+         style="fill:#93ff92;fill-opacity:1;stroke:#000000;stroke-width:1;stroke-dasharray:none"
+         id="rect44"
+         width="12.481681"
+         height="12.481681"
+         x="76.799538"
+         y="122.96062" />
+      <rect
+         style="fill:#ffe278;fill-opacity:1;stroke:#000000;stroke-width:1;stroke-dasharray:none"
+         id="rect45"
+         width="12.481681"
+         height="12.481681"
+         x="89.281219"
+         y="122.96062" />
+      <rect
+         style="fill:#ffbc74;fill-opacity:1;stroke:#000000;stroke-width:1;stroke-dasharray:none"
+         id="rect46"
+         width="12.481681"
+         height="12.481681"
+         x="101.7629"
+         y="122.96062" />
+      <text
+         xml:space="preserve"
+         style="font-weight:bold;font-size:9.77853px;line-height:1.25;font-family:'Adwaita Sans';-inkscape-font-specification:'Adwaita Sans Bold';text-align:center;text-anchor:middle;fill:#000000;stroke-width:4.07438;stroke-linejoin:bevel"
+         x="132.17383"
+         y="108.99188"
+         id="text46"
+         transform="scale(0.81645576,1.2248061)"><tspan
+           sodipodi:role="line"
+           id="tspan46"
+           style="stroke-width:4.07438"
+           x="132.17383"
+           y="108.99188">b</tspan></text>
+      <text
+         xml:space="preserve"
+         style="font-weight:bold;font-size:9.77853px;line-height:1.25;font-family:'Adwaita Sans';-inkscape-font-specification:'Adwaita Sans Bold';text-align:center;text-anchor:middle;fill:#000000;stroke-width:4.07438;stroke-linejoin:bevel"
+         x="116.7835"
+         y="108.99188"
+         id="text47"
+         transform="scale(0.81645576,1.2248061)"><tspan
+           sodipodi:role="line"
+           id="tspan47"
+           style="stroke-width:4.07438"
+           x="116.7835"
+           y="108.99188">a</tspan></text>
+      <text
+         xml:space="preserve"
+         style="font-weight:bold;font-size:9.77853px;line-height:1.25;font-family:'Adwaita Sans';-inkscape-font-specification:'Adwaita Sans Bold';text-align:center;text-anchor:middle;fill:#000000;stroke-width:4.07438;stroke-linejoin:bevel"
+         x="101.54362"
+         y="108.99188"
+         id="text48"
+         transform="scale(0.81645576,1.2248061)"><tspan
+           sodipodi:role="line"
+           id="tspan48"
+           style="stroke-width:4.07438"
+           x="101.54362"
+           y="108.99188">x</tspan></text>
+      <text
+         xml:space="preserve"
+         style="font-weight:bold;font-size:9.77853px;line-height:1.25;font-family:'Adwaita Sans';-inkscape-font-specification:'Adwaita Sans Bold';text-align:center;text-anchor:middle;fill:#000000;stroke-width:4.07438;stroke-linejoin:bevel"
+         x="86.255981"
+         y="108.99188"
+         id="text49"
+         transform="scale(0.81645576,1.2248061)"><tspan
+           sodipodi:role="line"
+           id="tspan49"
+           style="stroke-width:4.07438"
+           x="86.255981"
+           y="108.99188">x̂</tspan></text>
+    </g>
+    <path
+       style="fill:none;fill-opacity:1;stroke:#000000;stroke-width:1;stroke-dasharray:none;marker-start:url(#marker50);marker-end:url(#Triangle)"
+       d="m 39.193226,105.83825 c -4.630422,16.15135 -4.630425,31.86172 0,47.13109"
+       id="path49"
+       sodipodi:nodetypes="cc" />
+  </g>
+</svg>
