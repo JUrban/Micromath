@@ -21,9 +21,14 @@ The following operations are available in Micromath proofs:
 * **2 Substitution rules** The idea is that `x = t(u,v)` yields `x(a,b) = t(u(a,b), v(a,b))`
   for any `a,b`. However since there are no nested terms, the nested terms are represented with theorems.
   * Assume `x = t(u,v)`
-  * Assume `u1 = u(a,b)`
-  * Assume `v1 = v(a,b)`
-  * Then we get the equivalence `x1 = x(a,b) <-> x1 = t(u1,v1)`. The forward implication is first substitution rule, the backward implication is second substitution rule.
+  * Assume `û = u(a,b)`
+  * Assume `v̂ = v(a,b)`
+  * Then we get the equivalence `x̂ = x(a,b) <-> x̂ = t(û,v̂)`. The forward implication is first substitution rule, the backward implication is second substitution rule.
+
+ <figure>
+  <img src="images/subst_labels.svg" alt="Substitution rule" width="500">
+  <figcaption>The substitution rule. We assume the middle three theorems, and then the top / bottom theorem provides the other.</figcaption>
+</figure> 
 
 Alright, and how am I supposed to build math out of these rules, you ask?
 For a start, equality between symbols `u = v` can be represented with a theorem `u = v(X,Y)`, the rules can be used to perform symmetry / transitivity with such equality, or to substitute it inside a theorem.
@@ -38,7 +43,7 @@ Unary functions are represented with symbols `a` with a theorem `a = a(X,X)` -- 
 A state of the kernel can be printed on various levels of readability. When you build a kernel dump, for example with
 ```
 ./build-axioms axioms.umd
-./build-cantor-bernstein-challenge axioms.umd cantor-bernstein.umd
+./definitions/build-cantor-bernstein-challenge axioms.umd cantor-bernstein.umd
 ```
 these `.umd` files can then be printed with
 ```
@@ -50,8 +55,8 @@ Let us explain the levels.
 
 0. This is how the kernel sees the state. All symbols are represented with indices, and the kernel assigns them no special meaning except `X = s0`, `Y = s1`.
 1. This is what the checker sees. The checker is aware only of 3 more constants: `true`, `false`, and `challenge`. The checker accepts a challenge as proven if it is provided kernel steps to prove `true = challenge X Y`, and disproven, if it is provided kernel steps to prove `false = challenge a b` for some nodes `a`, `b`.
-2. The same, only using user names (saved in the metadata). Also, the equalities are automatically classified for better readability as `axiom` / `def`. An equality is considered a definition by the printer, if the output constant is more recent than all the constants in the body, and it was not defined before.
-3. First relatively readable representation: Unnamed constants are expanded into their bodies. **Note:** Levels 3 to 5, auto-detect unary application (to avoid term expansion). So any time the argument repeats, it is printed as a unary function, for example `(upair X)` although naturally `upair` takes two arguments, and it should be `(upair X X)`. Also since this level, every new constant is first explicitly shown with `declare`.
+2. The same, only using user names (saved in the metadata). The equalities are automatically classified for better readability as `axiom` / `def`. An equality is considered a definition by the printer, if the output constant is more recent than all the constants in the body, and it was not defined before. Note that proven lemmas are still denoted `axiom` (the printer cannot tell what is proven / assumed). Every new constant which is not just defined is first explicitly shown with `declare`.
+3. First relatively readable representation: Unnamed constants are expanded into their bodies. **Note:** Levels 3 to 5, auto-detect unary application (to avoid term expansion). So any time the argument repeats, it is printed as a unary function, for example `(upair X)` although naturally `upair` takes two arguments, and it should be `(upair X X)`.
 4. Represents some symbols infix operators (always wrapped into parentheses). An example binary infix is `pair` represented with a comma: `(a, b)`.
 5. More compact variable notation: `X010` instead of `(p0 (p1 p0))`, discussed later. This is the best level for SAT representation, as it keeps the SAT variables represented as `x1`, `x2`, ... rather than `x1(X,Y)`, `x2(X,Y)`, although the latter is mathematically more appropriate.
 6. Taking symbol arities from the metadata, the same argument heuristic from earlier levels no longer apply.
@@ -97,7 +102,7 @@ def true = not false
 def (X || Y) = not (not X && not Y)
 ```
 
-Other boolean operations are defined from them:
+Other boolean operations are defined from them (`xor` and `iff` are not defined in the axioms, but in a subsequent library):
 ```
 def (X => Y) = (not X || Y)
 def (X ^^ Y) = ((X || Y) && (not (X && Y)))
@@ -220,11 +225,11 @@ While `bvar0`, and `ctxLift` are enough to state the axioms of ZFC, or any first
 ```
 How do we write the `P (succ x)` there, where `P` is a kernel variable (a user name for `X`)? A natural attempt would be `let (succ x) X`, however under context `x`, this translates to `(P x (succ x))`. We would like to insert `ctxLift` somewhere, but wrapping `X` into `ctxLift` drops the argument `(succ x)`, not `x`. Wrapping the entire expressions into `ctxLift` makes `x` in `succ x` inaccessible.
 
-We need to be able to erase the context on deeper levels than just its head. For this, we define
+We need to be able to erase the context on deeper levels than just its head. For this, we define (not included in axioms)
 ```
 def (ctxKeep X) = (bvar0, (ctxLift X))
 ```
-for editing the context under head. It temporarily removes the context head, applies the context transformation provided by its argument, and restores the head back. Together with context composition, and `ctxTail`, this is a standard way of deleting deeper context items:
+for editing the context under head. This definition is supplied on demand by the definition library. It temporarily removes the context head, applies the context transformation provided by its argument, and restores the head back. Together with context composition, and `ctxTail`, this is a standard way of deleting deeper context items:
 
 | Current context        | Expression                                      | Meaning     |
 |------------------------|-------------------------------------------------|-------------|
@@ -393,12 +398,15 @@ In ZFC, the existence of a transitive closure is provable, but not without assum
 Finally, we add a few standard definitions.
 ```
 def (singleton X) = upair X X
-def (select X (b0. Y b0)) = iunion X (b0. ite (Y b0) ((singleton b0), false))
 def (image X (b0. Y b0)) = iunion X (b0. singleton (Y b0))
 def (X ∪ Y) = bigunion (upair X Y)
-def (X ∩ Y) = select X (b0. b0 ∈ Y)
 def two = upair false true
 def (cartProd X Y) = iunion X (b0. image Y (b1. (b0, b1)))
+```
+Other standard definitions are excluded not needed by the axioms, so they are defined later.
+```
+def (select X (b0. Y b0)) = iunion X (b0. ite (Y b0) ((singleton b0), false))
+def (X ∩ Y) = select X (b0. b0 ∈ Y)
 ```
 
 ## Universes
