@@ -4,7 +4,7 @@
 
 typedef uint64_t Symbol;
 typedef uint64_t Theorem;
-typedef struct { uint64_t out, f, x, y; } ThmBody;
+typedef struct { Symbol out, f, x, y; } ThmBody;
 
 bool init(); // needs to be executed at the start, and succeed (return true)
 const ThmBody *get_thm(uint64_t thm_i);
