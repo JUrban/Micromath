@@ -74,7 +74,7 @@ static Theorem signed_add_successor_left(void) {
   left=proof_trans(left,ite_rewrite(proof_refl(c),positive,negative));
   ThmBody branches=app(app(get_thm(right)->f,conditional.Ite).y,boolean.Pair);
   left=proof_trans(left,proof_symm(named_ite(next,c,branches.x,branches.y)));
-  left=proof_trans(left,proof_congruence(next,proof_symm(right),proof_symm(right)));
+  left=proof_trans(left,proof_diagonal_congruence(next,proof_symm(right)));
   return eq_introduce(left);
 }
 
@@ -101,7 +101,7 @@ static Theorem add_natural(Symbol a,Theorem number) {
   return bool_implication_transitive(number,law);
 }
 static Theorem negative_zero_exact(void) {
-  Theorem n=normal_zero(to_nat,nat,nat_zero());
+  Theorem n=normal_zero(to_nat);
   Theorem d=opened(require_negative_natural(state),boolean.False,boolean.False);
   return proof_trans(d,simplify(get_thm(d)->f,1,&n));
 }
@@ -371,7 +371,7 @@ static Theorem additive_inverse_positive(Symbol n,Theorem number,Theorem hypothe
   left=proof_trans(left,exact_arithmetic("int-succ-prev",term(op,value,m),term(op,value,m)));
   first=logic_eq_transitive(first,guarded_exact(guard,left));
   first=logic_eq_transitive(first,named_congruence(to_int,hypothesis));
-  return logic_eq_transitive(first,guarded_exact(guard,normal_zero(to_int,integer,int_zero())));
+  return logic_eq_transitive(first,guarded_exact(guard,normal_zero(to_int)));
 }
 static Theorem additive_inverse_negative_case(Symbol n,Theorem number,Theorem nonzero,void *data) {
   (void)nonzero;
@@ -398,7 +398,7 @@ static Theorem addition_inverse(void) {
   prepare_arithmetic("int-add-prev-right");
   Theorem base=proof_congruence(op,proof_refl(boolean.False),exact_arithmetic("int-neg-zero",X,X));
   base=proof_trans(base,exact_arithmetic("int-add-zero-right",boolean.False,boolean.False));
-  base=proof_trans(base,normal_zero(to_int,integer,int_zero()));
+  base=proof_trans(base,normal_zero(to_int));
   Symbol predicate=eq_value(term(op,z,un(minus,z)),boolean.False);
   IntegerInductionCases cases={.fold_op=op};
   cases.positive=natural_induction(predicate,proof_equation(eq_introduce(base)),additive_inverse_positive,op);

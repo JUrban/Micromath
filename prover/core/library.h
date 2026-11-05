@@ -5,6 +5,8 @@
 /* Attach once after importing a dump; no definitions or proof steps run.
  * Without a dump, the first getter imports identifiers from declarations. */
 void prover_library_attach(TheoremMetadata *);
+/* Syntax guides a requested proof; it never supplies a theorem. */
+bool prover_library_syntax(Symbol,SymbolSyntax *);
 Symbol prover_xor(void);
 Symbol prover_iff(void);
 Symbol prover_ctx_keep(void); /* Also derives its unary normalization law. */

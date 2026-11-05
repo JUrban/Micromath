@@ -32,7 +32,6 @@
 #define EQUIV(x,y) A(equiv,x,y)
 #define NORM(x) U(normal,x)
 #define RAT(x) U(rational,x)
-#define BUILD(x,y) A(build,x,y)
 #define T(x) U(to,x)
 #define ADD(x,y) A(add,x,y)
 #define SUB(x,y) A(sub,x,y)
@@ -91,6 +90,41 @@ static Symbol rational_equivalent(DefinitionState *s) {
   return E(AND(AND(VALID(R(X)),VALID(R(Y))),EQ(MUL(NUM(R(X)),DEN(R(Y))),MUL(NUM(R(Y)),DEN(R(X))))));
 }
 GETTER(require_rational_equivalent,"definition.rational.ratEquivalent.v1","ratEquivalent",2,rational_equivalent)
+/* Raw operations deliberately do not call toRat: equivalence proofs can
+ * calculate on any valid representation and normalize only their result. */
+static Symbol rational_pair_add(DefinitionState *s) {
+  Symbol num=require_rational_numerator(s),den=require_rational_denominator(s);
+  Symbol add=require_integer_add(s),mul=require_integer_mul(s),code=require_rational_pair(s);
+  return E(CODE(ADD(MUL(NUM(R(X)),DEN(R(Y))),MUL(NUM(R(Y)),DEN(R(X)))),MUL(DEN(R(X)),DEN(R(Y)))));
+}
+GETTER(require_rational_pair_add,"definition.rational.ratPairAdd.v1","ratPairAdd",2,rational_pair_add)
+static Symbol rational_pair_mul(DefinitionState *s) {
+  Symbol num=require_rational_numerator(s),den=require_rational_denominator(s);
+  Symbol mul=require_integer_mul(s),code=require_rational_pair(s);
+  return E(CODE(MUL(NUM(R(X)),NUM(R(Y))),MUL(DEN(R(X)),DEN(R(Y)))));
+}
+GETTER(require_rational_pair_mul,"definition.rational.ratPairMul.v1","ratPairMul",2,rational_pair_mul)
+static Symbol rational_pair_neg(DefinitionState *s) {
+  Symbol num=require_rational_numerator(s),den=require_rational_denominator(s);
+  Symbol neg=require_integer_neg(s),code=require_rational_pair(s);
+  return E(CODE(NEG(NUM(R(X))),DEN(R(X))));
+}
+GETTER(require_rational_pair_neg,"definition.rational.ratPairNeg.v1","ratPairNeg",1,rational_pair_neg)
+static Symbol rational_pair_inv(DefinitionState *s) {
+  Operations o=operations(s);Symbol num=require_rational_numerator(s),den=require_rational_denominator(s);
+  Symbol natural=require_natural(s),neg=require_integer_neg(s),abs=require_integer_abs(s),code=require_rational_pair(s);
+  /* Zero must be handled before forming a fraction: its inverse cannot
+   * have a zero denominator. Nonzero numerators move their sign upstairs. */
+  return E(ITE(EQ(NUM(R(X)),ZERO),ZERO,
+    CODE(ITE(U(natural,NUM(R(X))),DEN(R(X)),NEG(DEN(R(X)))),U(abs,NUM(R(X))))));
+}
+GETTER(require_rational_pair_inv,"definition.rational.ratPairInv.v1","ratPairInv",1,rational_pair_inv)
+static Symbol rational_pair_pos(DefinitionState *s) {
+  Symbol num=require_rational_numerator(s),den=require_rational_denominator(s);
+  Symbol natural_part=require_to_nat(s),code=require_rational_pair(s);
+  return E(CODE(U(natural_part,NUM(R(X))),DEN(R(X))));
+}
+GETTER(require_rational_pair_pos,"definition.rational.ratPairPos.v1","ratPairPos",1,rational_pair_pos)
 static Symbol rational_least_denominator(DefinitionState *s) {
   Operations o=operations(s);Symbol minimum=require_membership_minimum(s),positive=require_positive_natural(s),integer=require_integer(s);
   Symbol num=require_rational_numerator(s),den=require_rational_denominator(s),mul=require_integer_mul(s);
@@ -112,66 +146,55 @@ static Symbol rational(DefinitionState *s) {
   return E(AND(VALID(R(X)),EQ(R(X),NORM(R(X)))));
 }
 GETTER(require_rational,"definition.rational.rational.v1","rational",1,rational)
-static Symbol build_rat(DefinitionState *s) {
-  Operations o=operations(s);Symbol positive=require_positive_natural(s),to_int=require_to_int(s);
-  Symbol code=require_rational_pair(s),normal=require_rational_normalize(s);
-  return E(ITE(POS(R(Y)),NORM(CODE(U(to_int,R(X)),R(Y))),ZERO));
-}
-GETTER(require_build_rat,"definition.rational.buildRat.v1","buildRat",2,build_rat)
 static Symbol to_rat(DefinitionState *s) {
   Operations o=operations(s);Symbol rational=require_rational(s);
   return E(ITE(RAT(R(X)),R(X),ZERO));
 }
 GETTER(require_to_rat,"definition.rational.toRat.v1","toRat",1,to_rat)
 static Symbol rational_neg(DefinitionState *s) {
-  Symbol to=require_to_rat(s),build=require_build_rat(s),neg=require_integer_neg(s);
-  Symbol num=require_rational_numerator(s),den=require_rational_denominator(s);
-  return E(BUILD(NEG(NUM(T(R(X)))),DEN(T(R(X)))));
+  Symbol to=require_to_rat(s),normal=require_rational_normalize(s),raw=require_rational_pair_neg(s);
+  return E(NORM(U(raw,T(R(X)))));
 }
-GETTER(require_rational_neg,"definition.rational.ratNeg.v1","ratNeg",1,rational_neg)
+GETTER(require_rational_neg,"definition.rational.ratNeg.v2","ratNeg",1,rational_neg)
 static Symbol rational_add(DefinitionState *s) {
-  Symbol to=require_to_rat(s),build=require_build_rat(s),add=require_integer_add(s),mul=require_integer_mul(s);
-  Symbol num=require_rational_numerator(s),den=require_rational_denominator(s);
-  return E(BUILD(ADD(MUL(NUM(T(R(X))),DEN(T(R(Y)))),MUL(NUM(T(R(Y))),DEN(T(R(X))))),MUL(DEN(T(R(X))),DEN(T(R(Y))))));
+  Symbol to=require_to_rat(s),normal=require_rational_normalize(s),raw=require_rational_pair_add(s);
+  return E(NORM(A(raw,T(R(X)),T(R(Y)))));
 }
-GETTER(require_rational_add,"definition.rational.ratAdd.v1","ratAdd",2,rational_add)
+GETTER(require_rational_add,"definition.rational.ratAdd.v2","ratAdd",2,rational_add)
 static Symbol rational_sub(DefinitionState *s) {
   Symbol add=require_rational_add(s),neg=require_rational_neg(s);
   return E(ADD(R(X),NEG(R(Y))));
 }
-GETTER(require_rational_sub,"definition.rational.ratSub.v1","ratSub",2,rational_sub)
+GETTER(require_rational_sub,"definition.rational.ratSub.v3","ratSub",2,rational_sub)
 static Symbol rational_mul(DefinitionState *s) {
-  Symbol to=require_to_rat(s),build=require_build_rat(s),mul=require_integer_mul(s);
-  Symbol num=require_rational_numerator(s),den=require_rational_denominator(s);
-  return E(BUILD(MUL(NUM(T(R(X))),NUM(T(R(Y)))),MUL(DEN(T(R(X))),DEN(T(R(Y))))));
+  Symbol to=require_to_rat(s),normal=require_rational_normalize(s),raw=require_rational_pair_mul(s);
+  return E(NORM(A(raw,T(R(X)),T(R(Y)))));
 }
-GETTER(require_rational_mul,"definition.rational.ratMul.v1","ratMul",2,rational_mul)
+GETTER(require_rational_mul,"definition.rational.ratMul.v2","ratMul",2,rational_mul)
 static Symbol rational_inv(DefinitionState *s) {
-  Operations o=operations(s);Symbol to=require_to_rat(s),build=require_build_rat(s),natural=require_natural(s);
-  Symbol num=require_rational_numerator(s),den=require_rational_denominator(s),neg=require_integer_neg(s),abs=require_integer_abs(s);
-  return E(BUILD(ITE(U(natural,NUM(T(R(X)))),DEN(T(R(X))),NEG(DEN(T(R(X))))),U(abs,NUM(T(R(X))))));
+  Symbol to=require_to_rat(s),normal=require_rational_normalize(s),raw=require_rational_pair_inv(s);
+  return E(NORM(U(raw,T(R(X)))));
 }
-GETTER(require_rational_inv,"definition.rational.ratInv.v1","ratInv",1,rational_inv)
+GETTER(require_rational_inv,"definition.rational.ratInv.v2","ratInv",1,rational_inv)
 static Symbol rational_div(DefinitionState *s) {
   Symbol mul=require_rational_mul(s),inv=require_rational_inv(s);
   return E(MUL(R(X),INV(R(Y))));
 }
-GETTER(require_rational_div,"definition.rational.ratDiv.v1","ratDiv",2,rational_div)
+GETTER(require_rational_div,"definition.rational.ratDiv.v3","ratDiv",2,rational_div)
 static Symbol rational_pos(DefinitionState *s) {
-  Symbol to=require_to_rat(s),build=require_build_rat(s),natural_part=require_to_nat(s);
-  Symbol num=require_rational_numerator(s),den=require_rational_denominator(s);
-  return E(BUILD(U(natural_part,NUM(T(R(X)))),DEN(T(R(X)))));
+  Symbol to=require_to_rat(s),normal=require_rational_normalize(s),raw=require_rational_pair_pos(s);
+  return E(NORM(U(raw,T(R(X)))));
 }
-GETTER(require_rational_pos,"definition.rational.ratPos.v1","ratPos",1,rational_pos)
+GETTER(require_rational_pos,"definition.rational.ratPos.v2","ratPos",1,rational_pos)
 static Symbol rational_min(DefinitionState *s) {
   Symbol to=require_to_rat(s),sub=require_rational_sub(s),part=require_rational_pos(s);
   return E(SUB(T(R(X)),PART(SUB(T(R(X)),T(R(Y))))));
 }
-GETTER(require_rational_min,"definition.rational.ratMin.v1","ratMin",2,rational_min)
+GETTER(require_rational_min,"definition.rational.ratMin.v3","ratMin",2,rational_min)
 static Symbol rational_max(DefinitionState *s) {
   Symbol neg=require_rational_neg(s),min=require_rational_min(s);
   return E(NEG(MIN(NEG(R(X)),NEG(R(Y)))));
 }
-GETTER(require_rational_max,"definition.rational.ratMax.v1","ratMax",2,rational_max)
+GETTER(require_rational_max,"definition.rational.ratMax.v3","ratMax",2,rational_max)
 
 #include "rational-challenges.inc"

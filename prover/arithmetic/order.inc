@@ -14,21 +14,21 @@ static Theorem minimum_law(const char *name,Symbol a,Symbol b) {
     t=proof_trans(opened(op,a,!strcmp(name,"int-min-idempotent")?a:b),t);
   return t;
 }
-static Theorem maximum_negated_derive(Symbol a,Symbol b,Symbol unused) {
+static Theorem maximum_negated_derive(Symbol max,Symbol a,Symbol b,Symbol unused) {
   (void)unused;
-  Symbol max=require_integer_max(state),min=require_integer_min(state),minus=require_integer_neg(state);
+  Symbol min=require_integer_min(state),minus=require_integer_neg(state);
   Symbol m=term(min,un(minus,a),un(minus,b));
   Theorem t=negate_equation(opened(max,a,b));
   t=proof_trans(t,exact_arithmetic("int-neg-involution",m,m));
   return proof_trans(t,known_integer_normalized(m));
 }
 static Theorem maximum_negated(Symbol a,Symbol b) {
-  static const ProofRecipe r={.name="integer max negation duality.v3",.arity=3,.equation=true,.derive=maximum_negated_derive};
+  const ProofRecipe r={.name="integer max negation duality.v3",.arity=2,.equation=true,.parameter=require_integer_max(state),.derive_for=maximum_negated_derive};
   return proof_recipe_apply(&r,a,b,Y);
 }
-static Theorem minimum_negated_derive(Symbol a,Symbol b,Symbol unused) {
+static Theorem minimum_negated_derive(Symbol min,Symbol a,Symbol b,Symbol unused) {
   (void)unused;
-  Symbol max=require_integer_max(state),min=require_integer_min(state),minus=require_integer_neg(state);
+  Symbol max=require_integer_max(state),minus=require_integer_neg(state);
   Theorem t=opened(max,un(minus,a),un(minus,b));
   Theorem inputs=proof_congruence(min,exact_arithmetic("int-neg-involution",a,a),exact_arithmetic("int-neg-involution",b,b));
   inputs=proof_trans(inputs,normalized_argument(min,a,un(to_int,b),false));
@@ -36,7 +36,7 @@ static Theorem minimum_negated_derive(Symbol a,Symbol b,Symbol unused) {
   return proof_symm(proof_trans(t,negate_equation(inputs)));
 }
 static Theorem minimum_negated(Symbol a,Symbol b) {
-  static const ProofRecipe r={.name="integer min negation duality.v3",.arity=3,.equation=true,.derive=minimum_negated_derive};
+  const ProofRecipe r={.name="integer min negation duality.v3",.arity=2,.equation=true,.parameter=require_integer_min(state),.derive_for=minimum_negated_derive};
   return proof_recipe_apply(&r,a,b,Y);
 }
 static Theorem maximum_idempotent(void) {
@@ -123,8 +123,8 @@ static Theorem less_comparison(void) {
   return both_cases(a,first,arithmetic_cases(guard,b,right,equal));
 }
 
-static Theorem less_normalized_derive(Symbol a,Symbol b,Symbol unused) {
-  (void)unused;
+static Theorem less_normalized_derive(Symbol operator,Symbol a,Symbol b,Symbol unused) {
+  (void)operator;(void)unused;
   Symbol min=require_integer_min(state),eq=equality_axioms.Eq;
   Theorem m=normalized_argument(min,un(to_int,a),b,true);
   m=proof_trans(m,normalized_argument(min,a,b,false));
@@ -133,7 +133,7 @@ static Theorem less_normalized_derive(Symbol a,Symbol b,Symbol unused) {
   return proof_trans(t,proof_symm(canonical_less(a,b)));
 }
 static Theorem less_normalized(Symbol a,Symbol b) {
-  static const ProofRecipe r={.name="integer order normalized arguments.v2",.arity=3,.equation=true,.derive=less_normalized_derive};
+  const ProofRecipe r={.name="integer order normalized arguments.v2",.arity=2,.equation=true,.parameter=require_integer_less(state),.derive_for=less_normalized_derive};
   return proof_recipe_apply(&r,a,b,Y);
 }
 

@@ -115,7 +115,13 @@ static Theorem substitute(Instance *in, Symbol s) {
   for (size_t i=0;i<in->count;++i) if (in->memo[i].symbol==s) return in->memo[i].proof;
   TheoryNode node=theory_node(s);
   bool constructor=s<2 || prover_library_constructor(s) || (in->fixed_operator && s==in->operator);
-  if (in->imported_vocabulary) constructor|=prover_foundation_symbol(s);
+  /* A loaded axiom also marks its anonymous subterms as foundation symbols.
+   * Only its declared operators are constructors: composite subterms still
+   * need their parameters substituted when there is no recipe scope. */
+  if (in->imported_vocabulary) {
+    SymbolSyntax syntax;
+    constructor|=prover_foundation_symbol(s) && prover_library_syntax(s,&syntax);
+  }
   for (size_t i=0;i<atom_count;++i) constructor|=s==atoms[i];
   Theorem result;
   if (constructor || node.constant || !node.definition || (in->x==X && in->y==Y && !in->fact_count))
@@ -181,6 +187,14 @@ static char *recipe_key(const ProofRecipe *r) {
   return key;
 }
 
+Theorem proof_recipe_find(const ProofRecipe *recipe) {
+  if(entries) for(size_t i=0;i<count;++i)
+    if(same(&entries[i].recipe,recipe)) return entries[i].ready ? entries[i].theorem : 0;
+  char *key=recipe_key(recipe);
+  Theorem result=key ? lemma_find(key,NULL) : 0;
+  free(key);return result;
+}
+
 static Theorem derive_formal(const ProofRecipe *recipe) {
   Symbol local[8], *formal=local;
   if (recipe->arity>8) {
@@ -234,7 +248,7 @@ static Theorem apply_recipe(const ProofRecipe *recipe,const Symbol *arguments,
   size_t i=0;
   if (sharing) for (;i<count;++i) if (same(&entries[i].recipe,recipe)) break;
   char *key=(!sharing || i==count) ? recipe_key(recipe) : NULL;
-  Theorem loaded=key ? lemma_store_lookup(key,NULL) : 0;
+  Theorem loaded=key ? lemma_find(key,NULL) : 0;
   if (loaded) {
     ThmBody h=*get_thm(loaded);
     theory_require(h.out<theory_symbol_count() && h.f<theory_symbol_count() &&
@@ -300,6 +314,18 @@ Theorem proof_recipe_apply_facts(const ProofRecipe *recipe,const Symbol *argumen
 }
 Theorem proof_recipe_template(const ProofRecipe *recipe) {
   return apply_recipe(recipe,NULL,0,NULL,true);
+}
+
+static Theorem library_template_existing(void *data) { return *(Theorem *)data; }
+Theorem proof_recipe_library_template(const ProofRecipe *recipe) {
+  char *key=recipe_key(recipe);
+  if(!key) return proof_recipe_template(recipe);
+  Theorem result=lemma_find(key,NULL);
+  if(!result) {
+    Theorem built=proof_recipe_template(recipe);
+    result=lemma_require(key,*get_thm(built),library_template_existing,&built);
+  }
+  free(key);return result;
 }
 
 Theorem proof_recipe_apply(const ProofRecipe *recipe, Symbol a, Symbol b, Symbol c) {

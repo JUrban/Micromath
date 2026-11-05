@@ -110,7 +110,13 @@ representation remain available; they are not replaced by the matcher.
 
 `fol_fold_begin` / `fol_fold_end` preserve a named pointwise definition during
 context evaluation. The context law is derived on first use and shared as a
-proof recipe; registration does not assert that the law holds. Changing a
+library theorem; registration does not assert that the law holds. Its named
+library dependencies are processed recursively using their binder metadata,
+including the graph and set operations inside `membershipRecursion`. Every
+transport equation is derived through the kernel. Completed laws remain
+available to matching after the folding scope ends, survive saved states, and
+are retained independently of the bounded recipe cache. Context maps such as
+`ctxKeep` use their dedicated substitution rules. Changing a
 folding scope clears cached evaluations, since their output representation may
 change. Natural-number proofs keep `natural` folded this way, with a separately
 proved rounding law, and open it only to inspect its defining conditions.
@@ -323,7 +329,8 @@ Its shared proof is used by the arithmetic recursion equations. Induction still
 uses the guarded natural-induction theorem internally; moving it entirely to
 normalized successor remains a separate optimization.
 
-Representative standalone certificates include all prerequisite preparation:
+The following earlier standalone measurements include all prerequisite
+preparation. Updated measurements after explicit lemma reuse appear below:
 
 | Challenge | Exported steps | Executed steps | `.ump` bytes |
 | --- | ---: | ---: | ---: |
@@ -363,8 +370,8 @@ Representative standalone certificates include all prerequisite preparation:
 | `int-min-translate` | 286,888 | 532,578 | 2,837,020 |
 | `int-min-negate` | 31,215 | 47,704 | 292,476 |
 
-The combined `ordered-ring` certificate contains **344,707 exported kernel
-steps / 3,428,328 bytes**, generated in 693,104 kernel calls. These totals include
+At that stage the combined `ordered-ring` certificate contained **344,707
+exported kernel steps / 3,428,328 bytes**, generated in 693,104 kernel calls. These totals include
 all preparation from the finitary axiom dump. `--eq-rewriting` also verifies
 this challenge and exports 341,485 steps; ite rewriting remains the default.
 
@@ -522,6 +529,42 @@ all 120 proofs, enforces proof-size bounds, exercises saved theories, and
 checks the combined certificate with both rewriting backends. The kernel and
 axiom declarations are unchanged by the arithmetic development.
 
+### Arithmetic lemma reuse
+
+The arithmetic prover retains the exact closure equation
+`toInt(op(a,b)) = op(a,b)` once per integer-valued operation. Group
+normalization, positive-part proofs and rational prerequisites all use this
+same helper. Diagonal applications use a one-argument template, preserving
+`op(a,a)` even before a unary law for `op` has been registered. Other small
+arithmetic templates also omit unused parameters, avoiding unnecessary pair
+packing and projections.
+
+The exposed formula of each arithmetic theorem is retained separately from
+its challenge wrapper. Exact idempotence equations and the two fixed facts
+`toNat(0) = 0` and `toInt(0) = 0` are reused directly. This does not enable a
+cache of arbitrary intermediate proof results.
+
+Starting from the same finitary `ordered-ring` challenge:
+
+| Measurement | Before explicit reuse | After |
+|---|---:|---:|
+| Exported kernel steps | 275,994 | 256,304 |
+| Generated kernel calls | 570,554 | 495,979 |
+| `.ump` bytes | 2,730,230 | 2,530,353 |
+
+Seven measured alternating runs after warmup gave median wall times of
+194 ms before and 176 ms after on the development machine, including loading,
+proof generation and export. Standalone min associativity decreased from
+232,045 to 218,853 exported steps; multiplication associativity from 236,030
+to 225,842. Exponentiation-step cost is essentially unchanged. These are
+measured improvements, not claims of optimal proofs.
+
+The zero-normalization facts alone remove 44,282 generated calls from the
+combined proof without changing the exported certificate: export already
+shared these repeated results. Keeping them during generation also reduced
+runtime. `make check-arithmetic` bounds both generated and exported work,
+including all prerequisites, and checks independent and resumed proofs.
+
 ### Natural numerals
 
 `require_integer_square(state)` defines `intSquare(X) = intMul(X,X)`.
@@ -640,10 +683,13 @@ library preparation. Reusing the saved theory exports 35,290 steps for the
 
 ### Rational definitions and challenges
 
-The rational layer contains **definitions and 98 proof challenges**. Seventeen
-pair, equivalence, least-denominator, and totalization results have replayable
-kernel proofs; the normalization and arithmetic proofs are in progress. It uses
-the finitary fragment only.
+The rational layer contains **113 proof challenges, all with independently
+replayable kernel proofs**. These cover pair encoding, equivalence, canonical
+normalization, integer embedding, totalization, rational arithmetic, reciprocal
+and division laws (including zero), positive parts, and min/max. The order
+laws include translation and multiplication by a nonnegative rational. The
+examples prove `1/2 + 1/2 = 1` and `2/2 = 1`. The library uses the finitary
+fragment only.
 The standalone builder links the kernel, dump metadata and definition library,
 without prover code, and can only append definitions:
 
@@ -654,16 +700,193 @@ without prover code, and can only append definitions:
 ./print-dump half-add.umd
 ```
 
+Integer compatibility is stated without hypotheses: for example,
+`ratAdd(toInt(x),toInt(y)) = intAdd(x,y)`, and
+`ratPos(toInt(x)) = toNat(x)`. The integer operations on the right already
+normalize their inputs. This convention also applies to subtraction,
+multiplication, negation, min and max.
+
 The available proofs can be generated with `./prover/prove-rationals
 challenge.umd solution.ump` and independently replayed with
 `./check-solution challenge.umd solution.ump`. Run `make check-rational-proofs`
-to exercise every implemented rational lemma.
+to prove every challenge from finitary axioms, continue a saved library in
+dependency order, and replay the certificates with the standalone checker.
 Rational equivalence has checked reflexivity, symmetry, and transitivity
 proofs. Transitivity rearranges cross products and applies the arithmetic
 library's positive-multiplier cancellation theorem. The raw pair encoding has
 checked decoding, injectivity, and validity proofs. The least denominator is
-proved positive for valid codes. Equivalence preservation by normalization
-remains to be completed.
+proved positive for valid codes. Normalization preserves equivalence: its
+chosen numerator satisfies the cross-product equation at the least denominator.
+The certificate exports 58,459 kernel steps, including its prerequisite libraries.
+Normalization minimality, uniqueness, idempotence, and rational closure are also
+proved. Uniqueness uses ordinal comparison to equate the least denominators,
+then positive-multiplier cancellation to equate the numerators.
+
+The continued-theory test separates new proofs from their prerequisites:
+
+| New theorem (prerequisites already loaded) | Exported steps |
+| --- | ---: |
+| Normalization uniqueness | 2,939 |
+| Normalization idempotence | 119 |
+| Normalization closure | 175 |
+| Multiplication validity and coordinate preparation | 1,769 |
+| Addition validity and coordinate preparation | 751 |
+| Raw multiplication equivalence congruence | 1,444 |
+| Raw addition equivalence congruence | 1,885 |
+| Normalize raw multiplication before/after its inputs | 256 |
+| Normalize raw addition before/after its inputs | 249 |
+| Rational addition commutativity | 154 |
+| Rational multiplication commutativity | 135 |
+| Integer embedding | 5,326 |
+| `toRat` closure (identity/outside laws loaded) | 959 |
+| `toRat` idempotence | 29 |
+| Addition / multiplication closure | 328 / 273 |
+| Addition with zero / multiplication by one | 995 / 887 |
+| Inverse of zero | 352 |
+| Multiplication by zero / division by zero | 942 / 62 |
+| Raw multiplication / addition associativity | 1,249 / 1,743 |
+| Rational multiplication / addition associativity | 1,384 / 1,521 |
+| Raw negation validity / equivalence congruence | 436 / 1,018 |
+| Normalize raw negation before/after its input | 192 |
+| Raw additive inverse / double negation | 1,198 / 551 |
+| Rational negation closure | 171 |
+| Rational additive inverse / double negation | 540 / 345 |
+| Subtraction cancellation / self-subtraction | 134 / 37 |
+| Subtraction closure / input normalization | 12 / 81 |
+| Raw fraction distributivity (equivalence) | 2,495 |
+| Rational distributivity | 1,594 |
+| Negation of a sum | 420 |
+| Raw reciprocal validity and coordinate preparation | 5,902 |
+| Rational reciprocal closure | 171 |
+| Division closure / input normalization | 12 / 82 |
+| Nonzero raw fraction times its reciprocal represents one | 3,218 |
+| Rational multiplication by a nonzero reciprocal | 1,363 |
+| Self-division, including the zero case | 1,583 |
+| A factor of a unit product is nonzero | 585 |
+| Uniqueness of a multiplicative inverse | 527 |
+| Reciprocal involution | 934 |
+| Inverse of a product (including shared rearrangement preparation) | 2,537 |
+| Integer compatibility: add / multiply / negate | 1,151 / 887 / 454 |
+| Integer compatibility: positive part / subtract / min / max | 484 / 510 / 669 / 477 |
+| Raw positive-part validity and coordinate preparation | 478 |
+| Raw positive-part congruence / normalization / idempotence | 1,815 / 192 / 467 |
+| Rational positive-part closure / idempotence | 171 / 312 |
+| Min commutativity, including common-denominator helper preparation | 9,793 |
+| Min associativity / translation / absorption | 3,804 / 3,483 / 3,471 |
+| Min idempotence | 234 |
+| Max idempotence / commutativity / associativity | 109 / 85 / 257 |
+| Max absorption / translation | 125 / 293 |
+| Positive-part decomposition / addition closure / nonnegativity | 1,214 / 2,248 / 481 |
+| Disjoint positive/negative parts, including fraction-product helper preparation | 4,111 |
+| Min compatibility with nonnegative multiplication | 4,128 |
+| `2/2 = 1`, including numeral helper preparation | 5,831 |
+| `1/2 + 1/2 = 1` | 463 |
+
+The complete fresh certificates additionally include the integer and set
+libraries; these incremental counts are not their standalone sizes.
+
+Integer embedding compares the normalized denominator with one. Positivity
+excludes zero, and minimality excludes denominators greater than one. The
+multiplication unit law then recovers the original numerator without another
+cancellation proof. The shared numeral library supplies the equality between
+`true` and the ordinal successor of zero.
+
+Raw addition, multiplication, negation and positive part each retain one theorem containing
+validity and the numerator/denominator equations. Their named validity theorems
+are projections of that result. Later algebra instantiates the retained theorem;
+it does not reprove integer closure or denominator positivity. A shared
+positive-natural-product lemma supplies the latter during preparation. These
+templates are stored with the library even if the bounded recipe cache fills.
+The regression tests check single preparation on a fresh proof, no preparation
+on resumed associativity/distributivity proofs, and reuse with the cache disabled.
+
+This reduced raw distributivity from 8,031 to 2,495 exported steps, raw addition
+associativity from 3,933 to 1,743, and raw multiplication associativity from 3,772
+to 1,249. Together, preparing addition and multiplication now costs 2,520 steps
+(previously 2,837 for their validity proofs). Across the continued rational
+library test, the change saves 19,921 exported steps, including preparation.
+
+Raw associativity is proved by decoding just the intermediate pairs and
+applying integer associativity/distributivity to their coordinates. Public
+associativity removes redundant `toRat` calls using closure, removes inner
+normalizations using raw congruence, then applies the raw equation. Exact
+rewrites operate on the opened expression DAG and stop at named definitions;
+they do not unfold the recursion or choice implementations.
+
+Negation changes the numerator and preserves the positive denominator.
+Normalization congruence transfers its raw laws to rational arithmetic.
+Negation of a sum then follows from the additive-group laws by exact rewriting,
+without decoding fraction coordinates again. For distributivity, the raw
+right-hand fraction has both coordinates multiplied by the left operand's
+denominator; integer polynomial rearrangements prove cross-product equality.
+The public distributivity theorem only moves normalization through the operations
+and applies this equivalence.
+
+Reciprocal preparation handles zero before swapping coordinates. For a nonzero
+numerator, it proves a positive absolute-value denominator and retains the
+signed numerator, denominator and validity together. The integer library's
+`magnitude.inc` supplies absolute-value sign and nonzero lemmas, plus the exact
+identity `x * ite(natural(toInt(x)), y, -y) = abs(x) * y`. This identity replaces
+repeated conditional sign calculations: the raw reciprocal-product proof shrank
+from 4,736 to 3,218 exported steps, including preparation of the new helper.
+The public reciprocal law uses canonicality to turn a nonzero rational into a
+nonzero numerator, then applies raw correctness through normalization.
+Self-division handles `toRat(x)=0` separately, giving zero in that case and one
+otherwise. Its continued proof reuses all reciprocal preparation.
+
+The remaining reciprocal algebra in `multiplicative.inc` uses only rational
+multiplication laws. If `x*y=1` and `x*z=1`, associativity and the unit laws give
+`toRat(y)=toRat(z)`. A factor of a product equal to one is nonzero after
+totalization, since replacing it by zero would force `1=0`. Double inversion
+then follows from inverse uniqueness. For product inversion, a shared
+four-factor rearrangement proves `(x*y)*(inv(x)*inv(y))=1` when both normalized
+inputs are nonzero, and uniqueness identifies this candidate with `inv(x*y)`.
+The zero cases use the existing zero and normalization equations. These proofs
+never decode a fraction; resumed-proof tests explicitly reject fresh raw
+coordinate or denominator-positivity preparation.
+
+For lattice arithmetic, `fractions.inc` proves that scaling a numerator and
+positive denominator together preserves normalization. It retains coordinate
+and operation laws for normalized fractions with a common denominator. A local
+expression cache shares repeated translations. This transports the integer
+min laws directly, including associativity, instead of repeating their sign
+cases over rationals. Multiplication uses a separate retained law whose output
+denominator is the product of the input denominators.
+
+The expression evaluator carries unconditional kernel equalities throughout
+these calculations. It eliminates the equality predicate once when applying a
+fraction lemma, rather than carrying a `true` guard through each congruence and
+transitivity step. The rational prover retains exact forms of its named
+equational laws, and the integer scaling lemma remains available even when the
+bounded recipe cache fills.
+
+In one shared certificate proving all 113 challenges, these changes reduced
+exported steps from **437,754 to 417,097**, generated calls from **1,097,455 to
+944,052**, and certificate bytes from **4,384,472 to 4,174,466**. Min/max work
+fell from **23,545 to 8,532 exported steps**, including nonnegative multiplication
+compatibility. Shared fraction preparation accounts for another **13,022**
+steps, and is also used by positive-part proofs; integer and set prerequisites
+are counted separately. These shared-certificate counts differ from the table
+above, where each theorem starts a new process with saved prerequisites. Further
+explicit reuse of integer closure and zero-normalization equations reduces
+the same combined rational certificate to **395,949 exported steps / 818,442
+generated calls / 3,959,214 bytes**, without changing the rational statements.
+
+`lattice.inc` derives max's laws from min through negation duality; these proofs
+need no fraction decoding. Min idempotence and positive-part nonnegativity also
+use short rational equality proofs. `examples.inc` uses the numeral library and
+field laws without unfolding the selected representative of `1/2`.
+
+The profiler labels typed-coordinate, scaling, fixed-denominator-operation,
+and fraction-multiplication preparation separately. Regression tests check that
+each helper is prepared once and is reused after loading the saved library.
+The continued-theory counts above include preparation only where stated; a
+fresh min-commutativity certificate, for comparison, has 377,002 exported steps
+including all integer and set prerequisites.
+
+The rational prover also separates integer compatibility, totalization, basic
+identities, associativity, negation, distributivity and reciprocals into their
+own `.inc` files beside the pair, equivalence and normalization proofs.
 
 The input may also be a saved theory. Already present definitions are reused;
 `-` works for input/output as with the other challenge builders. Selecting
@@ -710,20 +933,49 @@ natural. `ratNormalize(p)` then chooses the unique numerator at that denominator
 and encodes the resulting coordinates. This requires neither a set of all
 rationals nor a set of all naturals, and does not assume gcd machinery.
 
-`rational(p)` means a valid code fixed by normalization. `buildRat(n,d)` replaces
-n by `toInt(n)` and reduces the fraction if d is a positive natural; otherwise it
-returns zero. In particular, negative denominators are outside its input domain.
-`toRat(p)` fixes canonical rationals and returns zero otherwise: it does **not**
-reduce arbitrary raw fraction codes. For example, `buildRat(2,4)` returns the
-code of 1/2, but `toRat(ratPair(2,4))` is zero. Denominator-one rationals are the
-existing integers, so `buildRat(n,1) = toInt(n)`.
+`rational(p)` means a valid code fixed by normalization. `toRat(p)` fixes
+canonical rationals and returns zero otherwise: it does **not** reduce arbitrary
+raw fraction codes. Construct fractions by division: `ratDiv(2,4)` gives 1/2,
+whereas `toRat(ratPair(2,4))` is zero. Division also accepts negative denominators
+and returns zero when the denominator is zero. Denominator-one rationals are
+the existing integers.
 
-All arithmetic inputs pass through `toRat`. Addition and multiplication use the
-usual cross-product formulas followed by `buildRat`. Negation negates the
-numerator; subtraction uses addition and negation. Inversion moves the sign to
-the numerator and uses the absolute numerator as its new positive denominator;
-`ratInv(0)=0`, hence division by zero is zero. `ratPos` is the positive part:
-it applies `toNat` to the numerator. The order operations follow the integer
+Raw arithmetic is defined separately, without `toRat` or normalization:
+
+```text
+ratPairAdd(p,q) = ratPair(num(p)*den(q) + num(q)*den(p), den(p)*den(q))
+ratPairMul(p,q) = ratPair(num(p)*num(q), den(p)*den(q))
+```
+
+Both operations preserve validity and equivalence. For either raw operation R,
+valid p and q satisfy the proved equation
+`ratNormalize(R(p,q)) = ratNormalize(R(ratNormalize(p),ratNormalize(q)))`.
+Thus later arithmetic proofs can calculate with unreduced fractions and
+normalize at the boundary. Their cross-product proofs reuse integer
+distributivity and a shared four-factor permutation theorem.
+
+All public arithmetic inputs pass through `toRat`:
+
+```text
+ratAdd(x,y) = ratNormalize(ratPairAdd(toRat(x),toRat(y)))
+ratMul(x,y) = ratNormalize(ratPairMul(toRat(x),toRat(y)))
+ratNeg(x) = ratNormalize(ratPairNeg(toRat(x)))
+ratInv(x) = ratNormalize(ratPairInv(toRat(x)))
+ratPos(x) = ratNormalize(ratPairPos(toRat(x)))
+```
+
+The `rat-add-raw` and `rat-mul-raw` theorems prove that these operations on
+normalized valid inputs agree with normalizing the corresponding raw result.
+The changed operations, their dependent definitions, and affected challenges
+use updated metadata versions, so earlier definitions are not mistaken for
+the new formulas in saved theories.
+
+Raw negation negates the numerator, and raw positive part applies `toNat`
+to it. Raw inversion returns zero for a zero numerator; otherwise it moves
+the sign to the numerator and uses the absolute numerator as the new positive
+denominator. This preserves the zero convention without constructing an
+invalid fraction. Subtraction uses addition and negation; division uses
+multiplication and inversion. The order operations follow the integer
 library's equational construction:
 
 ```text
@@ -745,4 +997,6 @@ loaded dumps, printing, and standard input/output. A finite evaluator checks
 the new encoding and arithmetic formulas against exact Python fractions, plus
 ambient-context tests for the quantifier scopes. It interprets the established
 integer library directly and uses a bounded witness domain; these checks are
-not kernel proofs or a consistency model. The new challenges remain unproved.
+not kernel proofs or a consistency model. `make check-rational-proofs` separately
+checks every implemented kernel proof, saved-theory reuse, and incremental
+certificate-size bounds.

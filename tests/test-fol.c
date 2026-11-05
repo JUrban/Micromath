@@ -197,6 +197,24 @@ static void opaque_predicates(Symbol p, Symbol a, Symbol b) {
   theory_scratch_reset(mark);
 }
 
+/* Raw imported definitions may retain f(X,X) after f has been proved unary.
+ * Exercise both the lazy comparison and the stack normalizer with that alias. */
+static void unary_aliases(Symbol a,Symbol b) {
+  ScratchMark mark=theory_scratch_mark();
+  Symbol alias=get_thm(theory_define(context.Lift,X,X))->out;
+  Symbol expression=ctx_comp(alias,ctx_extend(a));
+  equation(fol_equal(expression,X),expression,X);
+  Symbol body=ctx_lift(alias),environment=term(boolean.Pair,a,ctx_extend(b));
+  equation(ctx_normalize(body,environment),ctx_comp(body,environment),X);
+  Symbol function=get_thm(theory_define(boolean.And,unary(boolean.Not,X),X))->out;
+  Theorem unary_law=fol_prove_unary(function);
+  ThmBody expected={function,function,X,X};
+  theory_require(!memcmp(get_thm(unary_law),&expected,sizeof(expected)),"derived unary law");
+  theory_require(fol_prove_unary(function)==unary_law,"reuse derived unary law");
+  ++checks;
+  theory_scratch_reset(mark);
+}
+
 int main(int argc, char **argv) {
   theory_require(init(), "kernel initialization");
   axioms_init();
@@ -227,6 +245,7 @@ int main(int argc, char **argv) {
       theory_require(false, "unknown negative test");
     return 0;
   }
+  unary_aliases(a,b);
   opaque_predicates(p,a,b);
   object_substitution(p,a,b);
   lazy_comparison(p,a,b);

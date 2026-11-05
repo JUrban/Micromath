@@ -11,13 +11,17 @@ Symbol require_rational_numerator(DefinitionState *);
 Symbol require_rational_denominator(DefinitionState *);
 Symbol require_rational_pair_valid(DefinitionState *);
 Symbol require_rational_equivalent(DefinitionState *);
+/* Arithmetic on raw fraction codes, before choosing a representative. */
+Symbol require_rational_pair_add(DefinitionState *);
+Symbol require_rational_pair_mul(DefinitionState *);
+Symbol require_rational_pair_neg(DefinitionState *);
+Symbol require_rational_pair_inv(DefinitionState *);
+Symbol require_rational_pair_pos(DefinitionState *);
 Symbol require_rational_least_denominator(DefinitionState *);
 /* normalize is specified on valid raw codes; toRat accepts only canonical
- * rationals and returns zero outside them. buildRat clamps its numerator with
- * toInt, normalizes positive-natural denominators, and returns zero otherwise. */
+ * rationals and returns zero outside them. Construct fractions by division. */
 Symbol require_rational_normalize(DefinitionState *);
 Symbol require_rational(DefinitionState *);
-Symbol require_build_rat(DefinitionState *);
 Symbol require_to_rat(DefinitionState *);
 Symbol require_rational_neg(DefinitionState *);
 Symbol require_rational_add(DefinitionState *);

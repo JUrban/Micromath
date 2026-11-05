@@ -85,7 +85,7 @@ class Evaluator:
             self.primitives[s.names['kuratowskiUnpair']]='kuratowskiUnpair'
             self.domain=ints
         self.closures=[];self.index={};self.values={};self.scoping=False
-        self.pointwise={v for name,v in s.names.items() if name.startswith(('rat','kuratowski')) or name in ('toRat','buildRat','positiveNatural')}
+        self.pointwise={v for name,v in s.names.items() if name.startswith(('rat','kuratowski')) or name in ('toRat','positiveNatural')}
     def closure(self,node,x=None,y=None):
         key=(node,x,y)
         if node==0:return x
@@ -191,8 +191,12 @@ with tempfile.TemporaryDirectory(prefix='rationals-') as directory:
     text=run('./print-dump',previous).stdout.decode()
     assert 'membershipMinimum (b0. (positiveNatural b0) && (exists (b1. (integer b1) && ((intMul b1 (ratDenominator X)) = (intMul (ratNumerator X) b0)))))' in text
     assert 'def (ratPair X Y) = ite (Y = 1) (X, (kuratowskiPair X Y))' in text
+    assert 'def (ratAdd X Y) = ratNormalize (ratPairAdd (toRat X) (toRat Y))' in text
+    assert 'def (ratMul X Y) = ratNormalize (ratPairMul (toRat X) (toRat Y))' in text
     assert 'def (ratMin X Y) = ratSub (toRat X) (ratPos (ratSub (toRat X) (toRat Y)))' in text
     s=Snapshot(previous)
+    assert "buildRat" not in s.names
+    assert not any("buildRat" in key or "build-rat-" in key for key in s.ids)
     e=Evaluator(s,check_unpair=True)
     # Representation disjointness and actual choice-based projections.
     codes={}
@@ -216,10 +220,13 @@ with tempfile.TemporaryDirectory(prefix='rationals-') as directory:
         q=Fraction(n,d);raw=code(n,d)
         assert e.value('ratNormalize',raw)==canonical(q)
         assert e.value('ratLeastDenominator',raw)==nat(q.denominator)
-        assert e.value('buildRat',integer(n),nat(d))==canonical(q)
+        assert e.value('ratDiv',integer(n),nat(d))==canonical(q)
         assert e.value('toRat',raw)==(raw if raw==canonical(q) else F)
-    assert e.value('buildRat',T,F)==F
-    assert e.value('buildRat',T,integer(-1))==F
+        assert e.value('ratNormalize',e.value('ratPairNeg',raw))==canonical(-q)
+        assert e.value('ratNormalize',e.value('ratPairInv',raw))==canonical(1/q if q else Fraction(0))
+        assert e.value('ratNormalize',e.value('ratPairPos',raw))==canonical(max(q,0))
+    assert e.value('ratDiv',T,F)==F
+    assert e.value('ratDiv',T,integer(-1))==integer(-1)
     # Changing the ambient context must not change captured n,d. These inputs
     # deliberately return different objects in a newly extended context.
     ambient=pair('outer','tail')
@@ -244,13 +251,15 @@ with tempfile.TemporaryDirectory(prefix='rationals-') as directory:
     e=Evaluator(s)
     assignments=[(integer(-2),nat(3)),(F,F),(T,T),
                  (code(1,2),code(2,4)),(code(2,6),code(1,3)),
+                 (code(0,3),F),(code(-2,4),code(-1,2)),
                  (pair(integer(-2),nat(3)),nat(2)),
                  (pair(integer(-2),nat(3)),pair(integer(-2),nat(3))),
                  (pair(integer(-2),nat(3)),pair(T,nat(2))),
                  (pair(code(1,2),code(2,4)),code(3,6)),
-                 (pair(code(-1,2),code(1,3)),integer(2))]
+                 (pair(code(-1,2),code(1,3)),integer(2)),
+                 (pair(code(1,2),code(2,4)),pair(code(-1,3),code(-2,6)))]
     for name in names:
-        node=s.ids['challenge.rational.'+name+'.v1']
+        node=next(v for k,v in s.ids.items() if k.startswith('challenge.rational.'+name+'.v'))
         for a,b in assignments:
             assert e.eval(e.closure(node,e.constant(a),e.constant(b)),F)==T,name
     invalid=code(2,4)

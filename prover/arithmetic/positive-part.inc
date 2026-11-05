@@ -16,7 +16,7 @@ static Theorem positive_normalized_derive(Symbol x,Symbol unused,Symbol unused2)
   first=named_congruence(to_nat,first);
   Theorem second=bool_implication_transitive(logic_extract(h,neg(i)),normalize_case(to_int,integer,x,false));
   second=named_congruence(to_nat,second);
-  second=logic_eq_transitive(second,guarded_exact(h,normal_zero(to_nat,nat,nat_zero())));
+  second=logic_eq_transitive(second,guarded_exact(h,normal_zero(to_nat)));
   Theorem prem=logic_extract(h,neg(n)),law=normalize_case(to_nat,nat,x,false);
   second=logic_eq_transitive(second,logic_eq_symmetry(bool_implication_transitive(prem,law)));
   return positive_exact(both_cases(n,yes,arithmetic_cases(neg(n),i,first,second)));
@@ -33,7 +33,7 @@ static Theorem natural_negative_part_derive(Symbol n,Symbol unused,Symbol unused
   Theorem zero=named_congruence(minus,logic_extract(yes,c));
   zero=logic_eq_transitive(zero,guarded_exact(yes,exact_arithmetic("int-neg-zero",X,Y)));
   zero=named_congruence(to_nat,zero);
-  zero=logic_eq_transitive(zero,guarded_exact(yes,normal_zero(to_nat,nat,nat_zero())));
+  zero=logic_eq_transitive(zero,guarded_exact(yes,normal_zero(to_nat)));
   Theorem number=logic_extract(no,guard),nonzero=logic_extract(no,neg(c));
   Theorem representation=natural_unary_branch(minus,number);
   representation=logic_eq_transitive(representation,negative_positive(number,nonzero));
@@ -72,7 +72,7 @@ static Theorem positive_decomposition_derive(Symbol x,Symbol unused,Symbol unuse
   Symbol minus=require_integer_neg(state),sub=require_integer_sub(state),i=un(to_int,x),nx=un(minus,x),c=un(nat,i);
   Theorem first=positive_branch(x,logic_assume(c),false);
   Theorem other=natural_negative_part(logic_assume(c));
-  Theorem normalize=proof_congruence(to_nat,normalized_unary(minus,x),normalized_unary(minus,x));
+  Theorem normalize=proof_diagonal_congruence(to_nat,normalized_unary(minus,x));
   other=logic_eq_transitive(guarded_exact(c,proof_symm(normalize)),other);
   first=binary_congruence(sub,first,other);
   first=logic_eq_transitive(first,guarded_exact(c,group_equal(term(sub,i,boolean.False),i)));
@@ -103,7 +103,7 @@ static Theorem positive_group_normal(Symbol value) {
     Theorem inside=positive_group_normal(h.x),t=proof_congruence(to_nat,inside,inside);
     Symbol a=get_thm(inside)->f;ThmBody n;
     if (group_head(a,to_int,&n)) t=proof_trans(t,positive_normalized(n.x));
-    else if (a==boolean.False) t=proof_trans(t,normal_zero(to_nat,nat,nat_zero()));
+    else if (a==boolean.False) t=proof_trans(t,normal_zero(to_nat));
     else if (group_head(a,to_nat,&n)) t=proof_trans(t,exact_arithmetic("to-nat-idempotent",n.x,n.x));
     return t;
   }
@@ -142,7 +142,7 @@ static Theorem natural_sum_derive(Symbol a,Symbol b,Symbol unused) {
   prepare_arithmetic("int-add-succ-right");
   Theorem number=align(arith_law("to-nat-closed",X,X),un(nat,p));
   Theorem zero=proof_trans(exact_arithmetic("int-add-zero-right",p,p),known_integer_normalized(p));
-  Theorem base=proof_trans(number,proof_congruence(nat,proof_symm(zero),proof_symm(zero)));
+  Theorem base=proof_trans(number,proof_diagonal_congruence(nat,proof_symm(zero)));
   Symbol predicate=un(nat,term(add,ctx_lift(p),context.Bvar0));
   Theorem all=natural_induction(predicate,base,natural_sum_step,add);
   Theorem at=induction_case_at(all,Y,logic_assume(un(nat,Y)),add);
@@ -232,7 +232,7 @@ static Theorem positive_add_derive(Symbol x,Symbol y,Symbol unused) {
   return positive_exact(both_cases(p,yes,arithmetic_cases(negative,q,mixed,no)));
 }
 static Theorem positive_add(Symbol x,Symbol y) {
-  static const ProofRecipe r={.name="positive part addition.v1",.arity=3,.equation=true,.derive=positive_add_derive};
+  static const ProofRecipe r={.name="positive part addition.v1",.arity=2,.equation=true,.derive=positive_add_derive};
   return proof_recipe_apply(&r,x,y,Y);
 }
 /* All lattice algebra below is unconditional. */
@@ -282,7 +282,7 @@ static Theorem lattice_equal(Symbol left,Symbol right,size_t count,const Theorem
 static Theorem positive_annihilate(Symbol x) {
   Symbol p=un(to_nat,x),sub=require_integer_sub(state);
   Theorem t=positive_negative(p);
-  t=proof_trans(t,proof_congruence(sub,exact_arithmetic("to-nat-idempotent",x,x),group_closed(p)));
+  t=proof_trans(t,proof_congruence(sub,exact_arithmetic("to-nat-idempotent",x,x),known_integer_normalized(p)));
   return proof_trans(t,group_equal(term(sub,p,p),boolean.False));
 }
 static Theorem minimum_commutative(void) {
@@ -312,7 +312,7 @@ static Theorem minimum_translate(void) {
 static Theorem minimum_natural_gate(Symbol a,Symbol b) {
   Symbol sub=require_integer_sub(state),d=term(sub,a,b),i=un(to_int,d),c=un(nat,i);
   Theorem gate=proof_trans(proof_symm(positive_normalized(d)),opened(to_nat,i,i));
-  gate=proof_trans(gate,ite_rewrite(proof_refl(c),group_closed(d),proof_refl(boolean.False)));
+  gate=proof_trans(gate,ite_rewrite(proof_refl(c),known_integer_normalized(d),proof_refl(boolean.False)));
   Theorem t=lattice_equal(term(require_integer_min(state),a,b),term(sub,a,un(to_nat,d)),0,NULL);
   t=proof_trans(t,proof_congruence(sub,proof_refl(a),gate));
   t=proof_trans(t,proof_congruence(sub,proof_symm(ite_diagonal(c,a)),proof_refl(ite(c,d,boolean.False))));
@@ -343,7 +343,7 @@ static Theorem natural_product_derive(Symbol a,Symbol b,Symbol unused) {
   Symbol mul=require_integer_mul(state),p=un(to_nat,X);
   prepare_arithmetic("int-mul-succ-right");
   Theorem zero=exact_arithmetic("int-mul-zero",p,p);
-  Theorem base=proof_trans(nat_zero(),proof_congruence(nat,proof_symm(zero),proof_symm(zero)));
+  Theorem base=proof_trans(nat_zero(),proof_diagonal_congruence(nat,proof_symm(zero)));
   Symbol predicate=un(nat,term(mul,ctx_lift(p),context.Bvar0));
   Theorem all=natural_induction(predicate,base,natural_product_step,mul);
   Theorem at=induction_case_at(all,Y,logic_assume(un(nat,Y)),mul);
@@ -388,7 +388,7 @@ static Theorem positive_product_derive(Symbol x,Symbol y,Symbol unused) {
   return positive_exact(both_cases(c,first,second));
 }
 static Theorem positive_product(Symbol x,Symbol y) {
-  static const ProofRecipe r={.name="positive part natural scaling.v1",.arity=3,.equation=true,.derive=positive_product_derive};
+  static const ProofRecipe r={.name="positive part natural scaling.v1",.arity=2,.equation=true,.derive=positive_product_derive};
   return proof_recipe_apply(&r,x,y,Y);
 }
 /* (a-b)n = an-bn, a reusable exact ring equation. */
@@ -407,6 +407,7 @@ static Theorem product_difference(Symbol a,Symbol b,Symbol n) {
   return proof_recipe_apply(&r,a,b,n);
 }
 static Theorem minimum_product_derive(Symbol a,Symbol b,Symbol c) {
+  proof_profile_enter("integer minimum scaling preparation");
   Symbol min=require_integer_min(state),mul=require_integer_mul(state),sub=require_integer_sub(state),n=un(to_nat,c),d=term(sub,a,b),ma=term(mul,a,n),mb=term(mul,b,n);
   Theorem t=lattice_equal(term(min,ma,mb),term(sub,ma,un(to_nat,term(sub,ma,mb))),0,NULL);
   Theorem difference=proof_symm(product_difference(a,b,n));
@@ -415,10 +416,13 @@ static Theorem minimum_product_derive(Symbol a,Symbol b,Symbol c) {
   t=proof_trans(t,proof_congruence(sub,proof_refl(ma),clipped));
   t=proof_trans(t,proof_symm(product_difference(a,un(to_nat,d),n)));
   Theorem value=lattice_equal(term(sub,a,un(to_nat,d)),term(min,a,b),0,NULL);
-  return proof_trans(t,proof_congruence(mul,value,proof_refl(n)));
+  Theorem result=proof_trans(t,proof_congruence(mul,value,proof_refl(n)));
+  proof_profile_leave();return result;
 }
 static Theorem minimum_product(Symbol a,Symbol b,Symbol c) {
   static const ProofRecipe r={.name="minimum natural scaling.v1",.arity=3,.equation=true,.derive=minimum_product_derive};
+  /* Rational transfer also uses this law after the bounded recipe cache fills. */
+  proof_recipe_library_template(&r);
   return proof_recipe_apply(&r,a,b,c);
 }
 static Theorem maximum_zero_positive(Symbol x) {

@@ -5,7 +5,7 @@
 
 typedef struct { const char *name; uint64_t calls, inclusive, exclusive, ops[8]; int conditional; } Row;
 typedef struct { size_t row; uint64_t started; } Frame;
-#define ROWS 512
+#define ROWS 1024
 #define DEPTH 256
 static Row rows[ROWS];
 static Frame stack[DEPTH];

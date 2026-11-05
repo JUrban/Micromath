@@ -34,16 +34,16 @@ static Theorem sum_shuffle(Symbol a,Symbol b,Symbol c,Symbol d) {
   const Symbol args[]={a,b,c,d};
   return proof_recipe_apply_many(&r,args);
 }
-static Theorem sum_cancel_derive(Symbol a,Symbol b,Symbol unused) {
+static Theorem sum_cancel_derive(Symbol op,Symbol a,Symbol b,Symbol unused) {
   (void)unused;
-  Symbol op=require_integer_add(state),minus=require_integer_neg(state);
+  Symbol minus=require_integer_neg(state);
   Theorem result=proof_symm(sum_associate(un(minus,a),a,b));
   Theorem inverse=proof_trans(sum_commute(un(minus,a),a),exact_arithmetic("int-add-neg",a,a));
   result=proof_trans(result,proof_congruence(op,inverse,proof_refl(b)));
   return proof_trans(result,exact_arithmetic("int-add-zero-left",b,b));
 }
 static Theorem sum_cancel(Symbol a,Symbol b) {
-  const ProofRecipe r={.name="arithmetic cancel leading additive inverse.v1",.arity=3,.equation=true,.derive=sum_cancel_derive};
+  const ProofRecipe r={.name="arithmetic cancel leading additive inverse.v1",.arity=2,.equation=true,.parameter=require_integer_add(state),.derive_for=sum_cancel_derive};
   return proof_recipe_apply(&r,a,b,Y);
 }
 static Theorem negate_sum(void) {
@@ -52,7 +52,7 @@ static Theorem negate_sum(void) {
   Theorem zero=sum_shuffle(X,Y,un(minus,X),un(minus,Y));
   zero=proof_trans(zero,proof_congruence(op,exact_arithmetic("int-add-neg",X,X),exact_arithmetic("int-add-neg",Y,Y)));
   zero=proof_trans(zero,exact_arithmetic("int-add-zero-left",boolean.False,boolean.False));
-  zero=proof_trans(zero,normal_zero(to_int,integer,int_zero()));
+  zero=proof_trans(zero,normal_zero(to_int));
   Theorem cancelled=proof_trans(sum_cancel(sum,candidate),known_integer_normalized(candidate));
   Theorem result=proof_congruence(op,proof_refl(un(minus,sum)),zero);
   result=proof_trans(result,exact_arithmetic("int-add-zero-right",un(minus,sum),un(minus,sum)));
@@ -91,9 +91,9 @@ static Theorem sum_one(Symbol x) {
   return proof_trans(result,normalized_unary(next,x));
 }
 
-static Theorem sum_negative_cancel_derive(Symbol a,Symbol b,Symbol unused) {
+static Theorem sum_negative_cancel_derive(Symbol op,Symbol a,Symbol b,Symbol unused) {
   (void)unused;
-  Symbol add=require_integer_add(state),minus=require_integer_neg(state);
+  Symbol add=op,minus=require_integer_neg(state);
   Theorem result=proof_congruence(add,negated_sum(a,b),proof_refl(b));
   result=proof_trans(result,sum_associate(un(minus,a),un(minus,b),b));
   Theorem inverse=proof_trans(sum_commute(un(minus,b),b),exact_arithmetic("int-add-neg",b,b));
@@ -102,7 +102,7 @@ static Theorem sum_negative_cancel_derive(Symbol a,Symbol b,Symbol unused) {
   return proof_trans(result,known_integer_normalized(un(minus,a)));
 }
 static Theorem sum_negative_cancel(Symbol a,Symbol b) {
-  const ProofRecipe r={.name="arithmetic remove negated sum last summand.v1",.arity=3,.equation=true,.derive=sum_negative_cancel_derive};
+  const ProofRecipe r={.name="arithmetic remove negated sum last summand.v1",.arity=2,.equation=true,.parameter=require_integer_add(state),.derive_for=sum_negative_cancel_derive};
   return proof_recipe_apply(&r,a,b,Y);
 }
 

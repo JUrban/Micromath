@@ -145,6 +145,23 @@ Theorem ctx_stack_lift(Symbol body, Symbol value, Symbol tail) {
   return proof_recipe_apply(&recipe,body,value,tail);
 }
 
+/* Transport an evaluated body across an extra binder. An older application
+ * f(X,X) may precede registration of f's unary law, so align that alias by
+ * its definition before composing the equations. */
+Theorem ctx_stack_lift_evaluated(Symbol body,Symbol value,Symbol tail,Theorem evaluated) {
+  ScratchMark mark=theory_scratch_mark();
+  Theorem result=ctx_stack_lift(body,value,tail);
+  if(get_thm(result)->f!=get_thm(evaluated)->out) {
+    Theorem definition=theory_node(body).definition;
+    theory_require(definition!=0,"lift body definition for unary alignment");
+    Theorem bridge=proof_congruence(context.Comp,proof_equation(definition),proof_refl(tail));
+    theory_require(get_thm(bridge)->out==get_thm(result)->f && get_thm(bridge)->f==get_thm(evaluated)->out,
+      "lift unary alignment");
+    result=proof_trans(result,bridge);
+  }
+  return theory_scratch_return(mark,proof_trans(result,evaluated));
+}
+
 static Theorem normalize_uncached(Symbol body, Symbol env) {
   ScratchMark mark = theory_scratch_mark();
   if (body == context.Id) return theory_scratch_return(mark, ctx_left_identity(env));
@@ -160,8 +177,7 @@ static Theorem normalize_uncached(Symbol body, Symbol env) {
     Theorem body_definition=theory_node(body).definition;
     if (body_definition && get_thm(body_definition)->f==context.Lift) {
       Symbol inner=get_thm(body_definition)->x;
-      return theory_scratch_return(mark,proof_trans(ctx_stack_lift(inner,stack.x,stack.y),
-        ctx_normalize(inner,stack.y)));
+      return theory_scratch_return(mark,ctx_stack_lift_evaluated(inner,stack.x,stack.y,ctx_normalize(inner,stack.y)));
     }
   }
   /* A bare primitive is also its application to the kernel projections;

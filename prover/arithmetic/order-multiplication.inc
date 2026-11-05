@@ -1,7 +1,7 @@
 /* min(x,0)=0 implies N(x)=P(x), hence N(x) is natural. */
 static Theorem natural_from_min_zero(Symbol x,Theorem value) {
   Symbol add=require_integer_add(state),min=require_integer_min(state),p=un(to_nat,x),m=term(min,x,boolean.False),i=un(to_int,x),guard=get_thm(value)->x;
-  Theorem zero=normal_zero(to_int,integer,int_zero());
+  Theorem zero=normal_zero(to_int);
   value=logic_eq_transitive(value,guarded_exact(guard,zero));
   Theorem rearrange=lattice_equal(term(add,m,p),i,0,NULL);
   Theorem result=logic_eq_transitive(guarded_exact(guard,proof_symm(rearrange)),argument_first(add,value,p));
@@ -17,7 +17,7 @@ static Theorem positive_natural(void) {
   Theorem selected=minimum_selected(boolean.False,X,logic_assume(p),true);
   selected=logic_eq_transitive(guarded_exact(p,minimum_law("int-min-comm",X,boolean.False)),selected);
   Theorem number=natural_from_min_zero(X,selected);
-  Theorem same=less_equal_argument(X,boolean.False,boolean.False,logic_eq_transitive(logic_extract(local,e),guarded_exact(local,proof_symm(normal_zero(to_int,integer,int_zero())))),true);
+  Theorem same=less_equal_argument(X,boolean.False,boolean.False,logic_eq_transitive(logic_extract(local,e),guarded_exact(local,proof_symm(normal_zero(to_int)))),true);
   Theorem zero=logic_eq_rewrite(logic_extract(local,p),same);
   Theorem denied=logic_from_truth(local,proof_equation(arith_law("int-less-irreflexive",boolean.False,boolean.False)));
   Theorem impossible=logic_contradiction(zero,denied,boolean.False);
@@ -29,7 +29,7 @@ static Theorem positive_natural(void) {
 static Theorem max_zero_natural(void) {
   Theorem value=maximum_zero_positive(X);
   Theorem number=align(arith_law("to-nat-closed",X,X),un(nat,un(to_nat,X)));
-  return proof_trans(number,proof_congruence(nat,proof_symm(value),proof_symm(value)));
+  return proof_trans(number,proof_diagonal_congruence(nat,proof_symm(value)));
 }
 
 static Theorem natural_mul_monotone(void) {

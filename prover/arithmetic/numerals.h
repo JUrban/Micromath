@@ -14,7 +14,8 @@ typedef struct {
  * The context roots parsed terms until end. Returned proofs use scratch;
  * retain them normally if needed across resets. */
 NumeralProver *numeral_prover_begin(DefinitionState *);
-/* Optional eager preparation, independent of the operands. add calls it lazily. */
+/* Optional eager preparation, independent of the operands. Proof entry points
+ * call it lazily. */
 void numeral_prover_prepare(NumeralProver *);
 /* Exact kernel equality intAdd(a,b) = result(X,Y). The RHS is canonical.
  * On-demand cache for 0<=a,b<16; named cache entries survive theory saves. */

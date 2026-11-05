@@ -48,6 +48,11 @@ Theorem proof_refl(Symbol symbol);
 Theorem proof_symm(Theorem equality);
 Theorem proof_trans(Theorem first, Theorem second);
 Theorem proof_congruence(Symbol f, Theorem x_equality, Theorem y_equality);
+/* The diagonal application f(a,a)=f(b,b), also used for unary functions.
+ * Evaluating the proof argument once avoids repeated derivation at callers. */
+static inline Theorem proof_diagonal_congruence(Symbol f, Theorem equality) {
+  return proof_congruence(f,equality,equality);
+}
 /* Given out=f(a,b), a=c(X,Y), b=d(X,Y), return out=f(c,d) directly.
  * Both input equalities must be exact, not guarded Boolean eq statements. */
 Theorem proof_rewrite_arguments(Theorem application, Theorem x_equality, Theorem y_equality);

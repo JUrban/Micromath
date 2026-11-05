@@ -49,6 +49,12 @@ void proof_recipes_end(void);
  * a following SAT phase does not rebuild them. No kernel calls. */
 void proof_recipes_retain_boolean(void);
 ProofRecipeStats proof_recipes_stats(void);
+/* Read an existing formal template without building it. The returned handle
+ * has the same lifetime as recipe applications. */
+Theorem proof_recipe_find(const ProofRecipe *);
+/* Retain a library template in the named lemma store, independently of the
+ * bounded recipe cache. Falls back to the ordinary template without a store. */
+Theorem proof_recipe_library_template(const ProofRecipe *);
 /* Whether this scope can retain/reuse a recipe. Allows a short direct proof
  * when sharing is disabled or the bounded table is full. No proof is built. */
 bool proof_recipe_shared(const ProofRecipe *recipe);

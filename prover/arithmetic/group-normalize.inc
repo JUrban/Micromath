@@ -7,21 +7,9 @@ static bool group_head(Symbol s,Symbol op,ThmBody *out) {
   *out=*get_thm(d); return true;
 }
 static Theorem group_normal(Symbol value);
-static Theorem group_closed_derive(Symbol op,Symbol a,Symbol b,Symbol unused) {
-  (void)unused;return known_integer_normalized(term(op,a,b));
-}
-static Theorem group_closed(Symbol value) {
-  if (value==boolean.False) return normal_zero(to_int,integer,int_zero());
-  ThmBody h=*get_thm(theory_node(value).definition);
-  Symbol ops[]={to_int,to_nat,require_integer_neg(state),require_integer_add(state),require_integer_sub(state),require_integer_min(state),require_integer_max(state),require_integer_mul(state)};
-  for (size_t j=0;j<sizeof(ops)/sizeof(*ops);++j) if (value==ops[j]) { h=app(value,value);break; }
-  if (h.f==require_successor(state)) return known_integer_normalized(value);
-  const ProofRecipe r={.name="arithmetic closed result normalization.v1",.arity=3,.equation=true,.parameter=h.f,.derive_for=group_closed_derive};
-  return proof_recipe_apply(&r,h.x,h.y,Y);
-}
 static Theorem group_zero(Symbol value,bool left) {
   Theorem t=exact_arithmetic(left?"int-add-zero-left":"int-add-zero-right",value,value);
-  return proof_trans(t,group_closed(value));
+  return proof_trans(t,known_integer_normalized(value));
 }
 static Symbol group_key(Symbol value,bool *negative) {
   ThmBody h; *negative=group_head(value,require_integer_neg(state),&h);
@@ -66,7 +54,7 @@ static Theorem group_negative(Symbol value) {
   Symbol add=require_integer_add(state),minus=require_integer_neg(state);ThmBody h;
   if (value==boolean.False) return exact_arithmetic("int-neg-zero",X,Y);
   if (group_head(value,minus,&h))
-    return proof_trans(exact_arithmetic("int-neg-involution",h.x,h.x),group_closed(h.x));
+    return proof_trans(exact_arithmetic("int-neg-involution",h.x,h.x),known_integer_normalized(h.x));
   if (!group_head(value,add,&h)) return proof_refl(un(minus,value));
   Theorem t=negated_sum(h.x,h.y),a=group_negative(h.x),b=group_negative(h.y);
   t=proof_trans(t,proof_congruence(add,a,b));
@@ -82,9 +70,9 @@ static Theorem group_input(Symbol value) {
     return proof_trans(exact_arithmetic("to-int-idempotent",h.x,h.x),group_normal(value));
   Symbol total[]={to_nat,require_integer_neg(state),require_integer_add(state),require_integer_sub(state),require_integer_min(state),require_integer_max(state),require_integer_mul(state)};
   for(size_t j=0;j<sizeof(total)/sizeof(*total);++j)
-    if(group_head(value,total[j],&h)) return proof_trans(group_closed(value),group_normal(value));
+    if(group_head(value,total[j],&h)) return proof_trans(known_integer_normalized(value),group_normal(value));
   if(value==boolean.False || (group_head(value,require_successor(state),&h) && h.x==boolean.False))
-    return proof_trans(group_closed(value),group_normal(value));
+    return proof_trans(known_integer_normalized(value),group_normal(value));
   return proof_refl(un(to_int,value));
 }
 static bool group_atom(Symbol value) {

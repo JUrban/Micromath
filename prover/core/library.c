@@ -28,6 +28,9 @@ void prover_library_attach(TheoremMetadata *m) {
   metadata=m;
   sync_names();
 }
+bool prover_library_syntax(Symbol symbol,SymbolSyntax *syntax) {
+  return metadata && theorem_metadata_syntax(metadata,symbol,syntax);
+}
 static Symbol require(LibrarySymbol which) {
   if (!state) {
     if (!metadata) {

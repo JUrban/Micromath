@@ -75,7 +75,8 @@ with tempfile.TemporaryDirectory(prefix='arithmetic-') as directory:
                                 'int-not-less-','int-le-','int-positive-','int-nonnegative-')) or name in {'int-mul-natural-monotone','int-mul-cancel-positive'}:
                 limits=(360000,780000,3600000)
             if name=='int-positive-part-add': limits=(300000,570000,3000000)
-            if name=='ordered-ring': limits=(355000,740000,3550000)
+            # Preserve shared closure equations and fixed zero-normalization facts.
+            if name=='ordered-ring': limits=(265000,515000,2630000)
             assert steps<limits[0] and executed<limits[1] and proof.stat().st_size<limits[2],(name,result.stderr)
             implemented.append(name)
             print(name+': '+result.stderr.decode().splitlines()[0]+f', {proof.stat().st_size} bytes')

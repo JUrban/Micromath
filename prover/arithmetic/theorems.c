@@ -30,7 +30,8 @@ static Symbol un(Symbol f,Symbol a) { return unary(f,a); }
 static Symbol neg(Symbol a) { return un(boolean.Not,a); }
 static Symbol and(Symbol a,Symbol b) { return term(boolean.And,a,b); }
 static Theorem align(Theorem t,Symbol target) {
-  return proof_trans(proof_equation(t),fol_equal(get_thm(proof_equation(t))->f,target));
+  t=proof_equation(t);
+  return proof_trans(t,fol_equal(get_thm(t)->f,target));
 }
 PROFILE_STATIC_PROOF(opened,(Symbol f,Symbol x,Symbol y),(f,x,y)) {
   ScratchMark mark=theory_scratch_mark();
@@ -54,12 +55,23 @@ PROFILE_STATIC_PROOF(set_law,(const char *name,Symbol a,Symbol b),(name,a,b)) {
   law=proof_equation(proof_instantiate(law,a,b));
   return proof_trans(law,opened(symbol,a,b));
 }
-PROFILE_STATIC_PROOF(arith_law,(const char *name,Symbol a,Symbol b),(name,a,b)) {
-  const DefinitionChallenge *c=arithmetic_challenge(name);
+/* Expose the formula once; instances can then skip the challenge wrapper. */
+static Theorem arithmetic_formula_build(void *data) {
+  const DefinitionChallenge *c=data;
   Theorem law=require_arithmetic_theorem(state,c);
   Symbol symbol=definition_require(state,&c->recipe);
-  law=proof_equation(proof_instantiate(law,a,b));
-  return proof_trans(law,opened(symbol,a,b));
+  Theorem result=theory_scratch_reserve(3);
+  eq_unfold(proof_equation(law),theory_node(symbol).definition,result,result+1);
+  return result;
+}
+PROFILE_STATIC_PROOF(arith_law,(const char *name,Symbol a,Symbol b),(name,a,b)) {
+  const DefinitionChallenge *c=arithmetic_challenge(name);
+  Symbol symbol=definition_require(state,&c->recipe);
+  ThmBody d=*get_thm(theory_node(symbol).definition);
+  char key[180];int n=snprintf(key,sizeof(key),"lemma.formula.%s",c->recipe.key);
+  theory_require(n>0 && (size_t)n<sizeof(key),"arithmetic formula identifier");
+  Theorem law=lemma_require(key,(ThmBody){boolean.True,d.f,d.x,d.y},arithmetic_formula_build,(void *)c);
+  return proof_equation(proof_instantiate(law,a,b));
 }
 static Theorem proposition(Symbol s) {
   if (logic_proposition_available(s)) return logic_proposition(s);
@@ -113,17 +125,17 @@ static Theorem int_zero(void) {
 }
 /* Keep ordinary arithmetic operators pointwise, and rebase the recursor's
  * second argument. Each scope registration derives its law on first use. */
-typedef struct { FolFold scope[20]; unsigned count; } ArithmeticFolds;
+typedef struct { FolFold scope[21]; unsigned count; } ArithmeticFolds;
 static void arithmetic_folds_begin(ArithmeticFolds *f,Symbol operation) {
   Symbol (*const getters[])(DefinitionState *)={require_natural,require_successor,require_to_nat,
     require_integer,require_to_int,require_negative_natural,require_integer_abs,
-    require_integer_neg,require_integer_successor,require_integer_predecessor,require_natural_recursion,
+    require_integer_neg,require_integer_successor,require_integer_predecessor,require_membership_recursion,require_natural_recursion,
     require_integer_nat_add,require_integer_add,require_integer_sub,require_integer_nat_mul,
     require_integer_mul,require_integer_pow,require_integer_min,require_integer_max,require_integer_less};
   f->count=0;
   for (unsigned i=0;i<sizeof(getters)/sizeof(*getters);++i) {
     Symbol op=getters[i](state);
-    fol_fold_binder_begin(&f->scope[f->count++],op,getters[i]==require_natural_recursion?2:0);
+    fol_fold_binder_begin(&f->scope[f->count++],op,(getters[i]==require_natural_recursion || getters[i]==require_membership_recursion)?2:0);
     if (op==operation) return;
   }
   theory_require(false,"registered arithmetic folding operator");
@@ -142,7 +154,7 @@ static Theorem named_congruence_derive(Symbol op,Symbol a,Symbol b,Symbol unused
 }
 static Theorem named_congruence(Symbol op,Theorem equality) {
   ThmBody args=app(get_thm(equality)->y,equality_axioms.Eq);
-  const ProofRecipe r={.name="defined arithmetic unary congruence.v1",.arity=3,.parameter=op,.derive_for=named_congruence_derive};
+  const ProofRecipe r={.name="defined arithmetic unary congruence.v1",.arity=2,.parameter=op,.derive_for=named_congruence_derive};
   return bool_implication_transitive(equality,proof_recipe_apply(&r,args.x,args.y,Y));
 }
 static Theorem closed(Symbol op,Symbol p,Theorem zero) {
@@ -183,15 +195,23 @@ static Theorem simplify(Symbol s,size_t count,const Theorem *rules) {
   for (size_t i=0;i<count;++i) if (get_thm(rules[i])->out==get_thm(t)->f) { t=proof_trans(t,rules[i]); break; }
   return t;
 }
-static Theorem normal_zero(Symbol op,Symbol p,Theorem pzero) {
+/* These two fixed equalities recur in recursion and group normalization. */
+static Theorem normal_zero_build(void *data) {
+  Symbol op=*(Symbol *)data,p=op==to_nat?nat:integer;
+  Theorem pzero=op==to_nat?nat_zero():int_zero();
   Theorem t=normalize_case(op,p,boolean.False,true);
   t=bool_apply_implication(t,pzero);
   return eq_eliminate(proof_as_application(proof_equation(t),equality_axioms.Eq,un(op,boolean.False),boolean.False));
 }
+static Theorem normal_zero(Symbol op) {
+  theory_require(op==to_nat || op==to_int,"zero normalization operator");
+  const char *key=op==to_nat?"lemma.arithmetic.to-nat-zero.v1":"lemma.arithmetic.to-int-zero.v1";
+  return lemma_require(key,(ThmBody){un(op,boolean.False),boolean.False,X,Y},normal_zero_build,&op);
+}
 static Theorem recursion_zero(Symbol op,Symbol x) {
   Symbol rec=require_natural_recursion(state);
   Theorem t=opened(op,x,boolean.False);
-  Theorem zero=normal_zero(to_nat,nat,nat_zero());
+  Theorem zero=normal_zero(to_nat);
   t=proof_trans(t,simplify(get_thm(t)->f,1,&zero));
   ThmBody call=app(get_thm(t)->f,rec),args=app(call.x,boolean.Pair);
   theory_require(args.y==boolean.False,"normalized zero recursion count");
@@ -202,7 +222,7 @@ static Theorem recursion_zero(Symbol op,Symbol x) {
 }
 static Theorem neg_zero(void) {
   Symbol negative=require_negative_natural(state),minus=require_integer_neg(state);
-  Theorem nz=normal_zero(to_nat,nat,nat_zero()),iz=normal_zero(to_int,integer,int_zero());
+  Theorem nz=normal_zero(to_nat),iz=normal_zero(to_int);
   Theorem minus_n=opened(negative,boolean.False,boolean.False);
   minus_n=proof_trans(minus_n,simplify(get_thm(minus_n)->f,1,&nz));
   Theorem rules[]={iz,nat_zero(),minus_n};
@@ -221,7 +241,7 @@ static Theorem unary_step_evaluate_derive(Symbol op,Symbol n,Symbol old,Symbol u
   return at;
 }
 static Theorem unary_step_evaluate(Symbol op,Symbol n,Symbol old) {
-  const ProofRecipe r={.name="arithmetic unary iteration evaluation.v1",.arity=3,.equation=true,.parameter=op,.derive_for=unary_step_evaluate_derive};
+  const ProofRecipe r={.name="arithmetic unary iteration evaluation.v1",.arity=2,.equation=true,.parameter=op,.derive_for=unary_step_evaluate_derive};
   return proof_recipe_apply(&r,n,old,Y);
 }
 static Theorem binary_step_evaluate_derive(Symbol op,Symbol n,Symbol old,Symbol extra) {
@@ -236,13 +256,15 @@ static Theorem binary_step_evaluate(Symbol op,Symbol n,Symbol old,Symbol extra) 
   const ProofRecipe r={.name="arithmetic binary iteration evaluation.v1",.arity=3,.equation=true,.parameter=op,.derive_for=binary_step_evaluate_derive};
   return proof_recipe_apply(&r,n,old,extra);
 }
+static Theorem exact_arithmetic(const char *name,Symbol a,Symbol b);
 static Theorem normalized_argument_raw(Symbol op,Symbol a,Symbol b,bool second) {
   Symbol value=second?b:a;
-  Theorem idempotence=arith_law("to-int-idempotent",value,value);
-  idempotence=align(idempotence,eq_value(un(to_int,un(to_int,value)),un(to_int,value)));
-  idempotence=eq_eliminate(proof_as_application(idempotence,equality_axioms.Eq,un(to_int,un(to_int,value)),un(to_int,value)));
+  Theorem idempotence=exact_arithmetic("to-int-idempotent",value,value);
   Theorem left=opened(op,second?a:un(to_int,a),second?un(to_int,b):b),right=opened(op,a,b);
   left=proof_trans(left,simplify(get_thm(left)->f,1,&idempotence));
+  /* Concrete fallback arguments can also simplify an ite on the RHS. */
+  if(get_thm(left)->f!=get_thm(right)->f)
+    right=proof_trans(right,simplify(get_thm(right)->f,1,&idempotence));
   left=proof_trans(left,fol_equal(get_thm(left)->f,get_thm(right)->f));
   return proof_trans(left,proof_symm(right));
 }
@@ -254,7 +276,7 @@ static Theorem normalized_second_derive(Symbol op,Symbol a,Symbol b,Symbol unuse
 }
 static Theorem normalized_argument(Symbol op,Symbol a,Symbol b,bool second) {
   const ProofRecipe r={.name=second?"arithmetic normalize second input.v1":"arithmetic normalize first input.v1",
-    .arity=3,.equation=true,.parameter=op,.derive_for=second?normalized_second_derive:normalized_first_derive};
+    .arity=2,.equation=true,.parameter=op,.derive_for=second?normalized_second_derive:normalized_first_derive};
   return proof_recipe_apply(&r,a,b,Y);
 }
 static Theorem argument_second_derive(Symbol op,Symbol a,Symbol b,Symbol fixed) {
@@ -446,12 +468,12 @@ static Theorem prev_closed(void) {
   Symbol op=require_integer_predecessor(state);
   Theorem d=opened(op,X,X); ThmBody body=app(get_thm(d)->f,require_integer_neg(state));
   Theorem fact=align(arith_law("int-neg-closed",body.x,body.x),un(integer,get_thm(d)->f));
-  return proof_trans(fact,proof_congruence(integer,proof_symm(d),proof_symm(d)));
+  return proof_trans(fact,proof_diagonal_congruence(integer,proof_symm(d)));
 }
 static Theorem arithmetic_zero(bool multiply) {
   Symbol op=multiply?require_integer_mul(state):require_integer_add(state);
   Symbol iteration=multiply?require_integer_nat_mul(state):require_integer_nat_add(state),i=un(to_int,X);
-  Theorem iz=normal_zero(to_int,integer,int_zero()),nz=proof_symm(nat_zero());
+  Theorem iz=normal_zero(to_int),nz=proof_symm(nat_zero());
   Theorem body=opened(op,X,boolean.False),rules[]={iz,nz};
   body=proof_trans(body,simplify(get_thm(body)->f,2,rules));
   Symbol result=multiply?boolean.False:un(to_int,i);
@@ -653,7 +675,7 @@ static Theorem negate_negative_derive_raw(Theorem number) {
   Symbol guard=get_thm(number)->x,n=app(get_thm(number)->y,nat).x;
   Symbol negative=require_negative_natural(state),minus=require_integer_neg(state),c=eq_value(n,boolean.False);
   Symbol zero_guard=and(guard,c),positive_guard=and(guard,neg(c));
-  Theorem nz=normal_zero(to_nat,nat,nat_zero()),definition=opened(negative,boolean.False,boolean.False);
+  Theorem nz=normal_zero(to_nat),definition=opened(negative,boolean.False,boolean.False);
   definition=proof_trans(definition,simplify(get_thm(definition)->f,1,&nz));
   Theorem zero=named_congruence(negative,logic_extract(zero_guard,c));
   zero=logic_eq_transitive(zero,guarded_exact(zero_guard,definition));
@@ -691,9 +713,7 @@ static Theorem neg_involution(void) {
   return both_cases(condition,first,second);
 }
 static Theorem normalized_unary_raw(Symbol op,Symbol x) {
-  Theorem id=arith_law("to-int-idempotent",x,x);
-  id=proof_as_application(id,equality_axioms.Eq,un(to_int,un(to_int,x)),un(to_int,x));
-  id=eq_eliminate(id);
+  Theorem id=exact_arithmetic("to-int-idempotent",x,x);
   Theorem first=opened(op,un(to_int,x),un(to_int,x)),second=opened(op,x,x);
   first=proof_trans(first,simplify(get_thm(first)->f,1,&id));
   return proof_trans(first,proof_symm(second));
@@ -702,7 +722,7 @@ static Theorem normalized_unary_derive(Symbol op,Symbol x,Symbol unused,Symbol u
   (void)unused;(void)unused2;return normalized_unary_raw(op,x);
 }
 static Theorem normalized_unary(Symbol op,Symbol x) {
-  const ProofRecipe r={.name="arithmetic normalize unary input.v1",.arity=3,.equation=true,
+  const ProofRecipe r={.name="arithmetic normalize unary input.v1",.arity=1,.equation=true,
     .parameter=op,.derive_for=normalized_unary_derive};
   return proof_recipe_apply(&r,x,Y,Y);
 }
@@ -710,7 +730,7 @@ static Theorem add_zero_left(void) {
   Symbol op=require_integer_add(state),iteration=require_integer_nat_add(state),minus=require_integer_neg(state);
   Symbol absolute=require_integer_abs(state),i=un(to_int,X),condition=un(nat,i);
   prepare_arithmetic("int-nat-add-zero-left");
-  Theorem iz=normal_zero(to_int,integer,int_zero());
+  Theorem iz=normal_zero(to_int);
   Theorem mz=proof_as_application(arith_law("int-neg-zero",X,X),equality_axioms.Eq,un(minus,boolean.False),boolean.False);
   mz=eq_eliminate(mz);
   Theorem normalized=normalized_unary(absolute,X),rules[]={iz,mz,normalized};
@@ -854,9 +874,35 @@ static Theorem exact_arithmetic(const char *name,Symbol a,Symbol b) {
   Theorem law=lemma_require(key,(ThmBody){d.x,d.y,X,Y},build_exact_arithmetic,(void *)c);
   return proof_template_instantiate(law,a,b);
 }
-static Theorem known_integer_normalized(Symbol value) {
+static Theorem known_integer_normalized_raw(Symbol value) {
   Theorem law=bool_apply_implication(normalize_case(to_int,integer,value,true),expression_closed(value));
   return eq_eliminate(proof_as_application(law,equality_axioms.Eq,un(to_int,value),value));
+}
+/* Retain the closure equation itself, so callers need not repeatedly prove
+ * integer membership, select the toInt branch and eliminate predicate equality. */
+static Theorem known_integer_normalized_derive(Symbol op,Symbol a,Symbol b,Symbol unused) {
+  (void)unused; return known_integer_normalized_raw(term(op,a,b));
+}
+static Theorem known_integer_unary_normalized_derive(Symbol op,Symbol a,Symbol unused,Symbol unused2) {
+  (void)unused;(void)unused2;
+  return known_integer_normalized_raw(un(op,a));
+}
+static Theorem known_integer_normalized(Symbol value) {
+  if (value==boolean.False) return normal_zero(to_int);
+  ThmBody h=*get_thm(theory_node(value).definition);
+  Symbol ops[]={to_int,to_nat,require_integer_neg(state),require_integer_successor(state),
+    require_integer_predecessor(state),require_integer_nat_add(state),require_integer_add(state),
+    require_integer_sub(state),require_integer_nat_mul(state),require_integer_mul(state),
+    require_integer_min(state),require_integer_max(state)};
+  for (size_t j=0;j<sizeof(ops)/sizeof(*ops);++j)
+    if (value==ops[j]) { h=app(value,value);break; }
+  if (h.f==require_successor(state)) return known_integer_normalized_raw(value);
+  /* A diagonal instance needs only one formal argument. In particular, do
+   * not turn f(X,X) into bare f before its unary law has been established. */
+  bool diagonal=h.x==h.y;
+  const ProofRecipe r={.name="arithmetic closed result normalization.v1",.arity=diagonal?1:2,.equation=true,
+    .parameter=h.f,.derive_for=diagonal?known_integer_unary_normalized_derive:known_integer_normalized_derive};
+  return proof_recipe_apply(&r,h.x,h.y,Y);
 }
 /* The opposite cancellation follows by conjugating Prev(Succ(x)) with the
  * involution. All normalization is exact equality, without another sign split. */
@@ -917,7 +963,7 @@ static Theorem natural_add_zero(void) {
   prepare_arithmetic("int-nat-add-step");
   prepare_arithmetic("int-succ-natural");
   Theorem zero=arith_law("int-nat-add-zero",boolean.False,boolean.False);
-  Theorem iz=normal_zero(to_int,integer,int_zero());
+  Theorem iz=normal_zero(to_int);
   zero=proof_trans(zero,simplify(get_thm(zero)->f,1,&iz));
   Symbol predicate=eq_value(term(op,boolean.False,context.Bvar0),context.Bvar0);
   Theorem all=natural_induction(predicate,zero,natural_add_zero_step,op);
@@ -943,12 +989,12 @@ static Theorem natural_add_step_at_raw(Symbol a,Symbol n,Theorem number) {
   formula=proof_trans(formula,simplify(get_thm(formula)->f,1,&fold));
   return logic_eq_transitive(logic_eq_symmetry(mapped),logic_from_truth(get_thm(number)->x,formula));
 }
-static Theorem natural_add_step_at_schema(Symbol a,Symbol n,Symbol unused) {
-  (void)unused;
+static Theorem natural_add_step_at_schema(Symbol operator,Symbol a,Symbol n,Symbol unused) {
+  (void)operator;(void)unused;
   return natural_add_step_at_raw(a,n,logic_assume(un(nat,n)));
 }
 static Theorem natural_add_step_at(Symbol a,Symbol n,Theorem number) {
-  const ProofRecipe r={.name="arithmetic natural addition successor index.v1",.arity=3,.derive=natural_add_step_at_schema};
+  const ProofRecipe r={.name="arithmetic natural addition successor index.v1",.arity=2,.parameter=require_integer_nat_add(state),.derive_for=natural_add_step_at_schema};
   Theorem law=proof_recipe_apply(&r,a,n,Y);
   number=logic_rewrite(number,fol_equal(get_thm(number)->y,un(nat,n)));
   return bool_implication_transitive(number,law);
@@ -997,31 +1043,65 @@ static Theorem add_successor_left(void) {
 #include "prover/arithmetic/order-signs.inc"
 #include "prover/arithmetic/order-multiplication.inc"
 #include "prover/arithmetic/numerals.inc"
+#include "prover/arithmetic/magnitude.inc"
 
+Theorem arithmetic_normalize_inputs(DefinitionState *definitions,Symbol op,Symbol x,Symbol y,bool binary) {
+  arithmetic_prepare(definitions);
+  if(!binary) return op==to_nat?positive_normalized(x):normalized_unary(op,x);
+  Theorem first=normalized_argument(op,x,un(to_int,y),false);
+  return proof_trans(first,normalized_argument(op,x,y,true));
+}
+Theorem arithmetic_successor_zero(DefinitionState *definitions) {
+  arithmetic_prepare(definitions);
+  bool second=false;Symbol succ=require_successor(state);
+  return lemma_require("lemma.numeral.successor-zero.v1",(ThmBody){un(succ,boolean.False),boolean.True,X,Y},numeral_successor_base,&second);
+}
 Theorem arithmetic_product_exchange(DefinitionState *definitions,Symbol a,Symbol b,Symbol c) {
   arithmetic_prepare(definitions);
   return product_exchange(a,b,c);
 }
+static Theorem product_shuffle_derive(const Symbol *v) {
+  Symbol a=v[0],b=v[1],c=v[2],d=v[3],mul=require_integer_mul(state);
+  Theorem t=proof_symm(exact_arithmetic("int-mul-assoc",term(boolean.Pair,term(mul,a,b),c),d));
+  t=proof_trans(t,proof_congruence(mul,product_exchange(a,b,c),proof_refl(d)));
+  return proof_trans(t,exact_arithmetic("int-mul-assoc",term(boolean.Pair,term(mul,a,c),b),d));
+}
+Theorem arithmetic_product_shuffle(DefinitionState *definitions,Symbol a,Symbol b,Symbol c,Symbol d) {
+  arithmetic_prepare(definitions);
+  const ProofRecipe recipe={.name="integer four factor shuffle.v1",.arity=4,.equation=true,.derive_many=product_shuffle_derive};
+  Symbol args[]={a,b,c,d};return proof_recipe_apply_many(&recipe,args);
+}
+Theorem arithmetic_product_distribute_right(DefinitionState *definitions,Symbol a,Symbol b,Symbol c) {
+  arithmetic_prepare(definitions);
+  return exact_arithmetic("int-mul-add-left",term(boolean.Pair,a,b),c);
+}
 Theorem arithmetic_product_normalized(DefinitionState *definitions,Symbol a,Symbol b) {
   arithmetic_prepare(definitions);
-  Symbol product=term(require_integer_mul(state),a,b);
-  Symbol predicate=un(integer,product),conclusion=eq_value(un(to_int,product),product);
-  Theorem closed=align(arith_law("int-mul-closed",a,b),predicate);
-  Theorem identity=align(arith_law("to-int-identity",product,product),
-    term(boolean.Impl,predicate,conclusion));
-  identity=proof_as_application(identity,boolean.Impl,predicate,conclusion);
-  Theorem equality=bool_apply_implication(identity,closed);
-  return eq_eliminate(proof_as_application(equality,equality_axioms.Eq,un(to_int,product),product));
+  return known_integer_normalized(term(require_integer_mul(state),a,b));
 }
 
 Theorem arithmetic_congruence_first(DefinitionState *definitions,Symbol operation,Theorem equality,Symbol fixed) {
   arithmetic_prepare(definitions);
   return argument_first(operation,equality,fixed);
 }
+Theorem arithmetic_equal(DefinitionState *definitions,Symbol first,Symbol second,Symbol operation) {
+  arithmetic_prepare(definitions);
+  ArithmeticFolds folds;arithmetic_folds_begin(&folds,operation);
+  Theorem result=fol_equal(first,second);
+  arithmetic_folds_end(&folds);
+  return result;
+}
 Theorem arithmetic_evaluate(DefinitionState *definitions,Symbol witness,Symbol body,Symbol operation) {
   arithmetic_prepare(definitions);
   ArithmeticFolds folds;arithmetic_folds_begin(&folds,operation);
   Theorem result=fol_evaluate(witness,body);
+  arithmetic_folds_end(&folds);
+  return result;
+}
+Theorem arithmetic_exists_eliminate(DefinitionState *definitions,Theorem guarded,Symbol operation) {
+  arithmetic_prepare(definitions);
+  ArithmeticFolds folds;arithmetic_folds_begin(&folds,operation);
+  Theorem result=fol_exists_eliminate(guarded);
   arithmetic_folds_end(&folds);
   return result;
 }
@@ -1311,4 +1391,36 @@ Theorem require_arithmetic_theorem(DefinitionState *s,const DefinitionChallenge 
   char key[160]; int n=snprintf(key,sizeof(key),"theorem.arithmetic.%s.%s",c->name,strrchr(c->recipe.key,'.')+1);
   theory_require(n>0 && (size_t)n<sizeof(key),"arithmetic theorem identifier");
   return lemma_require(key,(ThmBody){boolean.True,r.symbol,X,Y},build,&r);
+}
+
+/* Positive-part identities used when transporting arithmetic to fractions. */
+Theorem arithmetic_positive_sum(DefinitionState *definitions,Symbol x,Symbol y) {
+  arithmetic_prepare(definitions);
+  Theorem a=logic_from_truth(boolean.True,align(arith_law("to-nat-closed",x,x),un(nat,un(to_nat,x))));
+  Theorem b=logic_from_truth(boolean.True,align(arith_law("to-nat-closed",y,y),un(nat,un(to_nat,y))));
+  return positive_exact(logic_close(positive_fixed(natural_sum(a,b))));
+}
+static Theorem positive_disjoint_derive(Symbol x,Symbol unused,Symbol unused2) {
+  (void)unused;(void)unused2;
+  Symbol mul=require_integer_mul(state),minus=require_integer_neg(state);
+  Symbol px=un(to_nat,x),nx=un(minus,x),pn=un(to_nat,nx),i=un(to_int,x),c=un(nat,i);
+  Theorem z=natural_negative_part(logic_assume(c));
+  Theorem normalized=normalized_unary(minus,x);
+  normalized=proof_congruence(to_nat,normalized,normalized);
+  z=logic_eq_transitive(guarded_exact(c,proof_symm(normalized)),z);
+  Theorem yes=argument_second(mul,z,px);
+  yes=logic_eq_transitive(yes,guarded_exact(c,exact_arithmetic("int-mul-zero",px,px)));
+  Theorem no=argument_first(mul,positive_branch(x,logic_assume(neg(c)),true),pn);
+  no=logic_eq_transitive(no,guarded_exact(neg(c),exact_arithmetic("int-mul-zero-left",pn,pn)));
+  return positive_exact(both_cases(c,yes,no));
+}
+Theorem arithmetic_positive_disjoint(DefinitionState *definitions,Symbol x) {
+  arithmetic_prepare(definitions);
+  static const ProofRecipe recipe={.name="integer positive parts disjoint.v1",.arity=1,.equation=true,.derive=positive_disjoint_derive};
+  proof_recipe_library_template(&recipe);
+  return proof_recipe_apply(&recipe,x,Y,Y);
+}
+Theorem arithmetic_minimum_positive_scale(DefinitionState *definitions,Symbol a,Symbol b,Symbol c) {
+  arithmetic_prepare(definitions);
+  return minimum_product(a,b,c);
 }

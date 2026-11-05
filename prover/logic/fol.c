@@ -1,9 +1,23 @@
 #include "prover/core/library.h"
+#include "prover/core/load-axioms.h"
+#include <string.h>
 #include "prover/core/profile.h"
 #include "prover/logic/fol.h"
 #include "prover/sets/context.h"
 #include "prover/core/cache.h"
 #include "prover/core/recipes.h"
+
+Theorem fol_prove_unary(Symbol operation) {
+  Theorem unary_law=theory_node(operation).unary;
+  if(unary_law) return unary_law;
+  ScratchMark mark=theory_scratch_mark();
+  Theorem first=proof_expand(operation,X,Y),second=proof_expand(operation,X,X);
+  Theorem middle=fol_equal(get_thm(first)->f,get_thm(second)->f);
+  Theorem result=proof_trans(proof_trans(first,middle),proof_symm(second));
+  result=proof_as_application(result,operation,X,X);
+  result=theory_keep(result);theory_unary(operation,result);
+  theory_scratch_reset(mark);return result;
+}
 
 static FolFold *folds;
 /* Definitions depend only on older symbols. While proving one transport
@@ -28,31 +42,68 @@ void fol_fold_end(FolFold *scope) {
   if (proof_cache_active()) proof_cache_invalidate(PROOF_CACHE_EVALUATE);
   folds=scope->previous; theory_release(scope->definition);
 }
+/* While deriving a context law, process each named definition dependency
+ * through its own law. Context maps have their own substitution rules. */
+static bool context_dependency(Symbol operation,SymbolSyntax *syntax) {
+  return deriving_fold && operation>Y && operation<deriving_fold &&
+    !prover_foundation_symbol(operation) && !prover_library_matches(operation,LIB_KEEP) &&
+    theory_node(operation).definition && prover_library_syntax(operation,syntax);
+}
 static bool folded(Symbol operation) {
   if (!deriving_fold || operation<deriving_fold) for (FolFold *f=folds;f;f=f->previous)
     if (f->operation==operation) return true;
-  return false;
+  SymbolSyntax syntax;return context_dependency(operation,&syntax);
 }
 static unsigned folded_binders(Symbol operation) {
   for (FolFold *f=folds;f;f=f->previous)
     if (f->operation==operation) return f->binders;
-  return 0;
+  SymbolSyntax syntax;return context_dependency(operation,&syntax)?syntax.bind_mask:0;
 }
 static Theorem folded_context_derive(Symbol op, Symbol a, Symbol b, Symbol env) {
-  Symbol previous=deriving_fold; deriving_fold=op;
+  const char *name=theory_node(op).name;
+  proof_profile_enter("context theorem derivation");
+  proof_profile_enter(name ? name : "anonymous context operator");
   unsigned binders=folded_binders(op);
-  Theorem result=fol_equal(ctx_comp(term(op,a,b),env),term(op,
-    binders&1?quant_rebase(a,env):ctx_comp(a,env),binders&2?quant_rebase(b,env):ctx_comp(b,env)));
+  Symbol previous=deriving_fold; deriving_fold=op;
+  Symbol first=binders&1?quant_rebase(a,env):ctx_comp(a,env);
+  Symbol second=binders&2?quant_rebase(b,env):ctx_comp(b,env);
+  Theorem left=proof_congruence(context.Comp,proof_expand(op,a,b),proof_refl(env));
+  Theorem right=proof_expand(op,first,second);
+  Theorem middle=fol_equal(get_thm(left)->f,get_thm(right)->f);
+  Theorem result=proof_trans(proof_trans(left,middle),proof_symm(right));
   deriving_fold=previous;
   theory_require(result!=0,"proved context law for folded definition");
+  proof_profile_leave();proof_profile_leave();
   return result;
 }
-static Theorem folded_context(Symbol op, Symbol a, Symbol b, Symbol env) {
-  unsigned binders=folded_binders(op);
+static ProofRecipe context_recipe(Symbol op,unsigned binders) {
   static const char *names[]={"folded definition context.v1","folded definition binder1 context.v1","folded definition binder2 context.v1","folded definition binders context.v1"};
-  ProofRecipe recipe={.name=names[binders],.arity=3,.equation=true,
+  return (ProofRecipe){.name=names[binders],.arity=3,.equation=true,
     .parameter=op,.derive_for=folded_context_derive};
+}
+static Theorem definition_context(Symbol op,Symbol a,Symbol b,Symbol env,unsigned binders) {
+  ProofRecipe recipe=context_recipe(op,binders);
+  proof_recipe_library_template(&recipe);
   return proof_recipe_apply(&recipe,a,b,env);
+}
+static Theorem folded_context(Symbol op,Symbol a,Symbol b,Symbol env) {
+  return definition_context(op,a,b,env,folded_binders(op));
+}
+/* A folding scope controls normal forms and which missing laws may be built.
+ * An already proved transport law remains usable after that scope ends.
+ * Ordinary matching may still unfold the operator when needed. */
+static bool available_context(Symbol op,unsigned *binders) {
+  if(deriving_fold && op>=deriving_fold) return false;
+  if(folded(op)) { *binders=folded_binders(op);return true; }
+  /* Ordinary expression nodes have neither a name nor library syntax.
+   * Explicit scopes above also support anonymous operators. */
+  SymbolSyntax syntax;
+  if(op<=Y || (!theory_node(op).name && !prover_library_syntax(op,&syntax))) return false;
+  for(unsigned mask=0;mask<4;++mask) {
+    ProofRecipe recipe=context_recipe(op,mask);
+    if(proof_recipe_find(&recipe)) { *binders=mask;return true; }
+  }
+  return false;
 }
 
 static ThmBody app(Symbol value, Symbol operation) {
@@ -182,18 +233,8 @@ static Theorem evaluate_in(Symbol formula, Symbol env) {
     Theorem d=theory_node(env).definition;
     ThmBody stack=env==boolean.Pair ? (ThmBody){env,env,X,Y} : d ? *get_thm(d) : (ThmBody){0};
     if (stack.f==boolean.Pair) {
-      Theorem a=ctx_stack_lift(h.x,stack.x,stack.y),b=evaluate_in(h.x,stack.y);
-      /* Earlier axiom nodes may predate a unary declaration: f(X,X) and f
-       * then have distinct symbol IDs although the unary law equates them. */
-      if(get_thm(a)->f!=get_thm(b)->out) {
-        Theorem definition=theory_node(h.x).definition;
-        theory_require(definition!=0,"lift body definition for unary alignment");
-        Theorem bridge=proof_congruence(context.Comp,proof_equation(definition),proof_refl(stack.y));
-        theory_require(get_thm(bridge)->out==get_thm(a)->f && get_thm(bridge)->f==get_thm(b)->out,
-          "lift unary alignment");
-        a=proof_trans(a,bridge);
-      }
-      return theory_scratch_return(mark,proof_trans(a,b));
+      return theory_scratch_return(mark,ctx_stack_lift_evaluated(h.x,stack.x,stack.y,
+        evaluate_in(h.x,stack.y)));
     }
     /* Remove one binding before evaluating the lifted expression. Pushing
      * it through ctx_normalize would expand an image to opaque iunion and
@@ -492,8 +533,15 @@ static Theorem match_context(Symbol body, Symbol env, Match *m) {
   bool pair=match_application(env,&stack,m) && stack.f==boolean.Pair;
   if (pair && (body==context.Bvar0 || body==context.Tail))
     return ctx_stack_projection(stack.x,stack.y,body==context.Tail);
+  unsigned binders;
+  if(available_context(body,&binders))
+    return definition_context(body,X,theory_node(body).unary?X:Y,env,binders);
   if (!match_application(body,&h,m)) return 0;
-  if (folded(h.f)) return folded_context(h.f,h.x,h.y,env);
+  if(body!=h.f && h.x==X && (h.y==Y || (h.y==X && theory_node(h.f).unary))) {
+    Theorem definition=theory_node(body).definition;
+    if(definition) return proof_congruence(context.Comp,proof_equation(definition),proof_refl(env));
+  }
+  if (available_context(h.f,&binders)) return definition_context(h.f,h.x,h.y,env,binders);
   if (h.f==context.Lift && pair && stack.x==context.Bvar0) {
     ThmBody tail;
     if (match_application(stack.y,&tail,m) && tail.f==context.Lift)
@@ -542,7 +590,7 @@ static Theorem match_head(Symbol s, Match *m) {
   }
   if (h.f==quantifiers.AllImpl || h.f==quantifiers.ExistsAnd)
     return quant_definition(s,h.f==quantifiers.ExistsAnd);
-  if (h.f==context.Let || h.f==context.Lift ||
+  if (h.f==context.Let || h.f==context.Lift || prover_library_matches(h.f,LIB_KEEP) ||
       h.f==sets.Subset || h.f==sets.Bigunion || h.f==sets.Singleton ||
       h.f==sets.Union2 || h.f==sets.IsTransitiveSet ||
       (!match_boundary(h.f,m) && theory_node(h.f).definition))
@@ -561,6 +609,7 @@ static Theorem match_lazy(Symbol a,Symbol b,Match *m) {
   Theorem result=proof_cache_get(key);
   if (result) return result;
   result=match_uncached(a,b,m);
+  theory_require(!result || (get_thm(result)->out==a && get_thm(result)->f==b),"exact match endpoints");
   if (result) proof_cache_put(key,result,started);
   return result;
 }
@@ -610,6 +659,15 @@ static Theorem match_uncached(Symbol a, Symbol b, Match *m) {
       }
       theory_scratch_reset(mark);
     }
+  }
+  /* A defined binder may use its body only on extended pair contexts.
+   * Equality there need not be equality on arbitrary environments. Expose
+   * the definition when plain argument congruence cannot establish it. */
+  if(ax && by && x.f==y.f && folded(x.f) && folded_binders(x.f) && m->binders && m->fuel) {
+    Theorem left=proof_expand_once(x.f,x.x,x.y),right=proof_expand_once(y.f,y.x,y.y);
+    Theorem same=match_lazy(get_thm(left)->f,get_thm(right)->f,m);
+    if(same) return theory_scratch_return(mark,proof_trans(proof_trans(left,same),proof_symm(right)));
+    theory_scratch_reset(mark);
   }
   unsigned kind=quant_kind(a);
   if (m->binders && m->fuel && kind && kind==quant_kind(b)) {

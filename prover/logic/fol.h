@@ -5,9 +5,13 @@
 
 /* Scoped preservation of a defined operator. Its context law is proved on
  * first use by exact matching and binder extensionality, never assumed from
- * registration. Already registered dependencies keep their own folds during
- * that proof. The scope and operator must outlive evaluations within it. */
+ * registration. Named library dependencies get their own proved transport
+ * laws recursively. These laws are retained in the lemma store independently
+ * of the bounded recipe cache and remain usable after the scope ends.
+ * The scope and operator must outlive evaluations within it. */
 typedef struct FolFold { Symbol operation; Theorem definition; struct FolFold *previous; unsigned binders; } FolFold;
+/* Prove and remember f(X,Y)=f(X,X), using its definition. */
+Theorem fol_prove_unary(Symbol operation);
 void fol_fold_begin(FolFold *, Symbol operation);
 /* Bits 1/2 mark arguments binding one context item. Transport rebases these
  * bodies instead of composing them directly with the environment. An

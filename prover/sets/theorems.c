@@ -312,13 +312,7 @@ static Symbol minimum(Symbol predicate) {
 }
 Theorem set_theory_minimum_context(DefinitionState *definitions,Symbol predicate,Symbol environment) {
   Symbol operation=require_membership_minimum(definitions);
-  if(!theory_node(operation).unary) {
-    Theorem a=normalize_at(operation,X,X),b=normalize_at(operation,X,Y);
-    theory_require(get_thm(a)->out==get_thm(b)->out,"minimum diagonal definition");
-    Theorem diagonal=proof_trans(proof_equation_symm(b),proof_equation(a));
-    diagonal=proof_as_application(diagonal,operation,X,X);
-    theory_unary(operation,theory_keep(diagonal));
-  }
+  fol_prove_unary(operation);
   Symbol left=ctx_comp(unary(operation,predicate),environment);
   Symbol right=unary(operation,quant_rebase(predicate,environment));
   FolFold fold;

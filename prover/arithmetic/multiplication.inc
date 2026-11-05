@@ -7,7 +7,7 @@ static Theorem multiplication_one(void) {
   Theorem normalized=bool_apply_implication(normalize_case(to_int,integer,one,true),
     bool_apply_implication(int_natural_at(one),number));
   normalized=eq_eliminate(proof_as_application(normalized,equality_axioms.Eq,un(to_int,one),one));
-  Theorem count=normal_zero(to_nat,nat,nat_zero());
+  Theorem count=normal_zero(to_nat);
   Theorem step=exact_arithmetic("int-nat-mul-step",X,boolean.False);
   /* Fold the instantiated zero iterate before applying its base equation. */
   Theorem fold=proof_symm(opened(iteration,X,boolean.False));
@@ -22,8 +22,8 @@ static Theorem multiplication_one(void) {
   return eq_introduce(proof_trans(definition,step));
 }
 
-static Theorem natural_mul_step_derive(Symbol a,Symbol n,Symbol unused) {
-  (void)unused;
+static Theorem natural_mul_step_derive(Symbol operator,Symbol a,Symbol n,Symbol unused) {
+  (void)operator;(void)unused;
   Symbol op=require_integer_nat_mul(state),succ=require_successor(state);
   Theorem number=logic_assume(un(nat,n));
   Theorem normalized=bool_implication_transitive(number,normalize_case(to_nat,nat,n,true));
@@ -33,7 +33,7 @@ static Theorem natural_mul_step_derive(Symbol a,Symbol n,Symbol unused) {
   return logic_eq_transitive(logic_eq_symmetry(mapped),logic_from_truth(get_thm(number)->x,formula));
 }
 static Theorem natural_mul_step_at(Symbol a,Symbol n,Theorem number) {
-  const ProofRecipe r={.name="arithmetic natural multiplication successor index.v1",.arity=3,.derive=natural_mul_step_derive};
+  const ProofRecipe r={.name="arithmetic natural multiplication successor index.v1",.arity=2,.parameter=require_integer_nat_mul(state),.derive_for=natural_mul_step_derive};
   Theorem law=proof_recipe_apply(&r,a,n,Y);
   number=logic_rewrite(number,fol_equal(get_thm(number)->y,un(nat,n)));
   return bool_implication_transitive(number,law);
@@ -89,7 +89,7 @@ static Theorem natural_mul_sum(void) {
   Theorem left=exact_arithmetic("int-nat-mul-zero",term(add,a,b),term(add,a,b));
   Theorem right=proof_congruence(add,exact_arithmetic("int-nat-mul-zero",a,a),exact_arithmetic("int-nat-mul-zero",b,b));
   right=proof_trans(right,exact_arithmetic("int-add-zero-right",boolean.False,boolean.False));
-  right=proof_trans(right,normal_zero(to_int,integer,int_zero()));
+  right=proof_trans(right,normal_zero(to_int));
   Theorem base=eq_introduce(proof_trans(left,proof_symm(right)));
   Symbol predicate=eq_value(term(op,ctx_lift(term(add,a,b)),z),term(add,term(op,ctx_lift(a),z),term(op,ctx_lift(b),z)));
   Theorem result=normalized_induction(predicate,base,natural_mul_sum_step,op,Y);
@@ -118,7 +118,7 @@ static Theorem multiplication_negative(void) {
   negative=proof_congruence(minus,negative,negative);
   left=proof_trans(left,ite_rewrite(proof_refl(choice.x),positive,negative));
   left=proof_trans(left,proof_symm(named_ite(minus,choice.x,branches.x,branches.y)));
-  return eq_introduce(proof_trans(left,proof_congruence(minus,proof_symm(right),proof_symm(right))));
+  return eq_introduce(proof_trans(left,proof_diagonal_congruence(minus,proof_symm(right))));
 }
 static Theorem multiplication_sum_left(void) {
   Symbol add=require_integer_add(state),iteration=require_integer_nat_mul(state),minus=require_integer_neg(state);
@@ -251,7 +251,7 @@ static Theorem multiplication_one_left(void) {
 static Theorem multiplication_zero_left(void) {
   Symbol mul=require_integer_mul(state),add=require_integer_add(state),minus=require_integer_neg(state),m=term(mul,boolean.False,X);
   Theorem twice=exact_arithmetic("int-mul-add-left",term(boolean.Pair,boolean.False,boolean.False),X);
-  Theorem zero=proof_trans(exact_arithmetic("int-add-zero-right",boolean.False,boolean.False),normal_zero(to_int,integer,int_zero()));
+  Theorem zero=proof_trans(exact_arithmetic("int-add-zero-right",boolean.False,boolean.False),normal_zero(to_int));
   zero=proof_congruence(mul,zero,proof_refl(X));
   twice=proof_trans(proof_symm(zero),twice);
   twice=proof_congruence(add,proof_refl(un(minus,m)),twice);

@@ -7,9 +7,13 @@
 #include "prover/logic/meet.h"
 #include "prover/core/cache.h"
 #include "prover/core/recipes.h"
+#include "prover/core/lemma-store.h"
 #include "prover/core/record.h"
 
-static unsigned checks;
+static unsigned checks, library_builds;
+static Theorem library_commute(Symbol a,Symbol b,Symbol unused) {
+  (void)unused;++library_builds;return bool_or_commutative(a,b);
+}
 static void same(Theorem t, ThmBody expected) {
   theory_require(!memcmp(get_thm(t),&expected,sizeof(expected)),"recipe preserves theorem statement");
   ++checks;
@@ -262,6 +266,27 @@ int main(int argc, char **argv) {
     supplied_facts(X,Y);
     if (mode) proof_recipes_end();
   }
+  /* Library templates outlive a full ordinary recipe cache and its scope. */
+  TheoremMetadata library_metadata={0};
+  lemma_store_begin(&library_metadata,false);
+  const ProofRecipe library_recipe={.name="test retained library commute.v1",.arity=2,
+    .equation=true,.derive=library_commute};
+  proof_recipes_begin(1,operators,sizeof(operators)/sizeof(*operators));
+  sample(0,a,b,Y); /* Fill the only ordinary recipe slot. */
+  mark=theory_scratch_mark();
+  Theorem template=proof_recipe_library_template(&library_recipe);
+  same(proof_recipe_apply(&library_recipe,values[0],values[3],Y),expected[3][0]);
+  theory_scratch_reset(mark);
+  proof_recipes_end();
+  proof_recipes_begin(1,operators,sizeof(operators)/sizeof(*operators));
+  mark=theory_scratch_mark();
+  theory_require(proof_recipe_find(&library_recipe)==template,"library template survives recipe scope");
+  theory_require(proof_recipe_library_template(&library_recipe)==template && library_builds==1,
+    "library template derived once despite full cache");
+  same(proof_recipe_apply(&library_recipe,values[0],values[3],Y),expected[3][0]);
+  theory_scratch_reset(mark);
+  proof_recipes_end();
+  lemma_store_end();free_theorem_metadata(&library_metadata);
   theory_require(theory_scratch_mark()==0,"all recipe scratch released");
   ThmBody final=*get_thm(proof_refl(a));
   theory_require(record_proof_end(),"recipe trace completion");

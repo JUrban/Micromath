@@ -1,9 +1,11 @@
 #include <string.h>
 #include "prover/rationals/theorems.h"
 #include "prover/arithmetic/theorems.h"
+#include "prover/arithmetic/numerals.h"
 #include "prover/sets/theorems.h"
 #include "prover/sets/context.h"
 #include "prover/core/setup.h"
+#include "prover/core/library.h"
 #include "prover/core/lemma-store.h"
 #include "prover/core/profile.h"
 #include "prover/core/recipes.h"
@@ -95,10 +97,31 @@ static Theorem rational_fact(const char *name,Symbol x,Symbol y,Symbol target) {
   law=proof_equation(proof_instantiate(law,x,y));
   return proof_trans(law,fol_equal(get_thm(law)->f,target));
 }
+static Theorem rational_rule(const char *name,Symbol x,Symbol y) {
+  Symbol challenge=definition_require(state,&rational_challenge(name)->recipe);
+  Symbol statement=get_thm(opened(challenge,x,y))->f;
+  ThmBody implication=app(statement,boolean.Impl);
+  return proof_as_application(rational_fact(name,x,y,statement),boolean.Impl,implication.x,implication.y);
+}
+static Theorem rational_guarded_chain(Theorem first,Theorem second);
 static Theorem rational_ite_case(Symbol operation,Symbol x,Symbol y,bool yes);
 #include "pairs.inc"
 #include "equivalence.inc"
 #include "normalization.inc"
+#include "operations.inc"
+#include "integers.inc"
+#include "totalization.inc"
+#include "identities.inc"
+#include "associativity.inc"
+#include "negation.inc"
+#include "distributivity.inc"
+#include "reciprocal.inc"
+#include "multiplicative.inc"
+#include "integer-compatibility.inc"
+#include "positive-part.inc"
+#include "fractions.inc"
+#include "lattice.inc"
+#include "examples.inc"
 static Theorem rational_pair_one(void) {
   Symbol code=require_rational_pair(state),one=boolean.True;
   Symbol raw=ite(eq_value(one,one),X,term(require_kuratowski_pair(state),X,one));
@@ -142,29 +165,136 @@ static Theorem rational_equivalent_symmetric(void) {
   return proof_trans(proof_trans(expand_left,swap),proof_symm(expand_right));
 }
 
+/* One catalog drives dispatch and the --list availability report. */
+#define RATIONAL_PROOFS(M) \
+  M("kuratowski-unpair",eq_introduce(pair_decode(X,Y))) \
+  M("kuratowski-injective",eq_introduce(pair_injective(boolean.P0,boolean.P1,un(boolean.P0,Y),un(boolean.P1,Y)))) \
+  M("kuratowski-not-natural",proof_equation(pair_not_natural(X,Y))) \
+  M("kuratowski-not-integer",pair_not_integer(X,Y)) \
+  M("rat-pair-one",rational_pair_one()) \
+  M("rat-pair-unpair",rational_pair_unpair(X,Y)) \
+  M("rat-pair-injective",proof_equation(rational_pair_injective())) \
+  M("rat-pair-valid",proof_equation(rational_pair_validity())) \
+  M("rat-pair-roundtrip",rational_valid_part(true)) \
+  M("rat-pair-components",rational_valid_part(false)) \
+  M("rat-equivalent-reflexive",rational_equivalent_reflexive()) \
+  M("rat-equivalent-symmetric",eq_introduce(rational_equivalent_symmetric())) \
+  M("rat-equivalent-transitive",rational_equivalent_transitive()) \
+  M("rat-pair-add-assoc",rational_raw_associative(true)) \
+  M("rat-pair-mul-assoc",rational_raw_associative(false)) \
+  M("rat-pair-neg-valid",rational_raw_neg_valid()) \
+  M("rat-pair-neg-congruence",rational_raw_neg_congruence()) \
+  M("rat-pair-neg-normalize",rational_raw_neg_normalize()) \
+  M("rat-pair-add-neg",rational_raw_add_neg()) \
+  M("rat-pair-neg-involution",rational_raw_neg_involution()) \
+  M("rat-pair-distributive",rational_raw_distributive()) \
+  M("rat-pair-inv-valid",rational_inverse_valid()) \
+  M("rat-pair-mul-inv",rational_raw_mul_inv()) \
+  M("rat-pair-pos-valid",rational_raw_pos_valid()) \
+  M("rat-pair-pos-congruence",rational_raw_pos_congruence()) \
+  M("rat-pair-pos-normalize",rational_raw_pos_normalize()) \
+  M("rat-pair-pos-idempotent",rational_raw_pos_idempotent()) \
+  M("rat-add-raw",rational_public_raw(true)) \
+  M("rat-mul-raw",rational_public_raw(false)) \
+  M("rat-pair-add-valid",rational_raw_valid(true)) \
+  M("rat-pair-add-congruence",rational_raw_congruence(true)) \
+  M("rat-pair-add-normalize",rational_raw_normalize(true)) \
+  M("rat-pair-mul-valid",rational_raw_valid(false)) \
+  M("rat-pair-mul-congruence",rational_raw_congruence(false)) \
+  M("rat-pair-mul-normalize",rational_raw_normalize(false)) \
+  M("rat-least-denominator-positive",rational_least_denominator_positive()) \
+  M("rat-normalize-equivalent",rational_normalize_equivalent()) \
+  M("rat-normalize-minimal",rational_normalize_minimal()) \
+  M("rat-normalize-unique",rational_normalize_unique()) \
+  M("rat-normalize-idempotent",rational_normalize_idempotent()) \
+  M("rat-normalize-closed",rational_normalize_closed()) \
+  M("rational-minimal",rational_canonical_minimal()) \
+  M("rational-unique",rational_canonical_unique()) \
+  M("rational-integer",rational_integer()) \
+  M("to-rat-closed",rational_to_closed()) \
+  M("to-rat-identity",proof_equation(rational_ite_case(require_to_rat(state),X,X,true))) \
+  M("to-rat-outside",proof_equation(rational_ite_case(require_to_rat(state),X,X,false))) \
+  M("to-rat-idempotent",rational_to_idempotent()) \
+  M("to-rat-integer",rational_to_integer()) \
+  M("rat-neg-closed",rational_neg_closed()) \
+  M("rat-neg-normalize",rational_public_normalize(require_rational_neg(state),false)) \
+  M("rat-add-closed",rational_public_closed(true)) \
+  M("rat-add-normalize",rational_public_normalize(require_rational_add(state),true)) \
+  M("rat-sub-closed",rational_sub_closed()) \
+  M("rat-sub-normalize",rational_sub_normalize()) \
+  M("rat-mul-closed",rational_public_closed(false)) \
+  M("rat-mul-normalize",rational_public_normalize(require_rational_mul(state),true)) \
+  M("rat-inv-closed",rational_inv_closed()) \
+  M("rat-inv-normalize",rational_public_normalize(require_rational_inv(state),false)) \
+  M("rat-div-closed",rational_div_closed()) \
+  M("rat-div-normalize",rational_div_normalize()) \
+  M("rat-pos-closed",rational_pos_closed()) \
+  M("rat-pos-normalize",rational_public_normalize(require_rational_pos(state),false)) \
+  M("rat-min-closed",rational_definition_closed(require_rational_min(state),require_rational_sub(state),"rat-sub-closed")) \
+  M("rat-min-normalize",rational_public_normalize(require_rational_min(state),true)) \
+  M("rat-max-closed",rational_definition_closed(require_rational_max(state),require_rational_neg(state),"rat-neg-closed")) \
+  M("rat-max-normalize",rational_max_normalize()) \
+  M("rat-add-zero",rational_unit(false)) \
+  M("rat-add-comm",rational_public_commutative(true)) \
+  M("rat-add-assoc",rational_public_associative(true)) \
+  M("rat-add-neg",rational_add_neg()) \
+  M("rat-neg-involution",rational_neg_involution()) \
+  M("rat-neg-add",rational_neg_add()) \
+  M("rat-sub-self",rational_sub_self()) \
+  M("rat-sub-add",rational_sub_add()) \
+  M("rat-mul-zero",rational_multiply_zero()) \
+  M("rat-mul-one",rational_unit(true)) \
+  M("rat-mul-comm",rational_public_commutative(false)) \
+  M("rat-mul-assoc",rational_public_associative(false)) \
+  M("rat-distributive",rational_distributive()) \
+  M("rat-unit-nonzero",rational_unit_nonzero()) \
+  M("rat-inverse-unique",rational_inverse_unique()) \
+  M("rat-inv-zero",rational_inverse_zero()) \
+  M("rat-inv-involution",rational_inverse_involution()) \
+  M("rat-inv-mul",rational_inverse_product()) \
+  M("rat-mul-inv",rational_mul_inv()) \
+  M("rat-div-self",rational_div_self()) \
+  M("rat-div-zero",rational_divide_zero()) \
+  M("rat-pos-idempotent",rational_pos_idempotent()) \
+  M("rat-pos-decompose",rational_fraction_transfer("rat-pos-decompose","int-positive-part-decomposition",1)) \
+  M("rat-pos-disjoint",rational_fraction_transfer("rat-pos-disjoint","positive-disjoint",1)) \
+  M("rat-pos-add",rational_fraction_transfer("rat-pos-add","positive-sum",2)) \
+  M("rat-pos-nonnegative",rational_pos_nonnegative()) \
+  M("rat-min-idempotent",rational_min_idempotent()) \
+  M("rat-min-comm",rational_fraction_transfer("rat-min-comm","int-min-comm",2)) \
+  M("rat-min-assoc",rational_fraction_transfer("rat-min-assoc","int-min-assoc",3)) \
+  M("rat-min-absorption",rational_fraction_transfer("rat-min-absorption","int-min-absorption",2)) \
+  M("rat-min-translate",rational_fraction_transfer("rat-min-translate","int-min-translate",3)) \
+  M("rat-max-idempotent",rational_max_idempotent()) \
+  M("rat-max-comm",rational_max_commutative()) \
+  M("rat-max-assoc",rational_max_associative()) \
+  M("rat-max-absorption",rational_max_absorption()) \
+  M("rat-max-translate",rational_max_translate()) \
+  M("rat-min-mul-nonnegative",rational_fraction_transfer("rat-min-mul-nonnegative","minimum-positive-scale",3)) \
+  M("rat-add-integer",rational_integer_primitive(0)) \
+  M("rat-sub-integer",rational_integer_subtract()) \
+  M("rat-mul-integer",rational_integer_primitive(1)) \
+  M("rat-min-integer",rational_integer_minimum()) \
+  M("rat-max-integer",rational_integer_maximum()) \
+  M("rat-neg-integer",rational_integer_primitive(2)) \
+  M("rat-pos-integer",rational_integer_primitive(3)) \
+  M("rat-half-add",rational_half_add()) \
+  M("rat-reduce-one",rational_reduce_one())
+
 static Theorem derive(const char *name) {
-  if (!strcmp(name,"kuratowski-injective")) return eq_introduce(pair_injective(boolean.P0,boolean.P1,un(boolean.P0,Y),un(boolean.P1,Y)));
-  if (!strcmp(name,"kuratowski-unpair")) return eq_introduce(pair_decode(X,Y));
-  if (!strcmp(name,"kuratowski-not-natural")) return proof_equation(pair_not_natural(X,Y));
-  if (!strcmp(name,"kuratowski-not-integer")) return pair_not_integer(X,Y);
-  if (!strcmp(name,"rat-pair-unpair")) return rational_pair_unpair(X,Y);
-  if (!strcmp(name,"rat-pair-injective")) return proof_equation(rational_pair_injective());
-  if (!strcmp(name,"rat-pair-valid")) return proof_equation(rational_pair_validity());
-  if (!strcmp(name,"rat-pair-one")) return rational_pair_one();
-  if (!strcmp(name,"rat-pair-components")) return rational_valid_part(false);
-  if (!strcmp(name,"rat-pair-roundtrip")) return rational_valid_part(true);
-  if (!strcmp(name,"rat-equivalent-reflexive")) return rational_equivalent_reflexive();
-  if (!strcmp(name,"rat-equivalent-symmetric")) return eq_introduce(rational_equivalent_symmetric());
-  if (!strcmp(name,"rat-equivalent-transitive")) return rational_equivalent_transitive();
-  if (!strcmp(name,"rat-least-denominator-positive")) return rational_least_denominator_positive();
-  if (!strcmp(name,"to-rat-identity")) return proof_equation(rational_ite_case(require_to_rat(state),X,X,true));
-  if (!strcmp(name,"to-rat-outside")) return proof_equation(rational_ite_case(require_to_rat(state),X,X,false));
-  if (!strcmp(name,"build-rat-invalid-denominator")) return proof_equation(rational_ite_case(require_build_rat(state),X,Y,false));
+#define PROVE(n,expression) if (!strcmp(name,n)) return (expression);
+  RATIONAL_PROOFS(PROVE)
+#undef PROVE
   theory_require(false,"unimplemented rational proof");return 0;
 }
 bool rational_proof_available(const DefinitionChallenge *c) {
-  return c && (!strcmp(c->name,"kuratowski-injective") || !strcmp(c->name,"kuratowski-unpair") || !strcmp(c->name,"kuratowski-not-natural") || !strcmp(c->name,"kuratowski-not-integer") || !strcmp(c->name,"rat-pair-unpair") || !strcmp(c->name,"rat-pair-injective") || !strcmp(c->name,"rat-pair-valid") || !strcmp(c->name,"rat-pair-one") || !strcmp(c->name,"rat-pair-components") || !strcmp(c->name,"rat-pair-roundtrip") || !strcmp(c->name,"rat-equivalent-reflexive") || !strcmp(c->name,"rat-equivalent-symmetric") || !strcmp(c->name,"rat-equivalent-transitive") || !strcmp(c->name,"rat-least-denominator-positive") || !strcmp(c->name,"to-rat-identity") || !strcmp(c->name,"to-rat-outside") || !strcmp(c->name,"build-rat-invalid-denominator"));
+  if(!c) return false;
+#define AVAILABLE(n,expression) if (!strcmp(c->name,n)) return true;
+  RATIONAL_PROOFS(AVAILABLE)
+#undef AVAILABLE
+  return false;
 }
+#undef RATIONAL_PROOFS
 typedef struct { DefinitionState *state;const DefinitionChallenge *challenge;Symbol symbol; } Request;
 static Theorem build(void *data) {
   Request *r=data;state=r->state;
@@ -179,7 +309,7 @@ static Theorem build(void *data) {
 Theorem require_rational_theorem(DefinitionState *s,const DefinitionChallenge *c) {
   theory_require(rational_proof_available(c),"rational proof not implemented");
   Request r={s,c,definition_require(s,&c->recipe)};
-  char key[160];int n=snprintf(key,sizeof(key),"theorem.rational.%s.v1",c->name);
+  char key[160];int n=snprintf(key,sizeof(key),"theorem.rational.%s%s",c->name,strrchr(c->recipe.key,'.'));
   theory_require(n>0 && (size_t)n<sizeof(key),"rational theorem identifier");
   return lemma_require(key,(ThmBody){boolean.True,r.symbol,X,Y},build,&r);
 }

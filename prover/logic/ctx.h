@@ -42,6 +42,7 @@ Theorem ctx_let_congruence(Symbol f, Symbol value, Symbol a, Symbol b);
 /* Derived cancellation on an explicit pair; the tail may be arbitrary. */
 Theorem ctx_stack_projection(Symbol value, Symbol tail, bool second);
 /* (second ? Tail : bvar0) * pair(value,tail) = (second ? tail : value) */
+Theorem ctx_stack_lift_evaluated(Symbol body,Symbol value,Symbol tail,Theorem evaluated);
 Theorem ctx_stack_lift(Symbol body, Symbol value, Symbol tail);
 /* ctxLift(body) * pair(value,tail) = body * tail */
 Theorem ctx_normalize(Symbol body, Symbol env);

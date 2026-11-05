@@ -198,6 +198,7 @@ static Theorem numeral_natural(NumeralProver *p,NumeralNode *n) {
 }
 Theorem numeral_prove_natural(NumeralProver *p,Symbol n) {
   theory_require(p!=NULL,"numeral natural proof context");
+  numeral_prover_prepare(p);
   return numeral_natural(p,numeral_node(p,n));
 }
 static Theorem numeral_nonnegative(NumeralProver *p,NumeralNode *n) {
@@ -217,6 +218,7 @@ static Theorem numeral_nonnegative(NumeralProver *p,NumeralNode *n) {
 }
 Theorem numeral_prove_nonnegative(NumeralProver *p,Symbol n) {
   theory_require(p!=NULL,"numeral nonnegative proof context");
+  numeral_prover_prepare(p);
   return numeral_nonnegative(p,numeral_node(p,n));
 }
 static Theorem numeral_normal(NumeralProver *,NumeralNode *);
@@ -231,6 +233,7 @@ static Theorem numeral_copy(Theorem theorem) {
 }
 Theorem numeral_prove_leq(NumeralProver *p,Symbol smaller,Symbol larger) {
   theory_require(p!=NULL && numeral_compare(p,smaller,larger)<=0,"numeral order arguments");
+  numeral_prover_prepare(p);
   ++p->stats.order_requests;
   if (p->last_leq && p->last_leq_small==smaller && p->last_leq_large==larger) {
     ++p->stats.order_hits;return numeral_copy(p->last_leq);
@@ -260,6 +263,7 @@ Theorem numeral_prove_leq(NumeralProver *p,Symbol smaller,Symbol larger) {
 }
 Theorem numeral_prove_min(NumeralProver *p,Symbol a,Symbol b) {
   theory_require(p!=NULL,"numeral minimum context");
+  numeral_prover_prepare(p);
   int cmp=numeral_compare(p,a,b);
   Symbol smaller=cmp<=0?a:b,larger=cmp<=0?b:a;
   if (!cmp) return proof_trans(minimum_law("int-min-idempotent",a,a),numeral_normal(p,numeral_node(p,a)));
@@ -270,6 +274,7 @@ Theorem numeral_prove_min(NumeralProver *p,Symbol a,Symbol b) {
 }
 Theorem numeral_prove_max(NumeralProver *p,Symbol a,Symbol b) {
   theory_require(p!=NULL,"numeral maximum context");
+  numeral_prover_prepare(p);
   int cmp=numeral_compare(p,a,b);
   Symbol smaller=cmp<=0?a:b,larger=cmp<=0?b:a,max=require_integer_max(state),minus=require_integer_neg(state);
   if (!cmp) return proof_trans(exact_arithmetic("int-max-idempotent",a,a),numeral_normal(p,numeral_node(p,a)));
@@ -340,6 +345,7 @@ static Theorem numeral_positive(NumeralProver *p,NumeralNode *n) {
 }
 Theorem numeral_prove_less(NumeralProver *p,Symbol smaller,Symbol larger) {
   theory_require(p!=NULL && numeral_compare(p,smaller,larger)<0,"strict numeral order arguments");
+  numeral_prover_prepare(p);
   NumeralNode *d=numeral_node(p,numeral_difference(p,larger,smaller));
   Symbol less=require_integer_less(state),zero=boolean.False;
   Symbol base=term(less,zero,d->symbol);
@@ -411,16 +417,16 @@ static Theorem numeral_one_plus_one(void *data) {
   return proof_trans(t,p->two_successor);
 }
 static Theorem numeral_normal(NumeralProver *p,NumeralNode *n) {
-  if (n==p->zero) return normal_zero(to_int,integer,int_zero());
+  if (n==p->zero) return normal_zero(to_int);
   if (n==p->one) return p->one_normal;
   if (n==p->two) return p->two_normal;
   if (n->power) {
     Theorem d=opened(p->square,app(n->symbol,p->square).x,app(n->symbol,p->square).x);
     Theorem t=proof_congruence(to_int,d,d);
-    t=proof_trans(t,group_closed(get_thm(d)->f));
+    t=proof_trans(t,known_integer_normalized(get_thm(d)->f));
     return proof_trans(t,proof_symm(d));
   }
-  return group_closed(n->symbol);
+  return known_integer_normalized(n->symbol);
 }
 /* 1*x = N(x), with the numeral 1 (True), rather than succ(False). */
 static Theorem numeral_one_product_derive(Symbol x,Symbol unused,Symbol unused2) {

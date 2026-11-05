@@ -80,13 +80,13 @@ static Theorem natural_zero_less(Theorem number,bool zero_first) {
   Theorem m=logic_eq_transitive(guarded_exact(g,expanded),comparison_reduce(get_thm(expanded)->f,2,rules));
   ThmBody ends=app(get_thm(m)->y,equality_axioms.Eq);
   m=logic_eq_transitive(m,guarded_exact(g,group_equal(ends.y,boolean.False)));
-  Theorem rhs=zero_first?natural_integer_identity(number):guarded_exact(g,normal_zero(to_int,integer,int_zero()));
+  Theorem rhs=zero_first?natural_integer_identity(number):guarded_exact(g,normal_zero(to_int));
   Theorem t=logic_eq_congruence(equality_axioms.Eq,m,rhs);
   t=logic_eq_argument(boolean.Not,t,boolean.False,false);
   t=logic_eq_transitive(guarded_exact(g,canonical_less(a,b)),t);
   Theorem last;
   if (zero_first) {last=eq_symmetric_values(boolean.False,n);last=proof_congruence(boolean.Not,last,last);}
-  else {last=proof_congruence(boolean.Not,proof_equation_symm(eq_reflexive(boolean.False)),proof_equation_symm(eq_reflexive(boolean.False)));last=proof_trans(last,bool_evaluate(neg(boolean.True)));}
+  else {last=proof_diagonal_congruence(boolean.Not,proof_equation_symm(eq_reflexive(boolean.False)));last=proof_trans(last,bool_evaluate(neg(boolean.True)));}
   return logic_eq_transitive(t,guarded_exact(g,last));
 }
 static Theorem arithmetic_all_intro(Symbol all,Theorem at) {
