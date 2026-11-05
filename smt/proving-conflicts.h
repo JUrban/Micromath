@@ -1,7 +1,7 @@
 #ifndef SMT_PROVING_CONFLICTS_H
 #define SMT_PROVING_CONFLICTS_H
 #include "congruence.h"
-#include "proving-eq.h"
+#include "prover/logic/eq.h"
 /* Borrow the input and its interpreted declarations/terms. Requires equality
  * metadata and a caller-owned recipe scope when proving; no new axioms. */
 void smt_conflicts_begin(const Primo *,const Symbol *declarations,const Symbol *terms,bool meet);

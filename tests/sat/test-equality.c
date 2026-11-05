@@ -1,9 +1,9 @@
-#include "setup.h"
+#include "prover/core/setup.h"
 #include <stdlib.h>
 #include <string.h>
 #include "equality.h"
-#include "proof-recipes.h"
-#include "record-proof.h"
+#include "prover/core/recipes.h"
+#include "prover/core/record.h"
 
 static void expect(Theorem t, Symbol out, Symbol f, Symbol x, Symbol y) {
   ThmBody h=*get_thm(t);

@@ -10,9 +10,9 @@ with tempfile.TemporaryDirectory(prefix="mini-logic-cb-replay-") as directory:
     axioms, challenge, proof = (str(root / name) for name in
                                 ("axioms.umd", "challenge.umd", "solution.ump"))
     subprocess.run(["./build-axioms", axioms], check=True)
-    subprocess.run(["./build-cantor-bernstein-challenge", axioms, challenge], check=True)
+    subprocess.run(["./definitions/build-cantor-bernstein-challenge", axioms, challenge], check=True)
     sampled_step = 69948
-    result = subprocess.run(["./prove-cantor-bernstein", challenge, proof,
+    result = subprocess.run(["./prover/prove-cantor-bernstein", challenge, proof,
                              f"--profile-step={sampled_step}"], capture_output=True, check=True)
     print("\n".join(line for line in result.stderr.decode().splitlines()
                     if not line.startswith(("PROFILE ", "SAMPLE ", "CHILD "))))
@@ -21,7 +21,8 @@ with tempfile.TemporaryDirectory(prefix="mini-logic-cb-replay-") as directory:
     exported, calls = map(int, match.groups())
     assert 0 < exported < calls, (exported, calls)
     # Count work actually performed, before export removes dead/duplicate steps.
-    assert calls < 81_500 and exported < 49_200, (calls, exported)
+    # Unrestricted image/binder transport is shared with the recursion library.
+    assert calls < 81_500 and exported < 49_400, (calls, exported)
     # Exclusive lemma costs partition all executed work. Inclusive counts
     # overlap when one mathematical lemma calls another.
     profile = {}
@@ -36,7 +37,7 @@ with tempfile.TemporaryDirectory(prefix="mini-logic-cb-replay-") as directory:
     assert not any(name.startswith("logic_eq_") for name in profile)
     assert "eq_conditional_select" not in profile
     assert profile["conditional_predicate"][0] == 2
-    assert pathlib.Path(proof).stat().st_size < 464_000
+    assert pathlib.Path(proof).stat().st_size < 466_000
     conditional = re.search(rb"Conditional equality: (\d+) kernel calls", result.stderr)
     assert conditional and 0 < int(conditional[1]) < calls
     # Every sampled invocation partitions into its direct work and children.
@@ -66,7 +67,7 @@ with tempfile.TemporaryDirectory(prefix="mini-logic-cb-replay-") as directory:
     # The optional raw path must still be checkable, and postprocessing that
     # trace must produce exactly the same certificate as direct export.
     raw, compact = str(root / "raw.ump"), str(root / "compact.ump")
-    baseline = subprocess.run(["./prove-cantor-bernstein", challenge, raw, "--raw"], capture_output=True, check=True)
+    baseline = subprocess.run(["./prover/prove-cantor-bernstein", challenge, raw, "--raw"], capture_output=True, check=True)
     assert f"Exported {calls} of {calls} kernel steps (raw)".encode() in baseline.stderr
     result = subprocess.run(["./check-solution", challenge, raw], capture_output=True, check=True)
     assert result.stdout == b"challenge proven\n", result

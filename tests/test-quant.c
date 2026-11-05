@@ -1,11 +1,12 @@
-#include "setup.h"
+#include "prover/core/library.h"
+#include "prover/core/setup.h"
 #include <stdio.h>
 #include <string.h>
-#include "proof-recipes.h"
-#include "record-proof.h"
-#include "proving-quant.h"
-#include "proving-eq.h"
-#include "proving-logic.h"
+#include "prover/core/recipes.h"
+#include "prover/core/record.h"
+#include "prover/logic/quant.h"
+#include "prover/logic/eq.h"
+#include "prover/logic/guarded.h"
 
 static unsigned checks;
 
@@ -31,7 +32,7 @@ static void laws_at(Symbol witness, Symbol f, Symbol g) {
   exact(quant_exists_witness(f), quant_exists(f), ite_round(ctx_let(quant_choice(f), f)));
   exact(quant_all_definition(f), quant_all(f), unary(boolean.Not, quant_exists(unary(boolean.Not, f))));
   expect(quant_choice_extensional(f, g), boolean.True, boolean.Impl,
-         quant_all(term(boolean.Iff, f, g)), eq_value(quant_choice(f), quant_choice(g)));
+         quant_all(term(prover_iff(), f, g)), eq_value(quant_choice(f), quant_choice(g)));
   exact(quant_exists_proposition(f), quant_exists(f), ite_round(quant_exists(f)));
   exact(quant_all_counterexample(f), quant_all(f), ite_round(ctx_let(quant_choice(unary(boolean.Not, f)), f)));
   expect(quant_all_eliminate(witness, f), boolean.True, boolean.Impl, quant_all(f), ite_round(ctx_let(witness, f)));
@@ -46,7 +47,7 @@ static void laws_at(Symbol witness, Symbol f, Symbol g) {
   exact(quant_exists_round(f), quant_exists(ite_round(f)), quant_exists(f));
   exact(quant_all_round(f), quant_all(ite_round(f)), quant_all(f));
   exact(eq_round_iff(f, g), eq_value(ite_round(f), ite_round(g)),
-        ite_round(term(boolean.Iff, f, g)));
+        ite_round(term(prover_iff(), f, g)));
   /* Arbitrary maps, including a constant map, need no left inverse. */
   Symbol maps[] = {witness, boolean.False};
   for (unsigned i = 0; i < 2; ++i) {

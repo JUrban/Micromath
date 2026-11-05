@@ -2,11 +2,11 @@
 #include <inttypes.h>
 #include <stdlib.h>
 #include <string.h>
-#include "setup.h"
+#include "prover/core/setup.h"
 #include "proving-clauses.h"
 #include "prover.h"
-#include "proof-recipes.h"
-#include "record-proof.h"
+#include "prover/core/recipes.h"
+#include "prover/core/record.h"
 
 static uint64_t library_steps,library_start;
 static size_t library_depth;

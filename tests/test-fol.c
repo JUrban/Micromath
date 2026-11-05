@@ -1,7 +1,8 @@
-#include "setup.h"
+#include "prover/core/setup.h"
 #include <stdio.h>
 #include <string.h>
-#include "proving-fol.h"
+#include "prover/logic/fol.h"
+#include "prover/core/cache.h"
 
 static unsigned checks;
 static void arrow(Theorem t, Symbol guard, Symbol conclusion) {
@@ -59,12 +60,115 @@ static void binder_equalities(Symbol value) {
   /* Matching bodies written with the binary quantifier notation. */
   Symbol binary=quant_all_implies(body,body), unary_form=quant_all(term(boolean.Impl,body,body));
   equation(fol_equal(binary,unary_form),binary,unary_form);
-  /* Nested binders still use the checked witness fallback when direct
-   * rebasing cannot normalize the complete body. */
+  /* Nested binders compare directly; no quantified-implication fallback. */
   body=quant_all(quant_all(eq_value(ctx_bvar(2),ctx_bvar(1))));
   normalized=quant_all(quant_all(eq_value(ctx_lift(ctx_lift(value)),ctx_bvar(1))));
   Symbol evaluated=get_thm(fol_evaluate(value,body))->f;
-  equation(fol_equal(normalized,evaluated),normalized,evaluated);
+  Theorem matched=fol_match(normalized,evaluated);
+  theory_require(matched!=0,"lazy nested binder comparison");
+  equation(matched,normalized,evaluated);
+  theory_scratch_reset(mark);
+}
+
+static void lazy_comparison(Symbol f, Symbol a, Symbol b) {
+  ScratchMark mark=theory_scratch_mark();
+  /* An opaque head needs no propagation axiom for kernel congruence. */
+  Symbol assigned=ctx_let(a,context.Bvar0);
+  Symbol first=term(f,assigned,b), second=term(f,a,b);
+  Theorem matched=fol_match(first,second);
+  theory_require(matched!=0,"lazy opaque application comparison");
+  equation(matched,first,second);
+  /* Non-invertible context maps are allowed by the derived pair law. */
+  first=ctx_comp(set_upair(a,b),context.Tail);
+  second=set_upair(ctx_comp(a,context.Tail),ctx_comp(b,context.Tail));
+  matched=fol_match(first,second);
+  theory_require(matched!=0,"lazy pair transport comparison");
+  equation(matched,first,second);
+  /* Unchanged branches must not be unfolded just because another argument
+   * needs substitution. In particular f is not known to be pointwise. */
+  Symbol closed=set_subset(set_bigunion(a),set_upair(a,b));
+  first=term(boolean.And,closed,ctx_let(b,context.Bvar0));
+  second=term(boolean.And,closed,b);
+  matched=fol_match(first,second);
+  theory_require(matched!=0,"lazy shared subtree comparison");
+  equation(matched,first,second);
+  /* Reject real differences, unproved pointwise propagation and pair eta. */
+  ScratchMark before=theory_scratch_mark();
+  theory_require(!fol_match(a,b),"distinct opaque atoms do not match");
+  theory_require(!fol_match(ctx_comp(f,a),f),"opaque context dependence retained");
+  theory_require(!fol_match(term(boolean.Pair,context.Bvar0,context.Tail),context.Id),"no pair eta assumption");
+  theory_require(!fol_match(ite_round(a),a),"no implicit roundedness assumption");
+  theory_require(theory_scratch_mark()==before,"failed matches release scratch");
+  Symbol definition=term(boolean.And,X,unary(boolean.Not,Y));
+  first=term(definition,a,b);
+  second=term(boolean.And,a,unary(boolean.Not,b));
+  matched=fol_match(first,second);
+  theory_require(matched!=0,"lazy definition exposure");
+  equation(matched,first,second);
+  FolMatchOptions options={.work_limit=100,.boundaries=&definition,.boundary_count=1};
+  before=theory_scratch_mark();
+  theory_require(!fol_match_with(first,second,&options),"explicit unfolding boundary");
+  theory_require(theory_scratch_mark()==before,"guarded match releases scratch");
+  first=term(definition,assigned,b);
+  second=term(definition,a,b);
+  matched=fol_match_with(first,second,&options);
+  theory_require(matched!=0,"congruence works across an unfolding boundary");
+  equation(matched,first,second);
+  options.work_limit=0;
+  theory_require(!fol_match_with(first,second,&options),"matching work bound");
+  proof_cache_begin(128);
+  Symbol body=term(definition,ctx_lift(a),ctx_lift(b));
+  fol_evaluate(a,body); /* A cached expanded result must not cross the scope. */
+  FolFold scope;
+  fol_fold_begin(&scope,definition);
+  equation(fol_evaluate(a,body),ite_round(ctx_let(a,body)),ite_round(term(definition,a,b)));
+  fol_fold_end(&scope);
+  /* The folded and ordinary representations still compare exactly. */
+  matched=fol_match(ite_round(term(definition,a,b)),ite_round(term(boolean.And,a,unary(boolean.Not,b))));
+  theory_require(matched!=0,"folded definition agrees with expansion");
+  proof_cache_end();
+  /* A recursor-like definition transports its value argument pointwise,
+   * while its predicate argument keeps the new bound head. */
+  Symbol binder=term(boolean.Pair,X,quant_choice(Y));
+  Symbol bound_call=term(binder,ctx_lift(a),f),env=ctx_extend(b);
+  fol_fold_binder_begin(&scope,binder,2);
+  equation(fol_value(b,bound_call),ctx_let(b,bound_call),term(binder,a,quant_rebase(f,env)));
+  fol_fold_end(&scope);
+  /* The alias predates registration of a proved diagonal law. Comparing
+   * it later must bridge the alias before unfolding the canonical call. */
+  Symbol diagonal=term(boolean.And,X,X);
+  Symbol alias=get_thm(theory_define(diagonal,X,X))->out;
+  theory_unary(diagonal,theory_keep(proof_substitute(diagonal,X,X)));
+  equation(fol_equal(unary(boolean.Not,diagonal),unary(boolean.Not,alias)),
+    unary(boolean.Not,diagonal),unary(boolean.Not,alias));
+  theory_scratch_reset(mark);
+}
+
+static void object_substitution(Symbol f,Symbol a,Symbol b) {
+  ScratchMark mark=theory_scratch_mark();
+  Symbol env=ctx_extend(a),mapped=ctx_comp(f,env);
+  equation(fol_match(ctx_let(a,f),mapped),ctx_let(a,f),mapped);
+  Symbol other=ctx_comp(f,ctx_comp(context.Id,env));
+  equation(fol_match(other,mapped),other,mapped);
+  Symbol hypothesis=eq_value(a,b);
+  arrow(fol_object_congruence(logic_assume(hypothesis),f),hypothesis,
+    eq_value(mapped,ctx_comp(f,ctx_extend(b))));
+  /* Reconstructing the input pair is valid under a binder, but not as an
+   * identity on arbitrary contexts. Choice extensionality supplies the law. */
+  Symbol eta=term(boolean.Pair,context.Bvar0,context.Tail),rebased=ctx_comp(f,eta);
+  theory_require(!fol_match(rebased,f),"no unrestricted context eta");
+  equation(fol_equal(quant_choice(rebased),quant_choice(f)),quant_choice(rebased),quant_choice(f));
+  equation(fol_equal(quant_all(rebased),quant_all(f)),quant_all(rebased),quant_all(f));
+  /* A cached match must still honor explicit boundaries and zero fuel. */
+  proof_cache_begin(128);
+  Symbol op=term(boolean.And,X,unary(boolean.Not,Y));
+  Symbol lhs=term(op,a,b),rhs=term(boolean.And,a,unary(boolean.Not,b));
+  equation(fol_equal(lhs,rhs),lhs,rhs);
+  FolMatchOptions limits={.work_limit=100,.boundaries=&op,.boundary_count=1};
+  theory_require(!fol_match_with(lhs,rhs,&limits),"cached equality respects boundary");
+  limits.boundary_count=0; limits.work_limit=0;
+  theory_require(!fol_match_with(lhs,rhs,&limits),"cached equality respects work bound");
+  proof_cache_end();
   theory_scratch_reset(mark);
 }
 
@@ -81,6 +185,15 @@ static void simultaneous_universals(Symbol a, Symbol b) {
   Theorem result=fol_all_eliminate_both(hypothesis,b);
   theory_require(!memcmp(get_thm(result),&expected,sizeof(expected)),"simultaneous universal elimination matches separate elimination");
   ++checks;
+  theory_scratch_reset(mark);
+}
+
+static void opaque_predicates(Symbol p, Symbol a, Symbol b) {
+  ScratchMark mark=theory_scratch_mark();
+  Symbol body=term(boolean.And,set_in(context.Bvar0,ctx_lift(a)),ctx_lift(p));
+  equation(fol_evaluate(b,body),ite_round(ctx_let(b,body)),term(boolean.And,set_in(b,a),ite_round(p)));
+  body=unary(conditional.RoundBool,X);
+  equation(fol_evaluate(b,body),ite_round(ctx_let(b,body)),ite_round(ctx_comp(X,ctx_extend(b))));
   theory_scratch_reset(mark);
 }
 
@@ -102,13 +215,21 @@ int main(int argc, char **argv) {
       fol_equal(quant_all(eq_value(context.Bvar0,ctx_lift(a))),
         quant_all(quant_rebase(eq_value(context.Bvar0,ctx_lift(context.Bvar0)),ctx_extend(b))));
     else if (!strcmp(argv[1], "bad-round"))
-      fol_evaluate(b,term(boolean.And,set_in(context.Bvar0,ctx_lift(a)),ctx_lift(p)));
+      logic_proposition(p);
+    else if (!strcmp(argv[1], "bad-fold")) {
+      FolFold scope;
+      fol_fold_begin(&scope,context.Lift);
+      fol_evaluate(a,unary(context.Lift,b));
+    }
     else if (!strcmp(argv[1], "bad-extract"))
       logic_extract(term(boolean.And, p, a), b);
     else
       theory_require(false, "unknown negative test");
     return 0;
   }
+  opaque_predicates(p,a,b);
+  object_substitution(p,a,b);
+  lazy_comparison(p,a,b);
   simultaneous_universals(a,b);
   simultaneous_universals(X,Y);
   nested(p, a, b);

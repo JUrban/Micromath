@@ -6,9 +6,11 @@
 *.o
 *.d
 /build-axioms
-/build-cantor-bernstein-challenge
+/definitions/build-set-theory-challenge
+/definitions/build-cantor-bernstein-challenge
 /print-dump
-/prove-cantor-bernstein
+/prover/prove-set-theory
+/prover/prove-cantor-bernstein
 /check-solution
 /proof-slots
 /sat/build-challenge
@@ -37,3 +39,10 @@ __pycache__/
 .codex/
 .agents/
 .aws/
+
+/definitions/build-arithmetic-challenge
+/prover/prove-arithmetic
+
+/definitions/build-rational-challenge
+
+/prover/prove-rationals

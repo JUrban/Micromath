@@ -1,0 +1,115 @@
+/* Small exact group lemmas for arithmetic recursions. These only instantiate
+ * the established group laws; no equational simplification is trusted. */
+static Theorem sum_commute(Symbol a,Symbol b) {
+  Symbol op=require_integer_add(state);
+  Theorem law=exact_arithmetic("int-add-comm",a,b);
+  if (get_thm(law)->out!=term(op,a,b)) law=proof_trans(opened(op,a,b),law);
+  theory_require(get_thm(law)->f==term(op,b,a),"commuted sum endpoint");
+  return law;
+}
+static Theorem negated_sum(Symbol a,Symbol b) {
+  Symbol add=require_integer_add(state),minus=require_integer_neg(state);
+  Theorem law=exact_arithmetic("int-neg-add",a,b);
+  if (get_thm(law)->out!=un(minus,term(add,a,b))) {
+    Theorem opened_sum=opened(add,a,b);
+    law=proof_trans(proof_congruence(minus,opened_sum,opened_sum),law);
+  }
+  theory_require(get_thm(law)->f==term(add,un(minus,a),un(minus,b)),"negated sum endpoint");
+  return law;
+}
+static Theorem sum_associate(Symbol a,Symbol b,Symbol c) {
+  return exact_arithmetic("int-add-assoc",term(boolean.Pair,a,b),c);
+}
+static Theorem sum_shuffle_derive(const Symbol *v) {
+  Symbol op=require_integer_add(state),a=v[0],b=v[1],c=v[2],d=v[3];
+  Theorem result=sum_associate(a,b,term(op,c,d));
+  Theorem middle=proof_symm(sum_associate(b,c,d));
+  middle=proof_trans(middle,proof_congruence(op,sum_commute(b,c),proof_refl(d)));
+  middle=proof_trans(middle,sum_associate(c,b,d));
+  result=proof_trans(result,proof_congruence(op,proof_refl(a),middle));
+  return proof_trans(result,proof_symm(sum_associate(a,c,term(op,b,d))));
+}
+static Theorem sum_shuffle(Symbol a,Symbol b,Symbol c,Symbol d) {
+  const ProofRecipe r={.name="arithmetic four summand exchange.v1",.arity=4,.equation=true,.derive_many=sum_shuffle_derive};
+  const Symbol args[]={a,b,c,d};
+  return proof_recipe_apply_many(&r,args);
+}
+static Theorem sum_cancel_derive(Symbol a,Symbol b,Symbol unused) {
+  (void)unused;
+  Symbol op=require_integer_add(state),minus=require_integer_neg(state);
+  Theorem result=proof_symm(sum_associate(un(minus,a),a,b));
+  Theorem inverse=proof_trans(sum_commute(un(minus,a),a),exact_arithmetic("int-add-neg",a,a));
+  result=proof_trans(result,proof_congruence(op,inverse,proof_refl(b)));
+  return proof_trans(result,exact_arithmetic("int-add-zero-left",b,b));
+}
+static Theorem sum_cancel(Symbol a,Symbol b) {
+  const ProofRecipe r={.name="arithmetic cancel leading additive inverse.v1",.arity=3,.equation=true,.derive=sum_cancel_derive};
+  return proof_recipe_apply(&r,a,b,Y);
+}
+static Theorem negate_sum(void) {
+  Symbol op=require_integer_add(state),minus=require_integer_neg(state);
+  Symbol sum=term(op,X,Y),candidate=term(op,un(minus,X),un(minus,Y));
+  Theorem zero=sum_shuffle(X,Y,un(minus,X),un(minus,Y));
+  zero=proof_trans(zero,proof_congruence(op,exact_arithmetic("int-add-neg",X,X),exact_arithmetic("int-add-neg",Y,Y)));
+  zero=proof_trans(zero,exact_arithmetic("int-add-zero-left",boolean.False,boolean.False));
+  zero=proof_trans(zero,normal_zero(to_int,integer,int_zero()));
+  Theorem cancelled=proof_trans(sum_cancel(sum,candidate),known_integer_normalized(candidate));
+  Theorem result=proof_congruence(op,proof_refl(un(minus,sum)),zero);
+  result=proof_trans(result,exact_arithmetic("int-add-zero-right",un(minus,sum),un(minus,sum)));
+  result=proof_trans(result,known_integer_normalized(un(minus,sum)));
+  return eq_introduce(proof_trans(proof_symm(result),cancelled));
+}
+
+static Theorem named_binary_ite_derive(Symbol op,Symbol c,Symbol ab,Symbol de) {
+  Symbol a=un(boolean.P0,ab),b=un(boolean.P1,ab),d=un(boolean.P0,de),e=un(boolean.P1,de);
+  Symbol first=term(boolean.Pair,a,d),second=term(boolean.Pair,b,e);
+  Symbol pair=term(boolean.Pair,ite(c,a,b),ite(c,d,e));
+  Symbol body=term(op,un(boolean.P0,context.Bvar0),un(boolean.P1,context.Bvar0));
+  ArithmeticFolds scope; arithmetic_folds_begin(&scope,op);
+  Theorem result=proof_symm(fol_value(pair,body));
+  Theorem paired=ite_congruence(boolean.Pair,c,a,b,d,e);
+  result=proof_trans(result,proof_congruence(context.Let,paired,proof_refl(body)));
+  result=proof_trans(result,ctx_let_ite(c,first,second,body));
+  result=proof_trans(result,ite_rewrite(proof_refl(c),fol_value(first,body),fol_value(second,body)));
+  arithmetic_folds_end(&scope);
+  return result;
+}
+static Theorem named_binary_ite(Symbol op,Symbol c,Symbol a,Symbol b,Symbol d,Symbol e) {
+  const ProofRecipe r={.name="arithmetic binary ite transport.v1",.arity=3,.equation=true,.parameter=op,.derive_for=named_binary_ite_derive};
+  return proof_recipe_apply(&r,c,term(boolean.Pair,a,b),term(boolean.Pair,d,e));
+}
+
+static Theorem sum_one(Symbol x) {
+  Symbol next=require_integer_successor(state),add=require_integer_add(state);
+  Theorem one=natural_unary_branch(next,logic_from_truth(boolean.True,nat_zero()));
+  one=logic_close(one);
+  one=eq_eliminate(proof_as_application(one,equality_axioms.Eq,un(next,boolean.False),un(require_successor(state),boolean.False)));
+  Theorem result=proof_congruence(add,proof_refl(x),proof_symm(one));
+  result=proof_trans(result,addition_translation("int-add-succ-right",x,boolean.False));
+  Theorem zero=exact_arithmetic("int-add-zero-right",x,x);
+  result=proof_trans(result,proof_congruence(next,zero,zero));
+  return proof_trans(result,normalized_unary(next,x));
+}
+
+static Theorem sum_negative_cancel_derive(Symbol a,Symbol b,Symbol unused) {
+  (void)unused;
+  Symbol add=require_integer_add(state),minus=require_integer_neg(state);
+  Theorem result=proof_congruence(add,negated_sum(a,b),proof_refl(b));
+  result=proof_trans(result,sum_associate(un(minus,a),un(minus,b),b));
+  Theorem inverse=proof_trans(sum_commute(un(minus,b),b),exact_arithmetic("int-add-neg",b,b));
+  result=proof_trans(result,proof_congruence(add,proof_refl(un(minus,a)),inverse));
+  result=proof_trans(result,exact_arithmetic("int-add-zero-right",un(minus,a),un(minus,a)));
+  return proof_trans(result,known_integer_normalized(un(minus,a)));
+}
+static Theorem sum_negative_cancel(Symbol a,Symbol b) {
+  const ProofRecipe r={.name="arithmetic remove negated sum last summand.v1",.arity=3,.equation=true,.derive=sum_negative_cancel_derive};
+  return proof_recipe_apply(&r,a,b,Y);
+}
+
+/* Expose subtraction without normalizing either summand recursively. */
+static Theorem difference_as_sum(Symbol a,Symbol b) {
+  Symbol sub=require_integer_sub(state),add=require_integer_add(state),minus=require_integer_neg(state);
+  Theorem t=opened(sub,a,b);
+  t=proof_trans(t,proof_congruence(add,proof_refl(un(to_int,a)),normalized_unary(minus,b)));
+  return proof_trans(t,normalized_argument(add,a,un(minus,b),false));
+}

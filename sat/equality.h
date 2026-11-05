@@ -1,6 +1,6 @@
 #ifndef SAT_EQUALITY_H
 #define SAT_EQUALITY_H
-#include "proving-bool.h"
+#include "prover/logic/bool.h"
 
 /* All results are raw kernel equalities. False facts use False=And(mask,x).
  * Prepare once inside recording. Per-step routines return scratch handles. */

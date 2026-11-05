@@ -14,10 +14,12 @@ def run(*args, data=None, ok=True):
 
 
 def snapshot(data):
-    assert data[:8] == b'MLMETA\0\3'
+    assert data[:8] == b'MLMETA\0\4'
     last, count = struct.unpack_from('<QQ', data, 8)
     bodies = [struct.unpack_from('<4Q', data, 24 + 32*i) for i in range(count)]
     offset = 24 + 32*count
+    roles = struct.unpack_from("<3Q", data, offset)
+    offset += 32
 
     def table():
         nonlocal offset
@@ -32,6 +34,7 @@ def snapshot(data):
         return result
 
     names = {name: symbol for symbol, name in table()}
+    names.update({name: s for name, s in zip(("true", "false", "challenge"), roles) if s})
     table()  # infix
     table()  # properties have the same byte layout
     count, = struct.unpack_from('<Q', data, offset)
@@ -41,6 +44,8 @@ def snapshot(data):
         symbol, arity, mask = struct.unpack_from('<QBB', data, offset)
         offset += 10
         syntax[symbol] = arity, mask
+    assert table()  # stable symbol identifiers
+    assert table()  # stable axiom identifiers
     assert offset == len(data)
     definitions = {}
     for out, f, a, b in bodies:
@@ -274,7 +279,7 @@ with tempfile.TemporaryDirectory(prefix='micromath-smt-') as directory:
     assert run('./smt/build-challenge', axioms, '-', '-', data=sample).stdout == p.stdout
     assert b'stdin' in run('./smt/build-challenge', '-', '-', '-', ok=False).stderr
     assert b'No such file' in run('./smt/build-challenge', axioms, root/'missing', '-', ok=False).stderr
-    assert b"'eq'" in run('./smt/build-challenge', boolean, source, '-', ok=False).stderr
+    assert b"'eq.Eq'" in run('./smt/build-challenge', boolean, source, '-', ok=False).stderr
     for flag in ('-h', '--help'):
         assert b'Usage:' in run('./smt/build-challenge', flag).stdout
     bad = [

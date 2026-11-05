@@ -21,13 +21,17 @@ assert compilers, 'Need GCC or Clang for the deterministic-construction checks'
 if len(compilers) < 2:
     print('Only one C compiler available; comparing its -O0 and -O2 builds.')
 
-sources = ('kernel.c', 'axiom-declarations.c', 'axioms.c', 'theorem-dump.c',
-           'build-axioms.c', 'challenge-cantor-bernstein.c', 'sat/build-challenge.c', 'smt/build-challenge.c')
+sources = ('kernel.c', 'axiom-declarations.c', 'axioms.c', 'theorem-dump.c', 'snapshot.c',
+           'definitions/pairs.c', 'definitions/rationals.c', 'definitions/build-rational-challenge.c',
+           'build-axioms.c', 'definitions/auxiliary.c', 'definitions/arithmetic.c', 'definitions/build-arithmetic-challenge.c', 'definitions/set-theory.c', 'definitions/challenge-cli.c', 'definitions/build-set-theory-challenge.c', 'definitions/definition.c', 'definitions/functions.c', 'definitions/cantor-bernstein.c', 'definitions/build-cantor-bernstein-challenge.c', 'sat/build-challenge.c', 'smt/build-challenge.c')
 programs = {
-    'axioms': ('kernel.c', 'axiom-declarations.c', 'axioms.c', 'theorem-dump.c', 'build-axioms.c'),
-    'cb': ('kernel.c', 'theorem-dump.c', 'challenge-cantor-bernstein.c'),
-    'sat': ('kernel.c', 'theorem-dump.c', 'sat/build-challenge.c'),
-    'smt': ('kernel.c', 'theorem-dump.c', 'smt/build-challenge.c'),
+    'rationals': ('kernel.c', 'theorem-dump.c', 'snapshot.c', 'definitions/definition.c', 'definitions/functions.c', 'definitions/auxiliary.c', 'definitions/set-theory.c', 'definitions/arithmetic.c', 'definitions/pairs.c', 'definitions/rationals.c', 'definitions/challenge-cli.c', 'definitions/build-rational-challenge.c'),
+    'arithmetic': ('kernel.c', 'theorem-dump.c', 'snapshot.c', 'definitions/definition.c', 'definitions/functions.c', 'definitions/auxiliary.c', 'definitions/set-theory.c', 'definitions/arithmetic.c', 'definitions/challenge-cli.c', 'definitions/build-arithmetic-challenge.c'),
+    'sets': ('kernel.c', 'theorem-dump.c', 'snapshot.c', 'definitions/definition.c', 'definitions/functions.c', 'definitions/auxiliary.c', 'definitions/set-theory.c', 'definitions/challenge-cli.c', 'definitions/build-set-theory-challenge.c'),
+    'axioms': ('kernel.c', 'axiom-declarations.c', 'axioms.c', 'theorem-dump.c', 'snapshot.c', 'build-axioms.c'),
+    'cb': ('kernel.c', 'theorem-dump.c', 'snapshot.c', 'definitions/definition.c', 'definitions/functions.c', 'definitions/cantor-bernstein.c', 'definitions/build-cantor-bernstein-challenge.c'),
+    'sat': ('kernel.c', 'theorem-dump.c', 'snapshot.c', 'sat/build-challenge.c'),
+    'smt': ('kernel.c', 'theorem-dump.c', 'snapshot.c', 'smt/build-challenge.c'),
 }
 
 
@@ -58,6 +62,15 @@ def construct(path, cnfs):
         name = 'cb-' + foundation
         files[name] = path / (name + '.umd')
         run(path / 'cb', files[foundation], files[name])
+    for line in run(path / 'sets', '--list').decode().splitlines():
+        name = 'set-' + line.split()[0]
+        files[name] = path / (name + '.umd')
+        run(path / 'sets', line.split()[0], files['axioms-finitary'], files[name])
+    for topic in ('arithmetic','rationals'):
+        for line in run(path / topic, '--list').decode().splitlines():
+            name = topic + '-' + line.split()[0]
+            files[name] = path / (name + '.umd')
+            run(path / topic, line.split()[0], files['axioms-finitary'], files[name])
     for foundation in ('axioms-bool', 'axioms-universes'):
         for case, cnf in cnfs.items():
             name = 'sat-' + foundation + '-' + case
@@ -98,7 +111,7 @@ with tempfile.TemporaryDirectory(prefix='micromath-determinism-') as directory:
     # Feed the last compiler's output to the ordinarily built proof generators
     # and independent checker, exercising their expected-prefix comparison.
     for challenge, generator, extra, verdict in (
-        ('cb-axioms-universes', './prove-cantor-bernstein', (), b'challenge proven\n'),
+        ('cb-axioms-universes', './prover/prove-cantor-bernstein', (), b'challenge proven\n'),
         ('sat-axioms-bool-unsat5', './sat/prove-lrat', ('sat/examples/unsat5.lrat',), b'challenge proven\n'),
         ('sat-axioms-bool-sat5', './sat/disprove-model', ('sat/examples/sat5.model',), b'challenge disproven\n'),
     ):

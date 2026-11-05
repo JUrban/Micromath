@@ -1,7 +1,8 @@
-#include "setup.h"
+#include "prover/core/library.h"
+#include "prover/core/setup.h"
 #include <stdio.h>
-#include "proving-ite.h"
-#include "proving-ctx.h"
+#include "prover/logic/ite.h"
+#include "prover/logic/ctx.h"
 
 static unsigned checks;
 
@@ -62,7 +63,7 @@ int main(void) {
   Symbol composite = ite(X, boolean.And, unary(boolean.Not, Y));
   Symbol functions[] = { X, Y, boolean.True, boolean.False, context.Id,
     boolean.Not, boolean.And, boolean.Pair, boolean.P0, boolean.P1, conditional.Ite, equality_axioms.Eq,
-    boolean.Or, boolean.Impl, boolean.Iff, boolean.Xor, composite, ite_round(X),
+    boolean.Or, boolean.Impl, prover_iff(), prover_xor(), composite, ite_round(X),
     term(boolean.And, X, context.Id) };
   for (size_t i = 0; i < sizeof(functions) / sizeof(functions[0]); ++i)
     propagation(functions[i], c, a, b, u, v);

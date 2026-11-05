@@ -1,12 +1,13 @@
-#include "setup.h"
+#include "prover/core/library.h"
+#include "prover/core/setup.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "proving-ite-rewrite.h"
-#include "proof-cache.h"
-#include "proof-constants.h"
-#include "proof-recipes.h"
-#include "record-proof.h"
+#include "prover/logic/ite-rewrite.h"
+#include "prover/core/cache.h"
+#include "prover/core/constants.h"
+#include "prover/core/recipes.h"
+#include "prover/core/record.h"
 
 static unsigned checks;
 static void same(Theorem t, ThmBody expected) {
@@ -116,7 +117,7 @@ static void guard_shapes(Symbol a, Symbol b, Symbol z, bool ite_mode) {
     equality_axioms.Eq,sets.In,quantifiers.Exists,quantifiers.All,
     quantifiers.ExistsAnd,quantifiers.AllImpl,sets.Subset,
     unary(boolean.Not,e),term(boolean.And,e,m),term(boolean.Or,e,m),term(boolean.Impl,e,m),
-    term(boolean.Iff,e,m),term(boolean.Xor,e,m),
+    term(prover_iff(),e,m),term(prover_xor(),e,m),
     term(boolean.And,quant_all(z),term(boolean.Or,m,unary(boolean.Not,e)))};
   for (size_t i=0;i<sizeof(guards)/sizeof(*guards);++i) {
     ConditionalEquation r=conditional_refl(guards[i],a);

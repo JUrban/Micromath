@@ -10,12 +10,14 @@
 #endif
 
 /* Storage, naming and definition classification: independent of binders. */
+typedef struct { unsigned char *bytes; size_t bits,split; bool valid; } Number;
 typedef struct {
   Symbol symbol;
   const char *name, *infix;
   Theorem definition;
   unsigned arity, bind_mask;
   bool defined, covered, extra, seen;
+  Number number;
 } Node;
 typedef struct {
   FILE *out;
@@ -25,6 +27,8 @@ typedef struct {
   size_t pending_count;
   unsigned level;
   Symbol p0, p1, bvar, lift, let, pair, comp, id, tail, keep;
+  Symbol truth, falsity, two, add, mul, square, neg;
+  bool numeral_error;
 } Printer;
 #define ABSENT UINT64_MAX
 
@@ -82,7 +86,12 @@ static bool valid_utf8(const char *text) {
   }
   return true;
 }
-static bool token(FILE *out, Node *n) {
+static bool token(Printer *p,FILE *out, Node *n) {
+  if (p->level>=9 && !n->extra) {
+    if (n->symbol==p->falsity) return fputc('0',out)!=EOF;
+    if (n->symbol==p->truth) return fputc('1',out)!=EOF;
+    if (n->symbol==p->two) return fputc('2',out)!=EOF;
+  }
   if (n->name) return fputs(n->name,out) != EOF;
   return fprintf(out,"s%" PRIu64,n->symbol) >= 0;
 }
@@ -96,7 +105,7 @@ static void expose(Printer *p, Node *n) {
 }
 static bool named_token(Printer *p, Node *n) {
   expose(p,n);
-  return token(p->out,n);
+  return token(p,p->out,n);
 }
 static bool expandable(Node *n) { return n->defined && !n->name && !n->extra; }
 static Symbol named(Printer *p, const char *name) {
@@ -108,6 +117,8 @@ static Symbol named(Printer *p, const char *name) {
   }
   return found;
 }
+
+#include "print-numerals.inc"
 
 /* Levels 5+: identify a projection path without unfolding named definitions.
  * The path is written root first (p0(p1(X)) is X10). */
@@ -171,6 +182,22 @@ static bool argument(Printer *p, Symbol s, Scope scope, bool binds) {
 static bool body(Printer *p, ThmBody h, Scope scope, Position pos) {
   if (pos == DEFINITION_HEAD && (p->level < 8 || h.f != p->let))
     return application(p,h,scope,NESTED);
+  if (p->level>=9) {
+    /* Only numeral operands receive minus notation. Keep general negation
+     * explicit until notation for extensions of integer arithmetic is settled.
+     * Negative literals do not enter the natural-numeral recognition grammar. */
+    const Number *negative=h.f==p->neg && h.x==h.y ? numeral(p,h.x) : NULL;
+    if (negative) {
+      numeral_cover(p,h.x);
+      return fputc('-',p->out)!=EOF && numeral_print(p,negative);
+    }
+    Number value={0};
+    if (numeral_body(p,h,&value)) {
+      numeral_cover(p,h.x);numeral_cover(p,h.y);
+      bool ok=numeral_print(p,&value);free(value.bytes);return ok;
+    }
+    if (p->numeral_error) return false;
+  }
   if (h.f == X || h.f == Y) return symbol(p,h.f == X ? h.x : h.y,scope,pos);
   if (p->level >= 5) {
     char path[p->count+3]; size_t n=0;
@@ -209,6 +236,11 @@ static bool application(Printer *p, ThmBody h, Scope scope, Position pos) {
 }
 static bool symbol(Printer *p, Symbol s, Scope scope, Position pos) {
   Node *n=node(p,s);
+  const Number *value=p->level>=9?numeral(p,s):NULL;
+  if (value) {
+    if (numeral_base(p,s)) expose(p,n);
+    numeral_cover(p,s);return numeral_print(p,value);
+  }
   if (pos == HEAD && (n->name || !expandable(n))) {
     bool parens=p->level >= 7 && (s == X || s == Y);
     return (!parens || fputc('(',p->out) != EOF) && named_token(p,n) &&
@@ -384,7 +416,7 @@ static void warnings(Printer *p, const PrintName *const *names, size_t count) {
   for (size_t i=0; i<p->count; ++i) if (p->nodes[i].extra) {
     if (first) fprintf(stderr,"Warning: symbols above kernel last_const (%" PRIu64 "): ",get_last_const());
     else fputs(", ",stderr);
-    token(stderr,p->nodes+i); first=false;
+    token(p,stderr,p->nodes+i); first=false;
   }
   if (!first) fputc('\n',stderr);
 }
@@ -396,6 +428,8 @@ static bool raw(Printer *p, ThmBody h) {
 static bool equation(Printer *p, ThmBody h, Theorem t) {
   Node *n=node(p,h.out);
   bool definition=n->defined && n->definition == t;
+  if (p->level>=9 && !definition && p->truth!=ABSENT && h.out==p->truth)
+    return body(p,h,(Scope){0},TOP);
   if (p->level >= 2 && fputs(definition ? "def " : "axiom ",p->out) == EOF) return false;
   if (p->level < 3) return raw(p,h);
   if (p->level >= 6 && h.out == h.f && h.x == h.y && h.x <= Y)
@@ -425,7 +459,7 @@ static bool emit_equation(Printer *p, ThmBody h, Theorem t) {
   for (size_t i=0; ok && i<p->pending_count; ++i) {
     Node *constant=p->pending[i];
     ok=fputs("declare ",out) != EOF &&
-      (p->level < 3 ? token(out,constant) : symbol(p,constant->symbol,(Scope){0},TOP)) &&
+      (p->level < 3 ? token(p,out,constant) : symbol(p,constant->symbol,(Scope){0},TOP)) &&
       fputc('\n',out) != EOF;
   }
   if (ok) ok=fwrite(line,1,length,out) == length;
@@ -437,7 +471,7 @@ bool print_dump(FILE *out, const TheoremMetadata *m, unsigned level, const char 
   const PrintName **names=NULL;
   const char *failure="invalid metadata or output stream";
   if (error) *error=NULL;
-  if (!out || !m || level > 8 || (m->name_count && !m->names) ||
+  if (!out || !m || level > 9 || (m->symbol_id_count && !m->symbol_ids) || (m->name_count && !m->names) ||
       (m->infix_count && !m->infix) || (m->syntax_count && !m->syntax)) goto done;
   if (level && m->name_count) {
     failure="symbol names must be identifiers outside the reserved s<digits>, b<digits>, X<bits>, Y<bits> patterns";
@@ -467,7 +501,21 @@ bool print_dump(FILE *out, const TheoremMetadata *m, unsigned level, const char 
   }
   for (size_t i=0; i<m->name_count; ++i) {
     if (!add(&p,m->names[i].symbol)) goto done;
-    if (level >= 2 || (level == 1 && role(m->names[i].name))) node(&p,m->names[i].symbol)->name=m->names[i].name;
+    if (role(m->names[i].name)) {
+      Symbol expected=!strcmp(m->names[i].name,"true") ? m->roles.truth :
+                      !strcmp(m->names[i].name,"false") ? m->roles.falsity : m->roles.challenge;
+      if (!expected || expected!=m->names[i].symbol) {
+        if (level) fprintf(stderr,"warning: reserved name %s ignored for s%" PRIu64 "\n",
+                           m->names[i].name,m->names[i].symbol);
+        continue;
+      }
+    }
+    if (level >= 2) node(&p,m->names[i].symbol)->name=m->names[i].name;
+  }
+  PrintName roles[]={{m->roles.truth,"true"},{m->roles.falsity,"false"},{m->roles.challenge,"challenge"}};
+  for (unsigned i=0; i<3; ++i) if (roles[i].symbol) {
+    if (!add(&p,roles[i].symbol)) goto done;
+    if (level) node(&p,roles[i].symbol)->name=roles[i].name;
   }
   node(&p,X)->name="X"; node(&p,Y)->name="Y";
   for (size_t i=0; i<m->infix_count; ++i) {
@@ -499,6 +547,8 @@ bool print_dump(FILE *out, const TheoremMetadata *m, unsigned level, const char 
   p.bvar=named(&p,"bvar0"); p.lift=named(&p,"ctxLift"); p.let=named(&p,"let"); p.pair=named(&p,"pair");
   p.comp=named(&p,"ctxComp");
   p.id=named(&p,"ctxId"); p.tail=named(&p,"ctxTail"); p.keep=named(&p,"ctxKeep");
+  failure="could not allocate numeral presentation";
+  if (level>=9 && !numerals_prepare(&p,m)) goto done;
   failure="output error";
   for (Theorem t=0; t<limit; ++t) {
     ThmBody h=*get_thm(t); if (!nonzero(h)) continue;
@@ -514,6 +564,7 @@ bool print_dump(FILE *out, const TheoremMetadata *m, unsigned level, const char 
 done:
   free(names);
   free(p.pending);
+  for (size_t i=0;i<p.count;++i) free(p.nodes[i].number.bytes);
   free(p.nodes);
   if (error) *error=failure;
   return failure == NULL;
@@ -532,7 +583,7 @@ bool print_theorems_expanded(FILE *out, const PrintName *names, size_t count,
 static void usage(FILE *out) {
   fputs("Usage: print-dump [-l N] FILE\n"
         "Read a Micromath dump (.umd); FILE may be - for stdin.\n"
-        "Levels are cumulative; default: 8.\n"
+        "Levels are cumulative; default: 9.\n"
         "Named constants are declared before first use, unless defined on that line.\n"
         "  0  Kernel raw: X, Y and s<id>; report last kernel symbol.\n"
         "  1  Checker raw: also name true, false, challenge; warn about extra symbols.\n"
@@ -543,14 +594,16 @@ static void usage(FILE *out) {
         "  6  Use expected arities and describe independence equations.\n"
         "  7  Show context binders, bound variables and lifting.\n"
         "  8  Interpret context erasures and let assignments/applications.\n"
+        "  9  Canonical numerals (false=0, true=1), numeral minus; omit axiom true =.\n"
+        "     Numeric expansion is limited to 65,536 bits; larger terms stay structural.\n"
         "  -h, --help  Show this help.\n",out);
 }
 int main(int argc, char **argv) {
-  unsigned level=8; const char *path=NULL; bool set_level=false;
+  unsigned level=9; const char *path=NULL; bool set_level=false;
   for (int i=1; i<argc; ++i) {
     if (!strcmp(argv[i],"-h") || !strcmp(argv[i],"--help")) { usage(stdout); return 0; }
     if (!strcmp(argv[i],"-l")) {
-      if (set_level || ++i == argc || strlen(argv[i]) != 1 || argv[i][0] < '0' || argv[i][0] > '8') { usage(stderr); return EXIT_FAILURE; }
+      if (set_level || ++i == argc || strlen(argv[i]) != 1 || argv[i][0] < '0' || argv[i][0] > '9') { usage(stderr); return EXIT_FAILURE; }
       level=argv[i][0]-'0'; set_level=true;
     } else {
       if (path || (argv[i][0] == '-' && argv[i][1])) { usage(stderr); return EXIT_FAILURE; }

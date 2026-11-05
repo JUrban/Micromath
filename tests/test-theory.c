@@ -1,5 +1,5 @@
 #include <stdio.h>
-#include "theory.h"
+#include "prover/core/theory.h"
 
 static unsigned char model[65536];
 static void model_allocate(size_t first,size_t count) {

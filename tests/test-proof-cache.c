@@ -1,9 +1,9 @@
-#include "setup.h"
+#include "prover/core/setup.h"
 #include <stdio.h>
 #include <string.h>
-#include "proving-fol.h"
-#include "proof-cache.h"
-#include "record-proof.h"
+#include "prover/logic/fol.h"
+#include "prover/core/cache.h"
+#include "prover/core/record.h"
 
 static void same_body(Theorem t, ThmBody expected) {
   theory_require(!memcmp(get_thm(t), &expected, sizeof(expected)), "cached theorem body");
@@ -143,6 +143,45 @@ static void shared_derivation(Symbol a,Symbol b,const Symbol *heads,size_t count
   theory_scratch_reset(mark);
 }
 
+static void identity_cache(Symbol a,Symbol b,Symbol f) {
+  size_t reserved=theory_reserved_count();
+  proof_cache_begin(2); proof_cache_identities(2);
+  Theorem first=proof_cache_identity(a),second=proof_cache_identity(b);
+  theory_require(first && second && !proof_cache_identity(f),"bounded identity cache");
+  uint64_t before=record_proof_input_steps();
+  proof_cache_clear();
+  ScratchMark mark=theory_scratch_mark();
+  same_body(proof_refl(a),(ThmBody){a,a,X,Y});
+  theory_scratch_reset(mark);
+  theory_require(proof_cache_identity(a)==first && proof_cache_identity(b)==second &&
+                 record_proof_input_steps()==before,"identities survive clears without copying");
+  theory_retain(first);
+  proof_cache_end();
+  same_body(first,(ThmBody){a,a,X,Y});
+  theory_require(!proof_cache_identity(a) && theory_reserved_count()==reserved+1,
+                 "identity cache releases all except explicitly retained results");
+  theory_release(first);
+  theory_require(theory_reserved_count()==reserved,"identity cache cleanup");
+}
+
+static void selective_invalidation(Symbol a) {
+  size_t reserved=theory_reserved_count();
+  proof_cache_begin(64);
+  Theorem fact=proof_refl(a);
+  ProofCacheKey kept={PROOF_CACHE_SUBSTITUTE,a,X,Y},removed={PROOF_CACHE_EVALUATE,a,X,Y};
+  uint64_t started=proof_cache_stats().requests;
+  for (unsigned i=0;i<4;++i) (void)proof_cache_get(kept);
+  proof_cache_put(kept,fact,started);
+  proof_cache_put(removed,fact,started);
+  theory_require(proof_cache_get(kept) && proof_cache_get(removed),"distinct cache kinds stored");
+  proof_cache_invalidate(PROOF_CACHE_EVALUATE);
+  theory_require(!proof_cache_get(removed) && proof_cache_stats().occupied==1,
+                 "selective invalidation releases only matching entries");
+  same_body(proof_cache_get(kept),(ThmBody){a,a,X,Y});
+  proof_cache_end();
+  theory_require(theory_reserved_count()==reserved,"selective invalidation cleanup");
+}
+
 int main(void) {
   theory_require(init(), "kernel initialization");
   axioms_init();
@@ -172,6 +211,8 @@ int main(void) {
 
   ScratchMark outer=theory_scratch_mark();
   /* One entry forces every different stored key to evict the previous one. */
+  identity_cache(a,b,f);
+  selective_invalidation(a);
   proof_cache_begin(1);
   ScratchMark caller=theory_scratch_mark();
   Theorem original=proof_substitute(nested,a,b);

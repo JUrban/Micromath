@@ -27,12 +27,12 @@ def stream(*steps):
 
 def snapshot(body=(4, 0, 2, 1), extra=None, name=None):
     bodies = [(0, 0, 0, 0), body] + ([extra] if extra else [])
-    names = [(2, b"true"), (3, b"false"), (4, b"challenge")]
+    names = []
     if name:
         names.append(name)
-    return (b"MLMETA\0\1" + u64(4) + u64(len(bodies)) + b"".join(struct.pack("<4Q", *b) for b in bodies)
-            + u64(len(names))
-            + b"".join(u64(s) + u64(len(n)) + n for s, n in names) + u64(0))
+    extension = u64(len(names)) + b"".join(u64(s) + u64(len(n)) + n for s, n in names) + bytes(40)
+    return (b"MLMETA\0\4" + u64(4) + u64(len(bodies)) + b"".join(struct.pack("<4Q", *b) for b in bodies)
+            + struct.pack("<4Q", 2, 3, 4, len(extension)) + extension)
 
 
 def instructions(data):

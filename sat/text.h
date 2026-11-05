@@ -5,7 +5,7 @@
 #include <inttypes.h>
 #include <stdlib.h>
 #include <string.h>
-#include "theory.h"
+#include "prover/core/theory.h"
 
 typedef struct { FILE *f; char *line,*cursor; size_t capacity,number; const char *path; } Reader;
 static void fail(Reader *r, const char *what) {

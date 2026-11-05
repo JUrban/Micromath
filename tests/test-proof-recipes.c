@@ -1,11 +1,13 @@
-#include "setup.h"
+#include "prover/core/library.h"
+#include "prover/core/setup.h"
 #include <stdio.h>
 #include <string.h>
-#include "proving-eq.h"
-#include "proving-meet.h"
-#include "proof-cache.h"
-#include "proof-recipes.h"
-#include "record-proof.h"
+#include "prover/logic/eq.h"
+#include "prover/logic/guarded.h"
+#include "prover/logic/meet.h"
+#include "prover/core/cache.h"
+#include "prover/core/recipes.h"
+#include "prover/core/record.h"
 
 static unsigned checks;
 static void same(Theorem t, ThmBody expected) {
@@ -39,8 +41,8 @@ static Theorem sample(unsigned kind, Symbol a, Symbol b, Symbol c) {
     case 22: return ite_round_boolean(boolean.And,a,b);
     case 23: return ite_round_boolean(boolean.Or,a,b);
     case 24: return ite_round_boolean(boolean.Impl,a,b);
-    case 25: return ite_round_boolean(boolean.Iff,a,b);
-    case 26: return ite_round_boolean(boolean.Xor,a,b);
+    case 25: return ite_round_boolean(prover_iff(),a,b);
+    case 26: return ite_round_boolean(prover_xor(),a,b);
     case 27: return ite_round_boolean(term(boolean.Or,boolean.Not,X),a,b);
     case 28: return bool_or_eliminate(a,b,c);
     case 29: return ite_round_boolean(X,a,b);
@@ -64,6 +66,10 @@ static Theorem sample(unsigned kind, Symbol a, Symbol b, Symbol c) {
       Theorem result=eq_implies(a,b);
       same(result,(ThmBody){boolean.True,boolean.Impl,eq_value(a,b),term(boolean.Impl,a,b)});
       return result;
+    }
+    case 48: {
+      Symbol ab=eq_value(a,b),bc=eq_value(b,c),guard=term(boolean.And,ab,bc);
+      return logic_eq_transitive(logic_extract(guard,ab),logic_extract(guard,bc));
     }
     default: return bool_implies_chain(a,b,c);
   }
@@ -112,7 +118,14 @@ static void template_access(void) {
   static const ProofRecipe identity={.name="formal identity",.arity=2,.equation=true,.derive=facts_identity};
   static const ProofRecipe projection={.name="formal projection",.arity=2,.derive=facts_projection};
   ScratchMark mark=theory_scratch_mark();
+  Theorem commute=bool_or_commutative(X,Y);
   proof_recipes_begin_boolean(1);
+  Symbol left=term(boolean.Pair,X,Y),right=unary(boolean.Not,Y);
+  same(proof_template_instantiate(commute,left,right),
+       (ThmBody){term(boolean.Or,left,right),term(boolean.Or,right,left),X,Y});
+  uint64_t identity_steps=record_proof_input_steps();
+  theory_require(proof_template_instantiate(commute,X,Y)==commute &&
+                 record_proof_input_steps()==identity_steps,"identity template specialization is free");
   same(proof_recipe_template(&identity),(ThmBody){boolean.And,boolean.And,X,Y});
   uint64_t steps=record_proof_input_steps();
   same(proof_recipe_template(&identity),(ThmBody){boolean.And,boolean.And,X,Y});
@@ -148,13 +161,13 @@ int main(int argc, char **argv) {
     return 0;
   }
   Symbol values[]={X,Y,a,b,boolean.True,boolean.False,boolean.Pair,unary(boolean.Not,a)};
-  Symbol operators[]={boolean.Not,boolean.And,boolean.Or,boolean.Impl,boolean.Iff,
-    boolean.Xor,boolean.Pair,boolean.P0,boolean.P1};
+  Symbol operators[]={boolean.Not,boolean.And,boolean.Or,boolean.Impl,prover_iff(),
+    prover_xor(),boolean.Pair,boolean.P0,boolean.P1};
   FILE *snapshot=tmpfile(), *trace=tmpfile();
   theory_require(snapshot && trace && dump_theorems(snapshot),"recipe snapshot");
   theory_require(record_proof_begin_raw(trace),"recipe recording");
   template_access();
-  enum { kinds=48, cases=8 };
+  enum { kinds=49, cases=8 };
   ThmBody expected[kinds][cases];
   uint64_t start=record_proof_input_steps();
   for (unsigned k=0;k<kinds;++k) for (unsigned j=0;j<cases;++j) {

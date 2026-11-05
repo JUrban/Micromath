@@ -1,12 +1,14 @@
-#include "setup.h"
+#include "prover/core/library.h"
+#include "prover/core/setup.h"
 #include <stdio.h>
-#include "proving-set.h"
-#include "proving-logic.h"
-#include "proving-set-context.h"
-#include "proof-cache.h"
-#include "proof-constants.h"
-#include "proof-recipes.h"
-#include "proving-ite-rewrite.h"
+#include "prover/sets/basic.h"
+#include "prover/logic/guarded.h"
+#include "prover/sets/context.h"
+#include "prover/sets/graphs.h"
+#include "prover/core/cache.h"
+#include "prover/core/constants.h"
+#include "prover/core/recipes.h"
+#include "prover/logic/ite-rewrite.h"
 
 static unsigned checks;
 
@@ -33,13 +35,13 @@ static void definitions_at(Symbol a, Symbol b) {
   exact(set_definition(sets.Disjoint, a, b), set_disjoint(a, b),
         unary(boolean.Not, quant_exists_and(in_a, in_b)));
   exact(set_definition(sets.Singleton, a, b), set_singleton(a), set_upair(a, a));
-  exact(set_definition(sets.Select, a, b), set_select(a, b),
+  exact(set_definition(prover_select(), a, b), set_select(a, b),
         set_iunion(a, ite(b, set_singleton(context.Bvar0), boolean.False)));
   exact(set_definition(sets.Bigunion, a, b), set_bigunion(a), set_iunion(a, context.Bvar0));
   exact(set_definition(sets.IsTransitiveSet, a, b), set_is_transitive(a), set_subset(set_bigunion(a), a));
   exact(set_definition(sets.Image, a, b), set_image(a, b), set_iunion(a, set_singleton(b)));
   exact(set_definition(sets.Union2, a, b), set_union2(a, b), set_bigunion(set_upair(a, b)));
-  exact(set_definition(sets.Intersect2, a, b), set_intersect2(a, b), set_select(a, in_b));
+  exact(set_definition(prover_intersection(), a, b), set_intersect2(a, b), set_select(a, in_b));
   theory_scratch_reset(mark);
 }
 
@@ -128,6 +130,26 @@ static void binding_scopes(Symbol element, Symbol a, Symbol index) {
   theory_scratch_reset(mark);
 }
 
+static void unrestricted_context(Symbol a,Symbol body,Symbol env) {
+  ScratchMark mark=theory_scratch_mark();
+  Symbol shifted=quant_rebase(body,env),source=ctx_comp(a,env);
+  exact(set_singleton_context(a,env),ctx_comp(set_singleton(a),env),set_singleton(source));
+  exact(set_image_context(a,body,env),ctx_comp(set_image(a,body),env),set_image(source,shifted));
+  exact(set_select_context(a,body,env),ctx_comp(set_select(a,body),env),set_select(source,shifted));
+  theory_scratch_reset(mark);
+}
+
+static void restriction_domain(Symbol graph,Symbol domain,Symbol x) {
+  ScratchMark mark=theory_scratch_mark();
+  /* graph is arbitrary: there is no functionality or relation hypothesis. */
+  Symbol left=set_in(x,fun_domain(fun_restrict(graph,domain)));
+  Symbol right=term(boolean.And,set_in(x,fun_domain(graph)),set_in(x,domain));
+  exact(fun_restrict_domain_membership(graph,domain,x),left,right);
+  expect(fun_restrict_domain(graph,domain,x),boolean.True,boolean.Impl,
+    fun_function(graph),eq_value(left,right));
+  theory_scratch_reset(mark);
+}
+
 int main(void) {
   theory_require(init(), "kernel initialization");
   axioms_init();
@@ -154,6 +176,10 @@ int main(void) {
   laws_at(X, X, Y, Y);
   laws_at(boolean.False, boolean.True, boolean.False, context.Bvar0);
   binding_scopes(c, a, b);
+  unrestricted_context(a,f,b);
+  restriction_domain(a,b,c);
+  restriction_domain(X,Y,boolean.P0);
+  restriction_domain(set_union2(a,b),set_singleton(c),ctx_let(a,f));
 
   ScratchMark mark = theory_scratch_mark();
   exact(set_truth(), boolean.True, set_upair(boolean.False, boolean.False));

@@ -21,11 +21,11 @@ Why is it cool:
 make
 
 ./build-axioms axioms.umd          # store the set theory axioms
-./print-dump axioms.umd            # print out the generated axioms
+./print-dump -l 8 axioms.umd            # print out the generated axioms
 # set up the challenge to prove Cantor-Bernstein theorem
 ./definitions/build-cantor-bernstein-challenge axioms.umd cantor-bernstein.umd
 # print out the axioms followed by the challenge specification
-./print-dump cantor-bernstein.umd
+./print-dump -l 8 cantor-bernstein.umd
 # generate the proof for Cantor-Bernstein theorem
 ./prover/prove-cantor-bernstein cantor-bernstein.umd cantor-bernstein.ump
 # verify the solution of Cantor-Bernstein theorem
@@ -48,8 +48,8 @@ make
 Both challenge builders accept `-` for input or output. For example:
 
 ```sh
-./build-axioms - | ./definitions/build-cantor-bernstein-challenge - - | ./print-dump -
-./build-axioms --boolean - | ./sat/build-challenge - sat/examples/unsat5.cnf - | ./print-dump -
+./build-axioms - | ./definitions/build-cantor-bernstein-challenge - - | ./print-dump -l 8 -
+./build-axioms --boolean - | ./sat/build-challenge - sat/examples/unsat5.cnf - | ./print-dump -l 8 -
 ```
 
 For SAT, only one of the axiom dump and DIMACS inputs may use stdin.
@@ -168,7 +168,7 @@ Membership recursion and both natural-recursion formulas have independently chec
 The [integer arithmetic library](definitions/README.md#integer-arithmetic) uses
 singleton tags for negative numbers and normalizes all arithmetic inputs.
 `definitions/build-arithmetic-challenge --list` lists its statements;
-All 119 arithmetic challenges have independently checked proofs, including
+All 120 arithmetic challenges have independently checked proofs, including
 `ordered-ring`, which combines 50 core laws into one certificate. Build it with
 `definitions/build-arithmetic-challenge ordered-ring`, and prove it with
 `prover/prove-arithmetic`. This also needs only finitary axioms.

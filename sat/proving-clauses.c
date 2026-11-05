@@ -1,6 +1,6 @@
 #include "proving-clauses.h"
-#include "proving-bool.h"
-#include "proof-recipes.h"
+#include "prover/logic/bool.h"
+#include "prover/core/recipes.h"
 
 static Theorem associative(Symbol a, Symbol b, Symbol c) {
   return proof_equation(proof_instantiate3(boolean.associative, a, b, c));

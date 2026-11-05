@@ -1,6 +1,7 @@
-#include "setup.h"
+#include "prover/core/library.h"
+#include "prover/core/setup.h"
 #include <stdio.h>
-#include "proving-bool.h"
+#include "prover/logic/bool.h"
 
 static unsigned checks;
 
@@ -76,7 +77,7 @@ static void constants_and_pairs(void) {
 static void truth_tables(void) {
   ScratchMark mark = theory_scratch_mark();
   Symbol values[] = { boolean.False, boolean.True };
-  Symbol operations[] = { boolean.And, boolean.Or, boolean.Impl, boolean.Iff, boolean.Xor };
+  Symbol operations[] = { boolean.And, boolean.Or, boolean.Impl, prover_iff(), prover_xor() };
   for (unsigned x = 0; x < 2; ++x) {
     Symbol n = unary(boolean.Not, values[x]);
     equality(bool_evaluate(n), n, values[!x]);
@@ -96,7 +97,7 @@ static void truth_tables(void) {
         Symbol a = values[x], b = values[y], c = values[z];
         Symbol left = term(boolean.And, a, term(boolean.Or, b, c));
         Symbol right = term(boolean.Or, term(boolean.And, a, b), term(boolean.And, a, c));
-        Symbol formula = term(boolean.Iff, left, right);
+        Symbol formula = term(prover_iff(), left, right);
         equality(bool_evaluate(formula), formula, boolean.True);
       }
   theory_scratch_reset(mark);

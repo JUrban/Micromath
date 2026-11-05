@@ -71,7 +71,6 @@ int main(int argc, char **argv) {
   expect(boolean.false_constant, 0, 0, 0, 0); /* Reserved for a later proof. */
   expect(boolean.false_constant + 1, boolean.False, boolean.False, Y, Y);
   expect(equality_axioms.reflexive, boolean.True, equality_axioms.Eq, X, X);
-  expect(axioms_definition(context.Keep), context.Keep, boolean.Pair, context.Bvar0, context.Lift);
   expect(equality_axioms.proposition, equality_axioms.Eq, conditional.RoundBool,
          equality_axioms.Eq, equality_axioms.Eq);
   for (Symbol s = 2; s <= get_last_const(); ++s) {

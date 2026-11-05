@@ -27,7 +27,7 @@ static void *array(size_t count, size_t size) {
 
 static Symbol named(const char *name) {
   Symbol s;
-  require(theorem_metadata_symbol(&metadata, name, &s), name);
+  require(theorem_metadata_symbol_id(&metadata, name, &s), name);
   return s;
 }
 
@@ -42,6 +42,9 @@ static bool indexed_name(const char *name, const char *prefix) {
 }
 
 static void label(Symbol s, const char *prefix, size_t index) {
+  if (!index && !strcmp(prefix,"challenge")) {
+    require(theorem_metadata_set_role(&metadata,"challenge",s),"challenge role"); return;
+  }
   char name[64];
   int n = index ? snprintf(name, sizeof(name), "%s%zu", prefix, index)
                 : snprintf(name, sizeof(name), "%s", prefix);
@@ -239,8 +242,8 @@ int main(int argc, char **argv) {
             !indexed_name(name, "x") && !indexed_name(name, "cl"),
             "axiom snapshot already contains SAT/challenge names");
   }
-  And = named("and"); Or = named("or"); Not = named("not");
-  P0 = named("p0"); P1 = named("p1"); False = named("false"); True = named("true");
+  And = named("bool.And"); Or = named("bool.Or"); Not = named("bool.Not");
+  P0 = named("bool.P0"); P1 = named("bool.P1"); False = named("bool.False"); True = named("bool.True");
   next_theorem = get_thm_used_space();
   if (!next_theorem) next_theorem = 1;
 
@@ -248,6 +251,7 @@ int main(int argc, char **argv) {
   if (!in) return EXIT_FAILURE;
   Symbol cnf = read_cnf(in);
   if (in != stdin) require(fclose(in) == 0, "close DIMACS input");
+  require(!metadata.roles.challenge,"input already has a challenge");
   label(define(Not, cnf, cnf), "challenge", 0);
 
   /* Open the output only after parsing succeeds. */

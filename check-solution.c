@@ -1,7 +1,7 @@
 #include "cli-file.h"
 #include "proof-file.h"
 #include <stdlib.h>
-#include "theorem-dump.h"
+#include "snapshot.h"
 #include "proof-stream.h"
 
 int main(int argc, char **argv) {
@@ -13,20 +13,14 @@ int main(int argc, char **argv) {
   ProofFile proof_file;
   FILE *challenge_file = cli_fopen(argv[1], "rb");
   FILE *proof = challenge_file ? proof_file_open(&proof_file, argv[2], false) : NULL;
-  TheoremMetadata metadata = {0};
-  Symbol truth, falsity, challenge;
+  SnapshotRoles roles = {0};
+  unsigned version; uint64_t bytes;
   ThmBody last;
-  bool ok = challenge_file && proof && load_theorem_snapshot(challenge_file, &metadata) &&
+  bool ok = challenge_file && proof && snapshot_load_prefix(challenge_file, &version, &roles, &bytes) &&
+    version == 4 && snapshot_skip_metadata(challenge_file, bytes) &&
     fgetc(challenge_file) == EOF && !ferror(challenge_file);
-  bool named = ok &&
-    theorem_metadata_symbol(&metadata, "true", &truth) &&
-    theorem_metadata_symbol(&metadata, "false", &falsity) &&
-    theorem_metadata_symbol(&metadata, "challenge", &challenge) &&
-    truth > Y && falsity > Y && challenge > Y && truth != falsity &&
-    challenge != truth && challenge != falsity &&
-    /* Check before replay: a proof may allocate further symbols, but must
-     * not get to define any of the challenge's three semantic roles. */
-    truth <= get_last_const() && falsity <= get_last_const() && challenge <= get_last_const();
+  Symbol truth=roles.truth, falsity=roles.falsity, challenge=roles.challenge;
+  bool named = ok && truth && falsity && challenge;
   /* The trusted challenge must actually contain a definition for its goal. */
   bool defined = false;
   if (named) for (Theorem t = 0; t < get_thm_used_space(); ++t) {
@@ -36,7 +30,6 @@ int main(int argc, char **argv) {
   ok = ok && proof_stream_replay(proof, &last);
   if (challenge_file && fclose(challenge_file) != 0) ok = false;
   if (proof && !proof_file_close(&proof_file)) ok = false;
-  free_theorem_metadata(&metadata);
   if (ok && last.out == X && last.f == Y && last.x == X && last.y == Y) {
     puts("Inconsistency proven!");
     return 0;

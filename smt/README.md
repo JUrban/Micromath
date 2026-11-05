@@ -35,10 +35,10 @@ input=smt/cejtin.primo
 The final command should print **`challenge proven`**. The prover reports:
 
 ```text
-Library preparation: 9547 kernel steps
+Library preparation: 9551 kernel steps
 CC checking: 288 kernel steps (2 conflicts)
 SAT checking: 240 kernel steps (5 RUP clause additions, 4 unit hints, 1 contradiction hints, 0 unused additions skipped)
-Proof: 3641 exported steps / 10075 executed kernel steps
+Proof: 3641 exported steps / 10079 executed kernel steps
 ```
 
 The three categories partition executed kernel work. Library preparation

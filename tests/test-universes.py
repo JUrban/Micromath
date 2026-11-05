@@ -29,7 +29,9 @@ class Snapshot:
             elif any(h):
                 self.axioms.append(h)
         offset = 16 + 32*count + 8
-        self.names = {}
+        roles = struct.unpack_from("<3Q", data, offset)
+        offset += 32
+        self.names = {name: s for name, s in zip(("true", "false", "challenge"), roles) if s}
         count, = struct.unpack_from("<Q", data, offset)
         offset += 8
         for _ in range(count):
@@ -278,8 +280,8 @@ with tempfile.TemporaryDirectory(prefix='mini-logic-universes-') as directory:
     # Existing proof generation/replay must continue to work with added opaque
     # universe symbols and assumptions in the input snapshot.
     challenge, proof = root/'challenge.dump', root/'solution.proof'
-    run('./build-cantor-bernstein-challenge', dump, challenge)
-    run('./prove-cantor-bernstein', challenge, proof)
+    run('./definitions/build-cantor-bernstein-challenge', dump, challenge)
+    run('./prover/prove-cantor-bernstein', challenge, proof)
     assert run('./check-solution', challenge, proof).stdout == b'challenge proven\n'
     cnf, lrat = root/'input.cnf', root/'input.lrat'
     cnf.write_text('p cnf 1 2\n1 0\n-1 0\n')

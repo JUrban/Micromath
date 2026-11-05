@@ -216,7 +216,7 @@ static bool indexed(const char *name, const char *prefix, const char *digits) {
   return !strncmp(name,prefix,n) && name[n] && strspn(name+n,digits) == strlen(name+n);
 }
 static bool reserved_name(const char *name) {
-  return !strcmp(name,"X") || !strcmp(name,"Y") || !strcmp(name,"cnf") || !strcmp(name,"challenge") ||
+  return !strcmp(name,"true") || !strcmp(name,"false") || !strcmp(name,"X") || !strcmp(name,"Y") || !strcmp(name,"cnf") || !strcmp(name,"challenge") ||
     indexed(name,"cl","0123456789") || indexed(name,"s","0123456789") ||
     indexed(name,"b","0123456789") || indexed(name,"X","01") || indexed(name,"Y","01");
 }
@@ -431,7 +431,7 @@ static Symbol read_problem(FILE *file, const char *path) {
 }
 static Symbol named(const char *name) {
   Symbol s;
-  if (!theorem_metadata_symbol(&metadata,name,&s) || s <= Y || s > get_last_const()) {
+  if (!theorem_metadata_symbol_id(&metadata,name,&s) || s <= Y || s > get_last_const()) {
     fprintf(stderr,"SMT challenge: missing, ambiguous, or unregistered foundation symbol '%s'\n",name);
     exit(EXIT_FAILURE);
   }
@@ -459,15 +459,18 @@ int main(int argc, char **argv) {
             "axiom dump already contains clause or challenge names");
     insert(&output_names,name,1);
   }
-  And=named("and"); Or=named("or"); Not=named("not"); Eq=named("eq");
-  Pair=named("pair"); P0=named("p0"); P1=named("p1"); Let=named("let");
-  False=named("false"); True=named("true");
+  And=named("bool.And"); Or=named("bool.Or"); Not=named("bool.Not"); Eq=named("eq.Eq");
+  Pair=named("bool.Pair"); P0=named("bool.P0"); P1=named("bool.P1"); Let=named("context.Let");
+  False=named("bool.False"); True=named("bool.True");
   next_theorem=get_thm_used_space(); if (!next_theorem) next_theorem=1;
   in=!strcmp(argv[2],"-") ? stdin : cli_fopen(argv[2],"rb");
   if (!in) return EXIT_FAILURE;
   Symbol cnf=read_problem(in,argv[2]);
   if (in != stdin) require(fclose(in) == 0,"close problem input");
-  label(fresh(Not,cnf,cnf),"challenge",2,2);
+  require(!metadata.roles.challenge,"input already has a challenge");
+  Symbol challenge=fresh(Not,cnf,cnf);
+  require(theorem_metadata_set_role(&metadata,"challenge",challenge) &&
+    theorem_metadata_add_syntax(&metadata,challenge,2,2),"challenge role and syntax");
   FILE *out=!strcmp(argv[3],"-") ? stdout : cli_fopen(argv[3],"wb");
   if (!out) return EXIT_FAILURE;
   require(dump_theorem_snapshot_metadata(out,&metadata),"write challenge dump");

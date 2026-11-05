@@ -79,7 +79,9 @@ d.term(a, c, f, 'answer')
 d.names.reverse()
 for level in range(1, 9):
     printed, warnings = d.print(level)
-    assert warnings == (f'Warning: multiple symbols named same: s{a} s{c} s{f}\n'
+    assert warnings == (f'warning: reserved name true ignored for s{e}\n'
+                        f'warning: reserved name true ignored for s{b}\n'
+                        f'Warning: multiple symbols named same: s{a} s{c} s{f}\n'
                         f'Warning: multiple symbols named true: s{b} s{e}\n'), warnings
     assert printed
 assert not d.print(0)[1]
@@ -364,12 +366,20 @@ printed, warnings = d.print(8)
 assert ' = (X s18446744073709551615)\n' in printed, printed
 assert 'symbols above kernel last_const' in warnings, warnings
 
+# Missing truth metadata must not turn UINT64_MAX into the truth role at level 9.
+extra = Dump()
+f = extra.atom('f')
+extra.bodies.append((2**64-1, 2**64-1, 0, 1))
+printed, warnings = extra.print(9)
+assert 'axiom s18446744073709551615 = s18446744073709551615 X Y\n' in printed, printed
+assert 'symbols above kernel last_const' in warnings
+
 for program in ('./print-dump', './build-axioms'):
     a = subprocess.run([program, '-h'], capture_output=True)
     b = subprocess.run([program, '--help'], capture_output=True)
     assert a.returncode == b.returncode == 0 and a.stdout == b.stdout and not a.stderr
 assert subprocess.run(['./build-axioms', '--fragment', 'bool', '-h'], capture_output=True).returncode == 0
-for value in ('-1', '9', '1x', '01', ''):
+for value in ('-1', '10', '1x', '01', ''):
     p = subprocess.run(['./print-dump', '-l', value, '-'], input=d.bytes(), capture_output=True)
     assert p.returncode and not p.stdout
-print('All nine printing levels, syntax metadata, warnings, binders, context erasures and let scopes passed.')
+print('Printing levels 0–8, syntax metadata, warnings, binders, context erasures and let scopes passed.')

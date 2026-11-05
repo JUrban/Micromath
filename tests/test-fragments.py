@@ -16,9 +16,11 @@ def read(path):
     last, count = struct.unpack_from('<QQ', data, 8)
     bodies = [struct.unpack_from('<4Q', data, 24+32*i) for i in range(count)]
     offset = 16 + 32*count
-    assert data[:8] == b'MLMETA\0\3'
+    assert data[:8] == b'MLMETA\0\4'
     offset += 8
-    names = {}
+    roles = struct.unpack_from("<3Q", data, offset)
+    offset += 32
+    names = {name: s for name, s in zip(("true", "false", "challenge"), roles) if s}
     count, = struct.unpack_from('<Q', data, offset)
     offset += 8
     for _ in range(count):
@@ -30,12 +32,12 @@ def read(path):
 
 
 stages = [
-    ('bool', 10, {'X', 'Y', 'not', 'and', 'or', 'implies', 'iff', 'xor', 'true', 'false', 'pair', 'p0', 'p1'}),
-    ('context', 20, {'ctxId', 'ctxComp', 'let', 'bvar0', 'ctxTail', 'ctxLift', 'ctxKeep'}),
+    ('bool', 10, {'X', 'Y', 'not', 'and', 'or', 'implies', 'true', 'false', 'pair', 'p0', 'p1'}),
+    ('context', 20, {'ctxId', 'ctxComp', 'let', 'bvar0', 'ctxTail', 'ctxLift'}),
     ('equality', 29, {'ite', 'roundBool', 'eq'}),
     ('quantifiers', 32, {'choice', 'exists', 'all', 'existsAnd', 'allImpl'}),
     ('finitary', 43, {'in', 'upair', 'iunion', 'powerset', 'subset', 'disjoint', 'singleton', 'isTransitiveSet',
-                       'select', 'bigunion', 'image', 'union2', 'intersect2', 'two', 'cartProd'}),
+                       'bigunion', 'image', 'union2', 'two', 'cartProd'}),
     ('universes', 52, {'rawUniv', 'UBD0', 'UBD1', 'isUnivBase'}),
 ]
 with tempfile.TemporaryDirectory(prefix='mini-logic-fragments-') as directory:
@@ -101,8 +103,8 @@ with tempfile.TemporaryDirectory(prefix='mini-logic-fragments-') as directory:
     # Both the finitary and default universe foundations support CB generation.
     challenge, proof = root/'challenge.dump', root/'solution.proof'
     for foundation in (root/'finitary.dump', default):
-        run('./build-cantor-bernstein-challenge', foundation, challenge)
-        run('./prove-cantor-bernstein', challenge, proof)
+        run('./definitions/build-cantor-bernstein-challenge', foundation, challenge)
+        run('./prover/prove-cantor-bernstein', challenge, proof)
         assert run('./check-solution', challenge, proof).stdout == b'challenge proven\n'
 
 print('All six fragments are cumulative; default is 999999 universes; finitary/default CB proofs replay.')

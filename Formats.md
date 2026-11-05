@@ -7,7 +7,7 @@ Micromath uses two binary formats:
 
 Both formats have a mandatory eight-byte header at the beginning. File extensions are conventions; the header determines whether the contents have the expected format. Neither format contains a checksum or a cryptographic identifier for its corresponding file.
 
-The binary readers are [theorem-dump.c](theorem-dump.c) and [proof-stream.c](proof-stream.c). For the meaning of the logic and its axioms, see [Mathematics.md](Mathematics.md).
+The minimal dump reader is [snapshot.c](snapshot.c); [theorem-dump.c](theorem-dump.c) also reads extended metadata. Proof instructions are read by [proof-stream.c](proof-stream.c). For the meaning of the logic and its axioms, see [Mathematics.md](Mathematics.md).
 
 ## Basic objects
 
@@ -33,22 +33,26 @@ The complete layout is:
 | `last_const` | Largest allocated symbol ID; at least `1` |
 | Theorem count `n` | Number of serialized theorem slots |
 | Theorems | `n` records, each containing `out`, `f`, `x`, `y` |
+| Semantic roles | Three symbol IDs: `true`, `false`, `challenge`; zero means absent |
+| Metadata byte length | Total length of the extended metadata below |
 | Name count | Number of symbol-name entries |
 | Names | Entries described below |
 | Infix count | Number of infix-notation entries |
 | Infix entries | Entries described below |
-| Property count and properties | Present in versions `2` and `3` |
-| Syntax count and syntax entries | Present in version `3` |
+| Property count and properties | Numeric properties |
+| Syntax count and syntax entries | Arity and binder hints |
+| Symbol identifier count and entries | Stable keys mapping to symbol IDs |
+| Theorem identifier count and entries | Stable keys mapping to theorem slots |
 
-The three accepted headers, in hexadecimal, are:
+Writers always use version `4`:
 
 ```text
-4d 4c 4d 45 54 41 00 01    version 1: names and infix notation
-4d 4c 4d 45 54 41 00 02    version 2: also contains numeric properties
-4d 4c 4d 45 54 41 00 03    version 3: also contains arities and binder flags
+4d 4c 4d 45 54 41 00 04
 ```
 
-Writers use version `3` when syntax entries are present, `2` for numeric properties alone, and `1` otherwise. The axiom builder writes version `3`. The header is checked before the kernel state is loaded or storage for its theorems is allocated.
+All six extended-metadata tables have a count, even when empty. Their byte length includes those counts, but excludes the length field itself. It is calculated before writing; no seeking or temporary copy of the metadata is needed. The header is checked before the kernel state is loaded or storage for its theorems is allocated.
+
+The general loader and printer also accept versions `1`–`3`. The minimal checker accepts only version `4`.
 
 ### Kernel state
 
@@ -72,13 +76,114 @@ text      : length bytes
 
 There is no terminating NUL byte. Embedded NUL bytes are rejected. Infix text preserves spaces and UTF-8 bytes, for example ` && ` or ` ∈ `. When using infix notation, the printer rejects malformed UTF-8, including truncated sequences, overlong encodings, surrogates, and code points above U+10FFFF.
 
-The printer requires identifier names and at most one name per symbol. Multiple IDs bearing the same name produce a warning at levels 1–8 listing all their IDs; printing continues. Duplicate detection sorts an index of the name entries and scans adjacent entries. Reserved name patterns are `s[0-9]+` for automatic names, `b[0-9]+` for bound variables, and `[XY][01]+` for projected variables. Infix entries must refer to named symbols and contain nonempty text without line breaks. These presentation conventions are checked by the printer, rather than by the kernel.
+The printer requires identifier names and at most one name per symbol. Multiple IDs bearing the same name produce a warning at levels 1–9 listing all their IDs; printing continues. Duplicate detection sorts an index of the name entries and scans adjacent entries. Reserved name patterns are `s[0-9]+` for automatic names, `b[0-9]+` for bound variables, and `[XY][01]+` for projected variables. Infix entries must refer to named symbols and contain nonempty text without line breaks. These presentation conventions are checked by the printer, rather than by the kernel.
 
-For challenge verdicts, the checker resolves the three names `true`, `false`, and `challenge`. Each must occur exactly once across all name entries, and the three IDs must be distinct, greater than `1`, and no greater than the loaded kernel's `last_const`. These bounds are checked before proof replay, so the proof cannot allocate a symbol to fill one of these roles. The inconsistency verdict uses only the kernel projections `X` and `Y`, independently of symbol names. Other names, infix text, arities and binder flags do not affect the checker's verdict.
+The names `true`, `false`, and `challenge` are reserved, even when their roles are absent. The printer assigns these names from the role record. If an ordinary name entry uses one of them for another symbol, the printer warns and ignores that entry. Ordinary names cannot create or redirect a semantic role. Writers omit matching legacy role-name entries and reject conflicting ones.
+
+### Semantic roles and the minimal checker
+
+Each nonzero role ID must be greater than `1`, no greater than the loaded kernel's `last_const`, and distinct from the other nonzero roles. These bounds are checked before proof replay, so a proof cannot allocate a symbol to fill a role. Zero denotes an absent role, not projection `X`. All three roles are needed for challenge verdicts. The inconsistency verdict needs none.
+
+The checker loads the role record and skips exactly the declared number of metadata bytes, using a fixed-size buffer. It checks truncation and end of file, but does not parse names, keys, infix text, or any other extension content. Consequently, malformed extension contents may be rejected by the printer or prover while being irrelevant to the checker. A missing or truncated block is still rejected by all readers.
+
+### Stable symbol and theorem identifiers
+
+The last two tables have the same entry layout as numeric properties below: a uint64 value, uint64 key length, and key bytes. Symbol-table values are existing kernel symbol IDs; theorem-table values are existing theorem slot indices. Keys are nonempty, NUL-free, and unique within each table. The two tables have independent namespaces. Display names may change without changing these keys.
+
+The full loader checks ranges and duplicate keys; duplicate detection sorts an index, taking O(n log n) comparisons. A theorem identifier locates a fact already present in the kernel snapshot; it does not prove that fact or certify its derivation. Consumers must check the statement they expect. The axiom builder populates these tables: for example, `bool.And` identifies the conjunction symbol and `axiom.bool.commutative` its commutativity axiom. The prover resolves these keys and checks the corresponding equations through a read-only interpretation of the same declarations. It does not reconstruct a numbered axiom prefix. Display names and theorem slot order can change without changing these keys. Existing dumps without these identifiers must be rebuilt for the updated provers.
+
+In memory, loaded metadata and metadata built with the `add_*` APIs have hash
+indexes for identifiers, properties, display names, infix symbols and syntax.
+Lookup takes expected constant table probes after hashing the key. Indexes
+incorporate appended entries incrementally; API-owned arrays grow geometrically.
+The indexes are not serialized and do not change table order or dump bytes.
+Borrowed, read-only table views can also use the getters, with a linear fallback;
+`theorem_metadata_index` enables indexing explicitly. Before changing existing
+keys or reordering entries, call `theorem_metadata_unindex`; appending entries
+does not require invalidation. `free_theorem_metadata` releases the indexes.
+
+Saved shared recipes use keys of the form `lemma.recipe.v1/<name>/<arity>/<equation>/<kind>/<parameter>`. The arity fixes the balanced packing of formal arguments; kind distinguishes ordinary, many-argument, and parameterized recipes. The parameter is a fixed symbol ID or a recipe-specific numeric parameter. These IDs refer to the same kernel snapshot on resume. Recipe names are persistent identifiers: changes to a schema or packing convention require a new key/version. Loaded templates are kernel facts, checked for the required application shape and consumed by ordinary substitution rules; names never admit new facts.
+
+Named definitions use versioned keys such as `definition.function.v1` and
+`challenge.cantor-bernstein.v1` in the symbol-identifier table. The getters in
+`definitions/` reuse the identified symbol without executing the constructor;
+a missing key runs the constructor, which may request other definitions.
+A loaded result must have a kernel definition. These keys describe a library
+contract in the trusted dump, independently of display names. Changing the
+meaning of a definition requires a new key/version. Definitions moved out of
+the axiom builder retain their existing keys (`bool.Xor`, `bool.Iff`,
+`context.Keep`, `set.Select`, `set.Intersect2`), so an older dump containing
+them can still supply the same definitions. New definitions also carry their
+name, arity, binder mask and optional infix notation.
+
+The prover's `lemma_store_lookup` accepts an exact expected statement, used
+for derived setup laws. `lemma_require` adds an in-memory lookup and a proof
+callback, invoked only on a miss; its request cache is also hashed. It validates both loaded and newly derived
+statements and rejects dependency cycles. These named library results survive
+until `lemma_store_end`; callers retain them if needed longer. This scope is
+separate from the bounded recipe caches and temporary per-clause proofs.
+`lemma_store_begin(&metadata, true)` enables publishing and retaining newly
+proved lemmas in the theorem-identifier table; `false` leaves new results
+unpublished. Published facts remain reserved for the prover state's lifetime.
+For example, `theorem.cantor-bernstein.v1` identifies the fact
+`true = challenge X Y`. The stored metadata can be written as a prover checkpoint using
+`prover_state_save`, described below.
+
+### Theory checkpoints
+
+A prover checkpoint is an ordinary version-4 `.umd`, containing the same
+kernel and metadata sections as an axiom/challenge dump. No new format header
+or checker dependency is required. `prover/core/state.h` provides
+`prover_state_load(FILE *, TheoremMetadata *, AxiomFragment)` and
+`prover_state_save(FILE *, TheoremMetadata *, ProverStateStats *)`.
+The loader requires an unused prover registry and checks the requested
+foundation. The metadata must remain alive throughout the prover session.
+
+Saving requires proof recording and cache scopes to have ended, and scratch
+frames to have been reset. Every reserved theorem and definition is retained;
+unowned slots are replaced by the kernel's all-zero dummy fact `X = X X X`.
+The kernel trims trailing zeros itself. Symbols and surviving theorem slots
+are not renumbered, and the running prover can continue after saving. Empty
+unnamed reservations are not restored as reservations. A named dummy theorem
+is preserved; if it would otherwise be trimmed, the saver adds a harmless
+reflexivity fact after it to keep it within the serialized range.
+
+Checkpoint-specific entries in the theorem-identifier table record:
+
+| Key | Value |
+| --- | --- |
+| `state.definition.v1/<symbol>` | The prover's chosen defining theorem |
+| `state.unary.v1/<symbol>` | A theorem `s = s X X` |
+| `state.constant.v1/<symbol>` | The first of consecutive theorems `s = s X X` and `s = s Y Y` |
+
+The loader checks the referenced equations before using them. Definition
+handles are also honored by the standalone definition builder. They prevent
+an earlier reused slot containing another qualifying equation from changing
+the chosen definition on resume. The printer still classifies equations by
+its documented first-qualifying-equation convention; these records describe
+construction and normalization choices, not additional assumptions.
+
+On loading, nonempty facts and explicitly named dummy facts are reserved;
+other empty slots are available immediately. A new fact allocated in one of
+those gaps has ordinary ownership and can later be released. Constructor
+sharing and unary/constant normalization are restored without kernel proof
+steps. Named lemma getters reuse saved theorems, and missing results can be
+proved normally. All retained definitions are saved; optional definition
+collection remains a separate prover operation.
+
+`prover/prove-cantor-bernstein INPUT.umd PROOF.ump --save-state THEORY.umd` enables
+publication of library lemmas, writes the usual proof, then saves the state.
+`THEORY.umd` can subsequently be used as the input dump. Its path must differ
+from both input and proof output. A checkpoint is a trusted starting state,
+as any input `.umd` is: the optimized `.ump` proves the selected challenge,
+not the entire contents of the checkpoint, and may use different internal
+symbol and slot numbers. A resumed proof is checked against its own input
+checkpoint. Failure to write a checkpoint can leave the working state pruned
+but still usable; it does not alter any retained fact.
 
 ### Numeric properties
 
-Version `2` adds a property count followed by entries of this form:
+The property table (introduced in version `2`) contains entries of this form:
 
 ```text
 value      : uint64
@@ -94,7 +199,7 @@ SMT challenge dumps contain **`smt.declarations`**, the number of source declara
 
 ### Expected arities and context binders
 
-Version `3` follows the property table with a uint64 syntax count, then packed ten-byte entries:
+The syntax table (introduced in version `3`) follows the property table with a uint64 count, then packed ten-byte entries:
 
 ```text
 symbol ID : uint64
@@ -110,7 +215,9 @@ For example, `iunion` has arity `2` and mask `2`; `all` has arity `1` and mask `
 
 The snapshot reader consumes exactly one dump and leaves the stream open immediately after its metadata. The command-line readers require the file to end there; trailing bytes are rejected. Reading and writing do not require seeking.
 
-Older development dumps put the `MLMETA` header *after* the kernel section. They are no longer accepted. To preserve an old proof, convert its dump by moving those eight header bytes to the beginning and leaving all other bytes unchanged. In that old layout, `n` is at byte offset `8`, and the header is at offset `16 + 32*n`. This relocation preserves symbol IDs and theorem slots. Rebuilding a dump from a changed axiom setup may instead change those IDs.
+Versions `1`–`3` have no role record or metadata length. Version `1` contains only names and infix notation; `2` adds properties; `3` adds syntax. When importing them, the general loader recovers roles from unique, in-range names. Ambiguous legacy role names remain available for printer diagnostics. Rewriting valid imported metadata emits version `4` with explicit roles. The checker has no legacy name-table parser: rebuild a challenge with the current builder, or load and rewrite its metadata through the general snapshot API. A metadata-only conversion preserves kernel symbol IDs and theorem slots, and therefore existing proof compatibility.
+
+Development dumps with the header after the kernel section are no longer accepted.
 
 ## Proofs: `.ump`
 
@@ -159,7 +266,7 @@ Run:
 ./check-solution challenge.umd solution.ump
 ```
 
-The checker loads the trusted dump and replays the proof. To enable challenge verdicts, it also checks the three role names and looks for a theorem defining `challenge` in the initial dump: its output is the challenge ID and all three RHS symbol IDs are smaller. These requirements do not apply to the inconsistency verdict.
+The checker loads the trusted dump and replays the proof. To enable challenge verdicts, it also requires all three role IDs and looks for a theorem defining `challenge` in the initial dump: its output is the challenge ID and all three RHS symbol IDs are smaller. The challenge-definition requirement and presence of roles do not apply to the inconsistency verdict; the dump must still have valid framing and role values.
 
 The final fact is the result of the last theorem-producing instruction, regardless of its destination slot. Later `OPAQUE` instructions do not change it.
 
@@ -180,14 +287,14 @@ Proofs depend on the initial symbol IDs and theorem slots of their challenge dum
 
 Proof tools accept **`.ump.zst`** for streaming compression through the external `zstd` executable. Writers default to level `19`. Both `sat/prove-lrat` and `smt/prove-lrat` accept `--zstd-level N` (1–19): use `--zstd-level 1` for fast compression, optionally combined with `--raw` for streaming proof export. The level only affects `.zst` output; readers decompress before checking the `MLPROOF` header. Other output suffixes produce ordinary uncompressed proofs. A proof path of `-` selects uncompressed stdin or stdout where the command supports it. Decompressor failure is checked even if it emitted a complete proof first.
 
-The axiom builder, challenge builders, and printer support `-` for stdout and stdin. Use `build-cantor-bernstein-challenge AXIOMS.umd CHALLENGE.umd` for Cantor–Bernstein, or `sat/build-challenge AXIOMS.umd INPUT.cnf CHALLENGE.umd` for SAT. Any path can be `-`; the two SAT inputs cannot both use stdin. Dumps do not have built-in `.zst` handling; an external pipeline can be used:
+The axiom builder, challenge builders, and printer support `-` for stdout and stdin. Use `definitions/build-cantor-bernstein-challenge AXIOMS.umd CHALLENGE.umd` for Cantor–Bernstein, or `sat/build-challenge AXIOMS.umd INPUT.cnf CHALLENGE.umd` for SAT. Any path can be `-`; the two SAT inputs cannot both use stdin. Dumps do not have built-in `.zst` handling; an external pipeline can be used:
 
 ```sh
 ./build-axioms - | zstd -19 > axioms.umd.zst
 zstd -dc axioms.umd.zst | ./print-dump -
 ```
 
-`print-dump [-l N] FILE` renders a dump for inspection. The default level is `8`; `-h` and `--help` show usage (also for `build-axioms`). Levels are cumulative:
+`print-dump [-l N] FILE` renders a dump for inspection. The default level is `9`; `-h` and `--help` show usage (also for `build-axioms`). Levels are cumulative:
 
 | Level | Additional presentation |
 | --- | --- |
@@ -200,6 +307,7 @@ zstd -dc axioms.umd.zst | ./print-dump -
 | 6 | Honor expected arities, including implicit `X,Y` arguments to bare function symbols. Describe exact independence equations in words. |
 | 7 | Show context arguments as `(b0. body)`, interpret `bvar0` as the innermost variable, and remove one context level under `ctxLift`. Reset the context on the left of `ctxComp`, retaining it on the right; reset it in the argument of `ctxKeep`. |
 | 8 | Interpret recognized context maps. Show `let b0 := value; body`; when the body is a variable, append assigned values to its context arguments. |
+| 9 | Print canonical natural numerals in decimal, always writing `false`/`true` as `0`/`1`, and `intNeg` of such a numeral with unary minus. Print an equation classified as `axiom true = RHS` as `RHS` alone. |
 
 From level 2, the first equation for an output whose three RHS IDs are strictly smaller is a `def`; other equations are `axiom`. The built-in projections are never definitions. These labels describe the stored equations' shape, not their provenance or a verified distinction between admitted and proved facts.
 
@@ -209,7 +317,26 @@ At levels 3–5 repeated prefix arguments are displayed once; infix applications
 
 Infix applications have parentheses, except directly after a binder (pairs retain them). Free variables carry the current context arguments: `(X10 b0 b1)`. Without a context, `bvar0` and `ctxLift` retain their full names. At level 8, `b0. let u (b1. let v (b2. X10 b0 b1 b2))` becomes `b0. X10 b0 u v`; the projection suffix is preserved. Substituted values keep their original scope. Named definition heads retain their ordinary call notation, except that level 8 displays the head of the `let` definition as `(let b0 := X; Y b0)`. Its variable-body shortcut is suppressed there to keep the name being defined visible.
 
-Level 8 recognizes maps built from `ctxId`, `ctxTail`, `ctxKeep R`, and `R ** S`. `ctxTail` drops the newest context entry; `ctxKeep R` preserves that entry and applies `R` to the older entries; composition processes `S` before `R`. For example, `X ** ctxKeep(ctxTail)` under `b0,b1` prints as `X b1`. Bound names and substituted values keep their identities after erasure, and new binders do not reuse names still in lexical scope. Maps reaching below the known stack, unrecognized or named map definitions, and bodies containing explicit low-level environment operations retain explicit composition. This processing is confined to level 8; no pair eta law is assumed.
+Level 8 recognizes maps built from `ctxId`, `ctxTail`, `ctxKeep R`, and `R ** S`. `ctxTail` drops the newest context entry; `ctxKeep R` preserves that entry and applies `R` to the older entries; composition processes `S` before `R`. For example, `X ** ctxKeep(ctxTail)` under `b0,b1` prints as `X b1`. Bound names and substituted values keep their identities after erasure, and new binders do not reuse names still in lexical scope. Maps reaching below the known stack, unrecognized or named map definitions, and bodies containing explicit low-level environment operations retain explicit composition. This processing starts at level 8; no pair eta law is assumed.
+
+Level 9 recognizes `two`, iterated `intSquare`, and canonical products/sums
+constructed by `definitions/numerals.c`. It uses the fixed Boolean role IDs and
+stable library identifiers (`set.Two`, `definition.arithmetic.intSquare.v1`,
+`definition.arithmetic.intMul.v1`, and `definition.arithmetic.intAdd.v1`), not
+arbitrary display names. Named aliases keep their names; their definition bodies
+can display numerals. It does not evaluate general arithmetic: `intAdd 1 1`
+remains explicit, since the standard form of 2 is `two`. Decimal conversion uses
+arbitrary-precision buffers. Expansion stops above 65,536 bits to prevent a tiny
+square chain from requesting astronomical output; larger terms retain structural
+notation. No binary-format change or additional kernel fact is involved.
+
+The identifier `definition.arithmetic.intNeg.v1` enables minus notation only
+when applied to a recognized natural numeral: `intNeg 42` prints as `-42`.
+This is notation, not evaluation: `intNeg 0` prints as `-0`, general `intNeg X`
+stays explicit, and `intNeg (intNeg 9)` prints as `intNeg -9` (with the usual
+application parentheses). Negative literals do not extend the recognition of
+canonical natural products, sums or squares. No general unary-minus notation
+is imposed on future extensions of integer arithmetic.
 
 The printed form is for reading. There is currently no parser that reconstructs a dump or proof from it.
 

@@ -1,11 +1,11 @@
-#include "setup.h"
+#include "prover/core/setup.h"
 #include <stdio.h>
 #include <string.h>
-#include "proving-preimage.h"
-#include "proving-fol.h"
-#include "proof-cache.h"
-#include "proof-recipes.h"
-#include "proof-constants.h"
+#include "prover/cantor-bernstein/preimage.h"
+#include "prover/logic/fol.h"
+#include "prover/core/cache.h"
+#include "prover/core/recipes.h"
+#include "prover/core/constants.h"
 
 static unsigned checks;
 static void equation(Theorem t, Symbol a, Symbol b) {

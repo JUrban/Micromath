@@ -1,14 +1,15 @@
 #include "primo.h"
 #include "abstraction.h"
 #include "proving-conflicts.h"
-#include "proving-ite-rewrite.h"
+#include "prover/logic/ite-rewrite.h"
 #include "cli-file.h"
 #include "proof-file.h"
-#include "setup.h"
+#include "prover/core/setup.h"
+#include "prover/core/load-axioms.h"
 #include "axiom-declarations.h"
-#include "proof-cache.h"
-#include "proof-recipes.h"
-#include "record-proof.h"
+#include "prover/core/cache.h"
+#include "prover/core/recipes.h"
+#include "prover/core/record.h"
 #include "clauses.h"
 #include "proving-clauses.h"
 #include "equality.h"
@@ -62,17 +63,9 @@ static Symbol tuple(const Symbol *items,size_t count) {
   return term(boolean.Pair,a,b);
 }
 static Symbol *load(const char *path,const Primo *p,SatClauses *s) {
-  theory_require(init(),"initialize expected equality foundation");
-  axioms_declare_fragment(AXIOMS_EQUALITY);
-  library_last=get_last_const();
-  Theorem prefix=axioms_theorem_limit();
-  ThmBody *expected=primo_alloc(prefix,sizeof(*expected));
-  for(Theorem t=0;t<prefix;++t) expected[t]=*get_thm(t);
   if(!sat_clauses_load(path,s)) exit(EXIT_FAILURE);
-  theory_require(get_thm_used_space()>=prefix,"SMT equality foundation required");
-  for(Theorem t=0;t<prefix;++t)
-    theory_require(!memcmp(expected+t,get_thm(t),sizeof(*expected)),"matching SMT equality foundation");
-  free(expected);
+  prover_load_axioms(&s->metadata,AXIOMS_EQUALITY);
+  library_last=prover_foundation_last();
   theory_require(s->count==p->clause_count,"SMT input clause count matches challenge");
   uint64_t count;
   theory_require(theorem_metadata_property(&s->metadata,"smt.declarations",&count) && count==p->decl_count,
@@ -83,8 +76,6 @@ static Symbol *load(const char *path,const Primo *p,SatClauses *s) {
     theory_require(theorem_metadata_property(&s->metadata,key,decls+i) &&
       decls[i]>Y && decls[i]<=s->last_symbol && s->definitions[decls[i]],"SMT declaration symbol");
   }
-  theory_import_begin(get_thm_used_space());
-  for(Symbol n=2;n<=s->last_symbol;++n) theory_import_node(n,NULL,s->definitions[n]);
   return decls;
 }
 static void usage(FILE *out) {

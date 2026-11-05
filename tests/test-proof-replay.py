@@ -26,13 +26,12 @@ def stream(*steps):
     return b"MLPROOF\1" + b"".join(steps) + b"\0"
 
 
-def snapshot(body, names=None):
-    # Opaque true=2, false=3, and a single fresh definition of challenge=4.
-    if names is None:
-        names = [(2, b"true"), (3, b"false"), (4, b"challenge")]
-    return (b"MLMETA\0\1" + u64(4) + u64(2) + bytes(32) + struct.pack("<4Q", *body)
-            + u64(len(names))
-            + b"".join(u64(s) + u64(len(n)) + n for s, n in names) + u64(0))
+def snapshot(body, roles=(2, 3, 4), names=()):
+    # Role IDs are independent of the optional display-name table.
+    extension = (u64(len(names)) + b"".join(u64(s) + u64(len(n)) + n for s, n in names)
+                 + bytes(5 * 8))
+    return (b"MLMETA\0\4" + u64(4) + u64(2) + bytes(32) + struct.pack("<4Q", *body)
+            + struct.pack("<4Q", *roles, len(extension)) + extension)
 
 
 with tempfile.TemporaryDirectory(prefix="mini-logic-replay-") as directory:
@@ -86,29 +85,31 @@ with tempfile.TemporaryDirectory(prefix="mini-logic-replay-") as directory:
         check(constant, valid[:length])
     for bad_dump in [b"", constant[:-1], constant + b"extra",
                      snapshot((4, 4, 0, 1)),  # No actual challenge definition.
-                     snapshot((4, 0, 2, 1), [(2, b"true"), (3, b"false")]),
-                     snapshot((4, 0, 2, 1), [(2, b"true"), (3, b"false"),
-                                                (4, b"challenge"), (2, b"challenge")]),
-                     snapshot((4, 0, 2, 1), [(2, b"true"), (2, b"false"), (4, b"challenge")])]:
+                     snapshot((4, 0, 2, 1), (2, 3, 0)),
+                     snapshot((4, 0, 2, 1), (2, 2, 4)),
+                     snapshot((4, 0, 2, 1), (1, 3, 4))]:
         check(bad_dump, valid)
 
-    # Role names must be unique across ALL metadata, including future IDs.
-    roles = [(2, b"true"), (3, b"false"), (4, b"challenge")]
-    for _, name in roles:
-        duplicate = roles + [(5, name)]
-        check(snapshot((4, 0, 2, 1), duplicate), valid)
-        check(snapshot((4, 0, 2, 1), list(reversed(duplicate))), valid)
+    # Presentation metadata, including reserved names and future IDs, has
+    # no authority over semantic roles. The checker skips it without parsing.
+    for name in (b"true", b"false", b"challenge"):
+        check(snapshot((4, 0, 2, 1), names=[(5, name), (2, name)]), valid, "challenge proven")
+    no_roles = snapshot((4, 0, 2, 1), (0, 0, 0),
+                        [(2,b"true"),(3,b"false"),(4,b"challenge")])
+    check(no_roles, valid)
+    # Malformed extension contents are irrelevant to the checker; framing is not.
+    prefix = constant[:88+24]
+    check(prefix + u64(3) + b"abc", valid, "challenge proven")
+    check(prefix + u64(4) + b"abc", valid)
+    check(prefix + u64(2) + b"abc", valid)
+    check(prefix + u64(2**64-1) + b"abc", valid)
+    # Legacy headers are supported by the general loader, not the checker.
+    check(b"MLMETA\0\3" + constant[8:88] + bytes(32), valid)
 
-    # A unique role outside the loaded symbol range is invalid too. Without
-    # a pre-replay bound check, DEFINE could allocate that role as an alias
-    # of the challenge and immediately obtain a fake positive/negative verdict.
     define_alias = stream(op(2, 5, 4, 0, 1, 2))
-    for role in (b"true", b"false"):
-        names = [(5 if name == role else s, name) for s, name in roles]
-        check(snapshot((4, 0, 0, 1), names), define_alias)
-    # Theorems can mention future symbols. A definition-shaped theorem alone
-    # must not let an out-of-range challenge pass the role check.
-    check(snapshot((5, 0, 2, 1), [(2, b"true"), (3, b"false"), (5, b"challenge")]), valid)
+    for roles in ((5,3,4),(2,5,4),(2,3,5)):
+        check(snapshot((4, 0, 0, 1), roles), define_alias)
+    check(snapshot((5, 0, 2, 1), (2,3,5)), valid)
 
     # A universal X=Y conclusion needs no named semantic roles. Start with
     # actual Boolean axioms plus true=false; the proof derives X=false=Y.
@@ -117,13 +118,11 @@ with tempfile.TemporaryDirectory(prefix="mini-logic-replay-") as directory:
     check(inconsistent, contradiction, "Inconsistency proven!")  # No challenge name.
     count, = struct.unpack_from("<Q", inconsistent, 16)
     kernel_end = 24 + 32 * count
-    nameless = inconsistent[:kernel_end] + u64(0) + u64(0)
+    nameless = inconsistent[:kernel_end] + bytes(24) + u64(48) + bytes(48)
     check(nameless, contradiction, "Inconsistency proven!")
-    # Irrelevant/ambiguous role names cannot change a kernel inconsistency.
-    names = [(2, b"true"), (2**32, b"true")]
-    duplicate_names = (inconsistent[:kernel_end] + u64(len(names)) +
-                       b"".join(u64(s) + u64(len(n)) + n for s, n in names) + u64(0))
-    check(duplicate_names, contradiction, "Inconsistency proven!")
+    # Even arbitrary optional metadata does not affect an inconsistency verdict.
+    irrelevant = inconsistent[:kernel_end] + bytes(24) + u64(3) + b"abc"
+    check(irrelevant, contradiction, "Inconsistency proven!")
     # Restore consistency by replacing just the extra axiom with reflexivity.
     repaired = bytearray(nameless)
     extra = 24 + 32 * (count - 1)
@@ -141,10 +140,10 @@ with tempfile.TemporaryDirectory(prefix="mini-logic-replay-") as directory:
     # original axioms, symbol numbers, names and notation survive unchanged.
     axioms = root / "axioms.dump"
     subprocess.run(["./build-axioms", str(axioms)], check=True)
-    subprocess.run(["./build-cantor-bernstein-challenge", str(axioms), str(challenge)], check=True)
+    subprocess.run(["./definitions/build-cantor-bernstein-challenge", str(axioms), str(challenge)], check=True)
 
     # Files, stdin, and stdout must produce the exact same challenge dump.
-    builder = "./build-cantor-bernstein-challenge"
+    builder = "./definitions/build-cantor-bernstein-challenge"
     expected = challenge.read_bytes()
     for source, destination in (("-", str(challenge)), (str(axioms), "-"), ("-", "-")):
         result = subprocess.run([builder, source, destination],
@@ -159,15 +158,17 @@ with tempfile.TemporaryDirectory(prefix="mini-logic-replay-") as directory:
         assert result.returncode and result.stderr and not result.stdout
     for flag in ("-h", "--help"):
         result = subprocess.run([builder, flag], capture_output=True, check=True)
-        assert b"Usage: build-cantor-bernstein-challenge" in result.stdout and not result.stderr
+        assert b"Usage: definitions/build-cantor-bernstein-challenge" in result.stdout and not result.stderr
 
     def read_dump(path):
         data = path.read_bytes()
         last, count = struct.unpack_from("<2Q", data, 8)
         bodies = [struct.unpack_from("<4Q", data, 24 + 32 * i) for i in range(count)]
         offset = 16 + 32 * count
-        assert data[:8] == b"MLMETA\0\3"
+        assert data[:8] == b"MLMETA\0\4"
         offset += 8
+        roles = struct.unpack_from("<3Q", data, offset)
+        offset += 32
         tables = []
         for _ in range(3):
             count, = struct.unpack_from("<Q", data, offset)
@@ -183,6 +184,18 @@ with tempfile.TemporaryDirectory(prefix="mini-logic-replay-") as directory:
         offset += 8
         tables.append([struct.unpack_from('<QBB', data, offset + 10*i) for i in range(count)])
         offset += 10*count
+        for _ in range(2):
+            count, = struct.unpack_from('<Q', data, offset)
+            offset += 8
+            identifiers = []
+            for _ in range(count):
+                value, length = struct.unpack_from('<QQ', data, offset)
+                offset += 16
+                identifiers.append((value, data[offset:offset+length]))
+                offset += length
+            tables.append(identifiers)
+        tables[0] = [(roles[i], name) for i, name in enumerate((b"true", b"false")) if roles[i]] + tables[0]
+        if roles[2]: tables[0].append((roles[2], b"challenge"))
         assert offset == len(data)
         return last, bodies, tables
 

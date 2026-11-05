@@ -1,9 +1,9 @@
 #include <string.h>
-#include "setup.h"
+#include "prover/core/setup.h"
 #include "proving-signed.h"
-#include "proving-meet.h"
-#include "proof-recipes.h"
-#include "record-proof.h"
+#include "prover/logic/meet.h"
+#include "prover/core/recipes.h"
+#include "prover/core/record.h"
 
 static void expect(Theorem t,Symbol m,Symbol a,bool negative) {
   ThmBody h=*get_thm(t);

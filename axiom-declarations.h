@@ -18,4 +18,22 @@ Theorem axiom_assume(Symbol out, Symbol f, Symbol x, Symbol y);
  * this prefix, or 0 if absent; no separate definition table is retained. */
 Theorem axioms_definition(Symbol symbol);
 Theorem axioms_theorem_limit(void);
+/* Stable identifiers are declaration output, not a second assumption store.
+ * Keys have static lifetime. No dump parser or prover is needed here. */
+typedef struct { const char *key; uint64_t value; bool theorem; } AxiomIdentifier;
+const AxiomIdentifier *axiom_identifiers(size_t *count);
+Symbol axiom_named_opaque(const char *key);
+Symbol axiom_named_definition(const char *key, Symbol f, Symbol x, Symbol y, bool fresh);
+Theorem axiom_named_assume(const char *key, Symbol out, Symbol f, Symbol x, Symbol y);
+Theorem axiom_named_assume_at(const char *key, Symbol out, Symbol f, Symbol x, Symbol y, Theorem t);
+
+/* Optional read-only backend, implemented solely in the prover. It executes
+ * the same mathematical descriptions without allocating symbols or admitting
+ * facts. NULL restores ordinary construction. Install before declarations. */
+typedef struct {
+  Symbol (*opaque)(const char *key);
+  Symbol (*definition)(const char *key, Symbol f, Symbol x, Symbol y);
+  Theorem (*assumption)(const char *key, Symbol out, Symbol f, Symbol x, Symbol y);
+} AxiomLookup;
+void axiom_declarations_lookup(const AxiomLookup *lookup);
 #endif

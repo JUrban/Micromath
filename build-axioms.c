@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "axioms.h"
+#include "axiom-declarations.h"
 #include "theorem-dump.h"
 
 static void usage(FILE *out) {
@@ -70,12 +71,10 @@ int main(int argc, char **argv) {
     {boolean.P0, "p0", 1, 0, NULL}, {boolean.P1, "p1", 1, 0, NULL},
     {boolean.False, "false", 0, 0, NULL}, {boolean.True, "true", 0, 0, NULL},
     {boolean.Or, "or", 2, 0, " || "}, {boolean.Impl, "implies", 2, 0, " => "},
-    {boolean.Iff, "iff", 2, 0, " <=> "}, {boolean.Xor, "xor", 2, 0, " ^^ "},
 
     {context.Id, "ctxId", 0, 0, NULL}, {context.Comp, "ctxComp", 2, 0, " ** "},
     {context.Let, "let", 2, 2, NULL}, {context.Bvar0, "bvar0", 0, 0, NULL},
     {context.Tail, "ctxTail", 0, 0, NULL}, {context.Lift, "ctxLift", 1, 0, NULL},
-    {context.Keep, "ctxKeep", 1, 0, NULL},
 
     {conditional.Ite, "ite", 2, 0, NULL}, {conditional.RoundBool, "roundBool", 1, 0, NULL},
     {equality_axioms.Eq, "eq", 2, 0, " = "},
@@ -88,9 +87,9 @@ int main(int argc, char **argv) {
     {sets.Iunion, "iunion", 2, 2, NULL}, {sets.Powerset, "powerset", 1, 0, NULL},
     {sets.Subset, "subset", 2, 0, " ⊆ "}, {sets.Disjoint, "disjoint", 2, 0, NULL},
     {sets.IsTransitiveSet, "isTransitiveSet", 1, 0, NULL},
-    {sets.Singleton, "singleton", 1, 0, NULL}, {sets.Select, "select", 2, 2, NULL},
+    {sets.Singleton, "singleton", 1, 0, NULL},
     {sets.Bigunion, "bigunion", 1, 0, NULL}, {sets.Image, "image", 2, 2, NULL},
-    {sets.Union2, "union2", 2, 0, " ∪ "}, {sets.Intersect2, "intersect2", 2, 0, " ∩ "},
+    {sets.Union2, "union2", 2, 0, " ∪ "},
 
     {sets.Two, "two", 0, 0, NULL}, {sets.CartProd, "cartProd", 2, 0, NULL},
     {universes.RawUniv, "rawUniv", 1, 0, NULL},
@@ -101,21 +100,34 @@ int main(int argc, char **argv) {
   PrintName names[capacity];
   PrintInfix infix[capacity];
   SymbolSyntax syntax[capacity];
-  TheoremMetadata metadata = {.names = names, .infix = infix, .syntax = syntax};
+  TheoremMetadata metadata = {.roles={boolean.True,boolean.False,0},
+    .names = names, .infix = infix, .syntax = syntax};
   for (size_t i = 0; i < capacity; ++i) {
     Symbol symbol = display[i].symbol;
     if (i >= 2 && symbol <= Y) continue;
-    names[metadata.name_count++] = (PrintName){symbol, display[i].name};
+    if (symbol!=boolean.True && symbol!=boolean.False)
+      names[metadata.name_count++] = (PrintName){symbol, display[i].name};
     if (symbol > Y)
       syntax[metadata.syntax_count++] = (SymbolSyntax){symbol, display[i].arity, display[i].bind_mask};
     if (display[i].infix)
       infix[metadata.infix_count++] = (PrintInfix){symbol, display[i].infix};
   }
+  size_t identifier_count;
+  const AxiomIdentifier *ids=axiom_identifiers(&identifier_count);
+  TheoremMetadata identifiers={0};
+  for (size_t i=0;i<identifier_count;++i) {
+    bool ok=ids[i].theorem ? theorem_metadata_add_theorem_id(&identifiers,ids[i].key,ids[i].value)
+                           : theorem_metadata_add_symbol_id(&identifiers,ids[i].key,ids[i].value);
+    axiom_setup_require(ok,"export axiom identifier");
+  }
+  metadata.symbol_ids=identifiers.symbol_ids; metadata.symbol_id_count=identifiers.symbol_id_count;
+  metadata.theorem_ids=identifiers.theorem_ids; metadata.theorem_id_count=identifiers.theorem_id_count;
   FILE *out = !strcmp(path, "-") ? stdout : cli_fopen(path, "wb");
   if (!out) return EXIT_FAILURE;
   bool ok = dump_theorem_snapshot_metadata(out, &metadata);
   if (fflush(out) == EOF) ok = false;
   if (out != stdout && fclose(out) != 0) ok = false;
   if (!ok) fputs("Could not write snapshot\n", stderr);
+  free_theorem_metadata(&identifiers);
   return ok ? 0 : EXIT_FAILURE;
 }

@@ -23,7 +23,7 @@ with tempfile.TemporaryDirectory(prefix="mini-logic-dump-") as directory:
         assert all(line.startswith((b"def ", b"axiom ", b"declare ")) for line in expected.splitlines())
         assert run("./print-dump", "-", "-l", {"raw":"2","expanded":"3","infix":"4"}[mode], data=data) == expected
     expanded = run("./print-dump", str(dump), "-l", "4")
-    assert run("./print-dump", str(dump)) == run("./print-dump", str(dump), "-l", "8")
+    assert run("./print-dump", str(dump)) == run("./print-dump", str(dump), "-l", "9")
     contextual = run("./print-dump", str(dump)).decode()
     assert "axiom (Y ∈ (upair X0 X1)) = ((Y = X0) || (Y = X1))\n" in contextual
     assert ("axiom (Y ∈ (iunion X0 (b0. X1 b0))) = "
@@ -35,7 +35,7 @@ with tempfile.TemporaryDirectory(prefix="mini-logic-dump-") as directory:
     # Standalone reader must reject partial snapshots, trailing bytes, and
     # unknown modes, with no partial theorem output.
     for bad in [b"", data[:7], data[:16], data[:-1], data + b"extra",
-                b"MLPROOF\1\0", b"p cnf 1 1\n1 0\n", b"MLMETA\0\4" + data[8:]]:
+                b"MLPROOF\1\0", b"p cnf 1 1\n1 0\n", b"MLMETA\0\5" + data[8:]]:
         result = subprocess.run(["./print-dump", "-"], input=bad, capture_output=True)
         assert result.returncode != 0 and not result.stdout and result.stderr
     for invalid_mode in ["unknown", "expended", "expanded-prefix"]:

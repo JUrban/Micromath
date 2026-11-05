@@ -2,13 +2,14 @@
 #include "congruence.h"
 #include "proving-conflicts.h"
 #include "cli-file.h"
-#include "setup.h"
+#include "prover/core/setup.h"
+#include "prover/core/load-axioms.h"
 #include "axiom-declarations.h"
 #include "definitions.h"
-#include "proving-ite-rewrite.h"
-#include "proof-cache.h"
-#include "proof-recipes.h"
-#include "record-proof.h"
+#include "prover/logic/ite-rewrite.h"
+#include "prover/core/cache.h"
+#include "prover/core/recipes.h"
+#include "prover/core/record.h"
 #include "theorem-dump.h"
 #include <ctype.h>
 #include <inttypes.h>
@@ -37,12 +38,17 @@ static bool name_used(const char *name) {
 static Symbol named_definition(Symbol f,Symbol a,Symbol b,const char *name,unsigned arity,unsigned bind,bool source) {
   Theorem t=theory_reserve(1); Symbol s=new_node_def(f,a,b,t);
   theory_require(s!=0,"named proof goal definition"); theory_import_node(s,NULL,t);
+  if (!source && !strcmp(name,"challenge")) {
+    theory_require(theorem_metadata_set_role(&metadata,"challenge",s) &&
+      theorem_metadata_add_syntax(&metadata,s,arity,bind),"challenge role and syntax");
+    return s;
+  }
   char *label=primo_alloc(strlen(name)*2+80,1);
   bool valid=isalpha((unsigned char)*name) || *name=='_';
   for(const char *p=name;*p;++p) valid &= isalnum((unsigned char)*p) || *p=='_';
   if((*name=='s' || *name=='b') && name[1] && strspn(name+1,"0123456789")==strlen(name+1)) valid=false;
   if((*name=='X' || *name=='Y') && strspn(name+1,"01")==strlen(name+1)) valid=false;
-  if(source && (!strcmp(name,"challenge") || (!strncmp(name,"conflict",8) && name[8] && strspn(name+8,"0123456789")==strlen(name+8)))) valid=false;
+  if(source && (!strcmp(name,"true") || !strcmp(name,"false") || !strcmp(name,"challenge") || (!strncmp(name,"conflict",8) && name[8] && strspn(name+8,"0123456789")==strlen(name+8)))) valid=false;
   if(valid && !name_used(name)) strcpy(label,name);
   else {
     strcpy(label,"smt_");
@@ -132,20 +138,10 @@ int main(int argc,char **argv) {
       cc_free(cc); primo_free(&input); return 1;
     }
   }
-  theory_require(init(),"initialize expected equality foundation"); axioms_declare_fragment(AXIOMS_EQUALITY);
-  Theorem prefix=axioms_theorem_limit(); ThmBody *expected=primo_alloc(prefix,sizeof(*expected));
-  for(Theorem t=0;t<prefix;++t) expected[t]=*get_thm(t);
   FILE *in=cli_fopen(argv[1],"rb"); if(!in) return 1;
   theory_require(load_theorem_snapshot(in,&metadata) && fgetc(in)==EOF && !ferror(in) && !fclose(in),"load foundation");
-  theory_require(get_thm_used_space()>=prefix && !name_used("challenge"),"foundation without a challenge");
-  for(Theorem t=0;t<prefix;++t) theory_require(!memcmp(expected+t,get_thm(t),sizeof(*expected)),"matching equality foundation");
-  free(expected);
-  Theorem limit=get_thm_used_space(); Symbol last=get_last_const();
-  Theorem *definitions=primo_alloc(last+1,sizeof(*definitions));
-  for(Theorem t=1;t<limit;++t) { ThmBody d=*get_thm(t); if(d.out<=last && definition_candidate(d) && !definitions[d.out]) definitions[d.out]=t; }
-  theory_import_begin(limit);
-  for(Symbol s=2;s<=last;++s) theory_import_node(s,NULL,definitions[s]);
-  free(definitions);
+  theory_require(!metadata.roles.challenge,"foundation without a challenge");
+  prover_load_axioms(&metadata,AXIOMS_EQUALITY);
   Symbol challenge=statement();
   FILE *snapshot=cli_fopen(argv[3],"wb"); if(!snapshot) return 1;
   theory_require(dump_theorem_snapshot_metadata(snapshot,&metadata) && !fclose(snapshot),"write conflict challenge");

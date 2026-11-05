@@ -3,7 +3,7 @@
 #include <inttypes.h>
 #include <stdlib.h>
 #include <string.h>
-#include "record-proof.h"
+#include "prover/core/record.h"
 #include "theorem-dump.h"
 
 /* An optional untrusted postprocessor for already exported proofs. It uses

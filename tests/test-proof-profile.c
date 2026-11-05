@@ -1,7 +1,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
-#include "proof-profile.h"
+#include "prover/core/profile.h"
 
 static char output[16384];
 static void run(uint64_t sample) {

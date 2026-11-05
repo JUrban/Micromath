@@ -3,12 +3,13 @@
 
 #include "symbols.h"
 
-/* These records expose axioms together with derived laws used by the proof
- * API. setup.c fills the derived fields after declarations are complete. */
+/* Transient C handles, filled by declaration or stable-identifier lookup.
+ * IDs in dump metadata are authoritative; these records are not serialized.
+ * prover/core/setup.c fills derived fields after declaration/import is complete. */
 
 typedef struct {
-  Symbol Not, And, Or, Impl, Iff, Xor, True, False, Pair, P0, P1;
-  Theorem true_constant, false_constant;
+  Symbol Not, And, Or, Impl, True, False, Pair, P0, P1;
+  Theorem true_constant, false_constant, false_no_x;
   Theorem not_unary, p0_unary, p1_unary, pair1, pair2;
   Theorem commutative, associative, identity, complement, involution;
   Theorem distributive;
@@ -32,8 +33,8 @@ typedef struct {
 extern EqualityAxioms equality_axioms;
 
 typedef struct {
-  Symbol Id, Comp, Let, Bvar0, Tail, Lift, Keep;
-  Theorem id_constant, left_identity, right_identity, associative, let_ite;
+  Symbol Id, Comp, Let, Bvar0, Tail, Lift;
+  Theorem id_constant, id_no_x, id_no_y, left_identity, right_identity, associative, let_ite;
 } ContextAxioms;
 
 extern ContextAxioms context;
@@ -48,7 +49,7 @@ extern QuantifierAxioms quantifiers;
 
 typedef struct {
   Symbol In, Upair, Iunion, Powerset;
-  Symbol Subset, Disjoint, Singleton, Select, Bigunion, Image, Union2, Intersect2;
+  Symbol Subset, Disjoint, Singleton, Bigunion, Image, Union2;
   Symbol Two, CartProd, IsTransitiveSet;
   Theorem in_proposition, powerset_unary, singleton_unary, bigunion_unary;
   Theorem upair_membership, extensionality, powerset_membership, indexed_union;

@@ -70,7 +70,9 @@ with tempfile.TemporaryDirectory(prefix='sat-rup-') as directory:
         defs = {s: (f, a, b) for s, f, a, b in
                 (struct.unpack_from('<4Q', snapshot, 24 + 32 * i) for i in range(count))}
         offset = 16 + 32 * count + 8
-        names = {}
+        roles = struct.unpack_from("<3Q", snapshot, offset)
+        offset += 32
+        names = {name: s for name, s in zip(("true", "false", "challenge"), roles) if s}
         nn, = struct.unpack_from('<Q', snapshot, offset)
         offset += 8
         for _ in range(nn):

@@ -1,18 +1,55 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "axiom-declarations.h"
 #include "definitions.h"
 
-/* Only slot allocation and the one-time initialization guard are stateful.
- * Symbols and their defining equations are read directly from the kernel. */
+/* Slots, stable identifier output, and the initialization guard are tracked.
+ * Definition bodies are still read directly from the kernel. */
 static Theorem next_theorem = 1;
 static bool declared;
+static const AxiomLookup *lookup;
+static AxiomIdentifier *identifiers;
+static size_t identifier_count;
+
+void axiom_declarations_lookup(const AxiomLookup *backend) {
+  lookup=backend;
+}
+const AxiomIdentifier *axiom_identifiers(size_t *count) {
+  *count=identifier_count; return identifiers;
+}
+static void identify(const char *key, uint64_t value, bool theorem) {
+  for (size_t i=0;i<identifier_count;++i)
+    axiom_setup_require(identifiers[i].theorem!=theorem || strcmp(identifiers[i].key,key),"unique axiom identifier");
+  axiom_setup_require(identifier_count<SIZE_MAX/sizeof(*identifiers),"identifier capacity");
+  AxiomIdentifier *p=realloc(identifiers,(identifier_count+1)*sizeof(*p));
+  axiom_setup_require(p!=NULL,"identifier allocation");
+  identifiers=p; p[identifier_count++]=(AxiomIdentifier){key,value,theorem};
+}
+Symbol axiom_named_opaque(const char *key) {
+  if (lookup) return lookup->opaque(key);
+  Symbol s=axiom_opaque(); identify(key,s,false); return s;
+}
+Symbol axiom_named_definition(const char *key, Symbol f, Symbol x, Symbol y, bool fresh) {
+  if (lookup) return lookup->definition(key,f,x,y);
+  Symbol s=fresh ? axiom_fresh_definition(f,x,y) : axiom_define(f,x,y);
+  identify(key,s,false); return s;
+}
+Theorem axiom_named_assume_at(const char *key, Symbol out, Symbol f, Symbol x, Symbol y, Theorem t) {
+  if (lookup) return lookup->assumption(key,out,f,x,y);
+  axiom_assume_at(out,f,x,y,t); identify(key,t,true); return t;
+}
+Theorem axiom_named_assume(const char *key, Symbol out, Symbol f, Symbol x, Symbol y) {
+  if (lookup) return lookup->assumption(key,out,f,x,y);
+  return axiom_named_assume_at(key,out,f,x,y,axiom_reserve(1));
+}
 
 void axiom_setup_require(bool ok, const char *what) {
   if (!ok) { fprintf(stderr, "Axiom setup failure: %s\n", what); exit(EXIT_FAILURE); }
 }
 
 Theorem axiom_reserve(size_t count) {
+  if (lookup) return 0;
   axiom_setup_require(count && count <= UINT64_MAX - next_theorem, "theorem capacity");
   Theorem first = next_theorem;
   next_theorem += count;
@@ -20,12 +57,14 @@ Theorem axiom_reserve(size_t count) {
 }
 
 Symbol axiom_opaque(void) {
+  axiom_setup_require(!lookup,"opaque symbol requires a stable identifier during lookup");
   Symbol s = new_node_opaque();
   axiom_setup_require(s != 0, "opaque symbol");
   return s;
 }
 
 Symbol axiom_fresh_definition(Symbol f, Symbol x, Symbol y) {
+  axiom_setup_require(!lookup,"fresh definition requires a stable identifier during lookup");
   Symbol last = get_last_const();
   axiom_setup_require(f <= last && x <= last && y <= last, "definition symbols");
   Theorem t = axiom_reserve(1);
@@ -35,6 +74,7 @@ Symbol axiom_fresh_definition(Symbol f, Symbol x, Symbol y) {
 }
 
 Symbol axiom_define(Symbol f, Symbol x, Symbol y) {
+  if (lookup) return lookup->definition(NULL,f,x,y);
   Symbol last = get_last_const();
   axiom_setup_require(f <= last && x <= last && y <= last, "definition symbols");
   /* Exactly the three kernel projection/reflexivity identities. No
@@ -51,6 +91,7 @@ Symbol axiom_define(Symbol f, Symbol x, Symbol y) {
 }
 
 void axiom_assume_at(Symbol out, Symbol f, Symbol x, Symbol y, Theorem t) {
+  axiom_setup_require(!lookup,"axiom requires a stable identifier during lookup");
   Symbol last = get_last_const();
   axiom_setup_require(out <= last && f <= last && x <= last && y <= last,
           "axiom symbols");

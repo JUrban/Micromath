@@ -3,7 +3,7 @@
 #include "theorem-dump.h"
 
 /* Read-only presentation of the kernel's nonzero theorem slots.
- * Levels 0..8 are cumulative; see print-dump --help. Diagnostics go to stderr.
+ * Levels 0..9 are cumulative; see print-dump --help. Diagnostics go to stderr.
  * Definition = first equation whose RHS IDs are strictly smaller than its LHS.
  * Unnamed definitions expand at levels >=3; missing coverage only warns.
  * Named constants are declared before first use unless that line defines them.

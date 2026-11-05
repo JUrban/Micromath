@@ -1,7 +1,8 @@
-#include "setup.h"
+#include "prover/core/library.h"
+#include "prover/core/setup.h"
 #include <stdio.h>
-#include "proving-ctx.h"
-#include "proving-ite.h"
+#include "prover/logic/ctx.h"
+#include "prover/logic/ite.h"
 
 static unsigned checks;
 
@@ -98,7 +99,7 @@ int main(void) {
   equality(proof_equation(proof_app(context.Bvar0, a, b)), context.Bvar0, context.Bvar0);
   equality(proof_equation(proof_app(context.Tail, a, b)), context.Tail, context.Tail);
   equality(proof_equation(proof_app(context.Lift, a, b)), ctx_lift(a), ctx_lift(a));
-  equality(proof_equation(proof_app(context.Keep, a, b)), ctx_keep(a), ctx_keep(a));
+  equality(proof_equation(proof_app(prover_ctx_keep(), a, b)), ctx_keep(a), ctx_keep(a));
 
   /* Mapping under a preserved head needs no pointwise law for the map,
    * and no pair eta law for the arbitrary ambient environment. */
@@ -123,13 +124,13 @@ int main(void) {
   Symbol composite = ite(X, boolean.And, unary(boolean.Not, Y));
   Symbol functions[] = { X, Y, boolean.True, boolean.False, boolean.Not, boolean.And,
     boolean.Pair, boolean.P0, boolean.P1, conditional.Ite, equality_axioms.Eq,
-    boolean.Or, boolean.Impl, boolean.Iff, boolean.Xor, composite, ite_round(X) };
+    boolean.Or, boolean.Impl, prover_iff(), prover_xor(), composite, ite_round(X) };
   for (size_t i = 0; i < sizeof(functions) / sizeof(functions[0]); ++i) {
     propagation(functions[i], a, b, env);
     propagation(functions[i], X, Y, ctx_extend(a));
   }
   Symbol nonpointwise[] = { context.Id, context.Comp, context.Bvar0, context.Tail,
-                            context.Lift, context.Keep, context.Let, a };
+                            context.Lift, prover_ctx_keep(), context.Let, a };
   for (size_t i = 0; i < sizeof(nonpointwise) / sizeof(nonpointwise[0]); ++i)
     theory_require(!ctx_is_pointwise(nonpointwise[i]), "context-dependent operations are not pointwise");
   theory_require(axioms_ctx_congruence(context.Comp) == 0 &&

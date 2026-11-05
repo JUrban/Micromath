@@ -1,14 +1,15 @@
-#include "setup.h"
+#include "prover/core/library.h"
+#include "prover/core/setup.h"
 #include <stdio.h>
 #include <string.h>
-#include "proving-functions.h"
-#include "proving-fol.h"
-#include "proving-cantor-bernstein.h"
-#include "proof-cache.h"
-#include "proving-set-context.h"
-#include "proof-constants.h"
-#include "proof-recipes.h"
-#include "record-proof.h"
+#include "prover/cantor-bernstein/functions.h"
+#include "prover/logic/fol.h"
+#include "prover/cantor-bernstein/construction.h"
+#include "prover/core/cache.h"
+#include "prover/sets/context.h"
+#include "prover/core/constants.h"
+#include "prover/core/recipes.h"
+#include "prover/core/record.h"
 
 static unsigned checks;
 static void same(Theorem t, ThmBody body) {
@@ -81,7 +82,7 @@ static Theorem union_swap(const Symbol *v) {
 static Theorem rounded_evaluation(const Symbol *v, unsigned kind) {
   Symbol body, result, witness=v[2];
   if (kind<6) {
-    Symbol ops[]={boolean.Not,boolean.And,boolean.Or,boolean.Impl,boolean.Iff,boolean.Xor};
+    Symbol ops[]={boolean.Not,boolean.And,boolean.Or,boolean.Impl,prover_iff(),prover_xor()};
     Symbol f=ops[kind], a=set_in(context.Bvar0,ctx_lift(v[0]));
     Symbol b=kind ? eq_value(context.Bvar0,ctx_lift(v[1])) : a;
     body=term(f,a,b);

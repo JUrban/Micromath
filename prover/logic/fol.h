@@ -1,0 +1,71 @@
+#ifndef MICROMATH_PROVER_LOGIC_FOL_H
+#define MICROMATH_PROVER_LOGIC_FOL_H
+
+#include "prover/logic/guarded.h"
+
+/* Scoped preservation of a defined operator. Its context law is proved on
+ * first use by exact matching and binder extensionality, never assumed from
+ * registration. Already registered dependencies keep their own folds during
+ * that proof. The scope and operator must outlive evaluations within it. */
+typedef struct FolFold { Symbol operation; Theorem definition; struct FolFold *previous; unsigned binders; } FolFold;
+void fol_fold_begin(FolFold *, Symbol operation);
+/* Bits 1/2 mark arguments binding one context item. Transport rebases these
+ * bodies instead of composing them directly with the environment. An
+ * incorrect mask fails to prove the required law; it grants no assumption. */
+void fol_fold_binder_begin(FolFold *, Symbol operation, unsigned binders);
+void fol_fold_end(FolFold *);
+
+/* Binder-aware proof steps. Quantified subexpressions retain an explicit
+ * rebased body until the next witness is supplied. This does not assume
+ * pair is onto, or unrestricted context propagation for quantifiers. */
+Theorem fol_evaluate(Symbol witness, Symbol body);
+/* round(let(witness,body)) = evaluated proposition */
+Theorem fol_value(Symbol witness, Symbol body);
+/* let(witness,body) = evaluated object, without Boolean rounding. */
+/* Evaluation carries rounding through Boolean connectives using derived
+ * context laws. Object operands of membership/equality stay unrounded. */
+/* Equality/membership operands may contain set images (including graph
+ * domains and ranges). Their binder substitution uses proved set-context
+ * laws, rather than assuming pointwise propagation for set constructors. */
+Symbol fol_body(Symbol quantified, bool existential);
+Symbol fol_witness(Symbol quantified, bool existential);
+Theorem fol_all_eliminate(Theorem guarded, Symbol witness);
+Theorem fol_all_intro(Symbol quantified, Theorem at_counterexample);
+Theorem fol_exists_eliminate(Theorem guarded);
+Theorem fol_exists_intro(Symbol quantified, Symbol witness, Theorem at_witness);
+/* Intro rules check a guarded proof at the actual witness. If its expression
+ * differs from the evaluated body, they derive equality with fol_equal first.
+ * Elimination preserves the guard; existence uses the actual choice. */
+/* guard -> (all(P) && all(Q)) becomes guard -> (P(value) && Q(value)),
+ * with the same rounding/evaluation conventions as fol_all_eliminate.
+ * Both bodies are evaluated together, sharing their bound environment. */
+Theorem fol_all_eliminate_both(Theorem conjunction, Symbol value);
+Theorem fol_all_conjunction(Symbol first, Symbol second);
+/* guard -> eq(a,b) gives guard -> eq(eval(a,P),eval(b,P)). P may be
+ * arbitrary; evaluation retains rounding when its truth value is unknown.
+ * Uses substitution in let, without a congruence axiom for P. */
+Theorem fol_predicate_congruence(Theorem guarded_equality, Symbol predicate);
+Theorem fol_object_congruence(Theorem guarded_equality, Symbol body);
+/* As above, but preserves object values without rounding. */
+/* Bounded lazy exact comparison; zero means no match was established.
+ * Same-headed applications compare only their differing arguments. Context
+ * substitution and definition unfolding expose heads on demand. No logical
+ * implication search is performed, and failed attempts release scratch. */
+Theorem fol_match(Symbol first, Symbol second);
+typedef struct {
+  unsigned work_limit; /* Matching/reduction visits, not kernel steps. */
+  const Symbol *boundaries; /* Do not unfold these operators. */
+  size_t boundary_count;
+} FolMatchOptions;
+Theorem fol_match_with(Symbol first, Symbol second, const FolMatchOptions *);
+/* Default: 2048 visits, standard primitive boundaries. Additional boundaries
+ * still allow congruence between applications; names are never inspected.
+ * A failed attempt may emit valid unused proof steps, but no assumptions.
+ * A successful result is the exact kernel equality first = second(X,Y). */
+Theorem fol_equal(Symbol first, Symbol second);
+/* Try lazy matching with 32768 visits for this expected equality. On failure,
+ * retain the older normalization and
+ * quantified witness comparison for propositionally equivalent predicates.
+ * Unlike fol_match, incompatible expressions are fatal errors. */
+
+#endif

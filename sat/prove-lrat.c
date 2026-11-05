@@ -4,14 +4,14 @@
 #include <inttypes.h>
 #include <stdlib.h>
 #include <string.h>
-#include "setup.h"
+#include "prover/core/setup.h"
 #include "prover.h"
 #include "encoding.h"
 #include "proving-clauses.h"
 #include "equality.h"
 #include "proving-signed.h"
-#include "proof-recipes.h"
-#include "record-proof.h"
+#include "prover/core/recipes.h"
+#include "prover/core/record.h"
 #include "lrat.h"
 
 static void usage(FILE *out) {

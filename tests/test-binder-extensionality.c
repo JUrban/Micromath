@@ -1,7 +1,7 @@
 #include <stdio.h>
-#include "setup.h"
-#include "proving-logic.h"
-#include "proving-binder.h"
+#include "prover/core/setup.h"
+#include "prover/logic/guarded.h"
+#include "prover/logic/binder.h"
 
 /* A fresh opaque binder needs only its propagation schema. Choice's
  * propagation is part of the foundation; extensionality is derived. */

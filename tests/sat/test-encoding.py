@@ -17,8 +17,10 @@ def snapshot(data):
     offset = 16 + 32 * count
     assert data[:7] == b'MLMETA\0'
     version = data[7]
-    assert version in (1, 2, 3)
+    assert version == 4
     offset += 8
+    roles = struct.unpack_from("<3Q", data, offset)
+    offset += 32
     tables = []
     for _ in range(2 + (version >= 2)):
         count, = struct.unpack_from('<Q', data, offset)
@@ -35,6 +37,18 @@ def snapshot(data):
         offset += 8
         tables.append([struct.unpack_from('<QBB', data, offset + 10*i) for i in range(count)])
         offset += 10*count
+    for _ in range(2):
+        count, = struct.unpack_from('<Q', data, offset)
+        offset += 8
+        identifiers = []
+        for _ in range(count):
+            value, length = struct.unpack_from('<QQ', data, offset)
+            offset += 16
+            identifiers.append((value, data[offset:offset+length]))
+            offset += length
+        tables.append(identifiers)
+    tables[0] = [(roles[i], name) for i, name in enumerate(('true', 'false', 'challenge')[:2]) if roles[i]] + tables[0]
+    if roles[2]: tables[0].append((roles[2], ('true', 'false', 'challenge')[2]))
     assert offset == len(data)
     return last, bodies, tables
 

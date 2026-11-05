@@ -1,6 +1,6 @@
 #include <string.h>
 #include "proving-signed.h"
-#include "proof-recipes.h"
+#include "prover/core/recipes.h"
 
 static Symbol operators[3]; /* difference, reverse implication, NAND */
 static TheoryRoots *roots;

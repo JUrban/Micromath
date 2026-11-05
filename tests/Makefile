@@ -16,8 +16,8 @@ build/tests/test-ctx: $(COMMON) build/tests/test-ctx.o
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
-build/tests/test-quant: $(COMMON) build/proof-stream.o build/prover/proof-export.o \
-    build/prover/record-proof.o build/tests/test-quant.o
+build/tests/test-quant: $(COMMON) build/proof-stream.o build/prover/core/export.o \
+    build/prover/core/record.o build/tests/test-quant.o
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
 
@@ -25,8 +25,8 @@ build/tests/test-binder-extensionality: $(COMMON) build/tests/test-binder-extens
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
-build/tests/test-iunion-context: $(COMMON) build/proof-stream.o build/prover/proof-export.o \
-    build/prover/record-proof.o build/tests/test-iunion-context.o
+build/tests/test-iunion-context: $(COMMON) build/proof-stream.o build/prover/core/export.o \
+    build/prover/core/record.o build/tests/test-iunion-context.o
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
 
@@ -34,39 +34,39 @@ build/tests/test-set: $(COMMON) build/tests/test-set.o
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
-build/tests/test-functions: $(COMMON) build/prover/proving-cantor-bernstein.o \
-    build/prover/proving-cantor-bernstein-graph.o build/prover/proving-functions.o \
+build/tests/test-functions: $(COMMON) build/prover/cantor-bernstein/construction.o \
+    build/prover/cantor-bernstein/graph.o build/prover/cantor-bernstein/functions.o \
     build/tests/test-functions.o
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
-build/tests/test-proof-cache: $(COMMON) build/proof-stream.o build/prover/proof-export.o \
-    build/prover/record-proof.o build/tests/test-proof-cache.o
+build/tests/test-proof-cache: $(COMMON) build/proof-stream.o build/prover/core/export.o \
+    build/prover/core/record.o build/tests/test-proof-cache.o
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
 
-build/tests/test-proof-equality: $(COMMON) build/proof-stream.o build/prover/proof-export.o \
-    build/prover/record-proof.o build/tests/test-proof-equality.o
+build/tests/test-proof-equality: $(COMMON) build/proof-stream.o build/prover/core/export.o \
+    build/prover/core/record.o build/tests/test-proof-equality.o
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
 
-build/tests/test-proof-profile: build/prover/proof-profile.o build/tests/test-proof-profile.o
+build/tests/test-proof-profile: build/prover/core/profile.o build/tests/test-proof-profile.o
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
-build/tests/test-proof-recipes: $(COMMON) build/proof-stream.o build/prover/proof-export.o \
-    build/prover/record-proof.o build/tests/test-proof-recipes.o
+build/tests/test-proof-recipes: $(COMMON) build/proof-stream.o build/prover/core/export.o \
+    build/prover/core/record.o build/tests/test-proof-recipes.o
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
 
-build/tests/test-proof-constants: $(COMMON) build/proof-stream.o build/prover/proof-export.o \
-    build/prover/record-proof.o build/tests/test-proof-constants.o
+build/tests/test-proof-constants: $(COMMON) build/proof-stream.o build/prover/core/export.o \
+    build/prover/core/record.o build/tests/test-proof-constants.o
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
 
-build/tests/test-math-recipes: $(COMMON) build/prover/proving-cantor-bernstein.o \
-    build/prover/proving-cantor-bernstein-graph.o build/prover/proving-functions.o \
-    build/proof-stream.o build/prover/proof-export.o build/prover/record-proof.o \
+build/tests/test-math-recipes: $(COMMON) build/prover/cantor-bernstein/construction.o \
+    build/prover/cantor-bernstein/graph.o build/prover/cantor-bernstein/functions.o \
+    build/proof-stream.o build/prover/core/export.o build/prover/core/record.o \
     build/tests/test-math-recipes.o
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
@@ -75,7 +75,7 @@ build/tests/test-logic: $(COMMON) build/tests/test-logic.o
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
-build/tests/test-theory: build/kernel.o build/prover/theory.o build/tests/test-theory.o
+build/tests/test-theory: build/kernel.o build/prover/core/theory.o build/tests/test-theory.o
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
@@ -84,29 +84,29 @@ build/tests/test-axioms: build/kernel.o build/axiom-declarations.o build/axioms.
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
-build/tests/sat/prove-clauses: $(BOOLEAN) build/theorem-dump.o build/proof-stream.o \
-    build/prover/proof-export.o build/prover/record-proof.o build/sat/clauses.o build/sat/prover.o \
+build/tests/sat/prove-clauses: $(BOOLEAN) build/theorem-dump.o build/snapshot.o build/proof-stream.o \
+    build/prover/core/export.o build/prover/core/record.o build/sat/clauses.o build/sat/prover.o \
     build/sat/proving-clauses.o build/tests/sat/prove-clauses.o build/proof-file.o
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
 
-build/tests/sat/check-clauses: build/kernel.o build/theorem-dump.o build/proof-stream.o \
+build/tests/sat/check-clauses: build/kernel.o build/theorem-dump.o build/snapshot.o build/proof-stream.o \
     build/sat/clauses.o build/tests/sat/check-clauses.o build/proof-file.o
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
-build/tests/sat/test-equality: $(BOOLEAN) build/proof-stream.o build/prover/proof-export.o \
-    build/prover/record-proof.o build/sat/equality.o build/tests/sat/test-equality.o
+build/tests/sat/test-equality: $(BOOLEAN) build/proof-stream.o build/prover/core/export.o \
+    build/prover/core/record.o build/sat/equality.o build/tests/sat/test-equality.o
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
 
-build/tests/optimize-proof: build/kernel.o build/theorem-dump.o build/proof-stream.o \
-    build/prover/proof-export.o build/prover/proof-profile.o build/prover/record-proof.o \
+build/tests/optimize-proof: build/prover/core/theory.o build/kernel.o build/theorem-dump.o build/snapshot.o build/proof-stream.o \
+    build/prover/core/export.o build/prover/core/profile.o build/prover/core/record.o \
     build/tests/support/optimize-proof.o build/proof-file.o
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
 
-build/tests/test-theorem-dump: build/kernel.o build/print-dump-library.o build/theorem-dump.o \
+build/tests/test-theorem-dump: build/kernel.o build/print-dump-library.o build/theorem-dump.o build/snapshot.o \
     build/tests/test-theorem-dump.o
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
@@ -127,22 +127,22 @@ build/tests/test-fol: $(COMMON) build/tests/test-fol.o
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
-build/tests/test-preimage: $(COMMON) build/prover/proving-cantor-bernstein.o \
-    build/prover/proving-cantor-bernstein-graph.o build/prover/proving-functions.o \
-    build/prover/proving-cantor-bernstein-functions.o build/prover/proving-preimage-fixed.o \
-    build/prover/proving-preimage.o build/tests/test-preimage.o
+build/tests/test-preimage: $(COMMON) build/prover/cantor-bernstein/construction.o \
+    build/prover/cantor-bernstein/graph.o build/prover/cantor-bernstein/functions.o \
+    build/prover/cantor-bernstein/function-form.o build/prover/cantor-bernstein/preimage-fixed.o \
+    build/prover/cantor-bernstein/preimage.o build/tests/test-preimage.o
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
-build/tests/test-ite-rewrite: $(COMMON) build/proof-stream.o build/prover/proof-export.o \
-    build/prover/record-proof.o build/tests/test-ite-rewrite.o
+build/tests/test-ite-rewrite: $(COMMON) build/proof-stream.o build/prover/core/export.o \
+    build/prover/core/record.o build/tests/test-ite-rewrite.o
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
 
-check-universes: build-axioms print-dump build-cantor-bernstein-challenge prove-cantor-bernstein check-solution sat/build-challenge sat/prove-lrat
+check-universes: build-axioms print-dump definitions/build-cantor-bernstein-challenge prover/prove-cantor-bernstein check-solution sat/build-challenge sat/prove-lrat
 	python3 tests/test-universes.py
 
-check-fragments: build-axioms print-dump build-cantor-bernstein-challenge prove-cantor-bernstein check-solution
+check-fragments: build-axioms print-dump definitions/build-cantor-bernstein-challenge prover/prove-cantor-bernstein check-solution
 	python3 tests/test-fragments.py
 
 check-sat: check-proof-compression sat/build-challenge build/tests/sat/prove-clauses \
@@ -168,14 +168,14 @@ check-proof-export: build/tests/optimize-proof check-solution
 check-proof-slots: proof-slots
 	python3 tests/test-proof-slots.py
 
-build/tests/prove-inconsistency: $(BOOLEAN) build/theorem-dump.o build/proof-stream.o \
-    build/prover/proof-export.o build/prover/record-proof.o build/tests/prove-inconsistency.o
+build/tests/prove-inconsistency: $(BOOLEAN) build/theorem-dump.o build/snapshot.o build/proof-stream.o \
+    build/prover/core/export.o build/prover/core/record.o build/tests/prove-inconsistency.o
 	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
 
-check-replay: check-solution build-cantor-bernstein-challenge build-axioms print-dump build/tests/prove-inconsistency
+check-replay: check-solution definitions/build-cantor-bernstein-challenge build-axioms print-dump build/tests/prove-inconsistency
 	python3 tests/test-proof-replay.py
 
-check-cantor-bernstein-replay: check-replay check-proof-export prove-cantor-bernstein \
+check-cantor-bernstein-replay: check-replay check-proof-export prover/prove-cantor-bernstein \
     build/tests/test-functions build/tests/test-preimage
 	./build/tests/test-functions
 	! ./build/tests/test-functions bad-projection-value
@@ -289,8 +289,9 @@ check: check-determinism check-file-errors check-fragments check-universes check
 	! ./build/tests/test-fol bad-rebased
 	! ./build/tests/test-fol bad-extract
 	! ./build/tests/test-fol bad-round
+	! ./build/tests/test-fol bad-fold
 
-check-file-errors: build-axioms build-cantor-bernstein-challenge prove-cantor-bernstein print-dump check-solution \
+check-file-errors: build-axioms definitions/build-cantor-bernstein-challenge prover/prove-cantor-bernstein print-dump check-solution \
     build/tests/optimize-proof sat/build-challenge sat/disprove-model sat/prove-lrat \
     build/tests/sat/prove-clauses build/tests/sat/check-clauses
 	python3 tests/test-file-errors.py
@@ -312,6 +313,91 @@ check-determinism: $(PROGRAMS)
 	python3 tests/test-deterministic-builders.py
 
 # Every signed leaf polarity is derived from Boolean axioms and replayed.
-build/tests/sat/test-signed: $(BOOLEAN) build/proof-stream.o build/prover/proof-export.o \
-    build/prover/record-proof.o build/sat/equality.o build/sat/proving-signed.o build/tests/sat/test-signed.o
+build/tests/sat/test-signed: $(BOOLEAN) build/proof-stream.o build/prover/core/export.o \
+    build/prover/core/record.o build/sat/equality.o build/sat/proving-signed.o build/tests/sat/test-signed.o
 	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
+
+build/tests/test-lemma-store: $(BOOLEAN) build/proof-stream.o build/prover/core/export.o \
+    build/prover/core/record.o build/tests/test-lemma-store.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
+
+.PHONY: check-axiom-lookup
+check-axiom-lookup: all build/tests/test-lemma-store
+	python3 tests/test-axiom-lookup.py
+
+check: check-axiom-lookup
+
+build/tests/test-definitions: $(COMMON) $(DEFINITIONS) build/prover/core/definition-state.o \
+    build/prover/cantor-bernstein/theorem.o build/prover/cantor-bernstein/construction.o \
+    build/prover/cantor-bernstein/graph.o build/prover/cantor-bernstein/functions.o \
+    build/prover/cantor-bernstein/function-form.o build/prover/cantor-bernstein/preimage-fixed.o \
+    build/prover/cantor-bernstein/preimage.o build/proof-stream.o build/prover/core/export.o \
+    build/prover/core/record.o build/tests/test-definitions.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
+
+.PHONY: check-definitions
+check-definitions: all build/tests/test-definitions
+	python3 tests/test-definitions.py
+
+check: check-definitions
+
+build/tests/test-state: $(BOOLEAN) build/proof-stream.o build/prover/core/export.o \
+    build/prover/core/record.o build/tests/test-state.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
+
+.PHONY: check-state
+check-state: all build/tests/test-state
+	python3 tests/test-state.py
+
+check: check-state
+
+build/tests/test-metadata-index: build/kernel.o build/theorem-dump.o build/snapshot.o build/tests/test-metadata-index.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
+
+.PHONY: check-metadata-index
+check-metadata-index: build/tests/test-metadata-index
+	./build/tests/test-metadata-index
+
+check: check-metadata-index
+
+.PHONY: check-set-theory
+check-set-theory: definitions/build-set-theory-challenge prover/prove-set-theory build-axioms print-dump check-solution
+	python3 tests/test-set-theory.py
+
+check: check-set-theory
+
+.PHONY: check-arithmetic
+check-arithmetic: build-axioms print-dump check-solution definitions/build-arithmetic-challenge prover/prove-arithmetic
+	python3 tests/test-arithmetic.py
+check: check-arithmetic
+
+# Numeral construction is independent of proving code.
+build/tests/test-numerals: build/kernel.o build/theorem-dump.o build/snapshot.o $(DEFINITIONS) build/tests/test-numerals.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
+
+.PHONY: check-numerals
+check-numerals: build/tests/test-numerals build-axioms print-dump
+	python3 tests/test-numerals.py
+
+check-dump: check-numerals
+
+build/tests/test-numeral-add: $(COMMON) $(DEFINITIONS) build/prover/sets/theorems.o build/prover/arithmetic/theorems.o build/proof-stream.o build/prover/core/export.o build/prover/core/record.o build/tests/test-numeral-add.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
+
+.PHONY: check-numeral-add
+check-numeral-add: build/tests/test-numeral-add build-axioms check-solution
+	python3 tests/test-numeral-add.py
+check-arithmetic: check-numeral-add
+
+.PHONY: check-numeral-mul
+check-numeral-mul: build/tests/test-numeral-add build-axioms check-solution
+	python3 tests/test-numeral-add.py --mul
+check-arithmetic: check-numeral-mul
+
+.PHONY: check-rationals
+check-rationals: build-axioms print-dump definitions/build-rational-challenge
+	python3 tests/test-rationals.py
+.PHONY: check-rational-proofs
+check-rational-proofs: build-axioms definitions/build-rational-challenge prover/prove-rationals check-solution
+	python3 tests/test-rational-proofs.py
+check: check-rationals

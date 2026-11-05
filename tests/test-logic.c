@@ -1,9 +1,10 @@
-#include "setup.h"
+#include "prover/core/library.h"
+#include "prover/core/setup.h"
 #include <stdio.h>
 #include <string.h>
-#include "proving-logic.h"
-#include "proving-set-context.h"
-#include "proving-meet.h"
+#include "prover/logic/guarded.h"
+#include "prover/sets/context.h"
+#include "prover/logic/meet.h"
 
 static Theorem wrong_membership(Symbol element, void *data) {
   (void)data;
@@ -88,6 +89,9 @@ static void rules_at(Symbol p, Symbol q, Symbol r) {
   Symbol key=eq_value(p,q);
   Theorem changing=logic_assume(key);
   Theorem unchanged=logic_from_truth(key,proof_equation(eq_reflexive(r)));
+  arrow(logic_eq_transitive(logic_from_truth(key,proof_equation(eq_reflexive(p))),changing),key,key);
+  arrow(logic_eq_transitive(changing,logic_from_truth(key,proof_equation(eq_reflexive(q)))),key,key);
+  arrow(logic_eq_transitive(changing,logic_eq_symmetry(changing)),key,eq_value(p,p));
   arrow(logic_eq_congruence(sets.In,changing,unchanged),key,eq_value(set_in(p,r),set_in(q,r)));
   arrow(logic_eq_congruence(sets.In,unchanged,changing),key,eq_value(set_in(r,p),set_in(r,q)));
   arrow(eq_right_congruence(sets.In,p,q,r),key,eq_value(set_in(r,p),set_in(r,q)));
@@ -100,7 +104,7 @@ static void rules_at(Symbol p, Symbol q, Symbol r) {
   arrow(logic_eq_rewrite(premise,equality),rewrite_guard,q);
   arrow(eq_conditional_implication(equality,X,X,premise),rewrite_guard,q);
   Symbol a = eq_value(p, q), b = set_in(q, r);
-  Symbol connectives[] = { boolean.Not, boolean.And, boolean.Or, boolean.Impl, boolean.Iff, boolean.Xor };
+  Symbol connectives[] = { boolean.Not, boolean.And, boolean.Or, boolean.Impl, prover_iff(), prover_xor() };
   for (size_t i = 0; i < sizeof(connectives) / sizeof(connectives[0]); ++i) {
     Symbol formula = term(connectives[i], a, b);
     exact(logic_proposition(formula), formula, ite_round(formula));

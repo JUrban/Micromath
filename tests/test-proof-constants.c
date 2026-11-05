@@ -1,10 +1,10 @@
-#include "setup.h"
+#include "prover/core/setup.h"
 #include <stdio.h>
 #include <string.h>
-#include "proving-ctx.h"
-#include "proof-cache.h"
-#include "proof-constants.h"
-#include "record-proof.h"
+#include "prover/logic/ctx.h"
+#include "prover/core/cache.h"
+#include "prover/core/constants.h"
+#include "prover/core/record.h"
 
 static unsigned checks;
 static void same(Theorem t, ThmBody expected) {

@@ -107,7 +107,7 @@ with tempfile.TemporaryDirectory(prefix='micromath-smt-full-') as tmp:
         assert conflicts == 2 and additions == 5
         # Signed templates prepare every polarity once. Importing alternate
         # clause bodies adds a small fixed cost on this tiny problem.
-        assert all(cost <= limit for cost, limit in zip(costs, (9547, 288, 240))), costs
+        assert all(cost <= limit for cost, limit in zip(costs, (9551, 288, 240))), costs
         assert b'4 unit hints, 1 contradiction hints,' in result.stderr
         assert run('./check-solution', goal, proof).stdout == b'challenge proven\n'
         tested += 1

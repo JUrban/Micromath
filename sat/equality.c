@@ -1,6 +1,6 @@
 #include <string.h>
 #include "equality.h"
-#include "proof-recipes.h"
+#include "prover/core/recipes.h"
 
 static Theorem weak, split[2], block[2], finish, zero_and, and_zero, zero_or, or_zero, excluded;
 static Theorem binary_unit[2], binary_global[2], duplicate_unit, unit_block[2], unit_false_diagonal;

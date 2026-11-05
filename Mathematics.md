@@ -49,7 +49,7 @@ these `.umd` files can then be printed with
 ```
 ./print-dump -l 0 cantor-bernstein.umd
 ...
-./print-dump -l 8 cantor-bernstein.umd
+./print-dump -l 9 cantor-bernstein.umd
 ```
 Let us explain the levels.
 
@@ -62,6 +62,7 @@ Let us explain the levels.
 6. Taking symbol arities from the metadata, the same argument heuristic from earlier levels no longer apply.
 7. Context handling: binders & second order expressions, explained later.
 8. Even better context handling, natively treating `let`.
+9. Print `axiom true = (some fact)` directly as `axiom (some fact)`, and also prints integer numerals as numerals.
 
 ### On printer safety
 
@@ -463,3 +464,20 @@ Finally, to get class-many universes, the definition is simple
 def (isUnivBase X) = true
 ```
 Assuming axiom of global choice (which we assume), all proper classes are equipotent, so existence of class-many Grothendieck universes is equivalent to any unbounded class of universes, usually assumed with "every set is in a Grothendieck universe".
+
+## Numeral representation
+
+Numbers are already relatively far from axioms, and they have no special treatment from the axioms, nor from the kernel. First, the theory develops (transfinite) recursion, then weak recursion on natural numbers (finite ordinals), and then recursively defined addition & multiplication on integers (negative numbers `- n` represented as `singleton n`).
+However, on level 9, the printer prints numerals natively, so it might be worth explaining how numbers are usualy represented, since it differs a bit from standard binary digits. In essence, a numeral is stored in a balanced binary tree of its binary digits, not a list. For example, consider the number 2026, in binary `11111101010`. Such numbers gets grouped like this:
+```(1 11) ((11 10) (10 10))```
+and written as
+```
+(1 + (2+1)) * (2^2)^2 +
+  ( ((2+1) + (2)) * 2^2 + (2 + 2) )
+```
+The recursive formula is: `0`,`1`,`2` are constants (also named `false`, `true` & `two`).
+If the number `n` is higher, find the biggest `e` such that `n >= 2^(2^e)`, and write
+```
+n = a * 2^(2^e) + b
+```
+where both `a, b < 2^2^e`. Then write `2^2^e` as iterated squaring, call the representation recursively on `a`, `b`, and simplify in case `a = 1`, or `b = 0`. The advantage of this representation is sharing common higher digits. We can think of the number as written in binary, but also as written in base 4, base 16, or even base 256 (collapsing the subexpressions). For proving addition & multiplication for digits in base 16 is cached, so the computation doesn't need to enter binary level.

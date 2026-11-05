@@ -51,10 +51,10 @@ bool sat_encoding_read(const SatClauses *s, SatEncoding *e, const char **error) 
   e->nvars = (size_t)nv;
   Symbol p0, p1, negation, disjunction, falsity;
   *error = "missing SAT operation names";
-  if (!theorem_metadata_symbol(&s->metadata, "p0", &p0) ||
-      !theorem_metadata_symbol(&s->metadata, "p1", &p1) ||
-      !theorem_metadata_symbol(&s->metadata, "not", &negation) ||
-      !theorem_metadata_symbol(&s->metadata, "or", &disjunction) ||
+  if (!theorem_metadata_symbol_id(&s->metadata, "bool.P0", &p0) ||
+      !theorem_metadata_symbol_id(&s->metadata, "bool.P1", &p1) ||
+      !theorem_metadata_symbol_id(&s->metadata, "bool.Not", &negation) ||
+      !theorem_metadata_symbol_id(&s->metadata, "bool.Or", &disjunction) ||
       !theorem_metadata_symbol(&s->metadata, "false", &falsity)) return false;
   size_t nodes = (size_t)s->last_symbol + 1;
   size_t *sizes = calloc(nodes, sizeof(*sizes));

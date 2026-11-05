@@ -1,0 +1,407 @@
+/* Statements only: this catalog adds definitions, never axioms or proofs.
+ * V0,V1,Y encode three independent objects with one logical pair. */
+#define V0 P0(R(X))
+#define V1 P1(R(X))
+#define IMUL(x,y) A(imul,x,y)
+#define DIV(x,y) A(div,x,y)
+#define LAW(name,setup,expression) \
+  static Symbol challenge_##name(DefinitionState *s) { \
+    Operations o=operations(s);(void)o;setup return E(expression); \
+  }
+LAW(kuratowski_unpair,
+  Symbol k=require_kuratowski_pair(s);Symbol unpair=require_kuratowski_unpair(s);
+  ,EQ(U(unpair,A(k,R(X),R(Y))),PAIR(R(X),R(Y))))
+LAW(kuratowski_injective,
+  Symbol k=require_kuratowski_pair(s);
+  ,EQ(EQ(A(k,V0,V1),A(k,P0(R(Y)),P1(R(Y)))),AND(EQ(V0,P0(R(Y))),EQ(V1,P1(R(Y))))))
+LAW(kuratowski_not_integer,
+  Symbol integer=require_integer(s);Symbol k=require_kuratowski_pair(s);
+  ,IMP(NOT(EQ(R(Y),ZERO)),NOT(INT(A(k,R(X),R(Y))))))
+LAW(rat_pair_one,
+  Symbol code=require_rational_pair(s);
+  ,EQ(CODE(R(X),ONE),R(X)))
+LAW(rat_pair_unpair,
+  Symbol integer=require_integer(s);Symbol positive=require_positive_natural(s);Symbol code=require_rational_pair(s);Symbol unpair=require_rational_unpair(s);
+  ,IMP(AND(INT(R(X)),POS(R(Y))),EQ(U(unpair,CODE(R(X),R(Y))),PAIR(R(X),R(Y)))))
+LAW(rat_pair_injective,
+  Symbol integer=require_integer(s);Symbol positive=require_positive_natural(s);Symbol code=require_rational_pair(s);
+  ,IMP(AND(AND(INT(V0),POS(V1)),AND(INT(P0(R(Y))),POS(P1(R(Y))))),EQ(EQ(CODE(V0,V1),CODE(P0(R(Y)),P1(R(Y)))),AND(EQ(V0,P0(R(Y))),EQ(V1,P1(R(Y)))))))
+LAW(rat_pair_valid,
+  Symbol integer=require_integer(s);Symbol positive=require_positive_natural(s);Symbol code=require_rational_pair(s);Symbol valid=require_rational_pair_valid(s);
+  ,IMP(AND(INT(R(X)),POS(R(Y))),VALID(CODE(R(X),R(Y)))))
+LAW(rat_pair_roundtrip,
+  Symbol num=require_rational_numerator(s);Symbol den=require_rational_denominator(s);Symbol code=require_rational_pair(s);Symbol valid=require_rational_pair_valid(s);
+  ,IMP(VALID(R(X)),EQ(CODE(NUM(R(X)),DEN(R(X))),R(X))))
+LAW(rat_pair_components,
+  Symbol integer=require_integer(s);Symbol positive=require_positive_natural(s);Symbol num=require_rational_numerator(s);Symbol den=require_rational_denominator(s);Symbol valid=require_rational_pair_valid(s);
+  ,IMP(VALID(R(X)),AND(INT(NUM(R(X))),POS(DEN(R(X))))))
+LAW(rat_equivalent_reflexive,
+  Symbol valid=require_rational_pair_valid(s);Symbol equiv=require_rational_equivalent(s);
+  ,IMP(VALID(R(X)),EQUIV(R(X),R(X))))
+LAW(rat_equivalent_symmetric,
+  Symbol equiv=require_rational_equivalent(s);
+  ,EQ(EQUIV(R(X),R(Y)),EQUIV(R(Y),R(X))))
+LAW(rat_equivalent_transitive,
+  Symbol equiv=require_rational_equivalent(s);
+  ,IMP(AND(EQUIV(V0,V1),EQUIV(V1,R(Y))),EQUIV(V0,R(Y))))
+LAW(rat_least_denominator_positive,
+  Symbol positive=require_positive_natural(s);Symbol valid=require_rational_pair_valid(s);Symbol least=require_rational_least_denominator(s);
+  ,IMP(VALID(R(X)),POS(U(least,R(X)))))
+LAW(rat_normalize_equivalent,
+  Symbol valid=require_rational_pair_valid(s);Symbol equiv=require_rational_equivalent(s);Symbol normal=require_rational_normalize(s);
+  ,IMP(VALID(R(X)),EQUIV(R(X),NORM(R(X)))))
+LAW(rat_normalize_minimal,
+  Symbol den=require_rational_denominator(s);Symbol equiv=require_rational_equivalent(s);Symbol normal=require_rational_normalize(s);
+  ,IMP(EQUIV(R(X),R(Y)),NOT(IN(DEN(R(Y)),DEN(NORM(R(X)))))))
+LAW(rat_normalize_unique,
+  Symbol equiv=require_rational_equivalent(s);Symbol normal=require_rational_normalize(s);
+  ,IMP(EQUIV(R(X),R(Y)),EQ(NORM(R(X)),NORM(R(Y)))))
+LAW(rat_normalize_idempotent,
+  Symbol valid=require_rational_pair_valid(s);Symbol normal=require_rational_normalize(s);
+  ,IMP(VALID(R(X)),EQ(NORM(NORM(R(X))),NORM(R(X)))))
+LAW(rat_normalize_closed,
+  Symbol valid=require_rational_pair_valid(s);Symbol normal=require_rational_normalize(s);Symbol rational=require_rational(s);
+  ,IMP(VALID(R(X)),RAT(NORM(R(X)))))
+LAW(rational_minimal,
+  Symbol den=require_rational_denominator(s);Symbol equiv=require_rational_equivalent(s);Symbol rational=require_rational(s);
+  ,IMP(AND(RAT(R(X)),EQUIV(R(X),R(Y))),NOT(IN(DEN(R(Y)),DEN(R(X))))))
+LAW(rational_unique,
+  Symbol equiv=require_rational_equivalent(s);Symbol rational=require_rational(s);
+  ,IMP(AND(AND(RAT(R(X)),RAT(R(Y))),EQUIV(R(X),R(Y))),EQ(R(X),R(Y))))
+LAW(rational_integer,
+  Symbol integer=require_integer(s);Symbol rational=require_rational(s);
+  ,IMP(INT(R(X)),RAT(R(X))))
+LAW(to_rat_closed,
+  Symbol rational=require_rational(s);Symbol to=require_to_rat(s);
+  ,RAT(T(R(X))))
+LAW(to_rat_identity,
+  Symbol rational=require_rational(s);Symbol to=require_to_rat(s);
+  ,IMP(RAT(R(X)),EQ(T(R(X)),R(X))))
+LAW(to_rat_outside,
+  Symbol rational=require_rational(s);Symbol to=require_to_rat(s);
+  ,IMP(NOT(RAT(R(X))),EQ(T(R(X)),ZERO)))
+LAW(to_rat_idempotent,
+  Symbol to=require_to_rat(s);
+  ,EQ(T(T(R(X))),T(R(X))))
+LAW(to_rat_integer,
+  Symbol integer=require_integer(s);Symbol to=require_to_rat(s);
+  ,IMP(INT(R(X)),EQ(T(R(X)),R(X))))
+LAW(build_rat_closed,
+  Symbol rational=require_rational(s);Symbol build=require_build_rat(s);
+  ,RAT(BUILD(R(X),R(Y))))
+LAW(build_rat_one,
+  Symbol build=require_build_rat(s);Symbol to_int=require_to_int(s);
+  ,EQ(BUILD(R(X),ONE),U(to_int,R(X))))
+LAW(build_rat_invalid_denominator,
+  Symbol positive=require_positive_natural(s);Symbol build=require_build_rat(s);
+  ,IMP(NOT(POS(R(Y))),EQ(BUILD(R(X),R(Y)),ZERO)))
+LAW(build_rat_zero,
+  Symbol build=require_build_rat(s);
+  ,EQ(BUILD(ZERO,R(X)),ZERO))
+LAW(build_rat_reconstruct,
+  Symbol num=require_rational_numerator(s);Symbol den=require_rational_denominator(s);Symbol rational=require_rational(s);Symbol build=require_build_rat(s);
+  ,IMP(RAT(R(X)),EQ(BUILD(NUM(R(X)),DEN(R(X))),R(X))))
+LAW(build_rat_normalize,
+  Symbol integer=require_integer(s);Symbol positive=require_positive_natural(s);Symbol code=require_rational_pair(s);Symbol normal=require_rational_normalize(s);Symbol build=require_build_rat(s);
+  ,IMP(AND(INT(R(X)),POS(R(Y))),EQ(BUILD(R(X),R(Y)),NORM(CODE(R(X),R(Y))))))
+LAW(build_rat_numerator,
+  Symbol build=require_build_rat(s);Symbol to_int=require_to_int(s);
+  ,EQ(BUILD(R(X),R(Y)),BUILD(U(to_int,R(X)),R(Y))))
+LAW(build_rat_equality,
+  Symbol integer=require_integer(s);Symbol positive=require_positive_natural(s);Symbol build=require_build_rat(s);Symbol imul=require_integer_mul(s);
+  ,IMP(AND(AND(INT(V0),POS(V1)),AND(INT(P0(R(Y))),POS(P1(R(Y))))),EQ(EQ(BUILD(V0,V1),BUILD(P0(R(Y)),P1(R(Y)))),EQ(IMUL(V0,P1(R(Y))),IMUL(P0(R(Y)),V1)))))
+LAW(build_rat_scale,
+  Symbol integer=require_integer(s);Symbol positive=require_positive_natural(s);Symbol build=require_build_rat(s);Symbol imul=require_integer_mul(s);
+  ,IMP(AND(AND(INT(V0),POS(V1)),POS(R(Y))),EQ(BUILD(IMUL(V0,R(Y)),IMUL(V1,R(Y))),BUILD(V0,V1))))
+LAW(rat_neg_closed,
+  Symbol rational=require_rational(s);Symbol neg=require_rational_neg(s);
+  ,RAT(NEG(R(X))))
+LAW(rat_neg_normalize,
+  Symbol to=require_to_rat(s);Symbol neg=require_rational_neg(s);
+  ,EQ(NEG(R(X)),NEG(T(R(X)))))
+LAW(rat_add_closed,
+  Symbol rational=require_rational(s);Symbol add=require_rational_add(s);
+  ,RAT(ADD(R(X),R(Y))))
+LAW(rat_add_normalize,
+  Symbol to=require_to_rat(s);Symbol add=require_rational_add(s);
+  ,EQ(ADD(R(X),R(Y)),ADD(T(R(X)),T(R(Y)))))
+LAW(rat_sub_closed,
+  Symbol rational=require_rational(s);Symbol sub=require_rational_sub(s);
+  ,RAT(SUB(R(X),R(Y))))
+LAW(rat_sub_normalize,
+  Symbol to=require_to_rat(s);Symbol sub=require_rational_sub(s);
+  ,EQ(SUB(R(X),R(Y)),SUB(T(R(X)),T(R(Y)))))
+LAW(rat_mul_closed,
+  Symbol rational=require_rational(s);Symbol mul=require_rational_mul(s);
+  ,RAT(MUL(R(X),R(Y))))
+LAW(rat_mul_normalize,
+  Symbol to=require_to_rat(s);Symbol mul=require_rational_mul(s);
+  ,EQ(MUL(R(X),R(Y)),MUL(T(R(X)),T(R(Y)))))
+LAW(rat_inv_closed,
+  Symbol rational=require_rational(s);Symbol inv=require_rational_inv(s);
+  ,RAT(INV(R(X))))
+LAW(rat_inv_normalize,
+  Symbol to=require_to_rat(s);Symbol inv=require_rational_inv(s);
+  ,EQ(INV(R(X)),INV(T(R(X)))))
+LAW(rat_div_closed,
+  Symbol rational=require_rational(s);Symbol div=require_rational_div(s);
+  ,RAT(DIV(R(X),R(Y))))
+LAW(rat_div_normalize,
+  Symbol to=require_to_rat(s);Symbol div=require_rational_div(s);
+  ,EQ(DIV(R(X),R(Y)),DIV(T(R(X)),T(R(Y)))))
+LAW(rat_pos_closed,
+  Symbol rational=require_rational(s);Symbol part=require_rational_pos(s);
+  ,RAT(PART(R(X))))
+LAW(rat_pos_normalize,
+  Symbol to=require_to_rat(s);Symbol part=require_rational_pos(s);
+  ,EQ(PART(R(X)),PART(T(R(X)))))
+LAW(rat_min_closed,
+  Symbol rational=require_rational(s);Symbol min=require_rational_min(s);
+  ,RAT(MIN(R(X),R(Y))))
+LAW(rat_min_normalize,
+  Symbol to=require_to_rat(s);Symbol min=require_rational_min(s);
+  ,EQ(MIN(R(X),R(Y)),MIN(T(R(X)),T(R(Y)))))
+LAW(rat_max_closed,
+  Symbol rational=require_rational(s);Symbol max=require_rational_max(s);
+  ,RAT(MAX(R(X),R(Y))))
+LAW(rat_max_normalize,
+  Symbol to=require_to_rat(s);Symbol max=require_rational_max(s);
+  ,EQ(MAX(R(X),R(Y)),MAX(T(R(X)),T(R(Y)))))
+LAW(rat_add_zero,
+  Symbol to=require_to_rat(s);Symbol add=require_rational_add(s);
+  ,EQ(ADD(R(X),ZERO),T(R(X))))
+LAW(rat_add_comm,
+  Symbol add=require_rational_add(s);
+  ,EQ(ADD(R(X),R(Y)),ADD(R(Y),R(X))))
+LAW(rat_add_assoc,
+  Symbol add=require_rational_add(s);
+  ,EQ(ADD(ADD(V0,V1),R(Y)),ADD(V0,ADD(V1,R(Y)))))
+LAW(rat_add_neg,
+  Symbol add=require_rational_add(s);Symbol neg=require_rational_neg(s);
+  ,EQ(ADD(R(X),NEG(R(X))),ZERO))
+LAW(rat_neg_involution,
+  Symbol to=require_to_rat(s);Symbol neg=require_rational_neg(s);
+  ,EQ(NEG(NEG(R(X))),T(R(X))))
+LAW(rat_neg_add,
+  Symbol add=require_rational_add(s);Symbol neg=require_rational_neg(s);
+  ,EQ(NEG(ADD(R(X),R(Y))),ADD(NEG(R(X)),NEG(R(Y)))))
+LAW(rat_sub_self,
+  Symbol sub=require_rational_sub(s);
+  ,EQ(SUB(R(X),R(X)),ZERO))
+LAW(rat_sub_add,
+  Symbol to=require_to_rat(s);Symbol add=require_rational_add(s);Symbol sub=require_rational_sub(s);
+  ,EQ(ADD(SUB(R(X),R(Y)),R(Y)),T(R(X))))
+LAW(rat_mul_zero,
+  Symbol mul=require_rational_mul(s);
+  ,EQ(MUL(R(X),ZERO),ZERO))
+LAW(rat_mul_one,
+  Symbol to=require_to_rat(s);Symbol mul=require_rational_mul(s);
+  ,EQ(MUL(R(X),ONE),T(R(X))))
+LAW(rat_mul_comm,
+  Symbol mul=require_rational_mul(s);
+  ,EQ(MUL(R(X),R(Y)),MUL(R(Y),R(X))))
+LAW(rat_mul_assoc,
+  Symbol mul=require_rational_mul(s);
+  ,EQ(MUL(MUL(V0,V1),R(Y)),MUL(V0,MUL(V1,R(Y)))))
+LAW(rat_distributive,
+  Symbol add=require_rational_add(s);Symbol mul=require_rational_mul(s);
+  ,EQ(MUL(V0,ADD(V1,R(Y))),ADD(MUL(V0,V1),MUL(V0,R(Y)))))
+LAW(rat_inv_zero,
+  Symbol inv=require_rational_inv(s);
+  ,EQ(INV(ZERO),ZERO))
+LAW(rat_inv_involution,
+  Symbol to=require_to_rat(s);Symbol inv=require_rational_inv(s);
+  ,EQ(INV(INV(R(X))),T(R(X))))
+LAW(rat_inv_mul,
+  Symbol mul=require_rational_mul(s);Symbol inv=require_rational_inv(s);
+  ,EQ(INV(MUL(R(X),R(Y))),MUL(INV(R(X)),INV(R(Y)))))
+LAW(rat_mul_inv,
+  Symbol to=require_to_rat(s);Symbol mul=require_rational_mul(s);Symbol inv=require_rational_inv(s);
+  ,IMP(NOT(EQ(T(R(X)),ZERO)),EQ(MUL(R(X),INV(R(X))),ONE)))
+LAW(rat_div_self,
+  Symbol to=require_to_rat(s);Symbol div=require_rational_div(s);
+  ,EQ(DIV(R(X),R(X)),ITE(EQ(T(R(X)),ZERO),ZERO,ONE)))
+LAW(rat_div_zero,
+  Symbol div=require_rational_div(s);
+  ,EQ(DIV(R(X),ZERO),ZERO))
+LAW(rat_pos_idempotent,
+  Symbol part=require_rational_pos(s);
+  ,EQ(PART(PART(R(X))),PART(R(X))))
+LAW(rat_pos_decompose,
+  Symbol to=require_to_rat(s);Symbol sub=require_rational_sub(s);Symbol neg=require_rational_neg(s);Symbol part=require_rational_pos(s);
+  ,EQ(SUB(PART(R(X)),PART(NEG(R(X)))),T(R(X))))
+LAW(rat_pos_disjoint,
+  Symbol neg=require_rational_neg(s);Symbol mul=require_rational_mul(s);Symbol part=require_rational_pos(s);
+  ,EQ(MUL(PART(R(X)),PART(NEG(R(X)))),ZERO))
+LAW(rat_pos_add,
+  Symbol add=require_rational_add(s);Symbol part=require_rational_pos(s);
+  ,EQ(PART(ADD(PART(R(X)),PART(R(Y)))),ADD(PART(R(X)),PART(R(Y)))))
+LAW(rat_pos_nonnegative,
+  Symbol part=require_rational_pos(s);Symbol min=require_rational_min(s);
+  ,EQ(MIN(ZERO,PART(R(X))),ZERO))
+LAW(rat_min_idempotent,
+  Symbol to=require_to_rat(s);Symbol min=require_rational_min(s);
+  ,EQ(MIN(R(X),R(X)),T(R(X))))
+LAW(rat_min_comm,
+  Symbol min=require_rational_min(s);
+  ,EQ(MIN(R(X),R(Y)),MIN(R(Y),R(X))))
+LAW(rat_min_assoc,
+  Symbol min=require_rational_min(s);
+  ,EQ(MIN(MIN(V0,V1),R(Y)),MIN(V0,MIN(V1,R(Y)))))
+LAW(rat_min_absorption,
+  Symbol to=require_to_rat(s);Symbol min=require_rational_min(s);Symbol max=require_rational_max(s);
+  ,EQ(MIN(R(X),MAX(R(X),R(Y))),T(R(X))))
+LAW(rat_min_translate,
+  Symbol add=require_rational_add(s);Symbol min=require_rational_min(s);
+  ,EQ(MIN(ADD(V0,R(Y)),ADD(V1,R(Y))),ADD(MIN(V0,V1),R(Y))))
+LAW(rat_max_idempotent,
+  Symbol to=require_to_rat(s);Symbol max=require_rational_max(s);
+  ,EQ(MAX(R(X),R(X)),T(R(X))))
+LAW(rat_max_comm,
+  Symbol max=require_rational_max(s);
+  ,EQ(MAX(R(X),R(Y)),MAX(R(Y),R(X))))
+LAW(rat_max_assoc,
+  Symbol max=require_rational_max(s);
+  ,EQ(MAX(MAX(V0,V1),R(Y)),MAX(V0,MAX(V1,R(Y)))))
+LAW(rat_max_absorption,
+  Symbol to=require_to_rat(s);Symbol min=require_rational_min(s);Symbol max=require_rational_max(s);
+  ,EQ(MAX(R(X),MIN(R(X),R(Y))),T(R(X))))
+LAW(rat_max_translate,
+  Symbol add=require_rational_add(s);Symbol max=require_rational_max(s);
+  ,EQ(MAX(ADD(V0,R(Y)),ADD(V1,R(Y))),ADD(MAX(V0,V1),R(Y))))
+LAW(rat_min_mul_nonnegative,
+  Symbol mul=require_rational_mul(s);Symbol part=require_rational_pos(s);Symbol min=require_rational_min(s);
+  ,EQ(MIN(MUL(V0,PART(R(Y))),MUL(V1,PART(R(Y)))),MUL(MIN(V0,V1),PART(R(Y)))))
+LAW(rat_add_integer,
+  Symbol integer=require_integer(s);Symbol add=require_rational_add(s);Symbol iop=require_integer_add(s);
+  ,IMP(AND(INT(R(X)),INT(R(Y))),EQ(ADD(R(X),R(Y)),A(iop,R(X),R(Y)))))
+LAW(rat_sub_integer,
+  Symbol integer=require_integer(s);Symbol sub=require_rational_sub(s);Symbol iop=require_integer_sub(s);
+  ,IMP(AND(INT(R(X)),INT(R(Y))),EQ(SUB(R(X),R(Y)),A(iop,R(X),R(Y)))))
+LAW(rat_mul_integer,
+  Symbol integer=require_integer(s);Symbol mul=require_rational_mul(s);Symbol iop=require_integer_mul(s);
+  ,IMP(AND(INT(R(X)),INT(R(Y))),EQ(MUL(R(X),R(Y)),A(iop,R(X),R(Y)))))
+LAW(rat_min_integer,
+  Symbol integer=require_integer(s);Symbol min=require_rational_min(s);Symbol iop=require_integer_min(s);
+  ,IMP(AND(INT(R(X)),INT(R(Y))),EQ(MIN(R(X),R(Y)),A(iop,R(X),R(Y)))))
+LAW(rat_max_integer,
+  Symbol integer=require_integer(s);Symbol max=require_rational_max(s);Symbol iop=require_integer_max(s);
+  ,IMP(AND(INT(R(X)),INT(R(Y))),EQ(MAX(R(X),R(Y)),A(iop,R(X),R(Y)))))
+LAW(rat_neg_integer,
+  Symbol integer=require_integer(s);Symbol neg=require_rational_neg(s);Symbol iop=require_integer_neg(s);
+  ,IMP(INT(R(X)),EQ(NEG(R(X)),U(iop,R(X)))))
+LAW(rat_pos_integer,
+  Symbol integer=require_integer(s);Symbol part=require_rational_pos(s);Symbol to_nat=require_to_nat(s);
+  ,IMP(INT(R(X)),EQ(PART(R(X)),U(to_nat,R(X)))))
+LAW(rat_half_add,
+  Symbol build=require_build_rat(s);Symbol add=require_rational_add(s);Symbol two=definition_symbol(s,"set.Two");
+  ,EQ(ADD(BUILD(ONE,R(two)),BUILD(ONE,R(two))),ONE))
+LAW(rat_reduce_one,
+  Symbol build=require_build_rat(s);Symbol two=definition_symbol(s,"set.Two");
+  ,EQ(BUILD(R(two),R(two)),ONE))
+
+static const DefinitionChallenge challenges[]={
+  {"kuratowski-unpair","Set pair decoding returns both logical coordinates",{"challenge.rational.kuratowski-unpair.v1",NULL,2,0,challenge_kuratowski_unpair,NULL}},
+  {"kuratowski-injective","Set pairs are injective without logical pair eta",{"challenge.rational.kuratowski-injective.v1",NULL,2,0,challenge_kuratowski_injective,NULL}},
+  {"kuratowski-not-integer","A set pair with nonzero second coordinate is not an integer",{"challenge.rational.kuratowski-not-integer.v1",NULL,2,0,challenge_kuratowski_not_integer,NULL}},
+  {"rat-pair-one","Denominator one is the numerator itself",{"challenge.rational.rat-pair-one.v1",NULL,1,0,challenge_rat_pair_one,NULL}},
+  {"rat-pair-unpair","Fraction codes decode on integer/positive-natural inputs",{"challenge.rational.rat-pair-unpair.v1",NULL,2,0,challenge_rat_pair_unpair,NULL}},
+  {"rat-pair-injective","Fraction coding is injective on its typed domain",{"challenge.rational.rat-pair-injective.v1",NULL,2,0,challenge_rat_pair_injective,NULL}},
+  {"rat-pair-valid","Typed fraction codes are valid",{"challenge.rational.rat-pair-valid.v1",NULL,2,0,challenge_rat_pair_valid,NULL}},
+  {"rat-pair-roundtrip","Decoding and encoding a valid code returns it",{"challenge.rational.rat-pair-roundtrip.v1",NULL,1,0,challenge_rat_pair_roundtrip,NULL}},
+  {"rat-pair-components","Valid fraction coordinates have the required types",{"challenge.rational.rat-pair-components.v1",NULL,1,0,challenge_rat_pair_components,NULL}},
+  {"rat-equivalent-reflexive","Fraction equivalence is reflexive on valid codes",{"challenge.rational.rat-equivalent-reflexive.v1",NULL,1,0,challenge_rat_equivalent_reflexive,NULL}},
+  {"rat-equivalent-symmetric","Fraction equivalence is symmetric",{"challenge.rational.rat-equivalent-symmetric.v1",NULL,2,0,challenge_rat_equivalent_symmetric,NULL}},
+  {"rat-equivalent-transitive","Fraction equivalence is transitive",{"challenge.rational.rat-equivalent-transitive.v1",NULL,2,0,challenge_rat_equivalent_transitive,NULL}},
+  {"rat-least-denominator-positive","Least denominator is a positive natural",{"challenge.rational.rat-least-denominator-positive.v1",NULL,1,0,challenge_rat_least_denominator_positive,NULL}},
+  {"rat-normalize-equivalent","Normalization preserves the represented fraction",{"challenge.rational.rat-normalize-equivalent.v1",NULL,1,0,challenge_rat_normalize_equivalent,NULL}},
+  {"rat-normalize-minimal","Normalized denominator is no greater than any equivalent denominator",{"challenge.rational.rat-normalize-minimal.v1",NULL,2,0,challenge_rat_normalize_minimal,NULL}},
+  {"rat-normalize-unique","Equivalent fractions have the same normal form",{"challenge.rational.rat-normalize-unique.v1",NULL,2,0,challenge_rat_normalize_unique,NULL}},
+  {"rat-normalize-idempotent","Normalization is idempotent on valid codes",{"challenge.rational.rat-normalize-idempotent.v1",NULL,1,0,challenge_rat_normalize_idempotent,NULL}},
+  {"rat-normalize-closed","Normalization of a valid code is rational",{"challenge.rational.rat-normalize-closed.v1",NULL,1,0,challenge_rat_normalize_closed,NULL}},
+  {"rational-minimal","A rational has least positive denominator",{"challenge.rational.rational-minimal.v1",NULL,2,0,challenge_rational_minimal,NULL}},
+  {"rational-unique","Equivalent canonical rationals are equal",{"challenge.rational.rational-unique.v1",NULL,2,0,challenge_rational_unique,NULL}},
+  {"rational-integer","Every integer is already a rational",{"challenge.rational.rational-integer.v1",NULL,1,0,challenge_rational_integer,NULL}},
+  {"to-rat-closed","toRat always returns a rational",{"challenge.rational.to-rat-closed.v1",NULL,1,0,challenge_to_rat_closed,NULL}},
+  {"to-rat-identity","toRat fixes rationals",{"challenge.rational.to-rat-identity.v1",NULL,1,0,challenge_to_rat_identity,NULL}},
+  {"to-rat-outside","toRat is zero outside canonical rationals",{"challenge.rational.to-rat-outside.v1",NULL,1,0,challenge_to_rat_outside,NULL}},
+  {"to-rat-idempotent","toRat is idempotent",{"challenge.rational.to-rat-idempotent.v1",NULL,1,0,challenge_to_rat_idempotent,NULL}},
+  {"to-rat-integer","toRat fixes integers",{"challenge.rational.to-rat-integer.v1",NULL,1,0,challenge_to_rat_integer,NULL}},
+  {"build-rat-closed","buildRat always returns a rational",{"challenge.rational.build-rat-closed.v1",NULL,2,0,challenge_build_rat_closed,NULL}},
+  {"build-rat-one","Denominator one normalizes the integer numerator",{"challenge.rational.build-rat-one.v1",NULL,1,0,challenge_build_rat_one,NULL}},
+  {"build-rat-invalid-denominator","Invalid denominators yield zero",{"challenge.rational.build-rat-invalid-denominator.v1",NULL,2,0,challenge_build_rat_invalid_denominator,NULL}},
+  {"build-rat-zero","A zero numerator yields zero",{"challenge.rational.build-rat-zero.v1",NULL,1,0,challenge_build_rat_zero,NULL}},
+  {"build-rat-reconstruct","Rebuilding canonical coordinates fixes a rational",{"challenge.rational.build-rat-reconstruct.v1",NULL,1,0,challenge_build_rat_reconstruct,NULL}},
+  {"build-rat-normalize","Building a valid fraction is raw normalization",{"challenge.rational.build-rat-normalize.v1",NULL,2,0,challenge_build_rat_normalize,NULL}},
+  {"build-rat-numerator","buildRat normalizes its numerator with toInt",{"challenge.rational.build-rat-numerator.v1",NULL,2,0,challenge_build_rat_numerator,NULL}},
+  {"build-rat-equality","Cross multiplication characterizes normalized equality",{"challenge.rational.build-rat-equality.v1",NULL,2,0,challenge_build_rat_equality,NULL}},
+  {"build-rat-scale","Multiplying both coordinates by a positive natural preserves value",{"challenge.rational.build-rat-scale.v1",NULL,2,0,challenge_build_rat_scale,NULL}},
+  {"rat-neg-closed","neg returns a rational",{"challenge.rational.rat-neg-closed.v1",NULL,1,0,challenge_rat_neg_closed,NULL}},
+  {"rat-neg-normalize","neg depends only on toRat inputs",{"challenge.rational.rat-neg-normalize.v1",NULL,1,0,challenge_rat_neg_normalize,NULL}},
+  {"rat-add-closed","add returns a rational",{"challenge.rational.rat-add-closed.v1",NULL,2,0,challenge_rat_add_closed,NULL}},
+  {"rat-add-normalize","add depends only on toRat inputs",{"challenge.rational.rat-add-normalize.v1",NULL,2,0,challenge_rat_add_normalize,NULL}},
+  {"rat-sub-closed","sub returns a rational",{"challenge.rational.rat-sub-closed.v1",NULL,2,0,challenge_rat_sub_closed,NULL}},
+  {"rat-sub-normalize","sub depends only on toRat inputs",{"challenge.rational.rat-sub-normalize.v1",NULL,2,0,challenge_rat_sub_normalize,NULL}},
+  {"rat-mul-closed","mul returns a rational",{"challenge.rational.rat-mul-closed.v1",NULL,2,0,challenge_rat_mul_closed,NULL}},
+  {"rat-mul-normalize","mul depends only on toRat inputs",{"challenge.rational.rat-mul-normalize.v1",NULL,2,0,challenge_rat_mul_normalize,NULL}},
+  {"rat-inv-closed","inv returns a rational",{"challenge.rational.rat-inv-closed.v1",NULL,1,0,challenge_rat_inv_closed,NULL}},
+  {"rat-inv-normalize","inv depends only on toRat inputs",{"challenge.rational.rat-inv-normalize.v1",NULL,1,0,challenge_rat_inv_normalize,NULL}},
+  {"rat-div-closed","div returns a rational",{"challenge.rational.rat-div-closed.v1",NULL,2,0,challenge_rat_div_closed,NULL}},
+  {"rat-div-normalize","div depends only on toRat inputs",{"challenge.rational.rat-div-normalize.v1",NULL,2,0,challenge_rat_div_normalize,NULL}},
+  {"rat-pos-closed","pos returns a rational",{"challenge.rational.rat-pos-closed.v1",NULL,1,0,challenge_rat_pos_closed,NULL}},
+  {"rat-pos-normalize","pos depends only on toRat inputs",{"challenge.rational.rat-pos-normalize.v1",NULL,1,0,challenge_rat_pos_normalize,NULL}},
+  {"rat-min-closed","min returns a rational",{"challenge.rational.rat-min-closed.v1",NULL,2,0,challenge_rat_min_closed,NULL}},
+  {"rat-min-normalize","min depends only on toRat inputs",{"challenge.rational.rat-min-normalize.v1",NULL,2,0,challenge_rat_min_normalize,NULL}},
+  {"rat-max-closed","max returns a rational",{"challenge.rational.rat-max-closed.v1",NULL,2,0,challenge_rat_max_closed,NULL}},
+  {"rat-max-normalize","max depends only on toRat inputs",{"challenge.rational.rat-max-normalize.v1",NULL,2,0,challenge_rat_max_normalize,NULL}},
+  {"rat-add-zero","Addition with zero normalizes",{"challenge.rational.rat-add-zero.v1",NULL,1,0,challenge_rat_add_zero,NULL}},
+  {"rat-add-comm","Rational addition is commutative",{"challenge.rational.rat-add-comm.v1",NULL,2,0,challenge_rat_add_comm,NULL}},
+  {"rat-add-assoc","Rational addition is associative",{"challenge.rational.rat-add-assoc.v1",NULL,2,0,challenge_rat_add_assoc,NULL}},
+  {"rat-add-neg","Additive inverse law",{"challenge.rational.rat-add-neg.v1",NULL,1,0,challenge_rat_add_neg,NULL}},
+  {"rat-neg-involution","Double negation normalizes",{"challenge.rational.rat-neg-involution.v1",NULL,1,0,challenge_rat_neg_involution,NULL}},
+  {"rat-neg-add","Negation preserves addition",{"challenge.rational.rat-neg-add.v1",NULL,2,0,challenge_rat_neg_add,NULL}},
+  {"rat-sub-self","Subtracting an object from itself gives zero",{"challenge.rational.rat-sub-self.v1",NULL,1,0,challenge_rat_sub_self,NULL}},
+  {"rat-sub-add","Subtraction cancels addition",{"challenge.rational.rat-sub-add.v1",NULL,2,0,challenge_rat_sub_add,NULL}},
+  {"rat-mul-zero","Zero annihilates multiplication",{"challenge.rational.rat-mul-zero.v1",NULL,1,0,challenge_rat_mul_zero,NULL}},
+  {"rat-mul-one","Multiplication by one normalizes",{"challenge.rational.rat-mul-one.v1",NULL,1,0,challenge_rat_mul_one,NULL}},
+  {"rat-mul-comm","Rational multiplication is commutative",{"challenge.rational.rat-mul-comm.v1",NULL,2,0,challenge_rat_mul_comm,NULL}},
+  {"rat-mul-assoc","Rational multiplication is associative",{"challenge.rational.rat-mul-assoc.v1",NULL,2,0,challenge_rat_mul_assoc,NULL}},
+  {"rat-distributive","Multiplication distributes over addition",{"challenge.rational.rat-distributive.v1",NULL,2,0,challenge_rat_distributive,NULL}},
+  {"rat-inv-zero","The total inverse sends zero to zero",{"challenge.rational.rat-inv-zero.v1",NULL,0,0,challenge_rat_inv_zero,NULL}},
+  {"rat-inv-involution","Double inversion normalizes",{"challenge.rational.rat-inv-involution.v1",NULL,1,0,challenge_rat_inv_involution,NULL}},
+  {"rat-inv-mul","Inverse of a product is the product of inverses",{"challenge.rational.rat-inv-mul.v1",NULL,2,0,challenge_rat_inv_mul,NULL}},
+  {"rat-mul-inv","Nonzero rationals have multiplicative inverses",{"challenge.rational.rat-mul-inv.v1",NULL,1,0,challenge_rat_mul_inv,NULL}},
+  {"rat-div-self","Self division is one except at normalized zero",{"challenge.rational.rat-div-self.v1",NULL,1,0,challenge_rat_div_self,NULL}},
+  {"rat-div-zero","Division by zero is zero",{"challenge.rational.rat-div-zero.v1",NULL,1,0,challenge_rat_div_zero,NULL}},
+  {"rat-pos-idempotent","Positive part is idempotent",{"challenge.rational.rat-pos-idempotent.v1",NULL,1,0,challenge_rat_pos_idempotent,NULL}},
+  {"rat-pos-decompose","Positive and negative parts reconstruct a rational",{"challenge.rational.rat-pos-decompose.v1",NULL,1,0,challenge_rat_pos_decompose,NULL}},
+  {"rat-pos-disjoint","Positive and negative parts have zero product",{"challenge.rational.rat-pos-disjoint.v1",NULL,1,0,challenge_rat_pos_disjoint,NULL}},
+  {"rat-pos-add","The sum of positive parts is nonnegative",{"challenge.rational.rat-pos-add.v1",NULL,2,0,challenge_rat_pos_add,NULL}},
+  {"rat-pos-nonnegative","Positive parts are nonnegative in the min order",{"challenge.rational.rat-pos-nonnegative.v1",NULL,1,0,challenge_rat_pos_nonnegative,NULL}},
+  {"rat-min-idempotent","min of repeated arguments normalizes",{"challenge.rational.rat-min-idempotent.v1",NULL,1,0,challenge_rat_min_idempotent,NULL}},
+  {"rat-min-comm","min is commutative",{"challenge.rational.rat-min-comm.v1",NULL,2,0,challenge_rat_min_comm,NULL}},
+  {"rat-min-assoc","min is associative",{"challenge.rational.rat-min-assoc.v1",NULL,2,0,challenge_rat_min_assoc,NULL}},
+  {"rat-min-absorption","min absorption",{"challenge.rational.rat-min-absorption.v1",NULL,2,0,challenge_rat_min_absorption,NULL}},
+  {"rat-min-translate","min commutes with translation",{"challenge.rational.rat-min-translate.v1",NULL,2,0,challenge_rat_min_translate,NULL}},
+  {"rat-max-idempotent","max of repeated arguments normalizes",{"challenge.rational.rat-max-idempotent.v1",NULL,1,0,challenge_rat_max_idempotent,NULL}},
+  {"rat-max-comm","max is commutative",{"challenge.rational.rat-max-comm.v1",NULL,2,0,challenge_rat_max_comm,NULL}},
+  {"rat-max-assoc","max is associative",{"challenge.rational.rat-max-assoc.v1",NULL,2,0,challenge_rat_max_assoc,NULL}},
+  {"rat-max-absorption","max absorption",{"challenge.rational.rat-max-absorption.v1",NULL,2,0,challenge_rat_max_absorption,NULL}},
+  {"rat-max-translate","max commutes with translation",{"challenge.rational.rat-max-translate.v1",NULL,2,0,challenge_rat_max_translate,NULL}},
+  {"rat-min-mul-nonnegative","Min commutes with multiplication by a positive part",{"challenge.rational.rat-min-mul-nonnegative.v1",NULL,2,0,challenge_rat_min_mul_nonnegative,NULL}},
+  {"rat-add-integer","add agrees with integer arithmetic",{"challenge.rational.rat-add-integer.v1",NULL,2,0,challenge_rat_add_integer,NULL}},
+  {"rat-sub-integer","sub agrees with integer arithmetic",{"challenge.rational.rat-sub-integer.v1",NULL,2,0,challenge_rat_sub_integer,NULL}},
+  {"rat-mul-integer","mul agrees with integer arithmetic",{"challenge.rational.rat-mul-integer.v1",NULL,2,0,challenge_rat_mul_integer,NULL}},
+  {"rat-min-integer","min agrees with integer arithmetic",{"challenge.rational.rat-min-integer.v1",NULL,2,0,challenge_rat_min_integer,NULL}},
+  {"rat-max-integer","max agrees with integer arithmetic",{"challenge.rational.rat-max-integer.v1",NULL,2,0,challenge_rat_max_integer,NULL}},
+  {"rat-neg-integer","Negation agrees with integer negation",{"challenge.rational.rat-neg-integer.v1",NULL,1,0,challenge_rat_neg_integer,NULL}},
+  {"rat-pos-integer","Positive part agrees with toNat on integers",{"challenge.rational.rat-pos-integer.v1",NULL,1,0,challenge_rat_pos_integer,NULL}},
+  {"rat-half-add","One half plus one half is one",{"challenge.rational.rat-half-add.v1",NULL,0,0,challenge_rat_half_add,NULL}},
+  {"rat-reduce-one","Two divided by two is the existing integer one",{"challenge.rational.rat-reduce-one.v1",NULL,0,0,challenge_rat_reduce_one,NULL}},
+};
+const DefinitionChallenge *rational_challenges(size_t *count) { *count=sizeof(challenges)/sizeof(*challenges);return challenges; }
+const DefinitionChallenge *rational_challenge(const char *name) {
+  size_t count;const DefinitionChallenge *list=rational_challenges(&count);
+  for (size_t i=0;i<count;++i) if (!strcmp(name,list[i].name)) return list+i;
+  return NULL;
+}

@@ -35,7 +35,9 @@ static void rejected(const unsigned char *bytes, size_t length) {
   TheoremMetadata metadata = {0};
   check(!load_theorem_snapshot(f, &metadata), "reject malformed snapshot");
   check(!metadata.names && !metadata.infix && !metadata.name_count && !metadata.infix_count &&
-        !metadata.properties && !metadata.property_count && !metadata.syntax && !metadata.syntax_count,
+        !metadata.properties && !metadata.property_count && !metadata.syntax && !metadata.syntax_count &&
+        !metadata.symbol_ids && !metadata.symbol_id_count && !metadata.theorem_ids && !metadata.theorem_id_count &&
+        !metadata.roles.truth && !metadata.roles.falsity && !metadata.roles.challenge,
         "failed load frees all metadata");
   fclose(f);
 }
@@ -72,16 +74,16 @@ int main(void) {
   unsigned char *before_bytes = contents(before, &before_size);
   check(kernel_size == 16 + 8 * 32 && size > kernel_size && !memcmp(bytes + 8, kernel_bytes, kernel_size),
         "unmodified kernel bytes follow the header");
-  check(!memcmp(bytes, "MLMETA\0\1", 8), "mandatory header starts snapshot");
+  check(!memcmp(bytes, "MLMETA\0\4", 8), "mandatory header starts snapshot");
   fclose(snapshot); fclose(kernel); fclose(before);
   free(kernel_bytes);
 
   for (size_t length = 0; length < 8; ++length) rejected_header(bytes, length);
   rejected_header((const unsigned char *)"MLPROOF\1", 8);
   rejected_header((const unsigned char *)"p cnf 1 1\n1 0\n", 14);
-  bytes[7] = 4;
+  bytes[7] = 5;
   rejected_header(bytes, size);
-  bytes[7] = 1;
+  bytes[7] = 4;
   /* Old placement must not fall back to treating an arbitrary file as counts. */
   unsigned char *legacy = malloc(size);
   check(legacy != NULL, "old layout fixture");
@@ -114,15 +116,15 @@ int main(void) {
   check(!metadata.names && !metadata.infix && !metadata.name_count && !metadata.infix_count, "metadata release");
 
   for (size_t length = 0; length < size; ++length) rejected(bytes, length);
-  bytes[7] = 4;
+  bytes[7] = 5;
   rejected(bytes, size); /* Unsupported metadata version. */
-  bytes[7] = 1;
+  bytes[7] = 4;
   unsigned char saved_count[8];
-  memcpy(saved_count, bytes + kernel_size + 8, 8);
-  memset(bytes + kernel_size + 8, 255, 8);
+  memcpy(saved_count, bytes + kernel_size + 40, 8);
+  memset(bytes + kernel_size + 40, 255, 8);
   rejected(bytes, size); /* Count overflows the allocation size. */
-  memcpy(bytes + kernel_size + 8, saved_count, 8);
-  bytes[kernel_size + 32] = 0; /* Embedded NUL in first name. */
+  memcpy(bytes + kernel_size + 40, saved_count, 8);
+  bytes[kernel_size + 64] = 0; /* Embedded NUL in first name. */
   rejected(bytes, size);
   free(bytes);
 
@@ -146,7 +148,7 @@ int main(void) {
   snapshot = temporary();
   check(dump_theorem_snapshot_metadata(snapshot, &extended), "dump properties");
   bytes = contents(snapshot, &size);
-  check(bytes[7] == 2, "properties select metadata v2");
+  check(bytes[7] == 4, "properties written in metadata v4");
   fclose(snapshot);
   free_theorem_metadata(&extended);
   in = input(bytes, size);
@@ -162,8 +164,8 @@ int main(void) {
   check(rewritten_size == size && !memcmp(rewritten, bytes, size), "exact property round trip");
   free(rewritten); fclose(snapshot); fclose(in); free_theorem_metadata(&metadata);
   for (size_t length = 0; length < size; ++length) rejected(bytes, length);
-  /* Empty kernel, empty names/infix: count at 40, first key at 64. */
-  memcpy(bytes + 64 + 16 + strlen("sat.variables"), "sat.variables", strlen("sat.variables"));
+  /* Empty kernel, empty names/infix: count at 72, first key at 96. */
+  memcpy(bytes + 96 + 16 + strlen("sat.variables"), "sat.variables", strlen("sat.variables"));
   rejected(bytes, size); /* Duplicate property key. */
   free(bytes);
   check(init(), "syntax fixture");
@@ -177,7 +179,7 @@ int main(void) {
   snapshot = temporary();
   check(dump_theorem_snapshot_metadata(snapshot, &metadata), "dump syntax");
   bytes = contents(snapshot, &size);
-  check(bytes[7] == 3, "syntax selects metadata v3");
+  check(bytes[7] == 4, "syntax written in metadata v4");
   fclose(snapshot); free_theorem_metadata(&metadata);
   in = input(bytes, size);
   check(load_theorem_snapshot(in, &metadata) && ftell(in) == (long)size, "load syntax sequentially");
@@ -190,13 +192,94 @@ int main(void) {
   check(rewritten_size == size && !memcmp(bytes, rewritten, size), "exact syntax round trip");
   free(rewritten); fclose(snapshot); fclose(in); free_theorem_metadata(&metadata);
   for (size_t length = 0; length < size; ++length) rejected(bytes, length);
-  bytes[size-1] = 4;
+  bytes[size-17] = 4;
   rejected(bytes, size); /* Unknown binder bit. */
-  bytes[size-1] = 2; bytes[size-2] = 3;
+  bytes[size-17] = 2; bytes[size-18] = 3;
   rejected(bytes, size); /* Arity outside 0..2. */
-  bytes[size-2] = 2; bytes[size-10] = 3;
+  bytes[size-18] = 2; bytes[size-26] = 3;
   rejected(bytes, size); /* Duplicate syntax symbol. */
   free(bytes);
+  check(init(), "identifier fixture");
+  Symbol truth=new_node_opaque(), falsity=new_node_opaque();
+  Symbol goal=new_node_def(X,truth,Y,1);
+  check(theorem_metadata_set_role(&metadata,"true",truth) &&
+        theorem_metadata_set_role(&metadata,"false",falsity) &&
+        theorem_metadata_set_role(&metadata,"challenge",goal), "explicit roles");
+  check(!theorem_metadata_set_role(&metadata,"false",truth) &&
+        !theorem_metadata_set_role(&metadata,"unknown",goal) &&
+        !theorem_metadata_add_name(&metadata,goal,"challenge"), "roles are reserved and distinct");
+  check(theorem_metadata_add_name(&metadata,truth,"displayAlias") &&
+        theorem_metadata_add_symbol_id(&metadata,"bool.truth",truth) &&
+        theorem_metadata_add_symbol_id(&metadata,"other.goal",goal) &&
+        theorem_metadata_add_theorem_id(&metadata,"example.definition",1), "named identifiers");
+  check(!theorem_metadata_add_symbol_id(&metadata,"bool.truth",falsity) &&
+        !theorem_metadata_add_symbol_id(&metadata,"",truth) &&
+        !theorem_metadata_add_symbol_id(&metadata,"future",goal+1) &&
+        !theorem_metadata_add_theorem_id(&metadata,"missing",2), "identifier validation");
+  snapshot=temporary();
+  check(dump_theorem_snapshot_metadata(snapshot,&metadata), "write identifiers");
+  bytes=contents(snapshot,&size); fclose(snapshot); free_theorem_metadata(&metadata);
+  in=input(bytes,size);
+  check(load_theorem_snapshot(in,&metadata) && metadata.roles.truth==truth &&
+        metadata.roles.falsity==falsity && metadata.roles.challenge==goal &&
+        theorem_metadata_symbol(&metadata,"true",&value) && value==truth &&
+        theorem_metadata_symbol_id(&metadata,"other.goal",&value) && value==goal &&
+        theorem_metadata_theorem_id(&metadata,"example.definition",&value) && value==1,
+        "roles and both identifier tables round trip");
+  fclose(in); free_theorem_metadata(&metadata);
+  for (size_t length=0; length<size; ++length) rejected(bytes,length);
+  /* Minimal reader consumes identical framing, without parsing extension tables. */
+  in=input(bytes,size); unsigned version; uint64_t extension_size; SnapshotRoles roles;
+  check(snapshot_load_prefix(in,&version,&roles,&extension_size) && version==4 &&
+        roles.challenge==goal && snapshot_skip_metadata(in,extension_size) &&
+        ftell(in)==(long)size,"minimal reader framing");
+  fclose(in);
+  /* Locate the final theorem ID entry and make its slot out of range. */
+  size_t theorem_value=size-strlen("example.definition")-16;
+  bytes[theorem_value]=2; rejected(bytes,size); bytes[theorem_value]=1;
+  /* Duplicate an equal-length symbol key. */
+  unsigned char *first=NULL, *second=NULL;
+  for (size_t i=0; i+10<=size; ++i) {
+    if (!memcmp(bytes+i,"bool.truth",10)) first=bytes+i;
+    if (!memcmp(bytes+i,"other.goal",10)) second=bytes+i;
+  }
+  check(first && second,"identifier keys located");
+  memcpy(second,first,10); rejected(bytes,size);
+  memcpy(second,"other.goal",10);
+  /* Empty key, with framing repaired, is also invalid. */
+  size_t key_at=(size_t)(second-bytes);
+  memset(bytes+key_at-8,0,8);
+  memmove(bytes+key_at,bytes+key_at+10,size-key_at-10);
+  size-=10;
+  /* Kernel has two slots: extension length is at 24+64+24. */
+  uint64_t new_length=size-(24+64+32);
+  for (unsigned i=0;i<8;++i) bytes[24+64+24+i]=(unsigned char)(new_length>>(8*i));
+  rejected(bytes,size); free(bytes);
+  for (unsigned legacy_version=1; legacy_version<=3; ++legacy_version) {
+    check(init(),"legacy role import");
+    truth=new_node_opaque(); falsity=new_node_opaque(); goal=new_node_def(X,truth,Y,1);
+    in=temporary();
+    unsigned char header[]={'M','L','M','E','T','A',0,(unsigned char)legacy_version};
+    check(fwrite(header,1,8,in)==8 && dump_theorems(in) && dump_symbol(3,in),"legacy prefix");
+    const char *names[]={"true","false","challenge"};
+    Symbol ids[]={truth,falsity,goal};
+    for (unsigned i=0;i<3;++i) {
+      size_t length=strlen(names[i]);
+      check(dump_symbol(ids[i],in) && dump_symbol(length,in) &&
+            fwrite(names[i],1,length,in)==length,"legacy name");
+    }
+    for (unsigned i=0;i<legacy_version;++i) check(dump_symbol(0,in),"legacy empty table");
+    rewind(in);
+    check(load_theorem_snapshot(in,&metadata) && metadata.roles.truth==truth &&
+          metadata.roles.falsity==falsity && metadata.roles.challenge==goal,"recover legacy roles");
+    fclose(in); snapshot=temporary();
+    check(dump_theorem_snapshot_metadata(snapshot,&metadata),"convert legacy metadata to v4");
+    free_theorem_metadata(&metadata); rewind(snapshot);
+    check(load_theorem_snapshot(snapshot,&metadata) && !metadata.name_count &&
+          metadata.roles.truth==truth && metadata.roles.challenge==goal &&
+          get_last_const()==goal && get_thm(1)->out==goal,"conversion preserves IDs and kernel facts");
+    free_theorem_metadata(&metadata); fclose(snapshot);
+  }
   puts("Snapshot round-trip, metadata, leading header, truncation and malformed-input checks passed.");
   return 0;
 }

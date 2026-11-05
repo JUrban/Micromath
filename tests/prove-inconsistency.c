@@ -1,8 +1,8 @@
 #include <stdlib.h>
 #include "axiom-declarations.h"
-#include "setup.h"
-#include "proving-bool.h"
-#include "record-proof.h"
+#include "prover/core/setup.h"
+#include "prover/logic/bool.h"
+#include "prover/core/record.h"
 #include "theorem-dump.h"
 
 /* From true=false, a=a&true=a&false=false. All steps after the snapshot
@@ -20,10 +20,10 @@ int main(int argc,char **argv) {
   axioms_declare_bool();
   Theorem assumption=axioms_theorem_limit();
   theory_require(_set_thm(boolean.True,boolean.False,X,Y,assumption),"extra true=false axiom");
-  PrintName names[]={{boolean.True,"true"},{boolean.False,"false"}};
+  TheoremMetadata metadata={.roles={boolean.True,boolean.False,0}};
   FILE *dump=fopen(argv[1],"wb"),*proof=fopen(argv[2],"wb");
   theory_require(dump && proof,"inconsistency fixture files");
-  theory_require(dump_theorem_snapshot(dump,names,2,NULL,0) && !fclose(dump),"inconsistent Boolean snapshot");
+  theory_require(dump_theorem_snapshot_metadata(dump,&metadata) && !fclose(dump),"inconsistent Boolean snapshot");
   theory_import_begin(assumption+1);
   for (Symbol s=2;s<=get_last_const();++s) theory_import_node(s,NULL,axioms_definition(s));
   theory_require(record_proof_begin(proof),"record inconsistency proof");

@@ -2,8 +2,8 @@
 #include "lrat.h"
 #include "equality.h"
 #include "proving-signed.h"
-#include "record-proof.h"
-#include "proof-cache.h"
+#include "prover/core/record.h"
+#include "prover/core/cache.h"
 #include "text.h"
 
 typedef struct { Symbol symbol; Theorem definition; size_t left,right,index; bool negative; unsigned signs; SatOrCache cache; } Node;

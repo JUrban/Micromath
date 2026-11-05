@@ -1,9 +1,9 @@
 #include <stdio.h>
 #include <string.h>
-#include "setup.h"
-#include "proving-set-context.h"
-#include "proof-recipes.h"
-#include "record-proof.h"
+#include "prover/core/setup.h"
+#include "prover/sets/context.h"
+#include "prover/core/recipes.h"
+#include "prover/core/record.h"
 
 static unsigned checks;
 static void check(Symbol index, Symbol body, Symbol env) {

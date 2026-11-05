@@ -1,7 +1,7 @@
-#include "setup.h"
+#include "prover/core/setup.h"
 #include <stdio.h>
-#include "proving-eq.h"
-#include "proving-ctx.h"
+#include "prover/logic/eq.h"
+#include "prover/logic/ctx.h"
 
 static unsigned checks;
 

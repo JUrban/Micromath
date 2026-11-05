@@ -1,6 +1,6 @@
 #ifndef SAT_LRAT_H
 #define SAT_LRAT_H
-#include "theory.h"
+#include "prover/core/theory.h"
 /* One replay session. Caller owns variables; add transfers ownership of its
  * premise to the session (shared premises are reference counted). Deletion
  * releases clause certificates. The caller must not use them after deletion.

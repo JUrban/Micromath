@@ -39,9 +39,9 @@ bool sat_clauses_load(const char *path, SatClauses *s) {
   if (!ok || s->last_symbol >= SIZE_MAX / sizeof(Theorem)) goto fail;
   Symbol truth, negation, challenge;
   if (!theorem_metadata_symbol(&s->metadata, "cnf", &s->cnf) ||
-      !theorem_metadata_symbol(&s->metadata, "and", &s->conjunction) ||
+      !theorem_metadata_symbol_id(&s->metadata, "bool.And", &s->conjunction) ||
       !theorem_metadata_symbol(&s->metadata, "true", &truth) ||
-      !theorem_metadata_symbol(&s->metadata, "not", &negation) ||
+      !theorem_metadata_symbol_id(&s->metadata, "bool.Not", &negation) ||
       !theorem_metadata_symbol(&s->metadata, "challenge", &challenge)) goto fail;
   for (size_t i = 0; i < s->metadata.name_count; ++i) {
     PrintName n = s->metadata.names[i];

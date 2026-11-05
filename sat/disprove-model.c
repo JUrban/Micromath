@@ -1,10 +1,10 @@
 #define _POSIX_C_SOURCE 200809L
 #include "cli-file.h"
-#include "setup.h"
+#include "prover/core/setup.h"
 #include "prover.h"
 #include "encoding.h"
-#include "proving-bool.h"
-#include "record-proof.h"
+#include "prover/logic/bool.h"
+#include "prover/core/record.h"
 #include "proof-file.h"
 #include "text.h"
 

@@ -1,12 +1,12 @@
-#include "setup.h"
+#include "prover/core/setup.h"
 #include <stdio.h>
 #include <string.h>
-#include "proving-functions.h"
-#include "proving-fol.h"
-#include "proof-cache.h"
-#include "proof-constants.h"
-#include "proof-recipes.h"
-#include "proving-ite-rewrite.h"
+#include "prover/cantor-bernstein/functions.h"
+#include "prover/logic/fol.h"
+#include "prover/core/cache.h"
+#include "prover/core/constants.h"
+#include "prover/core/recipes.h"
+#include "prover/logic/ite-rewrite.h"
 
 static unsigned checks;
 static Symbol and(Symbol a, Symbol b) { return term(boolean.And,a,b); }

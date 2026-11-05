@@ -1,9 +1,9 @@
 #include "proving-conflicts.h"
-#include "proving-ite-rewrite.h"
-#include "proving-ctx.h"
-#include "proving-meet.h"
-#include "proof-recipes.h"
-#include "record-proof.h"
+#include "prover/logic/ite-rewrite.h"
+#include "prover/logic/ctx.h"
+#include "prover/logic/meet.h"
+#include "prover/core/recipes.h"
+#include "prover/core/record.h"
 #include <stdlib.h>
 #include <string.h>
 static Primo input;
