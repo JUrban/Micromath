@@ -1,4 +1,4 @@
-[<img src="images/intro.svg" alt="Intro Picture" width="600"/>](Mathematics.md)
+[<img src="images/intro.svg" alt="Intro Picture" width="700"/>](Mathematics.md)
 
 # Micromath
 
