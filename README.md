@@ -18,7 +18,9 @@ Why is it cool:
 ## Try it out
 
 ```sh
-make
+make build-axioms print-dump check-solution  # basic tools
+make definitions/build-cantor-bernstein-challenge # challenge generation
+make prover/prove-cantor-bernstein   # proof generation
 
 ./build-axioms axioms.umd          # store the set theory axioms
 ./print-dump -l 8 axioms.umd            # print out the generated axioms
@@ -30,6 +32,8 @@ make
 ./prover/prove-cantor-bernstein cantor-bernstein.umd cantor-bernstein.ump
 # verify the solution of Cantor-Bernstein theorem
 ./check-solution cantor-bernstein.umd cantor-bernstein.ump
+
+make build-axioms print-dump check-solution sat/build-challenge sat/prove-lrat sat/disprove-model
 
 # SAT proof verification
 # translate DIMACS cnf to a micromath umd challenge (assuming axioms are already built)
@@ -51,25 +55,6 @@ Both challenge builders accept `-` for input or output. For example:
 ./build-axioms - | ./definitions/build-cantor-bernstein-challenge - - | ./print-dump -l 8 -
 ./build-axioms --boolean - | ./sat/build-challenge - sat/examples/unsat5.cnf - | ./print-dump -l 8 -
 ```
-
-For SAT, only one of the axiom dump and DIMACS inputs may use stdin.
-
-The SMT tools handle single-sort equality clauses and Boolean variables in
-the `.primo` format, with an optional trailing `conflicts` section:
-
-```sh
-./build-axioms --fragment equality smt/axioms.umd
-./smt/build-challenge smt/axioms.umd smt/example.primo smt/example.umd
-./print-dump -l 5 smt/example.umd
-./smt/prove-cnf smt/example.primo smt/example.cnf smt/example.lrat
-./smt/prove-lrat smt/example.umd smt/example.primo smt/example.lrat smt/example.ump
-./check-solution smt/example.umd smt/example.ump
-```
-
-The input format and function encoding are described in [smt/README.md](smt/README.md),
-along with the C conflict checker, Micromath conflict-proof generator, and
-CaDiCaL/LRAT pipeline. The full proof combines derived congruence clauses with
-RUP replay and is checked against the original challenge dump.
 
 ## Q & A
 
