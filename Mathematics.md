@@ -419,8 +419,8 @@ def (X ∩ Y) = select X (b0. b0 ∈ Y)
 ```
 
 Micromath axiom generator allows setting the theory strength by choosing the number of universes. It can be
-* 0, then the universe assumptions don't add any new strength (though it keeps the same skeleton), the theoretical strength is roughly equivalent to Peano arithmetic
-* 1, this essentially adds axiom of infinity, and makes the theory strength roughly equal to ZFC
+* 0, then the universe assumptions don't add any new strength (though it keeps the same skeleton), the theoretical strength is equiconsistent with Peano arithmetic
+* 1, this essentially adds axiom of infinity, and makes the theory strength equiconsistent with ZFC
 * any other finite number, the default is 999999 as my favorite choice 🙂. The clear advantage of choosing a big fixed number of universes is that it is easy to take a single step down (for example to prove consistency of almost the same theory).
 * infinite, that is slightly stronger than systems with hierarchical universes like Lean, or Rocq.
 * class-many, that is roughly equivalent to set-theoretic systems assuming that every set is in a Grothendieck universe, such as Mizar, or Megalodon
