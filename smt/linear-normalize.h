@@ -1,0 +1,26 @@
+#ifndef MICROMATH_LINEAR_NORMALIZE_H
+#define MICROMATH_LINEAR_NORMALIZE_H
+#include "lra-encoding.h"
+typedef struct { Symbol numerator,denominator; } LinearNumber;
+typedef struct LinearNormalizer LinearNormalizer;
+/* Ring-specific proofs and numeric calculation. The balanced collection
+ * algorithm itself knows neither rationals nor integers. */
+typedef struct {
+  void *data;
+  Symbol add,mul,sub,div,neg,inv,to,minus;
+  const char *exchange_key,*shuffle_key;
+  Theorem (*equation)(void *,const char *,Symbol,Symbol);
+  Theorem (*open)(void *,Symbol,Symbol,Symbol);
+  Theorem (*normalized)(void *,Symbol,Symbol,Symbol);
+  Theorem (*negative_product)(void *,Symbol);
+  Symbol (*value)(void *,LinearNumber);
+  Theorem (*number_normalized)(void *,LinearNumber);
+  Theorem (*add_numbers)(void *,LinearNumber,LinearNumber,LinearNumber *);
+  Theorem (*mul_numbers)(void *,LinearNumber,LinearNumber,LinearNumber *);
+  Theorem (*inverse_number)(void *,LinearNumber,LinearNumber *);
+} LinearArithmetic;
+LinearNormalizer *linear_normalizer_begin(const LinearArithmetic *);
+void linear_normalizer_end(LinearNormalizer *);
+Theorem linear_identity(LinearNormalizer *,Symbol);
+Theorem linear_constant(LinearNormalizer *,Symbol,LinearNumber *);
+#endif

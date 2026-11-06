@@ -125,13 +125,13 @@ static Theorem int_zero(void) {
 }
 /* Keep ordinary arithmetic operators pointwise, and rebase the recursor's
  * second argument. Each scope registration derives its law on first use. */
-typedef struct { FolFold scope[21]; unsigned count; } ArithmeticFolds;
+typedef struct { FolFold scope[22]; unsigned count; } ArithmeticFolds;
 static void arithmetic_folds_begin(ArithmeticFolds *f,Symbol operation) {
   Symbol (*const getters[])(DefinitionState *)={require_natural,require_successor,require_to_nat,
     require_integer,require_to_int,require_negative_natural,require_integer_abs,
     require_integer_neg,require_integer_successor,require_integer_predecessor,require_membership_recursion,require_natural_recursion,
     require_integer_nat_add,require_integer_add,require_integer_sub,require_integer_nat_mul,
-    require_integer_mul,require_integer_pow,require_integer_min,require_integer_max,require_integer_less};
+    require_integer_mul,require_integer_pow,require_integer_min,require_integer_max,require_integer_less,require_integer_le};
   f->count=0;
   for (unsigned i=0;i<sizeof(getters)/sizeof(*getters);++i) {
     Symbol op=getters[i](state);
@@ -1428,3 +1428,6 @@ Theorem arithmetic_minimum_cases(DefinitionState *definitions,Symbol a,Symbol b)
   arithmetic_prepare(definitions);
   return minimum_total(a,b);
 }
+
+#include "linear.h"
+#include "linear.inc"

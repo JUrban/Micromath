@@ -68,13 +68,15 @@ static Decl *decls;static size_t decl_count,decl_cap;
 typedef struct Binding { const char *name;Value value;const struct Binding *next; } Binding;
 static TheoremMetadata *metadata;
 static bool importing;
+static bool integers;
+static const char *domain="lra";
 static DefinitionState *state;
 static Symbol And,Or,Not,Impl,Eq,Ite,Pair,P0,P1,Round,False,True,ToRat;
 static unsigned namespace;
 static size_t label_serial;
 static char *source_key(const char *name) {
   size_t n=strlen(name);if (n>SIZE_MAX-64) fail(0,"source name too large");
-  char *key=resize(NULL,n+64,1);snprintf(key,n+64,"smt.lra.%u.input-index.%s",namespace,name);return key;
+  char *key=resize(NULL,n+64,1);snprintf(key,n+64,"smt.%s.%u.input-index.%s",domain,namespace,name);return key;
 }
 static size_t source_index(const char *name) {
   char *key=source_key(name);uint64_t index=0;
@@ -85,6 +87,13 @@ static size_t source_index(const char *name) {
 static Symbol unary(Symbol f,Symbol a) { return definition_unary(state,f,a); }
 static Symbol binary(Symbol f,Symbol a,Symbol b) { return definition_term(state,f,a,b); }
 static Symbol rational_op(Symbol (*get)(DefinitionState *),const char *infix) {
+  if (integers) {
+    if (get==require_rational_add) get=require_integer_add;
+    else if (get==require_rational_mul) get=require_integer_mul;
+    else if (get==require_rational_less) get=require_integer_less;
+    else if (get==require_rational_le) get=require_integer_le;
+    else fail(0,"operation outside supported integer fragment");
+  }
   Symbol s=get(state);definitions_require(theorem_metadata_add_infix(metadata,s,infix),"LRA infix metadata");return s;
 }
 static bool indexed(const char *s,const char *prefix,const char *digits) { size_t n=strlen(prefix);return !strncmp(s,prefix,n) && s[n] && strspn(s+n,digits)==strlen(s+n); }
@@ -100,23 +109,23 @@ static void label(Symbol s,const char *wanted) {
   if (!safe_name(name) || name_used(name)) {
     bool used;
     do {
-      snprintf(fallback,sizeof(fallback),"lraSymbol%zu",++label_serial);used=name_used(fallback);
+      snprintf(fallback,sizeof(fallback),"%sSymbol%zu",domain,++label_serial);used=name_used(fallback);
       for (size_t i=0;i<decl_count;++i) if (!strcmp(decls[i].name,fallback)) used=true;
     } while (used);
     name=fallback;
-    fprintf(stderr,"LRA challenge: display name '%s' renamed to '%s'\n",wanted,name);
+    fprintf(stderr,"%s challenge: display name '%s' renamed to '%s'\n",integers?"LIA":"LRA",wanted,name);
   }
   definitions_require(theorem_metadata_add_name(metadata,s,name),"LRA display name");
   definitions_require(theorem_metadata_add_syntax(metadata,s,2,0),"LRA symbol syntax");
 }
 static void identifier(const char *category,size_t i,Symbol s) {
   if (importing) return;
-  char key[128];snprintf(key,sizeof(key),"smt.lra.%u.%s.%zu",namespace,category,i);
+  char key[128];snprintf(key,sizeof(key),"smt.%s.%u.%s.%zu",domain,namespace,category,i);
   definitions_require(theorem_metadata_add_symbol_id(metadata,key,s),"LRA identifier");
 }
 static void property(const char *category,size_t i,uint64_t value) {
   if (importing) return;
-  char key[128];snprintf(key,sizeof(key),"smt.lra.%u.%s.%zu",namespace,category,i);
+  char key[128];snprintf(key,sizeof(key),"smt.%s.%u.%s.%zu",domain,namespace,category,i);
   definitions_require(theorem_metadata_add_property(metadata,key,value),"LRA property");
 }
 static Symbol named(Symbol body,const char *name) { if (importing) return body;Symbol s=definition_fresh(state,X,body,body);label(s,name);return s; }
@@ -153,7 +162,7 @@ static Value boolean(Symbol s,int kind,int a,int b,int c) {
     property("atom-b",bool_count,2*(uint64_t)abs(b)+(b<0));
     property("atom-c",bool_count,2*(uint64_t)abs(c)+(c<0));
     if (kind!=LEAF && kind!=FIXED_FALSE && kind!=FIXED_TRUE && !theorem_metadata_name(metadata,s)) {
-      char name[64];snprintf(name,sizeof(name),"lraBool%d",lit);label(s,name);
+      char name[64];snprintf(name,sizeof(name),"%sBool%d",domain,lit);label(s,name);
     }
   }
   return (Value){.s=s,.sort=BOOL,.lit=lit};
@@ -174,8 +183,8 @@ static Value balanced(Value *a,size_t n,int kind,Symbol f) {
   if (kind>=0) return connective(kind,left,right);
   return (Value){.s=binary(f,left.s,right.s),.sort=REAL,.constant=left.constant && right.constant};
 }
-static void expect(Value a,Sort sort,size_t line) { if (a.sort!=sort) fail(line,"expected %s expression",sort==BOOL?"Bool":"Real"); }
-static Sort sort(const Expr *e) { if (atom(e,"Real")) return REAL;if (atom(e,"Bool")) return BOOL;fail(e->line,"only Real and Bool sorts are supported"); }
+static void expect(Value a,Sort sort,size_t line) { if (a.sort!=sort) fail(line,"expected %s expression",sort==BOOL?"Bool":integers?"Int":"Real"); }
+static Sort sort(const Expr *e) { if (atom(e,integers?"Int":"Real")) return REAL;if (atom(e,"Bool")) return BOOL;fail(e->line,"only %s and Bool sorts are supported",integers?"Int":"Real"); }
 static Value numeral(const Expr *e) {
   const char *t=e->text;size_t n=strlen(t),dot=n;
   bool zero=true;
@@ -188,6 +197,7 @@ static Value numeral(const Expr *e) {
   char *digits=copy(t);if (dot<n) memmove(digits+dot,digits+dot+1,n-dot);
   Symbol s=definition_numeral(state,digits);free(digits);
   if (dot<n) {
+    if (integers) fail(e->line,"decimal numerals are not integers");
     size_t places=n-dot-1;char *den=resize(NULL,places+2,1);den[0]='1';memset(den+1,'0',places);den[places+1]=0;
     Symbol d=definition_numeral(state,den);free(den);
     Symbol div=rational_op(require_rational_div," / ");s=binary(div,s,d);
@@ -271,6 +281,7 @@ static Value compile(const Expr *e,const Binding *scope) {
       if (n==1) { result=a[0];result.s=binary(mul,minus_one,a[0].s); }
       else { for (size_t i=1;i<n;++i) a[i].s=binary(mul,minus_one,a[i].s);Symbol add=rational_op(require_rational_add," + ");result=balanced(a,n,-1,add); }
     } else {
+      if (integers) fail(e->line,"division is outside the supported LIA fragment");
       result=a[0];Symbol div=rational_op(require_rational_div," / ");
       for (size_t i=1;i<n;++i) {
         if (!a[i].numeric) fail(e->line,"division requires a literal numeric denominator (possibly signed)");
@@ -363,10 +374,13 @@ static Symbol conjunction(Symbol *a,size_t n) {
 
 void lra_encoding_begin(DefinitionState *s,TheoremMetadata *m) {
   if (state) fail(0,"an LRA encoding is already open");
-  state=s;metadata=m;
+  integers=false;domain="lra";state=s;metadata=m;
 #define S(name,key) name=definition_symbol(state,key)
   S(And,"bool.And");S(Or,"bool.Or");S(Not,"bool.Not");S(Impl,"bool.Impl");S(Eq,"eq.Eq");S(Ite,"ite.Ite");S(Pair,"bool.Pair");S(P0,"bool.P0");S(P1,"bool.P1");S(Round,"ite.RoundBool");S(False,"bool.False");S(True,"bool.True");
 #undef S
+}
+void lia_encoding_begin(DefinitionState *s,TheoremMetadata *m) {
+  lra_encoding_begin(s,m);integers=true;domain="lia";
 }
 LraExpr *lra_read(FILE *in,const char *path) {
   input_path=path;source=in;line=1;take();space();
@@ -377,17 +391,41 @@ LraExpr *lra_read(FILE *in,const char *path) {
 void lra_expr_free(LraExpr *e) { if (e) free_expr(e); }
 bool lra_atom(const LraExpr *e,const char *s) { return atom(e,s); }
 bool lra_form(const LraExpr *e,const char *s) { return form(e,s); }
+static void prepare_arithmetic(void) {
+  /* Keep the library together before projections, input aliases and clauses.
+   * The same getters reuse definitions from an already developed theory. */
+  if (integers) {
+    ToRat=require_to_int(state);
+    require_integer_neg(state);require_integer_add(state);require_integer_sub(state);
+    require_integer_mul(state);require_integer_square(state);require_integer_min(state);
+    require_integer_max(state);require_integer_le(state);require_integer_less(state);
+    return;
+  }
+  ToRat=require_to_rat(state);
+  require_rational_neg(state);
+  require_rational_add(state);
+  require_rational_sub(state);
+  require_rational_mul(state);
+  require_rational_inv(state);
+  require_rational_div(state);
+  require_rational_pos(state);
+  require_rational_min(state);
+  require_rational_max(state);
+  require_rational_le(state);
+  require_rational_less(state);
+  require_integer_square(state);
+}
 void lra_encoding_build(const LraExpr *root) {
   Expr **commands=root->items;size_t commands_count=root->n;
   Symbol old;char key[128];
-  do { if (namespace==UINT_MAX) fail(0,"too many LRA problems");++namespace;snprintf(key,sizeof(key),"smt.lra.%u.challenge.0",namespace); } while (theorem_metadata_symbol_id(metadata,key,&old));
+  do { if (namespace==UINT_MAX) fail(0,"too many LRA problems");++namespace;snprintf(key,sizeof(key),"smt.%s.%u.challenge.0",domain,namespace); } while (theorem_metadata_symbol_id(metadata,key,&old));
+  prepare_arithmetic();
   declarations(commands,commands_count);
-  for (size_t i=0;i<decl_count;++i) if (decls[i].sort==REAL) { ToRat=require_to_rat(state);break; }
   size_t mid=(decl_count+1)/2;variables(0,mid,X);variables(mid,decl_count,Y);
   Value *assertions=NULL;size_t assertion_count=0,assertion_cap=0,visible=0;bool logic=false,checked=false,exited=false;
   for (size_t i=0;i<commands_count;++i) {
     Expr *e=commands[i];if (exited) fail(e->line,"command after exit");
-    if (form(e,"set-logic")) { count(e,2);if (logic || visible || assertion_count || !atom(e->items[1],"QF_LRA")) fail(e->line,"expected one initial set-logic QF_LRA");logic=true; }
+    if (form(e,"set-logic")) { count(e,2);if (logic || visible || assertion_count || !atom(e->items[1],integers?"QF_LIA":"QF_LRA")) fail(e->line,"expected one initial set-logic %s",integers?"QF_LIA":"QF_LRA");logic=true; }
     else if (form(e,"set-info")) { count(e,3); /* annotations do not affect the statement */ }
     else if (form(e,"declare-fun") || form(e,"declare-const")) { if (!logic || checked) fail(e->line,"declaration outside problem");decls[visible++].visible=true; }
     else if (form(e,"assert")) { count(e,2);if (!logic || checked) fail(e->line,"assertion outside problem");Value v=compile(e->items[1],NULL);expect(v,BOOL,e->line);APPEND(assertions,assertion_count,assertion_cap,v); }
@@ -395,7 +433,7 @@ void lra_encoding_build(const LraExpr *root) {
     else if (form(e,"exit")) { count(e,1);exited=true; }
     else fail(e->line,"unsupported SMT2 command");
   }
-  if (!logic) fail(0,"missing set-logic QF_LRA");
+  if (!logic) fail(0,"missing set-logic");
   Symbol *parts=resize(NULL,assertion_count,sizeof(*parts));for (size_t i=0;i<assertion_count;++i) parts[i]=assertions[i].s;
   Symbol original=named(conjunction(parts,assertion_count),"assertions");free(parts);identifier("assertions",0,original);
   clausify();for (size_t i=0;i<assertion_count;++i) clause(false,1,assertions[i].lit,0,0,0);
@@ -407,6 +445,9 @@ void lra_encoding_build(const LraExpr *root) {
   /* Presentation applies also to operations loaded from a prior theory, and
    * to dependencies such as ratLe underneath ratLess. No definitions change. */
   static const struct { const char *key,*infix; } display[]={
+    {"definition.arithmetic.intAdd.v1"," + "},{"definition.arithmetic.intSub.v1"," - "},
+    {"definition.arithmetic.intMul.v1"," * "},{"definition.arithmetic.intLe.v1"," <= "},
+    {"definition.arithmetic.intLess.v2"," < "},
     {"definition.rational.ratAdd.v2"," + "},{"definition.rational.ratSub.v3"," - "},
     {"definition.rational.ratMul.v2"," * "},{"definition.rational.ratDiv.v3"," / "},
     {"definition.rational.ratLe.v1"," <= "},{"definition.rational.ratLess.v1"," < "}
@@ -431,14 +472,14 @@ size_t lra_clause_count(void) { return clause_count; }
 LraClause lra_clause(size_t i) { if (i>=clause_count) fail(0,"clause index out of range");return clauses[i]; }
 void lra_clausify(void) { clausify(); }
 static Symbol symbol(const char *category,size_t i) {
-  Symbol s;char key[128];snprintf(key,sizeof(key),"smt.lra.%u.%s.%zu",namespace,category,i);
+  Symbol s;char key[128];snprintf(key,sizeof(key),"smt.%s.%u.%s.%zu",domain,namespace,category,i);
   if (!theorem_metadata_symbol_id(metadata,key,&s)) fail(0,"missing metadata %s",key);
   return s;
 }
 Symbol lra_assertions(void) { return symbol("assertions",0); }
 Symbol lra_challenge(void) { return symbol("challenge",0); }
 static uint64_t get_property(const char *category,size_t i) {
-  uint64_t value;char key[128];snprintf(key,sizeof(key),"smt.lra.%u.%s.%zu",namespace,category,i);
+  uint64_t value;char key[128];snprintf(key,sizeof(key),"smt.%s.%u.%s.%zu",domain,namespace,category,i);
   if (!theorem_metadata_property(metadata,key,&value)) fail(0,"missing metadata %s",key);
   return value;
 }
@@ -451,7 +492,7 @@ void lra_encoding_import(void) {
   if (!metadata->roles.challenge) fail(0,"missing challenge role");
   for (size_t i=0;i<metadata->symbol_id_count;++i) {
     TheoremIdentifier id=metadata->symbol_ids[i];unsigned n;int end=0;
-    if (id.value==metadata->roles.challenge && sscanf(id.key,"smt.lra.%u.challenge.0%n",&n,&end)==1 && end && !id.key[end]) {
+    if (id.value==metadata->roles.challenge && sscanf(id.key,integers?"smt.lia.%u.challenge.0%n":"smt.lra.%u.challenge.0%n",&n,&end)==1 && end && !id.key[end]) {
       if (namespace) fail(0,"ambiguous LRA challenge metadata");
       namespace=n;
     }
@@ -476,7 +517,7 @@ void lra_encoding_import(void) {
     Value v=tag==BOOL ? boolean(s,LEAF,0,0,0) : (Value){.s=s,.sort=REAL};
     APPEND(decls,decl_count,decl_cap,((Decl){.sort=tag,.value=v,.visible=true}));
   }
-  char prefix[64];snprintf(prefix,sizeof(prefix),"smt.lra.%u.input-index.",namespace);size_t len=strlen(prefix);
+  char prefix[64];snprintf(prefix,sizeof(prefix),"smt.%s.%u.input-index.",domain,namespace);size_t len=strlen(prefix);
   for (size_t i=0;i<metadata->property_count;++i) {
     TheoremProperty p=metadata->properties[i];if (strncmp(p.key,prefix,len)) continue;
     if (!p.value || p.value>decl_count || decls[p.value-1].name) fail(0,"invalid source name mapping");

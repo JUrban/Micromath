@@ -5,7 +5,7 @@ CFLAGS ?= -O2 -g -Wall -Wextra
 CPPFLAGS += -I. -Isat
 
 PROGRAMS := prover/prove-rationals definitions/build-rational-challenge definitions/build-arithmetic-challenge prover/prove-arithmetic  prover/prove-set-theory definitions/build-set-theory-challenge build-axioms print-dump definitions/build-cantor-bernstein-challenge prover/prove-cantor-bernstein check-solution proof-slots \
-    sat/build-challenge sat/prove-lrat sat/disprove-model smt/build-challenge smt/build-lra-challenge smt/prove-lra smt/check-conflicts smt/prove-cnf smt/prove-conflicts smt/prove-lrat
+    sat/build-challenge sat/prove-lrat sat/disprove-model smt/build-challenge smt/build-lra-challenge smt/build-lia-challenge smt/prove-lra smt/prove-lia smt/check-conflicts smt/prove-cnf smt/prove-conflicts smt/prove-lrat
 
 DEFINITION_CORE = build/definitions/definition.o build/definitions/auxiliary.o
 DEFINITIONS = $(DEFINITION_CORE) build/definitions/functions.o build/definitions/cantor-bernstein.o build/definitions/set-theory.o build/definitions/arithmetic.o build/definitions/numerals.o build/definitions/pairs.o build/definitions/rationals.o
@@ -103,7 +103,7 @@ prover/prove-cantor-bernstein: $(COMMON) $(DEFINITIONS) build/prover/core/defini
 
 include tests/Makefile
 
--include $(wildcard build/*.d build/prover/*.d build/prover/*/*.d build/sat/*.d build/smt/*.d build/definitions/*.d build/tests/*.d build/tests/sat/*.d build/tests/support/*.d)
+-include $(wildcard build/*.d build/prover/*.d build/prover/*/*.d build/sat/*.d build/smt/*.d build/definitions/*.d build/tests/*.d build/tests/sat/*.d build/tests/smt/*.d build/tests/support/*.d)
 
 # User-generated .umd/.ump files and the local solver checkout are preserved.
 clean:
@@ -133,5 +133,18 @@ definitions/build-rational-challenge: build/kernel.o build/theorem-dump.o build/
 prover/prove-rationals: $(COMMON) $(DEFINITIONS) build/prover/sets/theorems.o build/prover/arithmetic/theorems.o build/prover/rationals/theorems.o build/proof-stream.o build/proof-file.o build/prover/core/export.o build/prover/core/record.o build/prover/core/theory-cli.o build/prover/prove-rationals.o
 	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
 
-smt/prove-lra: $(COMMON) $(DEFINITIONS) build/prover/sets/theorems.o build/prover/arithmetic/theorems.o build/prover/rationals/theorems.o build/smt/lra-encoding.o build/smt/lra-certificate.o build/smt/lra-normalize.o build/smt/lra-conflicts.o build/smt/lra-boolean.o build/smt/lra-bridges.o build/smt/prove-lra.o build/sat/clauses.o build/sat/proving-clauses.o build/sat/equality.o build/sat/proving-signed.o build/sat/lrat.o build/proof-stream.o build/prover/core/export.o build/prover/core/record.o build/proof-file.o
+smt/prove-lra: $(COMMON) $(DEFINITIONS) build/prover/sets/theorems.o build/prover/arithmetic/theorems.o build/prover/rationals/theorems.o build/smt/lra-encoding.o build/smt/lra-certificate.o build/smt/lra-normalize.o build/smt/linear-normalize.o build/smt/lra-conflicts.o build/smt/lra-boolean.o build/smt/lra-bridges.o build/smt/linear-bridges.o build/smt/prove-lra.o build/sat/clauses.o build/sat/proving-clauses.o build/sat/equality.o build/sat/proving-signed.o build/sat/lrat.o build/proof-stream.o build/prover/core/export.o build/prover/core/record.o build/proof-file.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -lgmp -o $@
+
+# The two arithmetic domains share the SMT parser and challenge builder.
+build/smt/build-lia-challenge.o: smt/build-lra-challenge.c
+	@mkdir -p $(@D)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -DMICROMATH_LIA -MMD -MP -c $< -o $@
+smt/build-lia-challenge: build/kernel.o build/theorem-dump.o build/snapshot.o $(DEFINITIONS) build/smt/lra-encoding.o build/smt/build-lia-challenge.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
+
+build/smt/prove-lia.o: smt/prove-lra.c
+	@mkdir -p $(@D)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -DMICROMATH_LIA -MMD -MP -c $< -o $@
+smt/prove-lia: $(COMMON) $(DEFINITIONS) build/prover/sets/theorems.o build/prover/arithmetic/theorems.o build/smt/lra-encoding.o build/smt/lia-certificate.o build/smt/lia-normalize.o build/smt/linear-normalize.o build/smt/lia-conflicts.o build/smt/lra-boolean.o build/smt/linear-bridges.o build/smt/prove-lia.o build/sat/clauses.o build/sat/proving-clauses.o build/sat/equality.o build/sat/proving-signed.o build/sat/lrat.o build/proof-stream.o build/prover/core/export.o build/prover/core/record.o build/proof-file.o
 	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -lgmp -o $@

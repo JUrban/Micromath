@@ -143,6 +143,13 @@ with tempfile.TemporaryDirectory(prefix='micromath-lra-') as tmp:
         assert all(out>max(f,a,b) for out,f,a,b in extra)
         evaluate = evaluator(snap)
         variables = [snap.ids[f'smt.lra.1.variable.{i+1}'] for i in range(len(sorts))]
+        # Library definitions precede the first problem-specific input alias.
+        # A projection or coercion can reuse a term already in the library.
+        library_last = max(v for key, v in snap.ids.items() if key.startswith('definition.'))
+        assert all(v > library_last for v in variables)
+        assert all(snap.names[name] <= library_last for name in
+                   ('toRat', 'ratNeg', 'ratAdd', 'ratSub', 'ratMul', 'ratInv',
+                    'ratDiv', 'ratPos', 'ratMin', 'ratMax', 'ratLe', 'ratLess', 'intSquare'))
         # Fresh aliases and exactly one sort coercion at each input definition.
         for s, v in zip(sorts, variables):
             f, a, b = snap.defs[v]; assert f==0 and a==b

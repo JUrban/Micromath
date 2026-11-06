@@ -49,3 +49,6 @@ __pycache__/
 /prover/prove-rationals
 
 /smt/prove-lra
+
+/smt/build-lia-challenge
+/smt/prove-lia

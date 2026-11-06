@@ -16,6 +16,7 @@ Symbol require_integer_mul(DefinitionState *);
 Symbol require_integer_square(DefinitionState *);
 Symbol require_integer_pow(DefinitionState *);
 Symbol require_integer_less(DefinitionState *);
+Symbol require_integer_le(DefinitionState *);
 Symbol require_integer_min(DefinitionState *);
 Symbol require_integer_max(DefinitionState *);
 /* Components of the combined ordered-ring challenge, in construction order. */

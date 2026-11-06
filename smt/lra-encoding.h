@@ -6,6 +6,7 @@
 typedef struct LraExpr {
   char *text;bool quoted,string;size_t line,n,cap;struct LraExpr **items;
 } LraExpr;
+/* The numeric tag denotes Real in the LRA namespace, Int in LIA. */
 typedef enum { LRA_REAL, LRA_BOOL } LraSort;
 typedef struct { Symbol s;LraSort sort;int lit;bool constant,numeric,zero; } LraValue;
 enum { LRA_LEAF, LRA_CONJ, LRA_DISJ, LRA_IMPLIES, LRA_EQUIV, LRA_CONDITIONAL, LRA_FIXED_FALSE, LRA_FIXED_TRUE };
@@ -16,6 +17,8 @@ void lra_expr_free(LraExpr *);
 bool lra_atom(const LraExpr *,const char *);
 bool lra_form(const LraExpr *,const char *);
 void lra_encoding_begin(DefinitionState *,TheoremMetadata *);
+/* Same encoding, integer operations and separate metadata namespace. */
+void lia_encoding_begin(DefinitionState *,TheoremMetadata *);
 void lra_encoding_build(const LraExpr *commands);
 void lra_encoding_import(void);
 void lra_encoding_end(void);

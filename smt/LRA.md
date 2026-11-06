@@ -40,6 +40,10 @@ first input. Missing definitions are added; existing definitions are fetched
 by their stable metadata identifiers. The prover similarly fetches existing
 lemmas and proves missing ones.
 
+The builder loads the rational arithmetic definitions and numeral operations
+before creating the problem's variables and clauses, keeping the library
+definitions together in the printed challenge.
+
 ```sh
 ./smt/prove-lra build/lra-example/challenge.umd smt/examples/lra.sexp \
     build/lra-example/first.ump --save build/lra-example/theory.umd

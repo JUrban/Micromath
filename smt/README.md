@@ -6,7 +6,8 @@ fragment of the tools described below is clausified QF_UF with one uninterpreted
 equalities, and Boolean variables. See [Primo.md](Primo.md) for the input format.
 
 For QF_LRA statements in SMT-LIB format and linear-combination conflict
-witnesses, see [Linear rational arithmetic](LRA.md).
+witnesses, see [Linear rational arithmetic](LRA.md). For QF_LIA statements and
+integer rounding cuts, see [Linear integer arithmetic](LIA.md).
 
 ## End-to-end proof
 

@@ -197,6 +197,16 @@ SAT challenge dumps contain the property **`sat.variables`**, holding the declar
 
 SMT challenge dumps contain **`smt.declarations`**, the number of source declarations, and **`smt.declaration.1`**, **`smt.declaration.2`**, …, their encoded symbol IDs in signature order. This preserves the association with source names even when the printer names were escaped. The SMT prover validates the IDs, matches the original clause trees, and derives the conflict clauses; these properties introduce no kernel assumptions. Rebuild older SMT dumps to add this metadata. The `.primo` input is still needed for its theory conflicts and LRAT atom numbering.
 
+SMT-LIB arithmetic challenges use separate `smt.lra.N.*` and `smt.lia.N.*`
+metadata namespaces, where `N` identifies a problem within a saved theory.
+They record source-variable indices and numeric/Boolean sorts, Boolean gate
+shapes, signed clause literals, and the assertions/CNF/challenge symbols.
+The numeric sort means Real in the LRA namespace and Int in LIA. Provers select
+the namespace matching the challenge role. This metadata plans proof generation;
+the standalone checker only needs the kernel data and checker roles. See
+[smt/LRA.md](smt/LRA.md) and [smt/LIA.md](smt/LIA.md) for the source and witness
+formats.
+
 ### Expected arities and context binders
 
 The syntax table (introduced in version `3`) follows the property table with a uint64 count, then packed ten-byte entries:

@@ -206,6 +206,14 @@ Symbol require_integer_less(DefinitionState *s) {
   static const DefinitionRecipe r={"definition.arithmetic.intLess.v2","intLess",2,0,build_Less,NULL};
   return definition_require(s,&r);
 }
+static Symbol build_Le(DefinitionState *s) {
+  Operations o=operations(s);Symbol less=require_integer_less(s);
+  return definition_expression(s,NOT(A(less,R(Y),R(X))));
+}
+Symbol require_integer_le(DefinitionState *s) {
+  static const DefinitionRecipe r={"definition.arithmetic.intLe.v1","intLe",2,0,build_Le,NULL};
+  return definition_require(s,&r);
+}
 static Symbol build_Min(DefinitionState *s) {
   Symbol sSub=require_integer_sub(s),sToNat=require_to_nat(s),sToInt=require_to_int(s);
   return definition_expression(s,Sub(ToInt(R(X)),ToNat(Sub(ToInt(R(X)),ToInt(R(Y))))));

@@ -428,7 +428,7 @@ check-lra-clauses: build-axioms smt/build-lra-challenge build/tests/smt/test-lra
 	python3 tests/smt/test-lra-clauses.py
 check: check-lra-clauses
 
-build/tests/smt/test-lra-normalize: $(COMMON) $(DEFINITIONS) build/prover/sets/theorems.o build/prover/arithmetic/theorems.o build/prover/rationals/theorems.o build/smt/lra-encoding.o build/smt/lra-normalize.o build/tests/smt/test-lra-normalize.o build/proof-stream.o build/prover/core/export.o build/prover/core/record.o
+build/tests/smt/test-lra-normalize: $(COMMON) $(DEFINITIONS) build/prover/sets/theorems.o build/prover/arithmetic/theorems.o build/prover/rationals/theorems.o build/smt/lra-encoding.o build/smt/lra-normalize.o build/smt/linear-normalize.o build/tests/smt/test-lra-normalize.o build/proof-stream.o build/prover/core/export.o build/prover/core/record.o
 	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
 
 .PHONY: check-lra
@@ -440,3 +440,11 @@ check: check-lra
 check-lra-normalize: build-axioms smt/build-lra-challenge build/tests/smt/test-lra-normalize check-solution
 	python3 tests/smt/test-lra-normalize.py
 check-lra: check-lra-normalize
+
+build/tests/test-lia-laws: $(COMMON) $(DEFINITIONS) build/prover/sets/theorems.o build/prover/arithmetic/theorems.o build/tests/smt/test-lia-laws.o build/proof-stream.o build/prover/core/export.o build/prover/core/record.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
+
+.PHONY: check-lia
+check-lia: build-axioms print-dump smt/build-lia-challenge smt/prove-lia build/tests/test-lia-laws check-solution
+	python3 tests/smt/test-lia.py
+check: check-lia
