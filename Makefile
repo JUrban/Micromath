@@ -5,7 +5,7 @@ CFLAGS ?= -O2 -g -Wall -Wextra
 CPPFLAGS += -I. -Isat
 
 PROGRAMS := prover/prove-rationals definitions/build-rational-challenge definitions/build-arithmetic-challenge prover/prove-arithmetic  prover/prove-set-theory definitions/build-set-theory-challenge build-axioms print-dump definitions/build-cantor-bernstein-challenge prover/prove-cantor-bernstein check-solution proof-slots \
-    sat/build-challenge sat/prove-lrat sat/disprove-model smt/build-challenge smt/check-conflicts smt/prove-cnf smt/prove-conflicts smt/prove-lrat
+    sat/build-challenge sat/prove-lrat sat/disprove-model smt/build-challenge smt/build-lra-challenge smt/prove-lra smt/check-conflicts smt/prove-cnf smt/prove-conflicts smt/prove-lrat
 
 DEFINITION_CORE = build/definitions/definition.o build/definitions/auxiliary.o
 DEFINITIONS = $(DEFINITION_CORE) build/definitions/functions.o build/definitions/cantor-bernstein.o build/definitions/set-theory.o build/definitions/arithmetic.o build/definitions/numerals.o build/definitions/pairs.o build/definitions/rationals.o
@@ -51,6 +51,9 @@ sat/build-challenge: build/kernel.o build/theorem-dump.o build/snapshot.o build/
 
 smt/build-challenge: build/kernel.o build/theorem-dump.o build/snapshot.o build/smt/build-challenge.o
 	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
+
+smt/build-lra-challenge: build/kernel.o build/theorem-dump.o build/snapshot.o $(DEFINITIONS) build/smt/lra-encoding.o build/smt/build-lra-challenge.o
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
 smt/check-conflicts: build/smt/primo.o build/smt/congruence.o build/smt/check-conflicts.o
@@ -129,3 +132,6 @@ definitions/build-rational-challenge: build/kernel.o build/theorem-dump.o build/
 
 prover/prove-rationals: $(COMMON) $(DEFINITIONS) build/prover/sets/theorems.o build/prover/arithmetic/theorems.o build/prover/rationals/theorems.o build/proof-stream.o build/proof-file.o build/prover/core/export.o build/prover/core/record.o build/prover/core/theory-cli.o build/prover/prove-rationals.o
 	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
+
+smt/prove-lra: $(COMMON) $(DEFINITIONS) build/prover/sets/theorems.o build/prover/arithmetic/theorems.o build/prover/rationals/theorems.o build/smt/lra-encoding.o build/smt/lra-certificate.o build/smt/lra-normalize.o build/smt/lra-conflicts.o build/smt/lra-boolean.o build/smt/lra-bridges.o build/smt/prove-lra.o build/sat/clauses.o build/sat/proving-clauses.o build/sat/equality.o build/sat/proving-signed.o build/sat/lrat.o build/proof-stream.o build/prover/core/export.o build/prover/core/record.o build/proof-file.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -lgmp -o $@

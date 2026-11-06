@@ -17,6 +17,7 @@
 /sat/prove-lrat
 /sat/disprove-model
 /smt/build-challenge
+/smt/build-lra-challenge
 /smt/check-conflicts
 /smt/prove-conflicts
 /smt/prove-cnf
@@ -46,3 +47,5 @@ __pycache__/
 /definitions/build-rational-challenge
 
 /prover/prove-rationals
+
+/smt/prove-lra

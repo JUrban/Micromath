@@ -325,6 +325,10 @@ Theorem sat_signed_refute(Theorem positive,Theorem negative) {
 Theorem sat_signed_negative_unit(Theorem fact,Theorem negation) {
   /* Only at imported unit-clause boundaries: replace !A with signed A. */
   ScratchMark mark=theory_scratch_mark(); ThmBody h=*get_thm(fact),n=*get_thm(negation);
+  /* A source variable may be a named alias (e.g. rounded SMT Bool input).
+   * sat_not can simplify its body while the imported literal retains its
+   * original name. Bridge that exact equality at this boundary. */
+  if (h.y!=n.out) fact=proof_rewrite_arguments(fact,refl(h.x),proof_equation_symm(negation));
   Theorem law=def(sat_signed_filter(true)); ThmBody d=*get_thm(law);
   Theorem x=proof_app(X,h.out,n.x),y=proof_app(Y,h.out,n.x);
   Theorem value=sub2(def(d.y),y,y,negation);

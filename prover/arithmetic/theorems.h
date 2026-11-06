@@ -32,4 +32,6 @@ Theorem arithmetic_positive_sum(DefinitionState *,Symbol x,Symbol y);
 Theorem arithmetic_positive_disjoint(DefinitionState *,Symbol x);
 /* min(a*P(c),b*P(c)) = min(a,b)*P(c). */
 Theorem arithmetic_minimum_positive_scale(DefinitionState *,Symbol a,Symbol b,Symbol c);
+/* True = eq(min(a,b),toInt(a)) or eq(min(a,b),toInt(b)). */
+Theorem arithmetic_minimum_cases(DefinitionState *,Symbol a,Symbol b);
 #endif

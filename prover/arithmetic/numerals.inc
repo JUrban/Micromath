@@ -756,3 +756,94 @@ void numeral_prover_end(NumeralProver *p) {
   while (p->nodes) { NumeralNode *next=p->nodes->next;if (p->nodes->natural) theory_release(p->nodes->natural);if (p->nodes->positive) theory_release(p->nodes->positive);free(p->nodes);p->nodes=next; }
   free(p);
 }
+
+/* Signed arithmetic reuses the nonnegative small tables and only proves the
+ * surrounding group identities. In particular subtraction is witnessed by
+ * an addition, so there is no second implementation of numeral borrowing. */
+static Theorem numeral_signed_chain(Theorem a,Theorem b) {
+  if (get_thm(a)->f!=get_thm(b)->out)
+    a=proof_trans(a,fol_equal(get_thm(a)->f,get_thm(b)->out));
+  return proof_trans(a,b);
+}
+static Symbol numeral_magnitude(NumeralProver *p,Symbol value,bool *negative) {
+  ThmBody h;*negative=group_head(value,require_integer_neg(state),&h);
+  Symbol magnitude=*negative?h.x:value;
+  numeral_node(p,magnitude);
+  theory_require(!*negative || magnitude!=boolean.False,"canonical negative numeral is nonzero");
+  return magnitude;
+}
+static Theorem numeral_signed_cancel(Symbol a,Symbol b,Symbol unused) {
+  (void)unused;Symbol add=require_integer_add(state),minus=require_integer_neg(state);
+  return group_equal(term(add,term(add,a,b),un(minus,a)),un(to_int,b));
+}
+static Theorem numeral_signed_negative_difference(Symbol a,Symbol b,Symbol unused) {
+  (void)unused;Symbol add=require_integer_add(state),minus=require_integer_neg(state);
+  return group_equal(term(add,a,un(minus,term(add,a,b))),un(minus,b));
+}
+static Theorem numeral_signed_negate(Theorem equality) {
+  Symbol minus=require_integer_neg(state);Theorem t=proof_diagonal_congruence(minus,equality);
+  if (get_thm(equality)->f==boolean.False) t=numeral_signed_chain(t,exact_arithmetic("int-neg-zero",X,Y));
+  return t;
+}
+Theorem numeral_prove_signed_add(NumeralProver *p,Symbol a,Symbol b) {
+  numeral_prover_prepare(p);ScratchMark mark=theory_scratch_mark();
+  bool na,nb;Symbol ma=numeral_magnitude(p,a,&na),mb=numeral_magnitude(p,b,&nb),minus=require_integer_neg(state);
+  Theorem t;
+  if (!na && !nb) t=numeral_prove_add(p,a,b);
+  else if (na && nb) {
+    t=proof_symm(exact_arithmetic("int-neg-add",ma,mb));
+    t=numeral_signed_chain(t,numeral_signed_negate(numeral_prove_add(p,ma,mb)));
+  } else {
+    Symbol pos=na?b:a,mag=na?ma:mb;
+    int comparison=numeral_compare(p,pos,mag);
+    Symbol d=numeral_difference(p,comparison<0?mag:pos,comparison<0?pos:mag);
+    if (comparison>=0) {
+      Theorem sum=numeral_prove_add(p,mag,d);
+      t=proof_congruence(p->add,proof_symm(sum),proof_refl(un(minus,mag)));
+      const ProofRecipe recipe={.name="numeral signed cancel.v1",.arity=2,.equation=true,.derive=numeral_signed_cancel};
+      t=numeral_signed_chain(t,proof_recipe_apply(&recipe,mag,d,Y));
+      t=numeral_signed_chain(t,numeral_normal(p,numeral_node(p,d)));
+    } else {
+      Theorem sum=numeral_prove_add(p,pos,d);
+      t=proof_congruence(p->add,proof_refl(pos),proof_diagonal_congruence(minus,proof_symm(sum)));
+      const ProofRecipe recipe={.name="numeral signed negative difference.v1",.arity=2,.equation=true,.derive=numeral_signed_negative_difference};
+      t=numeral_signed_chain(t,proof_recipe_apply(&recipe,pos,d,Y));
+    }
+    if (na) t=numeral_signed_chain(sum_commute(a,b),t);
+  }
+  Symbol requested=term(p->add,a,b);
+  if (get_thm(t)->out!=requested) t=proof_trans(fol_equal(requested,get_thm(t)->out),t);
+  return theory_scratch_return(mark,t);
+}
+Theorem numeral_prove_signed_mul(NumeralProver *p,Symbol a,Symbol b) {
+  numeral_prover_prepare_mul(p);ScratchMark mark=theory_scratch_mark();
+  bool na,nb;Symbol ma=numeral_magnitude(p,a,&na),mb=numeral_magnitude(p,b,&nb),minus=require_integer_neg(state);
+  Theorem t;
+  if (!na && !nb) t=numeral_prove_mul(p,a,b);
+  else if (na && nb) {
+    t=exact_arithmetic("int-mul-neg-left",ma,b);
+    Theorem inside=numeral_signed_chain(exact_arithmetic("int-mul-comm",ma,b),exact_arithmetic("int-mul-neg-left",mb,ma));
+    t=numeral_signed_chain(t,proof_diagonal_congruence(minus,inside));
+    Symbol product=term(p->mul,mb,ma);
+    t=numeral_signed_chain(t,exact_arithmetic("int-neg-involution",product,product));
+    t=numeral_signed_chain(t,known_integer_normalized(product));
+    t=numeral_signed_chain(t,numeral_prove_mul(p,mb,ma));
+  } else {
+    Symbol mag=na?ma:mb,pos=na?b:a;
+    t=exact_arithmetic("int-mul-neg-left",mag,pos);
+    t=numeral_signed_chain(t,numeral_signed_negate(numeral_prove_mul(p,mag,pos)));
+    if (!na) t=numeral_signed_chain(exact_arithmetic("int-mul-comm",a,b),t);
+  }
+  Symbol requested=term(p->mul,a,b);
+  if (get_thm(t)->out!=requested) t=proof_trans(fol_equal(requested,get_thm(t)->out),t);
+  return theory_scratch_return(mark,t);
+}
+Theorem numeral_prove_integer(NumeralProver *p,Symbol n) {
+  numeral_prover_prepare(p);bool negative;Symbol magnitude=numeral_magnitude(p,n,&negative);
+  if (negative) return align(arith_law("int-neg-closed",magnitude,magnitude),un(integer,n));
+  return proof_equation(bool_apply_implication(int_natural_at(n),numeral_prove_natural(p,n)));
+}
+Theorem numeral_prove_to_int(NumeralProver *p,Symbol n) {
+  numeral_prover_prepare(p);bool negative;Symbol magnitude=numeral_magnitude(p,n,&negative);
+  return negative?known_integer_normalized(n):numeral_normal(p,numeral_node(p,magnitude));
+}

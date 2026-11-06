@@ -401,3 +401,42 @@ check-rationals: build-axioms print-dump definitions/build-rational-challenge
 check-rational-proofs: build-axioms definitions/build-rational-challenge prover/prove-rationals check-solution
 	python3 tests/test-rational-proofs.py
 check: check-rationals
+
+.PHONY: check-lra-encoding
+check-lra-encoding: build-axioms print-dump smt/build-lra-challenge
+	python3 tests/smt/test-lra-encoding.py
+check: check-lra-encoding
+
+.PHONY: check-numeral-signed
+check-numeral-signed: build/tests/test-numeral-add build-axioms check-solution
+	python3 tests/test-numeral-signed.py
+check-arithmetic: check-numeral-signed
+
+build/tests/test-rational-calculation: $(COMMON) $(DEFINITIONS) build/prover/sets/theorems.o build/prover/arithmetic/theorems.o build/prover/rationals/theorems.o build/proof-stream.o build/prover/core/export.o build/prover/core/record.o build/tests/test-rational-calculation.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
+
+.PHONY: check-rational-calculation
+check-rational-calculation: build/tests/test-rational-calculation build-axioms check-solution
+	python3 tests/test-rational-calculation.py
+check-rational-proofs: check-rational-calculation
+
+build/tests/smt/test-lra-clauses: $(COMMON) $(DEFINITIONS) build/smt/lra-encoding.o build/smt/lra-boolean.o build/tests/smt/test-lra-clauses.o build/proof-stream.o build/prover/core/export.o build/prover/core/record.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
+
+.PHONY: check-lra-clauses
+check-lra-clauses: build-axioms smt/build-lra-challenge build/tests/smt/test-lra-clauses check-solution
+	python3 tests/smt/test-lra-clauses.py
+check: check-lra-clauses
+
+build/tests/smt/test-lra-normalize: $(COMMON) $(DEFINITIONS) build/prover/sets/theorems.o build/prover/arithmetic/theorems.o build/prover/rationals/theorems.o build/smt/lra-encoding.o build/smt/lra-normalize.o build/tests/smt/test-lra-normalize.o build/proof-stream.o build/prover/core/export.o build/prover/core/record.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
+
+.PHONY: check-lra
+check-lra: build-axioms smt/build-lra-challenge smt/prove-lra check-solution
+	python3 tests/smt/test-lra.py
+check: check-lra
+
+.PHONY: check-lra-normalize
+check-lra-normalize: build-axioms smt/build-lra-challenge build/tests/smt/test-lra-normalize check-solution
+	python3 tests/smt/test-lra-normalize.py
+check-lra: check-lra-normalize

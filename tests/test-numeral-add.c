@@ -23,13 +23,19 @@ static int decimal_compare(const char *a,const char *b) {
   if (na!=nb) return na<nb?-1:1;
   int cmp=strcmp(a,b);return (cmp>0)-(cmp<0);
 }
+static Symbol signed_number(DefinitionState *s,const char *text) {
+  bool negative=*text=='-';Symbol magnitude=definition_numeral(s,text+negative);
+  if (!negative || magnitude==definition_symbol(s,"bool.False")) return magnitude;
+  return definition_unary(s,require_integer_neg(s),magnitude);
+}
 
 /* The fixture file lists decimal a,b,a+b (or a*b with --mul), independently computed by Python. */
 int main(int argc,char **argv) {
-  assert(argc>=5);bool build=!strcmp(argv[1],"build"),cache=true,mul=false,share=true,compare=false;
+  assert(argc>=5);bool build=!strcmp(argv[1],"build"),cache=true,mul=false,share=true,compare=false,signed_values=false;
   const char *save=NULL;
   for (int i=5;i<argc;++i) {
     if (!strcmp(argv[i],"--no-work-cache")) share=false;
+    else if (!strcmp(argv[i],"--signed")) signed_values=true;
     else if (!strcmp(argv[i],"--compare")) compare=true;
     else if (!strcmp(argv[i],"--mul")) mul=true;
     else if (!strcmp(argv[i],"--no-small-cache")) cache=false;
@@ -55,19 +61,23 @@ int main(int argc,char **argv) {
   FILE *cases=fopen(argv[3],"r");assert(cases);char a[6000],b[6000],c[6000];unsigned count=0;
   start=record_proof_input_steps();
   while (fscanf(cases,"%5999s %5999s %5999s",a,b,c)==3) {
-    Symbol x=definition_numeral(s,a),y=definition_numeral(s,b),z=definition_numeral(s,c);
+    Symbol x=signed_values?signed_number(s,a):definition_numeral(s,a);
+    Symbol y=signed_values?signed_number(s,b):definition_numeral(s,b);
+    Symbol z=signed_values?signed_number(s,c):definition_numeral(s,c);
     bool swapped=decimal_compare(a,b)<0;
     Symbol larger=swapped?y:x,smaller=swapped?x:y;
-    if (!build) {
+    if (!build && !signed_values) {
       assert(numeral_compare(p,x,y)==decimal_compare(a,b));
       assert(numeral_compare(p,y,x)==-decimal_compare(a,b));
     }
     Symbol sum=definition_term(s,op,x,y),statement=definition_term(s,eq,sum,z);
     body=definition_term(s,and,statement,body);
     if (!build) {
-      Theorem t=(mul?numeral_prove_mul(p,x,y):numeral_prove_add(p,x,y));ThmBody h=*get_thm(t);
+      Theorem t=signed_values?(mul?numeral_prove_signed_mul(p,x,y):numeral_prove_signed_add(p,x,y)):
+        (mul?numeral_prove_mul(p,x,y):numeral_prove_add(p,x,y));ThmBody h=*get_thm(t);
+      if (h.out!=sum || h.f!=z) fprintf(stderr,"numeral case %s %s: got %" PRIu64 " = %" PRIu64 ", expected %" PRIu64 " = %" PRIu64 "\n",a,b,h.out,h.f,sum,z);
       assert(h.out==sum && h.f==z && h.x==X && h.y==Y);
-      if (cache && strlen(a)<=2 && strlen(b)<=2 && strtoul(a,NULL,10)<16 && strtoul(b,NULL,10)<16) {
+      if (!signed_values && cache && strlen(a)<=2 && strlen(b)<=2 && strtoul(a,NULL,10)<16 && strtoul(b,NULL,10)<16) {
         uint64_t before=record_proof_input_steps();
         assert((mul?numeral_prove_mul(p,x,y):numeral_prove_add(p,x,y))==t);
         assert(record_proof_input_steps()==before);

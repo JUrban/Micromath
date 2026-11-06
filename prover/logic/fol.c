@@ -818,3 +818,26 @@ Theorem fol_object_congruence(Theorem equality, Symbol body) {
   result=logic_rewrite(result,proof_congruence(equality_axioms.Eq,fol_value(eq.x,body),fol_value(eq.y,body)));
   return theory_scratch_return(mark,result);
 }
+
+static Theorem folded_ite_argument(Symbol op,Symbol c,Symbol branches,Symbol fixed,bool second) {
+  ScratchMark mark=theory_scratch_mark();
+  Symbol a=unary(boolean.P0,branches),b=unary(boolean.P1,branches);
+  if (ctx_is_pointwise(op)) {
+    Theorem diagonal=proof_symm(ite_diagonal(c,fixed)),selected=proof_refl(ite(c,a,b));
+    Theorem t=proof_congruence(op,second?diagonal:selected,second?selected:diagonal);
+    t=proof_trans(t,ite_congruence(op,c,second?fixed:a,second?fixed:b,second?a:fixed,second?b:fixed));
+    return theory_scratch_return(mark,t);
+  }
+  FolFold scope;fol_fold_begin(&scope,op);Symbol free=ctx_lift(fixed);
+  Symbol body=term(op,second?free:context.Bvar0,second?context.Bvar0:free);
+  Theorem t=proof_symm(fol_value(ite(c,a,b),body));
+  t=proof_trans(t,ctx_let_ite(c,a,b,body));
+  t=proof_trans(t,ite_rewrite(proof_refl(c),fol_value(a,body),fol_value(b,body)));
+  fol_fold_end(&scope);return theory_scratch_return(mark,t);
+}
+static Theorem folded_ite_first(Symbol op,Symbol c,Symbol branches,Symbol fixed) { return folded_ite_argument(op,c,branches,fixed,false); }
+static Theorem folded_ite_second(Symbol op,Symbol c,Symbol branches,Symbol fixed) { return folded_ite_argument(op,c,branches,fixed,true); }
+Theorem fol_ite_argument(Symbol op,Symbol c,Symbol a,Symbol b,Symbol fixed,bool second) {
+  ProofRecipe recipe={.name=second?"folded ite second argument.v1":"folded ite first argument.v1",.arity=3,.equation=true,.parameter=op,.derive_for=second?folded_ite_second:folded_ite_first};
+  return proof_recipe_apply(&recipe,c,term(boolean.Pair,a,b),fixed);
+}

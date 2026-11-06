@@ -23,11 +23,17 @@ Theorem numeral_prove_add(NumeralProver *,Symbol a,Symbol b);
 /* Exact kernel equality intMul(a,b) = result(X,Y), also canonical.
  * Has its own on-demand 0..15 factor cache, saved with named lemmas. */
 Theorem numeral_prove_mul(NumeralProver *,Symbol a,Symbol b);
+/* Signed canonical numerals additionally allow intNeg(n) for n>0. The
+ * outputs use the same representation, with zero always represented by false. */
+Theorem numeral_prove_signed_add(NumeralProver *,Symbol a,Symbol b);
+Theorem numeral_prove_signed_mul(NumeralProver *,Symbol a,Symbol b);
+Theorem numeral_prove_integer(NumeralProver *,Symbol n); /* True=integer(n) */
+Theorem numeral_prove_to_int(NumeralProver *,Symbol n);  /* toInt(n)=n */
 /* Exact order of canonical nonnegative numerals, without expanding their
  * potentially enormous radix powers or invoking the kernel. */
 int numeral_compare(NumeralProver *,Symbol a,Symbol b);
-/* Canonical b-a for b>=a; useful as an addition witness for comparison. */
-Symbol numeral_difference(NumeralProver *,Symbol b,Symbol a);
+/* Canonical bigger-smaller; useful as an addition witness for comparison. */
+Symbol numeral_difference(NumeralProver *,Symbol bigger,Symbol smaller);
 /* True = natural(n)(X,Y), derived by closure of natural addition/product. */
 Theorem numeral_prove_natural(NumeralProver *,Symbol n);
 /* True = not(intLess(n,0))(X,Y). */

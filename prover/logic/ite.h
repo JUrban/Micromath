@@ -49,6 +49,8 @@ Theorem ite_round_boolean(Symbol f, Symbol a, Symbol b);
 Theorem ite_boolean_or(Symbol c, Symbol a);              /* I(c,True,a) = or(round(c),a) */
 Theorem ite_boolean_implies(Symbol c, Symbol a);         /* I(c,a,True) = implies(round(c),a) */
 Theorem ite_boolean_and(Symbol c, Symbol a);             /* I(c,a,False) = and(round(c),a) */
+Theorem ite_boolean_selection(Symbol c, Symbol a, Symbol b);
+/* I(c,a,b) = or(and(round(c),a),and(not(round(c)),b)). */
 Theorem ite_mask(Symbol c, Symbol a, Symbol b);          /* and(round(c),I(c,a,b)) = and(round(c),a) */
 
 /* Prove True=formula(X,Y) by Boolean case splitting. Each supplied theorem

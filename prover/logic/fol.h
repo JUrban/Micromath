@@ -26,6 +26,9 @@ Theorem fol_evaluate(Symbol witness, Symbol body);
 /* round(let(witness,body)) = evaluated proposition */
 Theorem fol_value(Symbol witness, Symbol body);
 /* let(witness,body) = evaluated object, without Boolean rounding. */
+/* Selection through a defined pointwise operation whose context law may
+ * itself use quantifiers/choice. That law is derived and cached normally. */
+Theorem fol_ite_argument(Symbol operation,Symbol condition,Symbol yes,Symbol no,Symbol fixed,bool second);
 /* Evaluation carries rounding through Boolean connectives using derived
  * context laws. Object operands of membership/equality stay unrounded. */
 /* Equality/membership operands may contain set images (including graph

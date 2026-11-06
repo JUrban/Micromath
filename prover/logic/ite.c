@@ -317,6 +317,18 @@ PROFILE_PROOF(ite_mask, (Symbol c, Symbol a, Symbol b), (c, a, b)) {
   return theory_scratch_return(mark, proof_trans(result, ite_boolean_and(c, a)));
 }
 
+Theorem ite_boolean_selection(Symbol c,Symbol a,Symbol b) {
+  ScratchMark mark=theory_scratch_mark();
+  Symbol zero=boolean.False;
+  Theorem branches=proof_trans(proof_symm(ite_swap(c,b,zero)),ite_boolean_and(unary(boolean.Not,c),b));
+  branches=proof_trans(branches,proof_congruence(boolean.And,ite_round_not(c),proof_refl(b)));
+  Theorem split=ite_congruence(boolean.Or,c,a,zero,zero,b);
+  Theorem right=proof_trans(bool_or_commutative(zero,b),bool_or_false(b));
+  split=proof_trans(split,ite_rewrite(proof_refl(c),bool_or_false(a),right));
+  Theorem folded=proof_congruence(boolean.Or,ite_boolean_and(c,a),branches);
+  return theory_scratch_return(mark,proof_trans(proof_symm(split),folded));
+}
+
 typedef struct { Theorem equality; Symbol yes, no; } BoolSplit;
 
 static BoolSplit split_boolean(Symbol formula, Theorem proposition) {

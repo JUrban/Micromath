@@ -197,4 +197,15 @@ static Symbol rational_max(DefinitionState *s) {
 }
 GETTER(require_rational_max,"definition.rational.ratMax.v3","ratMax",2,rational_max)
 
+static Symbol rational_le(DefinitionState *s) {
+  Operations o=operations(s);Symbol min=require_rational_min(s),to=require_to_rat(s);
+  return E(EQ(MIN(R(X),R(Y)),T(R(X))));
+}
+GETTER(require_rational_le,"definition.rational.ratLe.v1","ratLe",2,rational_le)
+static Symbol rational_less(DefinitionState *s) {
+  Operations o=operations(s);Symbol le=require_rational_le(s);
+  return E(NOT(A(le,R(Y),R(X))));
+}
+GETTER(require_rational_less,"definition.rational.ratLess.v1","ratLess",2,rational_less)
+
 #include "rational-challenges.inc"

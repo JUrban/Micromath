@@ -76,9 +76,8 @@ static size_t build_tree(Clause *c,size_t first,size_t count,bool root,Symbol lo
     int64_t lit=count ? c->literals.v[first] : 0;
     Symbol value=atom_value(lit); bool neg=count && !constant_literal(lit) && lit<0;
     if (existing) {
-      Theorem d=theory_node(loaded).definition; ThmBody h=*get_thm(d);
-      if (root) {
-        theory_require(h.f==X && h.x==h.y,"snapshot unit/empty alias");
+      Theorem d=theory_node(loaded).definition; ThmBody h=d?*get_thm(d):(ThmBody){0};
+      if (root && d && h.f==X && h.x==h.y) {
         size_t leaf=build_tree(c,first,count,false,h.x,true,conversion);
         *conversion=proof_trans(proof_equation(d),*conversion); return leaf;
       }

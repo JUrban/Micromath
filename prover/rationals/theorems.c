@@ -1,5 +1,8 @@
 #include <string.h>
+#include <stdlib.h>
 #include "prover/rationals/theorems.h"
+#include "prover/rationals/calculation.h"
+#include "definitions/numerals.h"
 #include "prover/arithmetic/theorems.h"
 #include "prover/arithmetic/numerals.h"
 #include "prover/sets/theorems.h"
@@ -121,6 +124,8 @@ static Theorem rational_ite_case(Symbol operation,Symbol x,Symbol y,bool yes);
 #include "positive-part.inc"
 #include "fractions.inc"
 #include "lattice.inc"
+#include "order.inc"
+#include "calculation.inc"
 #include "examples.inc"
 static Theorem rational_pair_one(void) {
   Symbol code=require_rational_pair(state),one=boolean.True;
@@ -261,6 +266,23 @@ static Theorem rational_equivalent_symmetric(void) {
   M("rat-pos-add",rational_fraction_transfer("rat-pos-add","positive-sum",2)) \
   M("rat-pos-nonnegative",rational_pos_nonnegative()) \
   M("rat-min-idempotent",rational_min_idempotent()) \
+  M("rat-min-cases",rational_min_cases()) \
+  M("rat-le-reflexive",rational_le_reflexive()) \
+  M("rat-le-total",rational_le_total()) \
+  M("rat-le-antisymmetric",rational_le_antisymmetric()) \
+  M("rat-le-transitive",rational_le_transitive()) \
+  M("rat-le-translate",rational_le_translate()) \
+  M("rat-le-add",rational_le_add()) \
+  M("rat-le-scale",rational_le_scale()) \
+  M("rat-less-le",rational_less_le()) \
+  M("rat-mul-cancel",rational_mul_cancel()) \
+  M("rat-less-add",rational_less_add()) \
+  M("rat-less-scale",rational_less_scale()) \
+  M("rat-eq-order",rational_eq_order()) \
+  M("rat-less-translate",rational_less_translate()) \
+  M("rat-le-difference",rational_order_difference(false)) \
+  M("rat-less-difference",rational_order_difference(true)) \
+  M("rat-less-irreflexive",rational_less_irreflexive()) \
   M("rat-min-comm",rational_fraction_transfer("rat-min-comm","int-min-comm",2)) \
   M("rat-min-assoc",rational_fraction_transfer("rat-min-assoc","int-min-assoc",3)) \
   M("rat-min-absorption",rational_fraction_transfer("rat-min-absorption","int-min-absorption",2)) \
@@ -312,4 +334,62 @@ Theorem require_rational_theorem(DefinitionState *s,const DefinitionChallenge *c
   char key[160];int n=snprintf(key,sizeof(key),"theorem.rational.%s%s",c->name,strrchr(c->recipe.key,'.'));
   theory_require(n>0 && (size_t)n<sizeof(key),"rational theorem identifier");
   return lemma_require(key,(ThmBody){boolean.True,r.symbol,X,Y},build,&r);
+}
+
+Theorem rational_open(DefinitionState *s,Symbol operation,Symbol x,Symbol y) {
+  state=s;return opened(operation,x,y);
+}
+Theorem rational_truth(DefinitionState *s,const char *name,Symbol x,Symbol y) {
+  state=s;const DefinitionChallenge *c=rational_challenge(name);theory_require(c!=NULL,"known rational truth");
+  Symbol challenge=definition_require(s,&c->recipe);Symbol body=get_thm(opened(challenge,x,y))->f;
+  return rational_fact(name,x,y,body);
+}
+Theorem rational_equation(DefinitionState *s,const char *name,Symbol x,Symbol y) {
+  state=s;theory_require(rational_challenge(name)!=NULL,"known rational equality");
+  return rational_exact(name,x,y);
+}
+Theorem rational_implication(DefinitionState *s,const char *name,Symbol x,Symbol y) {
+  state=s;theory_require(rational_challenge(name)!=NULL,"known rational implication");
+  return rational_rule(name,x,y);
+}
+Theorem rational_operation_normalized(DefinitionState *s,Symbol op,Symbol x,Symbol y) {
+  state=s;
+  static const struct { Symbol (*get)(DefinitionState *);const char *law; } operations[]={
+    {require_rational_add,"rat-add-closed"},{require_rational_sub,"rat-sub-closed"},
+    {require_rational_mul,"rat-mul-closed"},{require_rational_div,"rat-div-closed"},
+    {require_rational_neg,"rat-neg-closed"},{require_rational_inv,"rat-inv-closed"},
+    {require_rational_pos,"rat-pos-closed"},{require_rational_min,"rat-min-closed"},
+    {require_rational_max,"rat-max-closed"}
+  };
+  for (size_t i=0;i<sizeof(operations)/sizeof(*operations);++i)
+    if (op==operations[i].get(s)) return rational_closed_identity(operations[i].law,op,x,y);
+  theory_require(false,"known normalized rational operation");return 0;
+}
+
+/* An exact zero sum determines the additive inverse. This form consumes an
+ * existing kernel equation directly, without introducing a Boolean guard. */
+static Theorem inverse_from_sum(Symbol a,Symbol b,Theorem zero) {
+  Symbol add=require_rational_add(state),neg=require_rational_neg(state),na=un(neg,a);
+  Theorem t=rational_chain(rational_exact("rat-add-zero",na,na),rational_closed_identity("rat-neg-closed",neg,a,a));
+  t=proof_symm(t);
+  t=rational_chain(t,proof_congruence(add,proof_refl(na),proof_symm(zero)));
+  t=rational_chain(t,proof_symm(rational_exact("rat-add-assoc",term(boolean.Pair,na,a),b)));
+  Theorem cancel=rational_chain(rational_exact("rat-add-comm",na,a),rational_exact("rat-add-neg",a,a));
+  t=rational_chain(t,proof_congruence(add,cancel,proof_refl(b)));
+  t=rational_chain(t,rational_exact("rat-add-comm",boolean.False,b));
+  return rational_chain(t,rational_exact("rat-add-zero",b,b));
+}
+static Theorem negative_product(Symbol a,Symbol b,Symbol unused) {
+  (void)unused;Symbol add=require_rational_add(state),mul=require_rational_mul(state),neg=require_rational_neg(state);
+  Symbol na=un(neg,a),left=term(mul,a,b),right=term(mul,na,b);
+  Theorem zero=proof_congruence(add,rational_exact("rat-mul-comm",a,b),rational_exact("rat-mul-comm",na,b));
+  zero=rational_chain(zero,proof_symm(rational_exact("rat-distributive",term(boolean.Pair,b,a),na)));
+  zero=rational_chain(zero,proof_congruence(mul,proof_refl(b),rational_exact("rat-add-neg",a,a)));
+  zero=rational_chain(zero,rational_exact("rat-mul-zero",b,b));
+  Theorem t=inverse_from_sum(left,right,zero);
+  return rational_chain(t,rational_closed_identity("rat-mul-closed",mul,na,b));
+}
+Theorem rational_negative_product(DefinitionState *s,Symbol a,Symbol b) {
+  state=s;static const ProofRecipe recipe={.name="rational negative product.v1",.arity=2,.equation=true,.derive=negative_product};
+  return proof_recipe_apply(&recipe,a,b,Y);
 }

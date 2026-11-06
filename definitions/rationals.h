@@ -32,6 +32,9 @@ Symbol require_rational_div(DefinitionState *);
 Symbol require_rational_pos(DefinitionState *);
 Symbol require_rational_min(DefinitionState *);
 Symbol require_rational_max(DefinitionState *);
+/* Totalized order: compare toRat(X) and toRat(Y). Both return propositions. */
+Symbol require_rational_le(DefinitionState *);
+Symbol require_rational_less(DefinitionState *);
 const DefinitionChallenge *rational_challenges(size_t *);
 const DefinitionChallenge *rational_challenge(const char *);
 #endif

@@ -3,6 +3,8 @@
 #define V0 P0(R(X))
 #define V1 P1(R(X))
 #define DIV(x,y) A(div,x,y)
+#define LE(x,y) A(le,x,y)
+#define LESS(x,y) A(less,x,y)
 #define LAW(name,setup,expression) \
   static Symbol challenge_##name(DefinitionState *s) { \
     Operations o=operations(s);(void)o;setup return E(expression); \
@@ -289,6 +291,57 @@ LAW(rat_pos_nonnegative,
 LAW(rat_min_idempotent,
   Symbol to=require_to_rat(s);Symbol min=require_rational_min(s);
   ,EQ(MIN(R(X),R(X)),T(R(X))))
+LAW(rat_min_cases,
+  Symbol to=require_to_rat(s);Symbol min=require_rational_min(s);Symbol either=definition_symbol(s,"bool.Or");
+  ,A(either,EQ(MIN(R(X),R(Y)),T(R(X))),EQ(MIN(R(X),R(Y)),T(R(Y)))))
+LAW(rat_le_reflexive,
+  Symbol le=require_rational_le(s);
+  ,LE(R(X),R(X)))
+LAW(rat_le_total,
+  Symbol le=require_rational_le(s);Symbol either=definition_symbol(s,"bool.Or");
+  ,A(either,LE(R(X),R(Y)),LE(R(Y),R(X))))
+LAW(rat_le_antisymmetric,
+  Symbol le=require_rational_le(s);Symbol to=require_to_rat(s);
+  ,IMP(AND(LE(R(X),R(Y)),LE(R(Y),R(X))),EQ(T(R(X)),T(R(Y)))))
+LAW(rat_le_transitive,
+  Symbol le=require_rational_le(s);
+  ,IMP(AND(LE(V0,V1),LE(V1,R(Y))),LE(V0,R(Y))))
+LAW(rat_le_translate,
+  Symbol le=require_rational_le(s);Symbol add=require_rational_add(s);
+  ,EQ(LE(ADD(V0,R(Y)),ADD(V1,R(Y))),LE(V0,V1)))
+LAW(rat_le_add,
+  Symbol le=require_rational_le(s);Symbol add=require_rational_add(s);
+  ,IMP(AND(LE(V0,V1),LE(P0(R(Y)),P1(R(Y)))),LE(ADD(V0,P0(R(Y))),ADD(V1,P1(R(Y))))))
+LAW(rat_le_scale,
+  Symbol le=require_rational_le(s);Symbol mul=require_rational_mul(s);Symbol part=require_rational_pos(s);
+  ,IMP(LE(V0,V1),LE(MUL(V0,PART(R(Y))),MUL(V1,PART(R(Y))))))
+LAW(rat_less_le,
+  Symbol le=require_rational_le(s);Symbol less=require_rational_less(s);
+  ,IMP(LESS(R(X),R(Y)),LE(R(X),R(Y))))
+LAW(rat_mul_cancel,
+  Symbol to=require_to_rat(s);Symbol mul=require_rational_mul(s);
+  ,IMP(AND(NOT(EQ(T(R(Y)),ZERO)),EQ(MUL(V0,R(Y)),MUL(V1,R(Y)))),EQ(T(V0),T(V1))))
+LAW(rat_less_add,
+  Symbol le=require_rational_le(s);Symbol less=require_rational_less(s);Symbol add=require_rational_add(s);
+  ,IMP(AND(LESS(V0,V1),LE(P0(R(Y)),P1(R(Y)))),LESS(ADD(V0,P0(R(Y))),ADD(V1,P1(R(Y))))))
+LAW(rat_less_scale,
+  Symbol less=require_rational_less(s);Symbol mul=require_rational_mul(s);Symbol part=require_rational_pos(s);
+  ,IMP(AND(LESS(V0,V1),NOT(EQ(PART(R(Y)),ZERO))),LESS(MUL(V0,PART(R(Y))),MUL(V1,PART(R(Y))))))
+LAW(rat_eq_order,
+  Symbol le=require_rational_le(s);Symbol to=require_to_rat(s);
+  ,EQ(EQ(T(R(X)),T(R(Y))),AND(LE(R(X),R(Y)),LE(R(Y),R(X)))))
+LAW(rat_less_translate,
+  Symbol less=require_rational_less(s);Symbol add=require_rational_add(s);
+  ,EQ(LESS(ADD(V0,R(Y)),ADD(V1,R(Y))),LESS(V0,V1)))
+LAW(rat_le_difference,
+  Symbol le=require_rational_le(s);Symbol sub=require_rational_sub(s);
+  ,EQ(LE(R(X),R(Y)),LE(SUB(R(X),R(Y)),ZERO)))
+LAW(rat_less_difference,
+  Symbol less=require_rational_less(s);Symbol sub=require_rational_sub(s);
+  ,EQ(LESS(R(X),R(Y)),LESS(SUB(R(X),R(Y)),ZERO)))
+LAW(rat_less_irreflexive,
+  Symbol less=require_rational_less(s);
+  ,NOT(LESS(R(X),R(X))))
 LAW(rat_min_comm,
   Symbol min=require_rational_min(s);
   ,EQ(MIN(R(X),R(Y)),MIN(R(Y),R(X))))
@@ -443,6 +496,23 @@ static const DefinitionChallenge challenges[]={
   {"rat-pos-add","The sum of positive parts is nonnegative",{"challenge.rational.rat-pos-add.v3",NULL,2,0,challenge_rat_pos_add,NULL}},
   {"rat-pos-nonnegative","Positive parts are nonnegative in the min order",{"challenge.rational.rat-pos-nonnegative.v3",NULL,1,0,challenge_rat_pos_nonnegative,NULL}},
   {"rat-min-idempotent","min of repeated arguments normalizes",{"challenge.rational.rat-min-idempotent.v3",NULL,1,0,challenge_rat_min_idempotent,NULL}},
+  {"rat-min-cases","min selects one normalized endpoint",{"challenge.rational.rat-min-cases.v1",NULL,2,0,challenge_rat_min_cases,NULL}},
+  {"rat-le-reflexive","Rational non-strict order is reflexive",{"challenge.rational.rat-le-reflexive.v1",NULL,1,0,challenge_rat_le_reflexive,NULL}},
+  {"rat-le-total","Rational non-strict order is total",{"challenge.rational.rat-le-total.v1",NULL,2,0,challenge_rat_le_total,NULL}},
+  {"rat-le-antisymmetric","Mutual comparison identifies normalized rationals",{"challenge.rational.rat-le-antisymmetric.v1",NULL,2,0,challenge_rat_le_antisymmetric,NULL}},
+  {"rat-le-transitive","Rational comparison is transitive",{"challenge.rational.rat-le-transitive.v1",NULL,2,0,challenge_rat_le_transitive,NULL}},
+  {"rat-le-translate","Translation preserves and reflects comparison",{"challenge.rational.rat-le-translate.v1",NULL,2,0,challenge_rat_le_translate,NULL}},
+  {"rat-le-add","Add two non-strict inequalities",{"challenge.rational.rat-le-add.v1",NULL,2,0,challenge_rat_le_add,NULL}},
+  {"rat-le-scale","Scale an inequality by a positive part",{"challenge.rational.rat-le-scale.v1",NULL,2,0,challenge_rat_le_scale,NULL}},
+  {"rat-less-le","Strict comparison implies non-strict comparison",{"challenge.rational.rat-less-le.v1",NULL,2,0,challenge_rat_less_le,NULL}},
+  {"rat-mul-cancel","Cancel a nonzero rational factor",{"challenge.rational.rat-mul-cancel.v1",NULL,2,0,challenge_rat_mul_cancel,NULL}},
+  {"rat-less-add","Add a strict and a non-strict inequality",{"challenge.rational.rat-less-add.v1",NULL,2,0,challenge_rat_less_add,NULL}},
+  {"rat-less-scale","Nonzero positive scaling preserves strictness",{"challenge.rational.rat-less-scale.v1",NULL,2,0,challenge_rat_less_scale,NULL}},
+  {"rat-eq-order","Equality is mutual comparison of normalized values",{"challenge.rational.rat-eq-order.v1",NULL,2,0,challenge_rat_eq_order,NULL}},
+  {"rat-less-translate","Translation preserves strict comparison",{"challenge.rational.rat-less-translate.v1",NULL,2,0,challenge_rat_less_translate,NULL}},
+  {"rat-le-difference","Move a weak inequality to a difference against zero",{"challenge.rational.rat-le-difference.v1",NULL,2,0,challenge_rat_le_difference,NULL}},
+  {"rat-less-difference","Move a strict inequality to a difference against zero",{"challenge.rational.rat-less-difference.v1",NULL,2,0,challenge_rat_less_difference,NULL}},
+  {"rat-less-irreflexive","A rational is never strictly less than itself",{"challenge.rational.rat-less-irreflexive.v1",NULL,1,0,challenge_rat_less_irreflexive,NULL}},
   {"rat-min-comm","min is commutative",{"challenge.rational.rat-min-comm.v3",NULL,2,0,challenge_rat_min_comm,NULL}},
   {"rat-min-assoc","min is associative",{"challenge.rational.rat-min-assoc.v3",NULL,2,0,challenge_rat_min_assoc,NULL}},
   {"rat-min-absorption","min absorption",{"challenge.rational.rat-min-absorption.v3",NULL,2,0,challenge_rat_min_absorption,NULL}},

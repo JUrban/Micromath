@@ -1,0 +1,166 @@
+#define _XOPEN_SOURCE 700
+#include "lra-bridges.h"
+#include "lra-boolean.h"
+#include "lra-conflicts.h"
+#include "cli-file.h"
+#include "proof-file.h"
+#include "prover/core/state.h"
+#include "prover/core/setup.h"
+#include "prover/core/definition-state.h"
+#include "prover/core/lemma-store.h"
+#include "prover/core/record.h"
+#include "prover/core/cache.h"
+#include "prover/core/recipes.h"
+#include "prover/rationals/theorems.h"
+#include "prover/logic/eq.h"
+#include "sat/lrat.h"
+#include "sat/proving-signed.h"
+#include "sat/equality.h"
+#include <errno.h>
+#include <inttypes.h>
+#include <limits.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+
+static char workspace[128],cnf_path[160],lrat_path[160];
+static void cleanup(void) { if (*workspace) { unlink(cnf_path);unlink(lrat_path);rmdir(workspace); } }
+static void usage(FILE *out) {
+  fputs("Usage: smt/prove-lra CHALLENGE.umd CERTIFICATE.sexp SOLUTION.ump[.zst] [OPTIONS]\n"
+        "Prove a QF_LRA source challenge using version-2 Primo conflict witnesses.\n"
+        "The producer CNF is ignored; the original source is clausified with proofs.\n"
+        "  --cadical PATH   SAT solver (default: local sat/cadical/build/cadical)\n"
+        "  --save FILE.umd  Save the developed theory and reusable calculation cache\n"
+        "  --raw            Stream all executed kernel steps\n"
+        "  --zstd-level N   Compression level 1..19 (default 19; .zst outputs)\n",out);
+}
+static bool same_file(const char *a,const char *b) {
+  if (!strcmp(a,b)) return true;
+  struct stat x,y;
+  return !stat(a,&x) && !stat(b,&y) && x.st_dev==y.st_dev && x.st_ino==y.st_ino;
+}
+static void solve(const char *chosen) {
+  char local[PATH_MAX];const char *solver=chosen?chosen:"cadical";
+  if (!chosen) {
+    ssize_t n=readlink("/proc/self/exe",local,sizeof(local)-1);
+    if (n>0) {
+      local[n]=0;char *slash=strrchr(local,'/');if (slash) *slash=0;slash=strrchr(local,'/');
+      if (slash && (size_t)(slash-local)+40<sizeof(local)) { strcpy(slash,"/sat/cadical/build/cadical");if (!access(local,X_OK)) solver=local; }
+    }
+  }
+  FILE *log=tmpfile();theory_require(log!=NULL,"SAT solver log");pid_t child=fork();
+  theory_require(child>=0,"start SAT solver");
+  if (!child) {
+    dup2(fileno(log),STDOUT_FILENO);dup2(fileno(log),STDERR_FILENO);
+    execlp(solver,solver,"-q","-n","--lrat","--no-binary","--no-factor",cnf_path,lrat_path,(char *)NULL);
+    fprintf(stderr,"Cannot execute %s: %s\n",solver,strerror(errno));_exit(127);
+  }
+  int status;while (waitpid(child,&status,0)<0) theory_require(errno==EINTR,"wait for SAT solver");
+  if (!WIFEXITED(status) || WEXITSTATUS(status)!=20) {
+    rewind(log);char line[4096];while (fgets(line,sizeof(line),log)) fputs(line,stderr);fclose(log);
+    fputs("LRA proof failed: the supplied conflicts do not yield a propositional refutation, or CaDiCaL failed.\n",stderr);exit(EXIT_FAILURE);
+  }
+  theory_require(!fclose(log),"close SAT log");
+}
+static void write_cnf(const LraCertificate *certificate) {
+  FILE *out=cli_fopen(cnf_path,"w");theory_require(out!=NULL,"open SAT abstraction");
+  fprintf(out,"p cnf %zu %zu\n",lra_boolean_count(),lra_clause_count()+certificate->count);
+  for (size_t i=0;i<lra_clause_count();++i) {
+    LraClause c=lra_clause(i);for (size_t j=0;j<c.n;++j) fprintf(out,"%d ",c.literals[j]);fputs("0\n",out);
+  }
+  for (size_t i=0;i<certificate->count;++i) {
+    LraConflict c=certificate->conflicts[i];for (size_t j=0;j<c.count;++j) fprintf(out,"%d ",-c.premises[j].literal);fputs("0\n",out);
+  }
+  theory_require(!ferror(out) && !fclose(out),"write SAT abstraction");
+}
+static void prepare_rationals(DefinitionState *s) {
+  static const char *names[]={
+    "to-rat-idempotent","rat-add-closed","rat-sub-closed","rat-mul-closed","rat-div-closed","rat-neg-closed","rat-inv-closed",
+    "rat-add-zero","rat-add-comm","rat-add-assoc","rat-add-neg","rat-mul-one","rat-mul-zero","rat-mul-comm","rat-mul-assoc","rat-distributive",
+    "rat-inv-mul","rat-mul-inv","rat-unit-nonzero","rat-inverse-unique","rat-pos-integer","rat-min-integer","rat-neg-integer","rat-add-integer","rat-mul-integer",
+    "rat-le-add","rat-le-scale","rat-less-le","rat-less-add","rat-less-scale","rat-eq-order","rat-le-difference","rat-less-difference","rat-less-irreflexive"
+  };
+  for (size_t i=0;i<sizeof(names)/sizeof(*names);++i) {
+    ScratchMark mark=theory_scratch_mark();require_rational_theorem(s,rational_challenge(names[i]));theory_scratch_reset(mark);
+  }
+}
+int main(int argc,char **argv) {
+  if (argc==2 && (!strcmp(argv[1],"-h") || !strcmp(argv[1],"--help"))) { usage(stdout);return 0; }
+  if (argc<4) { usage(stderr);return 1; }
+  bool raw=false;int level=19;const char *solver=NULL,*save=NULL;
+  for (int i=4;i<argc;++i) {
+    if (!strcmp(argv[i],"--raw")) raw=true;
+    else if (!strcmp(argv[i],"--cadical") && i+1<argc) solver=argv[++i];
+    else if (!strcmp(argv[i],"--save") && i+1<argc) save=argv[++i];
+    else if (!strcmp(argv[i],"--zstd-level") && i+1<argc) {
+      char *end;long n=strtol(argv[++i],&end,10);if (*end || n<1 || n>19) { usage(stderr);return 1; }level=(int)n;
+    } else { usage(stderr);return 1; }
+  }
+  for (int i=1;i<3;++i) if ((!strcmp(argv[3],"-")?false:same_file(argv[i],argv[3])) || (save && same_file(argv[i],save))) {
+    fputs("Proof and theory outputs must differ from the inputs\n",stderr);return 1;
+  }
+  if (save && (!strcmp(save,"-") || same_file(save,argv[3]))) { fputs("Saved theory needs a separate file path\n",stderr);return 1; }
+  TheoremMetadata metadata={0};FILE *input=cli_fopen(argv[1],"rb");if (!input) return 1;
+  theory_require(prover_state_load(input,&metadata,AXIOMS_FINITARY),"load finitary challenge");theory_require(!fclose(input),"close challenge");
+  if (save) lemma_store_begin(&metadata,true);
+  DefinitionState *state=prover_definitions_begin(&metadata);lra_encoding_begin(state,&metadata);lra_encoding_import();
+  /* Recording begins before compiling witnesses: their terms are new proof
+   * definitions, not part of the trusted source snapshot. */
+  ProofFile output;FILE *out=proof_file_open_write(&output,argv[3],level);if (!out) return 1;
+  theory_require(raw?record_proof_begin_raw(out):record_proof_begin(out),"record LRA proof");
+  input=cli_fopen(argv[2],"r");if (!input) return 1;LraCertificate certificate=lra_certificate_read(input,argv[2]);theory_require(!fclose(input),"close certificate");
+  uint64_t witness_definitions=record_proof_input_steps();
+  axioms_prove_equality_metadata();proof_cache_begin(4096);proof_recipes_begin_standard(512,true);lra_boolean_proofs_begin(state);
+  bool arithmetic=certificate.count!=0;
+  for (size_t i=0;i<lra_boolean_count();++i) {
+    LraBoolean b=lra_boolean(i);Theorem d=theory_node(b.s).definition;
+    if (b.kind==LRA_LEAF && d && get_thm(d)->f==equality_axioms.Eq) arithmetic=true;
+  }
+  if (arithmetic) prepare_rationals(state);
+  sat_signed_begin();sat_signed_prepare();uint64_t library=record_proof_input_steps()-witness_definitions,after_library=record_proof_input_steps();
+  LraNormalizer *normal=arithmetic?lra_normalizer_begin(state):NULL;
+  if (arithmetic) lra_prepare_bridges(state,normal);else lra_clausify();
+  uint64_t bridges=record_proof_input_steps()-after_library;
+  Theorem *conflicts=calloc(certificate.count?certificate.count:1,sizeof(*conflicts));Symbol *conflict_terms=calloc(certificate.count?certificate.count:1,sizeof(*conflict_terms));
+  theory_require(conflicts && conflict_terms,"LRA conflict results");
+  uint64_t start=record_proof_input_steps();
+  for (size_t i=0;i<certificate.count;++i) {
+    ScratchMark mark=theory_scratch_mark();conflicts[i]=theory_retain(lra_prove_conflict(state,normal,certificate.conflicts+i,conflict_terms+i));theory_scratch_reset(mark);
+  }
+  uint64_t lra=record_proof_input_steps()-start;
+  strcpy(workspace,"/tmp/micromath-lra-XXXXXX");theory_require(mkdtemp(workspace)!=NULL,"temporary SAT workspace");atexit(cleanup);
+  snprintf(cnf_path,sizeof(cnf_path),"%s/problem.cnf",workspace);snprintf(lrat_path,sizeof(lrat_path),"%s/problem.lrat",workspace);
+  write_cnf(&certificate);solve(solver);
+  start=record_proof_input_steps();Symbol *variables=calloc(lra_boolean_count()?lra_boolean_count():1,sizeof(*variables));theory_require(variables!=NULL,"SAT variables");
+  for (size_t i=0;i<lra_boolean_count();++i) variables[i]=lra_boolean(i).s;
+  sat_lrat_begin(lra_assertions(),lra_boolean_count(),variables);
+  for (size_t i=0;i<lra_clause_count();++i) {
+    ScratchMark mark=theory_scratch_mark();LraClause c=lra_clause(i);int64_t literals[4];for (size_t j=0;j<c.n;++j) literals[j]=c.literals[j];
+    Theorem proof=theory_retain(lra_prove_boolean_clause(i));sat_lrat_add(i+1,literals,c.n,c.s,proof,c.global);theory_scratch_reset(mark);
+  }
+  for (size_t i=0;i<certificate.count;++i) {
+    LraConflict c=certificate.conflicts[i];int64_t *literals=calloc(c.count,sizeof(*literals));theory_require(literals!=NULL,"SAT conflict literals");
+    for (size_t j=0;j<c.count;++j) literals[j]=-c.premises[j].literal;
+    sat_lrat_add(lra_clause_count()+i+1,literals,c.count,conflict_terms[i],conflicts[i],true);free(literals);
+  }
+  uint64_t boolean_preparation=record_proof_input_steps()-start;
+  start=record_proof_input_steps();input=cli_fopen(lrat_path,"rb");theory_require(input!=NULL,"read generated LRAT");
+  Theorem falsity=sat_lrat_replay(input,lrat_path);theory_require(!fclose(input),"close generated LRAT");
+  Theorem conclusion=proof_rewrite_arguments(sat_not(boolean.False),falsity,falsity);
+  Symbol challenge=lra_challenge();Theorem final=theory_scratch_reserve(1),identity=proof_refl(lra_assertions());
+  theory_require(rule_substitute2(theory_node(challenge).definition,identity,identity,conclusion,final),"LRA final challenge equality");
+  ThmBody h=*get_thm(final);theory_require(h.out==boolean.True && h.f==challenge && h.x==X && h.y==Y,"LRA challenge proven");
+  uint64_t sat=record_proof_input_steps()-start;
+  theory_require(record_proof_end() && proof_file_close(&output),"finish LRA certificate");
+  SatLratStats stats=sat_lrat_stats();
+  fprintf(stderr,"Library preparation: %" PRIu64 " kernel steps\n",library);
+  fprintf(stderr,"Source conversion: %" PRIu64 " kernel steps (witness terms %" PRIu64 ", arithmetic bridges %" PRIu64 ", SAT input clauses %" PRIu64 ")\n",witness_definitions+bridges+boolean_preparation,witness_definitions,bridges,boolean_preparation);
+  fprintf(stderr,"LRA checking: %" PRIu64 " kernel steps (%zu conflicts)\n",lra,certificate.count);
+  fprintf(stderr,"SAT checking: %" PRIu64 " kernel steps (%" PRIu64 " RUP clause additions, %" PRIu64 " unit hints, %" PRIu64 " contradiction hints)\n",sat,stats.additions,stats.unit_hints,stats.conflicts);
+  fprintf(stderr,"Proof: %" PRIu64 " exported / %" PRIu64 " generated steps\n",record_proof_steps(),record_proof_input_steps());
+  sat_lrat_end();lra_boolean_proofs_end();if (normal) lra_normalizer_end(normal);proof_recipes_end();proof_cache_end();
+  if (save) { out=cli_fopen(save,"wb");theory_require(out!=NULL,"open saved theory");ProverStateStats st;theory_require(prover_state_save(out,&metadata,&st) && !fclose(out),"save LRA theory"); }
+  free(variables);free(conflicts);free(conflict_terms);lra_certificate_free(&certificate);lra_encoding_end();definitions_end(state);free_theorem_metadata(&metadata);return 0;
+}

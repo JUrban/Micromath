@@ -2,8 +2,11 @@
 
 Given a `.primo` statement and its theory conflicts, these tools produce one
 Micromath proof that the original statement is unsatisfiable. The supported
-fragment is clausified QF_UF with one uninterpreted object sort, object
+fragment of the tools described below is clausified QF_UF with one uninterpreted object sort, object
 equalities, and Boolean variables. See [Primo.md](Primo.md) for the input format.
+
+For QF_LRA statements in SMT-LIB format and linear-combination conflict
+witnesses, see [Linear rational arithmetic](LRA.md).
 
 ## End-to-end proof
 

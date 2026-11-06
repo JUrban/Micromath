@@ -1424,3 +1424,7 @@ Theorem arithmetic_minimum_positive_scale(DefinitionState *definitions,Symbol a,
   arithmetic_prepare(definitions);
   return minimum_product(a,b,c);
 }
+Theorem arithmetic_minimum_cases(DefinitionState *definitions,Symbol a,Symbol b) {
+  arithmetic_prepare(definitions);
+  return minimum_total(a,b);
+}

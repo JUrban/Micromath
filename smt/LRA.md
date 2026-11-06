@@ -1,0 +1,170 @@
+# Linear rational arithmetic
+
+`build-lra-challenge` translates an original SMT-LIB QF_LRA statement into a
+Micromath challenge. `prove-lra` uses Primo's version-2 linear-combination
+witnesses to prove theory clauses, calls CaDiCaL for the Boolean part, and
+exports a single proof checked by the ordinary Micromath checker.
+
+Run from the repository root. The prover needs GMP headers and library
+(`libgmp-dev` on Debian/Ubuntu), and CaDiCaL with LRAT support. The challenge
+builder and checker do not link GMP. For compressed proofs, install `zstd`.
+
+```sh
+make build-axioms smt/build-lra-challenge smt/prove-lra print-dump check-solution
+mkdir -p build/lra-example
+
+./build-axioms --fragment finitary build/lra-example/axioms.umd
+./smt/build-lra-challenge build/lra-example/axioms.umd \
+    smt/examples/lra.smt2 build/lra-example/challenge.umd
+./print-dump -l 5 build/lra-example/challenge.umd
+
+./smt/prove-lra build/lra-example/challenge.umd smt/examples/lra.sexp \
+    build/lra-example/solution.ump
+./check-solution build/lra-example/challenge.umd build/lra-example/solution.ump
+```
+
+The result is `challenge proven`. The example has a real-valued `ite`, an
+arithmetic equality, and two theory conflicts. Each branch bounds `x+y` by
+at most one, while the remaining assertions force it to exceed two.
+
+`prove-lra` finds `sat/cadical/build/cadical`, falling back to `cadical` on
+`PATH`. Use `--cadical PATH` to choose another build. It requests textual,
+RUP-only LRAT and deletes its temporary CNF/LRAT files after completion.
+The certificate producer's CNF is ignored: the prover establishes the
+Boolean conversion of the original source itself.
+
+## Reusing a developed theory
+
+Both bare finitary axioms and a saved arithmetic theory work as the builder's
+first input. Missing definitions are added; existing definitions are fetched
+by their stable metadata identifiers. The prover similarly fetches existing
+lemmas and proves missing ones.
+
+```sh
+./smt/prove-lra build/lra-example/challenge.umd smt/examples/lra.sexp \
+    build/lra-example/first.ump --save build/lra-example/theory.umd
+
+./smt/build-lra-challenge build/lra-example/theory.umd \
+    smt/examples/lra.smt2 build/lra-example/next-challenge.umd
+./smt/prove-lra build/lra-example/next-challenge.umd smt/examples/lra.sexp \
+    build/lra-example/next.ump
+./check-solution build/lra-example/next-challenge.umd build/lra-example/next.ump
+```
+
+Each proof must be checked against its own challenge dump. A saved theory
+contains its already established facts, as with other Micromath theory dumps.
+The builder never links the proving library or admits additional axioms.
+
+Proof output supports `.ump.zst`, `--zstd-level 1` through `19`, `--raw`, and
+`-` for stdout, using the existing proof stream format. Without `--raw`,
+export removes unused derivations. `--raw` streams the executed steps.
+
+## Statement translation
+
+The input is a single, nonincremental SMT2 problem with `set-logic QF_LRA`.
+Supported constructs are:
+
+- Nullary `Real` and `Bool` declarations, including quoted identifiers.
+- Assertions, simultaneous lexical `let`, and annotations with `set-info`.
+- Boolean `not`, `and`, `or`, `=>`, `xor`, equality, `distinct`, and `ite`.
+- Exact integer and decimal numerals, rational coefficients, `+`, `-`, `*`, `/`,
+  `=`, `distinct`, `<`, `<=`, `>`, `>=`, and real-valued `ite`.
+- N-ary operations, comparison chains, and pairwise distinctness.
+
+Multiplication permits at most one nonconstant operand. Division is restricted
+to literal nonzero numeric denominators, optionally negated. In particular,
+division by zero is rejected: SMT's unspecified zero-division value cannot
+be replaced by Micromath's zero. Quantifiers, uninterpreted functions,
+incremental commands, nonlinear multiplication, and variable denominators
+are rejected.
+
+Variables occupy a balanced projection tree with both `X` and `Y` as roots.
+Each has a fresh named definition: Boolean inputs are rounded with
+`roundBool`, and Real inputs normalized with `toRat`. Original input names
+are kept separately in metadata if their display names need renaming.
+Unary minus is represented by multiplication by `-1`; arithmetic sums and
+products are balanced binary trees. Rational operators have infix metadata.
+
+The `assertions` definition is the conjunction of the original assertions;
+`challenge` is its negation. Tseitin clauses and a separate `cnf` are also
+defined, but no clause is asserted as an axiom. Optional `--cnf FILE` on the
+builder writes that initial Boolean abstraction; it does not yet include
+the prover's arithmetic bridges or theory conflict clauses.
+
+The Micromath statement uses rational values. Finite rational-coefficient
+linear arithmetic has the same feasibility over the rationals and the reals;
+this interpretation is not a formal construction of real numbers in the
+Micromath library.
+
+## Conflict witnesses
+
+The certificate has the form:
+
+```lisp
+(primo-conflicts
+  (version 2)
+  (logic QF_LRA)
+  (signature (declare-fun x () Real))
+  (cnf)
+  (conflicts
+    (conflict-lra ((<= x 0) 1) ((<= 1 x) 1))))
+```
+
+Each `conflict-lra` contains `(signed-inequality weight)` pairs. The inequalities
+are jointly inconsistent premises; the resulting theory clause contains their
+negations. Weights are nonnegative integers or `(/ N D)` with `N >= 0` and
+`D > 0`. Inequalities can be `<`, `<=`, `>`, or `>=`, optionally negated.
+
+The weighted sum must cancel every variable. Written as a sum of
+`left - right`, its remaining constant must be positive, or zero with a
+strict premise carrying positive weight. Zero-weight premises are discarded;
+they contribute neither arithmetic nor strictness. Producer Boolean
+auxiliaries may occur in its signature/CNF but cannot occur in arithmetic
+conflicts. The conflicts must refer to the original source Real variables.
+
+The current witness reader accepts arithmetic combinations of source variables
+and numerals, not lexical `let` or `ite` inside a conflict premise. A producer
+should lower those before writing its arithmetic witnesses. The source may
+still contain them: the prover establishes equality and `ite` bridges before
+SAT replay.
+
+A missing witness or a mismatch in the producer's preprocessing can leave the
+Boolean abstraction satisfiable. That is reported as failure to establish a
+refutation, not as satisfiability of the original arithmetic problem. The
+prover does not search for additional arithmetic conflicts.
+
+## Proof construction and measurements
+
+GMP checks the witnesses and chooses integer multipliers by clearing weight
+denominators. These computations grant no logical facts. The Micromath proof
+then scales and adds inequalities using proved rational-order laws. Strictness
+is preserved only with a proved positive multiplier.
+
+Linear terms form balanced trees. The normalizer extracts one variable at a
+time, moves its occurrences toward the root using associativity and exchange,
+and merges coefficients by distributivity. Each subtree records its least
+remaining variable, so unrelated branches are skipped. The proof uses exact
+kernel equalities for the arithmetic rewrites. Rational representatives are
+not unfolded during this calculation.
+
+Small rational addition, multiplication, inverse, and division proofs share a
+bounded cache: at most 256 entries, with input numerator magnitudes below 16
+and denominators from 1 to 15. The cache stores unconditional exact equations,
+can be reused between conflicts, and survives an explicit theory save.
+Integer calculations also use the numeral library's small-number caches.
+Fractions need not be reduced to perform the field calculations.
+
+The prover reports generated kernel steps for library preparation, source
+conversion, theory conflicts, and SAT replay, followed by total exported and
+generated steps. Library preparation is mostly eliminated when using a saved
+theory. SAT statistics count RUP clause additions separately from individual
+unit-propagation hints.
+
+```sh
+make check-lra check-lra-encoding check-lra-clauses check-rational-calculation
+```
+
+Tests independently replay the exported proofs, exercise saved-theory reuse,
+zero weights, strictness, fractional and negative coefficients, nested `ite`,
+and invalid witnesses. If the local `smt/lra-starter` bundle is present, its
+12 supplied problems are tested as well.

@@ -1,0 +1,29 @@
+#include "cli-file.h"
+#include "lra-encoding.h"
+#include <stdlib.h>
+#include <string.h>
+static void die(const char *message) { fprintf(stderr,"LRA challenge: %s\n",message);exit(EXIT_FAILURE); }
+static FILE *open_file(const char *path,const char *mode) { FILE *f=!strcmp(path,"-")?(mode[0]=='r'?stdin:stdout):cli_fopen(path,mode);if (!f) exit(EXIT_FAILURE);return f; }
+static void close_file(FILE *f) { if (f!=stdin && f!=stdout && fclose(f)) die("close error"); }
+static void usage(FILE *f) { fputs("Usage: smt/build-lra-challenge THEORY.umd INPUT.smt2 CHALLENGE.umd [--cnf PROBLEM.cnf]\n"
+  "Translate a nonincremental QF_LRA problem over rationals. Finitary axioms suffice.\n"
+  "Inputs may use - (only one at a time); either output may use - (not both).\n"
+  "The challenge negates the source assertions. CNF definitions are also stored;\n"
+  "global clauses are proof obligations, never additional axioms.\n",f); }
+int main(int argc,char **argv) {
+  if (argc==2 && (!strcmp(argv[1],"-h") || !strcmp(argv[1],"--help"))) { usage(stdout);return 0; }
+  if (argc!=4 && !(argc==6 && !strcmp(argv[4],"--cnf"))) { usage(stderr);return EXIT_FAILURE; }
+  if (!strcmp(argv[1],"-") && !strcmp(argv[2],"-")) die("both inputs cannot use stdin");
+  if (argc==6 && !strcmp(argv[3],argv[5])) die("outputs must differ");
+  TheoremMetadata metadata={0};FILE *in=open_file(argv[1],"rb");
+  definitions_require(load_theorem_snapshot(in,&metadata),"load theory");
+  definitions_require(fgetc(in)==EOF && !ferror(in),"end of theory");close_file(in);
+  DefinitionState *state=definitions_begin(&metadata,NULL);lra_encoding_begin(state,&metadata);
+  in=open_file(argv[2],"r");LraExpr *source=lra_read(in,argv[2]);close_file(in);
+  lra_encoding_build(source);
+  FILE *out=open_file(argv[3],"wb");definitions_require(dump_theorem_snapshot_metadata(out,&metadata) && !fflush(out),"write challenge");close_file(out);
+  if (argc==6) { out=open_file(argv[5],"w");lra_write_cnf(out);close_file(out); }
+  size_t global=0;for (size_t i=0;i<lra_clause_count();++i) global+=lra_clause(i).global;
+  fprintf(stderr,"LRA challenge: %zu variables, %zu Boolean atoms, %zu global clause obligations, %zu assertion clauses\n",lra_variable_count(),lra_boolean_count(),global,lra_clause_count()-global);
+  lra_encoding_end();lra_expr_free(source);definitions_end(state);free_theorem_metadata(&metadata);return 0;
+}
