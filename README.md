@@ -76,6 +76,9 @@ Both challenge builders accept `-` for input or output. For example:
 **Q.** Are all the axioms necessary?
 **A.** Some of it is needed low-level plumbing (e.g. assuming that a symbol is unary). Sometimes they are indeed just convenience, for example assuming `true = {0}`. On the other hand, some convenience axioms are just stronger versions of otherwise important axiom, for example `false = (X ∈ false)` says that `false` is an empty set but also guarantees an empty set to exist. I don't see how to cut down the number of axioms significantly, while offering reasonably usable logic (at least for stating challenges without complex extra layer). If you have better ideas how to set up the axiomatic basis for Micromath, let me know.
 
+**Q.** How much of the math library is developed?
+**A.** So far, we have integer & rational arithmetics, and the set-theoretical foundations needed to get there (transfinite recursion, functions, ...)
+
 **Q.** I want AI to break this system. What should I instruct it?
 **A.** Prove inconsistency from any officially generated axioms. That is get
 ```
