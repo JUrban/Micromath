@@ -61,7 +61,7 @@ Symbol new_node_def(Symbol f, Symbol x, Symbol y, Theorem thm_i) {
     Symbol out = new_node_opaque();
     if (out) {
       if(_set_thm(out, f, x, y, thm_i)) return out;
-      last_const--; // error, reverting
+      else last_const--; // error, reverting
     }
   }
   return 0;
