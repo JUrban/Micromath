@@ -33,7 +33,7 @@ make prover/prove-cantor-bernstein   # proof generation
 # verify the solution of Cantor-Bernstein theorem
 ./check-solution cantor-bernstein.umd cantor-bernstein.ump
 
-make build-axioms print-dump check-solution sat/build-challenge sat/prove-lrat sat/disprove-model
+make sat/build-challenge sat/prove-lrat sat/disprove-model  # SAT tools
 
 # SAT proof verification
 # translate DIMACS cnf to a micromath umd challenge (assuming axioms are already built)
