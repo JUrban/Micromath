@@ -23,11 +23,11 @@ make definitions/build-cantor-bernstein-challenge # challenge generation
 make prover/prove-cantor-bernstein   # proof generation
 
 ./build-axioms axioms.umd          # store the set theory axioms
-./print-dump -l 8 axioms.umd            # print out the generated axioms
+./print-dump --math axioms.umd            # print out the generated axioms
 # set up the challenge to prove Cantor-Bernstein theorem
 ./definitions/build-cantor-bernstein-challenge axioms.umd cantor-bernstein.umd
 # print out the axioms followed by the challenge specification
-./print-dump -l 8 cantor-bernstein.umd
+./print-dump --math cantor-bernstein.umd
 # generate the proof for Cantor-Bernstein theorem
 ./prover/prove-cantor-bernstein cantor-bernstein.umd cantor-bernstein.ump
 # verify the solution of Cantor-Bernstein theorem
@@ -39,8 +39,8 @@ make sat/build-challenge sat/prove-lrat sat/disprove-model  # SAT tools
 # translate DIMACS cnf to a micromath umd challenge (assuming axioms are already built)
 ./sat/build-challenge axioms.umd sat/examples/unsat5.cnf sat/examples/unsat5.umd
 ./sat/build-challenge axioms.umd sat/examples/sat5.cnf sat/examples/sat5.umd
-./print-dump -l 5 sat/examples/unsat5.umd
-./print-dump -l 5 sat/examples/sat5.umd
+./print-dump --sat sat/examples/unsat5.umd
+./print-dump --sat sat/examples/sat5.umd
 # translate LRAT (only RUP steps supported at the moment) to a Micromath proof
 ./sat/prove-lrat sat/examples/unsat5.umd sat/examples/unsat5.lrat sat/examples/unsat5.ump
 ./check-solution sat/examples/unsat5.umd sat/examples/unsat5.ump
@@ -52,8 +52,8 @@ make sat/build-challenge sat/prove-lrat sat/disprove-model  # SAT tools
 Both challenge builders accept `-` for input or output. For example:
 
 ```sh
-./build-axioms - | ./definitions/build-cantor-bernstein-challenge - - | ./print-dump -l 8 -
-./build-axioms --boolean - | ./sat/build-challenge - sat/examples/unsat5.cnf - | ./print-dump -l 8 -
+./build-axioms - | ./definitions/build-cantor-bernstein-challenge - - | ./print-dump --math -
+./build-axioms --boolean - | ./sat/build-challenge - sat/examples/unsat5.cnf - | ./print-dump --sat -
 ```
 
 ## Q & A
@@ -68,7 +68,7 @@ Both challenge builders accept `-` for input or output. For example:
 **A.** Almost everything (I know that for many people, this is discouraging). Nevertheless, the design is of the system is done by me (human, Mirek Olšák), the small kernel is human-written, as well as Mathematics.md. By the way, the AI coders behave much more competent when they have a logic to rely on ;-).
 
 **Q.** What source files do I need to check to trust it?
-**A.** `kernel.c`, `kernel.h` for the kernel including its dump / load. A challenge is checked with `check-solution.c` depending on `snapshot.c` (loading the kernel and the fixed `true`, `false`, and `challenge` roles, and skipping extended metadata), and on `proof-stream.c` replaying the proof file through kernel. To trust the axioms & challenge, either you need to check how they are built in `axioms.c` (called by `build-axioms.c`, using `axiom-declarations.c`) & `definitions/cantor-bernstein.c` (using `definitions/functions.c` and `definitions/definition.c`), or how they are printed using `print-dump.c`.
+**A.** `kernel.c`, `kernel.h` for the kernel including its dump / load. A challenge is checked with `check-solution.c` depending on `snapshot.c` (loading the kernel and the fixed `true`, `false`, and `challenge` roles, and skipping extended metadata), and on `proof-stream.c` replaying the proof file through kernel. To trust the axioms & challenge, either you need to check how they are built in `axioms.c` (called by `build-axioms.c`, using `axiom-declarations.c`) & `definitions/cantor-bernstein.c` (using `definitions/functions.c` and `definitions/definition.c`), or how they are printed using `print-dump.c`, `print-context.c`, and `print-numerals.c`.
 
 **Q.** How many axioms are used?
 **A.** There are in total 52 = 10 + 10 + 9 + 3 + 11 + 9 axioms in the full setup (not counting auxiliary definitions to state them): 10 axioms about boolean operations & pairing, 10 axioms about context handling, 9 axioms about equality, bool rounding & `ite`, 3 axioms about quantification & choice, 11 axioms about set theory, and 9 axioms about universe handling.

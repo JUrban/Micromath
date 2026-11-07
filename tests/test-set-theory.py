@@ -60,7 +60,7 @@ with tempfile.TemporaryDirectory(prefix='set-theory-') as directory:
         run(BUILDER,name,challenge,repeated)
         assert repeated.read_bytes()==data
         assert run(BUILDER,name,'-','-',data=original).stdout==data
-        shown=run('./print-dump','-l','8',challenge)
+        shown=run('./print-dump','--math', '--no-numbers', '--no-omit-true',challenge)
         assert not shown.stderr,(name,shown.stderr)
         printed[name]=shown.stdout.decode()
         assert 'rawUniv' not in printed[name]

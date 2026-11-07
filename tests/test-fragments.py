@@ -52,7 +52,7 @@ with tempfile.TemporaryDirectory(prefix='mini-logic-fragments-') as directory:
         assert last > prior_last and bodies[:len(prior_bodies)] == prior_bodies
         assert all(names[name] == symbol for name, symbol in prior_names.items())
         for mode in ('raw', 'infix', 'expanded'):
-            printed = run('./print-dump', path, '-l', {'raw':'2','expanded':'3','infix':'4'}[mode])
+            printed = run('./print-dump', path, '--named', '--terms', 'classified' if mode=='raw' else 'expanded', '--names', 'infix' if mode=='infix' else 'all')
             assert not printed.stderr, printed.stderr
             assert sum(line.startswith(b'axiom ') for line in printed.stdout.splitlines()) == count
         assert run('./build-axioms', '--fragment', fragment, '-').stdout == path.read_bytes()

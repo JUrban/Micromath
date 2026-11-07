@@ -163,7 +163,7 @@ with tempfile.TemporaryDirectory(prefix='mini-logic-universes-') as directory:
     source = lambda env: frozenset({T}) if env == ambient else frozenset({TWO})
     assert e.equation(cover, source, lambda env: F, ambient) == (T, T)
     assert e.equation(cover, lambda env: frozenset({TWO}), lambda env: F, ambient) == (T, F)
-    printed = run('./print-dump', core, '-l', '8').stdout
+    printed = run('./print-dump', core, '--math', '--no-numbers', '--no-omit-true').stdout
     bigunion = printed.index(b'def (bigunion X)')
     transitive = printed.index(b'def (isTransitiveSet X)')
     containment = printed.index('axiom true = existsAnd (b0. X ⊆ b0) (b0. isTransitiveSet b0)'.encode())
@@ -181,7 +181,7 @@ with tempfile.TemporaryDirectory(prefix='mini-logic-universes-') as directory:
         out, f, a, b = s.axioms[len(original.axioms) + 1]
         assert (f, a, b) == (raw, comp, comp)
         assert s.defs[out] == (comp, raw, 1)
-        printed = run('./print-dump', dump, '-l', '3')
+        printed = run('./print-dump', dump, '--named', '--terms', 'expanded')
         assert not printed.stderr, printed.stderr
         assert b'def cartProd = iunion X (image (ctxLift Y) (pair (ctxLift bvar0) bvar0))' in printed.stdout
         assert b'def UBD1 = union2 UBD0 (singleton (pair two false))' in printed.stdout

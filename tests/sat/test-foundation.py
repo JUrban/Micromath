@@ -85,7 +85,7 @@ with tempfile.TemporaryDirectory(prefix="sat-foundation-") as directory:
     assert last < full_last and bodies == full_bodies[:len(bodies)]
     assert {n.decode() for _, n in tables[0]} == {
         "X", "Y", "not", "and", "pair", "p0", "p1", "false", "true", "or", "implies"}
-    printed = run("./print-dump", boolean, "-l", "4").stdout
+    printed = run("./print-dump", boolean, '--named', '--names', 'infix', '--terms', 'expanded').stdout
     assert sum(line.startswith(b"axiom ") for line in printed.splitlines()) == 10
 
     # An unrelated future opaque symbol and a harmless extra theorem must not
@@ -172,14 +172,14 @@ with tempfile.TemporaryDirectory(prefix="sat-foundation-") as directory:
     lrat.write_text("3 0 1 2 0\n")
     run("./sat/prove-lrat", dump, lrat, proof)
     last, bodies, tables = read_snapshot(dump)
-    printed = run("./print-dump", dump, "-l", "4").stdout
+    printed = run("./print-dump", dump, '--named', '--names', 'infix', '--terms', 'expanded').stdout
     legacy = b"MLMETA\0\1" + struct.pack("<QQ", last, len(bodies))
     legacy += b"".join(struct.pack("<4Q", *h) for h in bodies)
     for table in tables[:2]:
         legacy += struct.pack("<Q", len(table))
         legacy += b"".join(struct.pack("<QQ", s, len(n)) + n for s,n in table)
     dump.write_bytes(legacy)
-    assert run("./print-dump", dump, "-l", "4").stdout == printed
+    assert run("./print-dump", dump, '--named', '--names', 'infix', '--terms', 'expanded').stdout == printed
     assert run("./check-solution", dump, proof, ok=False).stdout == b"invalid solution\n"
     result = run("./sat/prove-lrat", dump, lrat, root / "new.proof", ok=False)
     assert result.stderr

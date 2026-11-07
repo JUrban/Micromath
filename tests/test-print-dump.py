@@ -16,19 +16,19 @@ with tempfile.TemporaryDirectory(prefix="mini-logic-dump-") as directory:
     data = dump.read_bytes()
     assert run("./build-axioms", "-") == data
     for mode in ["infix", "expanded", "raw"]:
-        result = subprocess.run(["./print-dump", str(dump), '-l', {'raw':'2','expanded':'3','infix':'4'}[mode]], capture_output=True)
+        result = subprocess.run(["./print-dump", str(dump), '--named', '--terms', 'classified' if mode=='raw' else 'expanded', '--names', 'infix' if mode=='infix' else 'all'], capture_output=True)
         assert result.returncode == 0 and not result.stderr
-        expected = run("./print-dump", str(dump), '-l', {'raw':'2','expanded':'3','infix':'4'}[mode])
+        expected = run("./print-dump", str(dump), '--named', '--terms', 'classified' if mode=='raw' else 'expanded', '--names', 'infix' if mode=='infix' else 'all')
         assert expected
         assert all(line.startswith((b"def ", b"axiom ", b"declare ")) for line in expected.splitlines())
-        assert run("./print-dump", "-", "-l", {"raw":"2","expanded":"3","infix":"4"}[mode], data=data) == expected
-    expanded = run("./print-dump", str(dump), "-l", "4")
-    assert run("./print-dump", str(dump)) == run("./print-dump", str(dump), "-l", "9")
+        assert run("./print-dump", "-", '--named', '--terms', 'classified' if mode=='raw' else 'expanded', '--names', 'infix' if mode=='infix' else 'all', data=data) == expected
+    expanded = run("./print-dump", str(dump), '--named', '--names', 'infix', '--terms', 'expanded')
+    assert run("./print-dump", str(dump)) == run("./print-dump", str(dump), '--math')
     contextual = run("./print-dump", str(dump)).decode()
     assert "axiom (Y ∈ (upair X0 X1)) = ((Y = X0) || (Y = X1))\n" in contextual
     assert ("axiom (Y ∈ (iunion X0 (b0. X1 b0))) = "
             "existsAnd (b0. b0 ∈ X0) (b0. Y ∈ (X1 b0))\n") in contextual
-    prefix = run("./print-dump", str(dump), "-l", "3")
+    prefix = run("./print-dump", str(dump), '--named', '--terms', 'expanded')
     assert b"def roundBool = ite X (pair true false)\n" in prefix
     assert b"axiom true = eq X\n" in prefix
     assert "∈".encode() in expanded and "∈".encode() not in prefix
@@ -41,9 +41,9 @@ with tempfile.TemporaryDirectory(prefix="mini-logic-dump-") as directory:
     for invalid_mode in ["unknown", "expended", "expanded-prefix"]:
         result = subprocess.run(["./print-dump", str(dump), invalid_mode], capture_output=True)
         assert result.returncode != 0 and not result.stdout
-    assert b"Usage: print-dump [-l N] FILE" in run("./print-dump", "--help")
+    assert b"Usage: print-dump [OPTIONS] FILE" in run("./print-dump", "--help")
     assert b"Usage: build-axioms [--fragment NAME] [--universes N|w|V] FILE" in run("./build-axioms", "--help")
-    for args in [[], [str(dump), "-l", "4"], ["dump", str(dump)]]:
+    for args in [[], [str(dump), '--named', '--names', 'infix', '--terms', 'expanded'], ["dump", str(dump)]]:
         result = subprocess.run(["./build-axioms", *args], capture_output=True)
         assert result.returncode != 0 and not result.stdout and result.stderr
         assert dump.read_bytes() == data
@@ -80,9 +80,9 @@ with tempfile.TemporaryDirectory(prefix="mini-logic-dump-") as directory:
         dump.write_bytes(mode_data)
         expected = (b"declare f\ndef s5 = f X Y\ndeclare g\naxiom g = f s5 s5\ndeclare futureOp\naxiom g = futureOp s7 s18446744073709551615\n"
                     if mode == "raw" else
-                    b"declare f\ndef s5 = f X Y\ndeclare g\naxiom g = f s5\ndeclare futureOp\naxiom g = futureOp s7 s18446744073709551615\n")
+                    b"declare f\ndef s5 = f\ndeclare g\naxiom g = f s5\ndeclare futureOp\naxiom g = futureOp s7 s18446744073709551615\n")
         for source in [str(dump), "-"]:
-            result = subprocess.run(["./print-dump", source, '-l', {'raw':'2','expanded':'3','infix':'4'}[mode]],
+            result = subprocess.run(["./print-dump", source, '--named', '--terms', 'classified' if mode=='raw' else 'expanded', '--names', 'infix' if mode=='infix' else 'all'],
                                     input=mode_data if source == "-" else None,
                                     capture_output=True)
             assert result.returncode == 0, result.stderr

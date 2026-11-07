@@ -16,7 +16,7 @@ mkdir -p build/lra-example
 ./build-axioms --fragment finitary build/lra-example/axioms.umd
 ./smt/build-lra-challenge build/lra-example/axioms.umd \
     smt/examples/lra.smt2 build/lra-example/challenge.umd
-./print-dump -l 5 build/lra-example/challenge.umd
+./print-dump --smt build/lra-example/challenge.umd
 
 ./smt/prove-lra build/lra-example/challenge.umd smt/examples/lra.sexp \
     build/lra-example/solution.ump

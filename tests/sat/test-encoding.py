@@ -181,7 +181,7 @@ with tempfile.TemporaryDirectory(prefix='sat-encoding-') as directory:
         # validation on the large storage test.
         if n < 100:
             for mode in ('infix', 'expanded', 'raw'):
-                printed = run('./print-dump', str(output), '-l', {'raw':'2','expanded':'3','infix':'4'}[mode])
+                printed = run('./print-dump', str(output), *{'raw':['--named'], 'expanded':['--named','--terms','expanded'], 'infix':['--named','--terms','expanded','--names','infix']}[mode])
                 assert not printed.stderr, printed.stderr
                 assert b'challenge = not cnf' in printed.stdout
             assert run('./sat/build-challenge', str(axioms), '-', '-', data=source.encode()).stdout == data

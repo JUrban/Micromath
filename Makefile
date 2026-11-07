@@ -4,7 +4,7 @@ CC = gcc
 CFLAGS ?= -O2 -g -Wall -Wextra
 CPPFLAGS += -I. -Isat
 
-PROGRAMS := prover/prove-rationals definitions/build-rational-challenge definitions/build-arithmetic-challenge prover/prove-arithmetic  prover/prove-set-theory definitions/build-set-theory-challenge build-axioms print-dump definitions/build-cantor-bernstein-challenge prover/prove-cantor-bernstein check-solution proof-slots \
+PROGRAMS := definitions/number-demo prover/prove-rationals definitions/build-rational-challenge definitions/build-arithmetic-challenge prover/prove-arithmetic  prover/prove-set-theory definitions/build-set-theory-challenge build-axioms print-dump definitions/build-cantor-bernstein-challenge prover/prove-cantor-bernstein check-solution proof-slots \
     sat/build-challenge sat/prove-lrat sat/disprove-model smt/build-challenge smt/build-lra-challenge smt/build-lia-challenge smt/prove-lra smt/prove-lia smt/check-conflicts smt/prove-cnf smt/prove-conflicts smt/prove-lrat
 
 DEFINITION_CORE = build/definitions/definition.o build/definitions/auxiliary.o
@@ -37,8 +37,13 @@ build-axioms: build/kernel.o build/axiom-declarations.o build/axioms.o \
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
-print-dump: build/kernel.o build/theorem-dump.o build/snapshot.o build/print-dump.o
+print-dump: build/print-context.o build/print-numerals.o build/kernel.o build/theorem-dump.o build/snapshot.o build/print-dump.o
 	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
+
+definitions/number-demo: build/kernel.o build/theorem-dump.o build/snapshot.o $(DEFINITION_CORE) \
+    build/definitions/functions.o build/definitions/set-theory.o build/definitions/arithmetic.o \
+    build/definitions/numerals.o build/definitions/number-demo.o
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
 definitions/build-cantor-bernstein-challenge: build/kernel.o build/theorem-dump.o build/snapshot.o $(DEFINITIONS) build/definitions/build-cantor-bernstein-challenge.o

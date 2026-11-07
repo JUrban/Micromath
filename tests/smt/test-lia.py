@@ -54,7 +54,7 @@ with tempfile.TemporaryDirectory(prefix='micromath-lia-') as directory:
 
     saved = d/'developed.umd'
     challenge, proof, fresh = prove('smt/examples/lia.smt2', 'smt/examples/lia.sexp', save=saved)
-    presentation = run('./print-dump', '-l', '9', challenge)
+    presentation = run('./print-dump', '--math', challenge)
     assert 'ratAdd' not in presentation and 'ratMul' not in presentation
     assert '(3 * (x X Y))' in presentation
     assert '<=' in presentation and ' + ' in presentation
@@ -75,7 +75,7 @@ with tempfile.TemporaryDirectory(prefix='micromath-lia-') as directory:
     copy = d/'copy.umd'
     run('./smt/build-lia-challenge', base, 'smt/examples/lia.smt2', copy)
     assert copy.read_bytes() == challenge.read_bytes()
-    named = run('./print-dump', '-l', '2', copy)
+    named = run('./print-dump', '--named', copy)
     assert named.index('def intLe') < named.index('def x ')
     if shutil.which('zstd'):
         compressed = d/'stream.ump.zst'

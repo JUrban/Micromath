@@ -212,7 +212,7 @@ with tempfile.TemporaryDirectory(prefix="mini-logic-replay-") as directory:
     assert [name for _, name in tables[0][len(old_tables[0]):]] == [
         b"relation", b"function", b"inverse", b"injectiveFun", b"domain", b"funImage", b"challenge"]
     for mode in ["infix", "expanded"]:
-        printed = subprocess.run(["./print-dump", str(challenge), '-l', {'raw':'2','expanded':'3','infix':'4'}[mode]],
+        printed = subprocess.run(["./print-dump", str(challenge), '--named', '--terms', 'classified' if mode=='raw' else 'expanded', '--names', 'infix' if mode=='infix' else 'all'],
                                  capture_output=True, check=True)
         assert not printed.stderr
         lines = printed.stdout.splitlines()

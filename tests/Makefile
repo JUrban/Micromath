@@ -106,16 +106,16 @@ build/tests/optimize-proof: build/prover/core/theory.o build/kernel.o build/theo
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
 
-build/tests/test-theorem-dump: build/kernel.o build/print-dump-library.o build/theorem-dump.o build/snapshot.o \
+build/tests/test-theorem-dump: build/kernel.o build/print-dump-library.o build/print-context.o build/print-numerals.o build/theorem-dump.o build/snapshot.o \
     build/tests/test-theorem-dump.o
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
-build/tests/test-print-theorems: build/kernel.o build/print-dump-library.o build/tests/test-print-theorems.o
+build/tests/test-print-theorems: build/kernel.o build/print-dump-library.o build/print-context.o build/print-numerals.o build/tests/test-print-theorems.o
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
-build/tests/test-print-expanded: build/kernel.o build/print-dump-library.o build/tests/test-print-expanded.o
+build/tests/test-print-expanded: build/kernel.o build/print-dump-library.o build/print-context.o build/print-numerals.o build/tests/test-print-expanded.o
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
@@ -187,7 +187,7 @@ check-cantor-bernstein-replay: check-replay check-proof-export prover/prove-cant
 check-dump: build/tests/test-theorem-dump build-axioms print-dump
 	./build/tests/test-theorem-dump
 	python3 tests/test-print-dump.py
-	python3 tests/test-print-levels.py
+	python3 tests/test-print-options.py
 
 .PHONY: check-smt
 check-smt: smt/build-challenge smt/check-conflicts smt/prove-cnf smt/prove-conflicts smt/prove-lrat check-solution build-axioms print-dump
@@ -376,7 +376,7 @@ build/tests/test-numerals: build/kernel.o build/theorem-dump.o build/snapshot.o 
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
 .PHONY: check-numerals
-check-numerals: build/tests/test-numerals build-axioms print-dump
+check-numerals: build/tests/test-numerals definitions/number-demo build-axioms print-dump
 	python3 tests/test-numerals.py
 
 check-dump: check-numerals

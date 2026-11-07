@@ -90,7 +90,7 @@ LRAT refutation.
 To inspect the encoded challenge or check just the theory conflicts:
 
 ```sh
-./print-dump -l 5 build/smt-example/challenge.umd
+./print-dump --smt build/smt-example/challenge.umd
 ./smt/check-conflicts smt/cejtin.primo
 ```
 

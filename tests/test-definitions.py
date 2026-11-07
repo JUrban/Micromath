@@ -19,9 +19,9 @@ with tempfile.TemporaryDirectory(prefix='definitions-') as directory:
     run('./build/tests/test-definitions','auxiliary',base,partial)
     run('./build/tests/test-definitions','auxiliary-load',partial,repeated)
     assert repeated.read_bytes()==partial.read_bytes()
-    printed=run('./print-dump',partial,'-l','8').stdout.decode()
+    printed=run('./print-dump',partial,'--math', '--no-numbers', '--no-omit-true').stdout.decode()
     for name in ('xor','iff','ctxKeep','select','intersect2'):
-        assert name in run('./print-dump',partial,'-l','2').stdout.decode()
+        assert name in run('./print-dump',partial,'--named').stdout.decode()
     assert ' ^^ ' in printed and ' <=> ' in printed and ' ∩ ' in printed
     assert 'select X (b0.' in printed
     for mode in ('standalone','adapter'):

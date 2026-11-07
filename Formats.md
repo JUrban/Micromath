@@ -76,7 +76,7 @@ text      : length bytes
 
 There is no terminating NUL byte. Embedded NUL bytes are rejected. Infix text preserves spaces and UTF-8 bytes, for example ` && ` or ` ∈ `. When using infix notation, the printer rejects malformed UTF-8, including truncated sequences, overlong encodings, surrogates, and code points above U+10FFFF.
 
-The printer requires identifier names and at most one name per symbol. Multiple IDs bearing the same name produce a warning at levels 1–9 listing all their IDs; printing continues. Duplicate detection sorts an index of the name entries and scans adjacent entries. Reserved name patterns are `s[0-9]+` for automatic names, `b[0-9]+` for bound variables, and `[XY][01]+` for projected variables. Infix entries must refer to named symbols and contain nonempty text without line breaks. These presentation conventions are checked by the printer, rather than by the kernel.
+The printer requires identifier names and at most one name per symbol. Multiple IDs bearing the same name produce a warning when names are enabled, listing all their IDs; printing continues. Duplicate detection sorts an index of the name entries and scans adjacent entries. Reserved name patterns are `s[0-9]+` for automatic names, `b[0-9]+` for bound variables, `[XY][01]+` for projected variables, and `b[0-9]+_[01]+` / `bvar0_[01]+` for projected local variables. Infix entries must refer to named symbols and contain nonempty text without line breaks. These presentation conventions are checked by the printer, rather than by the kernel.
 
 The names `true`, `false`, and `challenge` are reserved, even when their roles are absent. The printer assigns these names from the role record. If an ordinary name entry uses one of them for another symbol, the printer warns and ignores that entry. Ordinary names cannot create or redirect a semantic role. Writers omit matching legacy role-name entries and reject conflicting ones.
 
@@ -219,7 +219,7 @@ bind mask : uint8 (bit 0 for the first argument, bit 1 for the second)
 
 Each set bit introduces exactly one context variable in that argument. Bits beyond the expected arity must be zero; duplicate symbol IDs are rejected. Missing entries default to arity `2` with no binders, including when loading versions `1` and `2`.
 
-For example, `iunion` has arity `2` and mask `2`; `all` has arity `1` and mask `1`; `allImpl` has arity `2` and mask `3`. `ctxComp` has arity `2` and mask `0`. These are presentation hints, not additional kernel facts. The printer uses them from levels 6 and 7 respectively. The pair projections are named `p0` and `p1`.
+For example, `iunion` has arity `2` and mask `2`; `all` has arity `1` and mask `1`; `allImpl` has arity `2` and mask `3`. `ctxComp` has arity `2` and mask `0`. These are presentation hints, not additional kernel facts. The printer uses them from `--terms arity` and `--terms context` respectively. The pair projections are named `p0` and `p1`.
 
 ### Framing and older dumps
 
@@ -304,49 +304,136 @@ The axiom builder, challenge builders, and printer support `-` for stdout and st
 zstd -dc axioms.umd.zst | ./print-dump -
 ```
 
-`print-dump [-l N] FILE` renders a dump for inspection. The default level is `9`; `-h` and `--help` show usage (also for `build-axioms`). Levels are cumulative:
+`print-dump [OPTIONS] FILE` renders a dump for inspection. `-h` and
+`--help` show usage (also for `build-axioms`). Presentation has independent
+settings; the former numeric `-l` levels are replaced by these options:
 
-| Level | Additional presentation |
+| Option | Values, in increasing order of interpretation |
 | --- | --- |
-| 0 | Raw `out = f x y`, using `X`, `Y`, and `s<ID>`; last line reports the largest allocated ID. |
-| 1 | Also name `true`, `false`, `challenge`; warn about duplicate names and IDs above `last_const`. Omit the last-ID line. |
-| 2 | Use all symbol names; prefix each equation with `def` or `axiom`. |
-| 3 | Expand unnamed definitions using prefix notation. |
-| 4 | Use infix notation. |
-| 5 | Compose projections into variables: `p0` → `X0`, `p0 Y` → `Y0`, `p0 p1` → `X10`. |
-| 6 | Honor expected arities, including implicit `X,Y` arguments to bare function symbols. Describe exact independence equations in words. |
-| 7 | Show context arguments as `(b0. body)`, interpret `bvar0` as the innermost variable, and remove one context level under `ctxLift`. Reset the context on the left of `ctxComp`, retaining it on the right; reset it in the argument of `ctxKeep`. |
-| 8 | Interpret recognized context maps. Show `let b0 := value; body`; when the body is a variable, append assigned values to its context arguments. |
-| 9 | Print canonical natural numerals in decimal, always writing `false`/`true` as `0`/`1`, and `intNeg` of such a numeral with unary minus. Print an equation classified as `axiom true = RHS` as `RHS` alone. |
+| `--names` | `none`, `roles` (only `true`, `false`, `challenge`), `all`, `infix` |
+| `--terms` | `raw`, `classified`, `expanded`, `arity`, `context`, `fullcontext` |
+| `--[no-]projections` | Abbreviate projection chains, including local variables. |
+| `--[no-]numbers` | Recognize canonical numerals. |
+| `--[no-]omit-true` | Print `axiom true = RHS` as `axiom RHS`; requires `classified` terms or above. |
 
-From level 2, the first equation for an output whose three RHS IDs are strictly smaller is a `def`; other equations are `axiom`. The built-in projections are never definitions. These labels describe the stored equations' shape, not their provenance or a verified distinction between admitted and proved facts.
+`--names=infix` and `--names infix` are equivalent. Explicit settings override
+the selected preset regardless of argument order; the last occurrence of a
+particular setting wins. The last preset selects the defaults for settings not
+explicitly given.
 
-Before an equation first exposes a named constant, the printer emits `declare TERM`, unless that equation introduces it with `def`. A later definition does not suppress an earlier declaration. The term uses the selected level's standalone notation, for example `declare (X && Y)` or `declare (all (b0. X b0))`. Built-in `X,Y`, automatic `s<ID>` names, and names hidden by the rendering do not receive declarations.
+| Preset option | Names | Terms | Enabled switches |
+| --- | --- | --- | --- |
+| `--kernel` | none | raw | none |
+| `--checker` | roles | raw | none |
+| `--named` | all | classified | none |
+| `--sat` | infix | expanded | projections, omit-true |
+| `--smt` | infix | expanded | projections, numbers, omit-true |
+| `--math` (default) | infix | fullcontext | projections, numbers, omit-true |
 
-At levels 3–5 repeated prefix arguments are displayed once; infix applications retain both arguments. From level 6, arity metadata replaces this heuristic. Built-in projection applications are simplified. Unnamed symbols without definitions receive `s<ID>` names. Symbols above `last_const` always retain explicit names. Omitted definitions that were never expanded also produce a warning.
+For example, `print-dump --smt challenge.umd` keeps implicit arguments
+short while recognizing numbers. Add `--names all` for prefix notation, or
+`--no-omit-true` to keep the full equations.
 
-Infix applications have parentheses, except directly after a binder (pairs retain them). Free variables carry the current context arguments: `(X10 b0 b1)`. Without a context, `bvar0` and `ctxLift` retain their full names. At level 8, `b0. let u (b1. let v (b2. X10 b0 b1 b2))` becomes `b0. X10 b0 u v`; the projection suffix is preserved. Substituted values keep their original scope. Named definition heads retain their ordinary call notation, except that level 8 displays the head of the `let` definition as `(let b0 := X; Y b0)`. Its variable-body shortcut is suppressed there to keep the name being defined visible.
+`raw` prints every equation as `out = f x y`, without dropping repeated
+arguments. `X` and `Y` always keep their kernel names. The unmodified `kernel`
+preset ends with the last allocated symbol ID. Other presentations warn about
+symbols above `last_const`; these are never expanded, assigned numeral labels,
+or interpreted using arity/infix metadata. Duplicate metadata names produce
+warnings when names are enabled.
 
-Level 8 recognizes maps built from `ctxId`, `ctxTail`, `ctxKeep R`, and `R ** S`. `ctxTail` drops the newest context entry; `ctxKeep R` preserves that entry and applies `R` to the older entries; composition processes `S` before `R`. For example, `X ** ctxKeep(ctxTail)` under `b0,b1` prints as `X b1`. Bound names and substituted values keep their identities after erasure, and new binders do not reuse names still in lexical scope. Maps reaching below the known stack, unrecognized or named map definitions, and bodies containing explicit low-level environment operations retain explicit composition. This processing starts at level 8; no pair eta law is assumed.
+`classified` adds `def`, `axiom`, and `declare`. The first qualifying equation
+for an output whose three RHS IDs are strictly smaller is a `def`; other
+equations are `axiom`. The built-in projections are never definitions. These
+labels describe the stored equations' shape, not their provenance or a verified
+distinction between admitted and proved facts. `--omit-true` never hides the
+definition of `true` itself, and works independently of numeral notation.
 
-Level 9 recognizes `two`, iterated `intSquare`, and canonical products/sums
+Before an equation first exposes a metadata-named constant, the printer emits
+`declare TERM`, unless that equation introduces it with `def`. A later definition
+does not suppress an earlier declaration. The term uses the selected standalone
+notation, for example `declare (X && Y)` or `declare (all (b0. X b0))`. Built-in
+`X,Y` receive no declarations. Names hidden by `--names` are displayed as
+`s<ID>`; they still mark boundaries for expansion and receive declarations.
+Constants whose occurrences disappear during rendering need no declaration.
+
+`expanded` additionally unfolds anonymous definitions. Repeated prefix arguments
+are displayed once; infix applications retain both arguments. A prefix call
+`f X Y` is displayed as `f`. Built-in projection applications are simplified.
+Unnamed symbols without qualifying definitions retain `s<ID>` names. Omitted
+definitions that were never expanded produce warnings.
+
+`arity` replaces the repeated-argument heuristic with arities from metadata.
+Bare function symbols receive their implicit `X,Y` arguments, then unused
+arguments are dropped according to arity. Exact equations `a = a X X` and
+`a = a Y Y` are displayed as independence statements.
+
+`--projections` works independently of those term modes: `p0` becomes `X0`,
+`p0 Y` becomes `Y0`, and `p0 p1` becomes `X10`. Local projections use an
+underscore: `bvar0_010` outside a known context, or `b2_010` when the root is the
+binder named `b2`. These generated identifier patterns are reserved.
+
+`context` introduces `(b0. body)` for arguments marked as binding in metadata.
+Free variables carry current context arguments, for example `(X10 b0 b1)`.
+`bvar0` becomes the innermost variable, and `ctxLift` removes one context entry.
+In an empty context both retain their full notation. The left side of `ctxComp`
+and the argument of `ctxKeep` start with an empty context; the right side of
+`ctxComp` retains the current context. Infix expressions are parenthesized,
+except directly after a binder; pairs retain parentheses there too.
+
+`fullcontext` additionally interprets recognized context maps and shows
+`let b0 := value; body`. On a variable body, assigned values become context
+arguments: `b0. let u (b1. let v (b2. X10 b0 b1 b2))` becomes
+`b0. X10 b0 u v`. Substituted values keep their original scope. Local projection
+suffixes follow the substituted variable; a projection of a compound value
+stays an explicit application. Named definition heads retain ordinary call
+notation, except that the head of the `let` definition is displayed as
+`(let b0 := X; Y b0)`. Its variable-body shortcut is suppressed there so the
+name being defined remains visible.
+
+Recognized maps are built from `ctxId`, `ctxTail`, `ctxKeep R`, and `R ** S`.
+`ctxTail` drops the newest context entry; `ctxKeep R` preserves that entry and
+applies `R` to the older entries; composition processes `S` before `R`.
+For example, `X ** ctxKeep(ctxTail)` under `b0,b1` prints as `X b1`. Bound names
+and substituted values keep their identities after erasure, and new binders do
+not reuse names still in lexical scope. Maps reaching below the known stack,
+unrecognized or named map definitions, and bodies containing explicit low-level
+environment operations retain explicit composition. No pair eta law is assumed.
+
+`--numbers` recognizes `two`, iterated `intSquare`, and canonical products/sums
 constructed by `definitions/numerals.c`. It uses the fixed Boolean role IDs and
 stable library identifiers (`set.Two`, `definition.arithmetic.intSquare.v1`,
 `definition.arithmetic.intMul.v1`, and `definition.arithmetic.intAdd.v1`), not
-arbitrary display names. Named aliases keep their names; their definition bodies
-can display numerals. It does not evaluate general arithmetic: `intAdd 1 1`
-remains explicit, since the standard form of 2 is `two`. Decimal conversion uses
+arbitrary display names. `false` and `true` display as `0` and `1`, even when
+names are disabled. Other named aliases retain their names; their expanded
+bodies can display numerals.
+
+With unexpanded terms, canonical numerals label anonymous nodes while their
+right-hand sides remain structural. For example:
+
+```text
+def 4 = intSquare 2 2
+def 8 = (2 * 4)
+def 9 = (8 + 1)
+```
+
+The printer does not evaluate general arithmetic: `intAdd 1 1` remains
+explicit, since the standard form of 2 is `two`. Decimal conversion uses
 arbitrary-precision buffers. Expansion stops above 65,536 bits to prevent a tiny
 square chain from requesting astronomical output; larger terms retain structural
 notation. No binary-format change or additional kernel fact is involved.
 
-The identifier `definition.arithmetic.intNeg.v1` enables minus notation only
-when applied to a recognized natural numeral: `intNeg 42` prints as `-42`.
-This is notation, not evaluation: `intNeg 0` prints as `-0`, general `intNeg X`
-stays explicit, and `intNeg (intNeg 9)` prints as `intNeg -9` (with the usual
-application parentheses). Negative literals do not extend the recognition of
-canonical natural products, sums or squares. No general unary-minus notation
-is imposed on future extensions of integer arithmetic.
+The identifier `definition.arithmetic.intNeg.v1` enables minus notation only when applied to a recognized natural numeral: `intNeg 42`
+prints as `-42`. With unexpanded terms an anonymous negative literal receives
+a label such as `def -42 = intNeg 42 42`. This is notation, not evaluation: `intNeg 0` prints as `-0`,
+general `intNeg X` stays explicit, and `intNeg (intNeg 9)` prints as
+`intNeg -9` (with the usual application parentheses). Negative literals do not
+extend recognition of canonical natural products, sums or squares. No general
+unary-minus notation is imposed on future extensions of integer arithmetic.
+
+Infix text is checked for valid UTF-8, nonemptiness, and absence of CR/LF, but
+these checks do not establish unambiguous mathematical notation. In particular,
+metadata can assign misleading or overlapping operator text. Use `--names all`
+for prefix notation when inspecting that concern.
 
 The printed form is for reading. There is currently no parser that reconstructs a dump or proof from it.
 

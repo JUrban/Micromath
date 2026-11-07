@@ -3,42 +3,19 @@
 #include <inttypes.h>
 #include <stdlib.h>
 #include <string.h>
-#include "print-dump.h"
+#include "print-internal.h"
 #include "definitions.h"
 #ifndef PRINT_DUMP_LIBRARY
 #include "cli-file.h"
 #endif
 
-/* Storage, naming and definition classification: independent of binders. */
-typedef struct { unsigned char *bytes; size_t bits,split; bool valid; } Number;
-typedef struct {
-  Symbol symbol;
-  const char *name, *infix;
-  Theorem definition;
-  unsigned arity, bind_mask;
-  bool defined, covered, extra, seen;
-  Number number;
-} Node;
-typedef struct {
-  FILE *out;
-  Node *nodes;
-  size_t count, capacity;
-  Node **pending;
-  size_t pending_count;
-  unsigned level;
-  Symbol p0, p1, bvar, lift, let, pair, comp, id, tail, keep;
-  Symbol truth, falsity, two, add, mul, square, neg;
-  bool numeral_error;
-} Printer;
-#define ABSENT UINT64_MAX
-
-static Node *node(Printer *p, Symbol s) {
+Node *print_node(Printer *p, Symbol s) {
   for (size_t i = 0; i < p->count; ++i)
     if (p->nodes[i].symbol == s) return p->nodes + i;
   return NULL;
 }
 static bool add(Printer *p, Symbol s) {
-  if (node(p, s)) return true;
+  if (print_node(p, s)) return true;
   if (p->count == p->capacity) {
     size_t next = p->capacity ? 2 * p->capacity : 32;
     if (next < p->capacity || next > SIZE_MAX / sizeof(Node)) return false;
@@ -60,6 +37,11 @@ static bool valid_name(const char *s) {
   const char *suffix=(*s == 's' || *s == 'b') ? "0123456789" :
                      (*s == 'X' || *s == 'Y') ? "01" : NULL;
   if (suffix && s[1] && strspn(s+1,suffix) == strlen(s+1)) return false;
+  if (s[0]=='b') {
+    const char *q=!strncmp(s,"bvar0_",6)?s+6:s+1;
+    if (q==s+1) { while (isdigit((unsigned char)*q)) ++q;if (q==s+1 || *q!='_') return true;++q; }
+    if (*q && strspn(q,"01")==strlen(q)) return false;
+  }
   return true;
 }
 /* Unicode scalar values in their shortest UTF-8 encoding. Bytewise checks
@@ -86,28 +68,27 @@ static bool valid_utf8(const char *text) {
   }
   return true;
 }
-static bool token(Printer *p,FILE *out, Node *n) {
-  if (p->level>=9 && !n->extra) {
-    if (n->symbol==p->falsity) return fputc('0',out)!=EOF;
-    if (n->symbol==p->truth) return fputc('1',out)!=EOF;
-    if (n->symbol==p->two) return fputc('2',out)!=EOF;
-  }
-  if (n->name) return fputs(n->name,out) != EOF;
-  return fprintf(out,"s%" PRIu64,n->symbol) >= 0;
+static bool token(Printer *p,FILE *out,Node *n) {
+  const Number *number=p->options.numbers?print_numeral(p,n->symbol):NULL;
+  if (number) { print_numeral_cover(p,n->symbol);return print_number(out,p,number); }
+  number=p->options.numbers?print_negative_numeral(p,n->symbol):NULL;
+  if (number) { print_numeral_cover(p,n->symbol);return fputc('-',out)!=EOF && print_number(out,p,number); }
+  if (n->label) return fputs(n->label,out)!=EOF;
+  return fprintf(out,"s%" PRIu64,n->symbol)>=0;
 }
 /* Record only names that rendering actually exposes, not discarded arguments
  * or the contents of definitions that remain hidden. X and Y are built in. */
-static void expose(Printer *p, Node *n) {
-  if (n->name && n->symbol > Y && !n->seen) {
+void print_expose(Printer *p, Node *n) {
+  if (p->options.terms >= PRINT_TERMS_CLASSIFIED && n->name && n->symbol > Y && !n->seen) {
     n->seen=true;
     p->pending[p->pending_count++]=n;
   }
 }
-static bool named_token(Printer *p, Node *n) {
-  expose(p,n);
+bool print_named_token(Printer *p, Node *n) {
+  print_expose(p,n);
   return token(p,p->out,n);
 }
-static bool expandable(Node *n) { return n->defined && !n->name && !n->extra; }
+bool print_expandable(const Node *n) { return n->defined && !n->name && !n->extra; }
 static Symbol named(Printer *p, const char *name) {
   Symbol found=ABSENT;
   for (size_t i=0; i<p->count; ++i) if (p->nodes[i].name && !p->nodes[i].extra &&
@@ -118,276 +99,118 @@ static Symbol named(Printer *p, const char *name) {
   return found;
 }
 
-#include "print-numerals.inc"
-
-/* Levels 5+: identify a projection path without unfolding named definitions.
- * The path is written root first (p0(p1(X)) is X10). */
-static bool variable(Printer *, Symbol, char *, size_t *);
-static bool variable_body(Printer *p, ThmBody h, char *path, size_t *n) {
-  if (h.f == X || h.f == Y) return variable(p,h.f == X ? h.x : h.y,path,n);
-  if (p->p0 == ABSENT || (h.f != p->p0 && h.f != p->p1)) return false;
-  if (!variable(p,h.x,path,n)) return false;
-  path[(*n)++]=h.f == p->p0 ? '0' : '1';
-  return true;
-}
-static bool variable(Printer *p, Symbol s, char *path, size_t *n) {
-  if (s == X || s == Y) { path[(*n)++]=s == X ? 'X' : 'Y'; return true; }
-  if (p->level < 5 || node(p,s)->extra) return false;
-  if (p->p0 != ABSENT && (s == p->p0 || s == p->p1)) {
-    path[(*n)++]='X'; path[(*n)++]=s == p->p0 ? '0' : '1'; return true;
+/* Resolve semantic constructors independently of visible labels. Stable IDs
+ * take precedence; name-only fixtures and older metadata use unique names. */
+Symbol print_resolve(Printer *p,const TheoremMetadata *m,const char *key,const char *fallback) {
+  Symbol found=ABSENT;
+  for (size_t i=0;i<m->symbol_id_count;++i) if (!strcmp(m->symbol_ids[i].key,key)) {
+    if (found!=ABSENT) return ABSENT;
+    found=m->symbol_ids[i].value;
   }
-  if (!expandable(node(p,s))) return false;
-  if (!variable_body(p,*get_thm(node(p,s)->definition),path,n)) return false;
-  node(p,s)->covered=true;
-  return true;
+  if (found!=ABSENT) return found>Y && found<=get_last_const() && print_node(p,found)?found:ABSENT;
+  return named(p,fallback);
 }
-
-/* Entries are bound names, or (at level 8) substituted values with their
- * original scopes. Fresh binder names are independent of the stack length:
- * lifting and erasure must not reuse names still in lexical scope. */
-typedef struct Binding Binding;
-typedef struct { unsigned depth, fresh; const Binding *values; bool explicit_maps; } Scope;
-struct Binding { unsigned index; bool assigned; Symbol value; Scope scope; const Binding *next; };
-static Scope scope_push(Scope scope, Binding *entry, bool assigned, Symbol value) {
-  *entry=(Binding){scope.fresh,assigned,value,scope,scope.values};
-  scope.values=entry;
-  ++scope.depth;
-  if (!assigned) ++scope.fresh;
-  return scope;
+/* Projection recognition is independent of arities, expansion and contexts.
+ * B is an internal marker for the local-variable root bvar0. */
+static bool variable_body(Printer *p,ThmBody h,char *path,size_t *n) {
+  if (h.f==X || h.f==Y) return print_variable_path(p,h.f==X?h.x:h.y,path,n);
+  if (p->bvar!=ABSENT && h.f==p->bvar) { path[(*n)++]='B';return true; }
+  if (!p->options.projections || p->p0==ABSENT || (h.f!=p->p0 && h.f!=p->p1)) return false;
+  if (!print_variable_path(p,h.x,path,n)) return false;
+  path[(*n)++]=h.f==p->p0?'0':'1';return true;
 }
-static Scope scope_pop(Scope scope) {
-  --scope.depth;
-  scope.values=scope.values->next;
-  return scope;
+bool print_variable_path(Printer *p,Symbol s,char *path,size_t *n) {
+  if (s==X || s==Y) { path[(*n)++]=s==X?'X':'Y';return true; }
+  if (print_node(p,s)->extra) return false;
+  if (s==p->bvar && s!=ABSENT) { path[(*n)++]='B';return true; }
+  if (!p->options.projections) return false;
+  if (p->p0!=ABSENT && (s==p->p0 || s==p->p1)) {
+    path[(*n)++]='X';path[(*n)++]=s==p->p0?'0':'1';return true;
+  }
+  if (!print_expandable(print_node(p,s))) return false;
+  if (!variable_body(p,*get_thm(print_node(p,s)->definition),path,n)) return false;
+  print_node(p,s)->covered=true;return true;
 }
-typedef enum { TOP, NESTED, BINDER_BODY, HEAD, DEFINITION_HEAD } Position;
-static bool symbol(Printer *, Symbol, Scope, Position);
-static bool body(Printer *, ThmBody, Scope, Position);
-static bool application(Printer *, ThmBody, Scope, Position);
-static bool context_special(Printer *, ThmBody, Scope, Position, bool *handled);
-static bool context_variable(Printer *, const char *, size_t, Scope, Position);
-static bool bound_variable(Printer *, const Binding *);
-
-static bool print_variable(Printer *p, const char *path, size_t n, Scope scope, Position pos) {
-  if (p->level >= 7) return context_variable(p,path,n,scope,pos);
-  return fwrite(path,1,n,p->out) == n;
+bool print_variable(Printer *p,const char *path,size_t n,Scope scope,Position pos) {
+  if (p->options.terms>=PRINT_TERMS_CONTEXT) return print_context_variable(p,path,n,scope,pos);
+  if (path[0]=='B') {
+    print_expose(p,print_node(p,p->bvar));
+    if (fputs("bvar0",p->out)==EOF || (n>1 && fputc('_',p->out)==EOF)) return false;
+    return fwrite(path+1,1,n-1,p->out)==n-1;
+  }
+  return fwrite(path,1,n,p->out)==n;
 }
-static bool argument(Printer *p, Symbol s, Scope scope, bool binds) {
-  if (p->level < 7 || !binds) return symbol(p,s,scope,NESTED);
-  if (fprintf(p->out,"(b%u. ",scope.fresh) < 0) return false;
-  Binding entry;
-  scope=scope_push(scope,&entry,false,0);
-  return symbol(p,s,scope,BINDER_BODY) && fputc(')',p->out) != EOF;
+static bool body(Printer *,ThmBody,Scope,Position);
+static bool application(Printer *,ThmBody,Scope,Position);
+static bool argument(Printer *p,Symbol s,Scope scope,bool binds) {
+  if (p->options.terms>=PRINT_TERMS_CONTEXT && binds) return print_context_argument(p,s,scope);
+  return print_symbol(p,s,scope,NESTED);
 }
-static bool body(Printer *p, ThmBody h, Scope scope, Position pos) {
-  if (pos == DEFINITION_HEAD && (p->level < 8 || h.f != p->let))
+/* This path knows only applications, naming and optional syntax shortcuts.
+ * Stack interpretation and numeral arithmetic live in separate modules. */
+static bool body(Printer *p,ThmBody h,Scope scope,Position pos) {
+  if (pos==DEFINITION_HEAD && (p->options.terms<PRINT_TERMS_FULLCONTEXT || h.f!=p->let))
     return application(p,h,scope,NESTED);
-  if (p->level>=9) {
-    /* Only numeral operands receive minus notation. Keep general negation
-     * explicit until notation for extensions of integer arithmetic is settled.
-     * Negative literals do not enter the natural-numeral recognition grammar. */
-    const Number *negative=h.f==p->neg && h.x==h.y ? numeral(p,h.x) : NULL;
-    if (negative) {
-      numeral_cover(p,h.x);
-      return fputc('-',p->out)!=EOF && numeral_print(p,negative);
-    }
-    Number value={0};
-    if (numeral_body(p,h,&value)) {
-      numeral_cover(p,h.x);numeral_cover(p,h.y);
-      bool ok=numeral_print(p,&value);free(value.bytes);return ok;
-    }
-    if (p->numeral_error) return false;
+  if (p->options.terms<PRINT_TERMS_EXPANDED) return application(p,h,scope,pos);
+  bool handled=false;
+  if (p->options.numbers) {
+    bool ok=print_numeral_body(p,h,&handled);if (handled) return ok;
   }
-  if (h.f == X || h.f == Y) return symbol(p,h.f == X ? h.x : h.y,scope,pos);
-  if (p->level >= 5) {
-    char path[p->count+3]; size_t n=0;
+  if (h.f==X || h.f==Y) return print_symbol(p,h.f==X?h.x:h.y,scope,pos);
+  if (p->options.projections) {
+    char path[p->count+3];size_t n=0;
     if (variable_body(p,h,path,&n)) return print_variable(p,path,n,scope,pos);
   }
-  if (p->level >= 7) {
-    bool handled=false;
-    bool ok=context_special(p,h,scope,pos,&handled);
-    if (handled) return ok;
+  if (p->options.terms>=PRINT_TERMS_CONTEXT) {
+    bool ok=print_context_special(p,h,scope,pos,&handled);if (handled) return ok;
   }
   return application(p,h,scope,pos);
 }
-static bool application(Printer *p, ThmBody h, Scope scope, Position pos) {
-  Node *f=node(p,h.f);
-  /* Explicit maps supply their own environment. Level 8 intercepts only
-   * compositions whose map it can fully interpret on the known stack. */
-  Scope first=p->level >= 7 && h.f != ABSENT && (h.f == p->comp || h.f == p->keep) ? (Scope){0} : scope;
-  Scope second=scope;
-  if (h.f != ABSENT && h.f == p->comp) second.explicit_maps=true;
-  if (h.f != ABSENT && h.f == p->keep) first.explicit_maps=true;
-  unsigned arity=p->level >= 6 ? f->arity : (h.x == h.y && !f->infix ? 1 : 2);
-  const char *op=p->level >= 4 && arity == 2 ? f->infix : NULL;
-  bool parens=arity && (pos == NESTED || pos == HEAD || op);
-  if (pos == BINDER_BODY && h.f != p->pair) parens=false;
-  if (parens && fputc('(',p->out) == EOF) return false;
+static bool application(Printer *p,ThmBody h,Scope scope,Position pos) {
+  Node *f=print_node(p,h.f);Scope first=scope,second=scope;
+  if (p->options.terms>=PRINT_TERMS_CONTEXT) print_context_scopes(p,h,&first,&second);
+  unsigned arity=p->options.terms>=PRINT_TERMS_ARITY?f->arity:
+    p->options.terms>=PRINT_TERMS_EXPANDED && h.x==h.y && !f->infix?1:2;
+  const char *op=arity==2?f->infix:NULL;
+  if (p->options.terms==PRINT_TERMS_EXPANDED && !op && h.x==X && h.y==Y)
+    return print_symbol(p,h.f,scope,HEAD);
+  bool parens=arity && (pos==NESTED || pos==HEAD || op);
+  if (pos==BINDER_BODY && h.f!=p->pair) parens=false;
+  if (parens && fputc('(',p->out)==EOF) return false;
   if (op) {
-    expose(p,f);
-    if (!argument(p,h.x,first,f->bind_mask & 1) || fputs(op,p->out) == EOF ||
-        !argument(p,h.y,second,f->bind_mask & 2)) return false;
+    print_expose(p,f);
+    if (!argument(p,h.x,first,f->bind_mask&1) || fputs(op,p->out)==EOF || !argument(p,h.y,second,f->bind_mask&2)) return false;
   } else {
-    if (!symbol(p,h.f,scope,HEAD)) return false;
-    if (arity && (fputc(' ',p->out) == EOF || !argument(p,h.x,first,f->bind_mask & 1))) return false;
-    if (arity == 2 && (fputc(' ',p->out) == EOF || !argument(p,h.y,second,f->bind_mask & 2))) return false;
+    if (!print_symbol(p,h.f,scope,HEAD)) return false;
+    if (arity && (fputc(' ',p->out)==EOF || !argument(p,h.x,first,f->bind_mask&1))) return false;
+    if (arity==2 && (fputc(' ',p->out)==EOF || !argument(p,h.y,second,f->bind_mask&2))) return false;
   }
-  return !parens || fputc(')',p->out) != EOF;
+  return !parens || fputc(')',p->out)!=EOF;
 }
-static bool symbol(Printer *p, Symbol s, Scope scope, Position pos) {
-  Node *n=node(p,s);
-  const Number *value=p->level>=9?numeral(p,s):NULL;
-  if (value) {
-    if (numeral_base(p,s)) expose(p,n);
-    numeral_cover(p,s);return numeral_print(p,value);
+bool print_symbol(Printer *p,Symbol s,Scope scope,Position pos) {
+  Node *n=print_node(p,s);
+  if (p->options.numbers && (print_numeral(p,s) || print_negative_numeral(p,s))) {
+    if (print_numeral_base(p,s)) print_expose(p,n);
+    return token(p,p->out,n);
   }
-  if (pos == HEAD && (n->name || !expandable(n))) {
-    bool parens=p->level >= 7 && (s == X || s == Y);
-    return (!parens || fputc('(',p->out) != EOF) && named_token(p,n) &&
-           (!parens || fputc(')',p->out) != EOF);
+  if (pos==HEAD && (n->name || !print_expandable(n) || p->options.terms<PRINT_TERMS_EXPANDED)) {
+    bool parens=p->options.terms>=PRINT_TERMS_CONTEXT && (s==X || s==Y);
+    return (!parens || fputc('(',p->out)!=EOF) && print_named_token(p,n) && (!parens || fputc(')',p->out)!=EOF);
   }
-  if (p->level >= 5 || s == X || s == Y) {
-    char path[p->count+3]; size_t length=0;
-    if (variable(p,s,path,&length)) {
-      bool parens=pos == HEAD && p->level >= 7;
-      return (!parens || fputc('(',p->out) != EOF) && print_variable(p,path,length,scope,pos) &&
-             (!parens || fputc(')',p->out) != EOF);
+  if (p->options.projections || p->options.terms>=PRINT_TERMS_CONTEXT || s==X || s==Y) {
+    char path[p->count+3];size_t length=0;
+    if (print_variable_path(p,s,path,&length)) {
+      bool parens=pos==HEAD && p->options.terms>=PRINT_TERMS_CONTEXT;
+      return (!parens || fputc('(',p->out)!=EOF) && print_variable(p,path,length,scope,pos) && (!parens || fputc(')',p->out)!=EOF);
     }
   }
-  if (p->level >= 7 && s == p->bvar) {
-    if (scope.depth) return bound_variable(p,scope.values);
-    return named_token(p,n);
-  }
-  if (expandable(n)) {
+  if (p->options.terms>=PRINT_TERMS_EXPANDED && print_expandable(n)) {
     n->covered=true;
-    return body(p,*get_thm(n->definition),scope,pos == HEAD ? HEAD : pos == BINDER_BODY ? BINDER_BODY : NESTED);
+    return body(p,*get_thm(n->definition),scope,pos==HEAD?HEAD:pos==BINDER_BODY?BINDER_BODY:NESTED);
   }
-  if (!n->extra && pos != HEAD && (p->level >= 6 || (p->level >= 4 && n->infix)))
-    return body(p,(ThmBody){.f=s,.x=X,.y=Y},scope,pos == BINDER_BODY ? BINDER_BODY : NESTED);
-  return named_token(p,n);
-}
-
-/* Context presentation (levels 7 and 8). The ordinary renderer above only
- * dispatches special forms and introduces binders according to metadata. */
-static bool bound_variable(Printer *p, const Binding *entry) {
-  if (entry->assigned) return symbol(p,entry->value,entry->scope,NESTED);
-  return fprintf(p->out,"b%u",entry->index) >= 0;
-}
-static bool context_arguments(Printer *p, const Binding *entry) {
-  return !entry || (context_arguments(p,entry->next) &&
-    fputc(' ',p->out) != EOF && bound_variable(p,entry));
-}
-static bool context_variable(Printer *p, const char *path, size_t n, Scope scope, Position pos) {
-  bool parens=scope.depth && pos != BINDER_BODY;
-  if (parens && fputc('(',p->out) == EOF) return false;
-  if (fwrite(path,1,n,p->out) != n) return false;
-  if (!context_arguments(p,scope.values)) return false;
-  return !parens || fputc(')',p->out) != EOF;
-}
-
-/* Level 8 only: interpret a small language of context maps. The array holds
- * oldest-to-newest entries; keep saves the head while mapping the tail.
- * With entries=NULL this is a dry run for variable/let spine recognition.
- * No map may inspect or erase the unknown ambient context below the stack.
- * Named definitions other than these constructors remain opaque. */
-static bool context_map(Printer *p, Symbol s, Binding *entries, unsigned *depth) {
-  if (s == p->id && s != ABSENT) return true;
-  if (s == p->tail && s != ABSENT) {
-    if (!*depth) return false;
-    --*depth;
-    return true;
-  }
-  Node *n=node(p,s);
-  if (!expandable(n)) return false;
-  ThmBody h=*get_thm(n->definition);
-  bool ok=false;
-  if (h.f == p->id || h.f == p->tail)
-    ok=context_map(p,h.f,entries,depth);
-  else if (h.f == X || h.f == Y)
-    ok=context_map(p,h.f == X ? h.x : h.y,entries,depth);
-  else if (h.f == p->comp)
-    ok=context_map(p,h.y,entries,depth) && context_map(p,h.x,entries,depth);
-  else if (h.f == p->keep && *depth) {
-    --*depth;
-    Binding head={0};
-    if (entries) head=entries[*depth];
-    ok=context_map(p,h.x,entries,depth);
-    if (ok) {
-      if (entries) entries[*depth]=head;
-      ++*depth;
-    }
-  }
-  if (ok && entries) n->covered=true;
-  return ok;
-}
-/* Low-level environment objects do not display their implicit environment as
- * arguments. Do not hide a map around them: ctxId ** ctxTail, for instance,
- * must not turn into the printed token ctxId. Ordinary functions use their
- * declared pointwise/binder interpretation, as at level 7. */
-static bool context_body(Printer *p, Symbol s) {
-  if (s == p->id || s == p->tail || s == p->keep || s == p->comp) return false;
-  Node *n=node(p,s);
-  if (!expandable(n)) return true;
-  ThmBody h=*get_thm(n->definition);
-  if (h.f == X || h.f == Y) return context_body(p,h.f == X ? h.x : h.y);
-  if (!context_body(p,h.f)) return false;
-  unsigned arity=node(p,h.f)->arity;
-  return (!arity || context_body(p,h.x)) && (arity < 2 || context_body(p,h.y));
-}
-/* Recognize precisely the variable/let/lift spine on which substitution can
- * be displayed by application. Named definitions are never opened here. */
-static bool variable_spine(Printer *p, Symbol s, unsigned depth) {
-  char path[p->count+3]; size_t n=0;
-  if (variable(p,s,path,&n)) return true;
-  if (!expandable(node(p,s))) return false;
-  ThmBody h=*get_thm(node(p,s)->definition);
-  if (h.f == p->let) return variable_spine(p,h.y,depth+1);
-  if (h.f == p->lift) return depth && variable_spine(p,h.x,depth-1);
-  if (h.f == p->comp)
-    return context_body(p,h.x) && context_map(p,h.y,NULL,&depth) && variable_spine(p,h.x,depth);
-  if (h.f == X || h.f == Y) return variable_spine(p,h.f == X ? h.x : h.y,depth);
-  return false;
-}
-static bool context_special(Printer *p, ThmBody h, Scope scope, Position pos, bool *handled) {
-  *handled=true;
-  if (p->bvar != ABSENT && h.f == p->bvar) {
-    if (scope.depth) return bound_variable(p,scope.values);
-    return named_token(p,node(p,h.f));
-  }
-  if (p->lift != ABSENT && h.f == p->lift && scope.depth) {
-    return symbol(p,h.x,scope_pop(scope),pos);
-  }
-  if (p->level >= 8 && !scope.explicit_maps && p->comp != ABSENT && h.f == p->comp &&
-      context_body(p,h.x)) {
-    Binding entries[scope.depth+1];
-    unsigned depth=scope.depth;
-    const Binding *entry=scope.values;
-    for (unsigned i=depth; i; --i,entry=entry->next) entries[i-1]=*entry;
-    if (context_map(p,h.y,entries,&depth)) {
-      for (unsigned i=0; i<depth; ++i) entries[i].next=i ? entries+i-1 : NULL;
-      scope.depth=depth;
-      scope.values=depth ? entries+depth-1 : NULL;
-      return symbol(p,h.x,scope,pos);
-    }
-  }
-  if (p->level >= 8 && p->let != ABSENT && h.f == p->let) {
-    if (pos != DEFINITION_HEAD && !scope.explicit_maps && variable_spine(p,h.y,scope.depth+1)) {
-      Binding value;
-      Scope inner=scope_push(scope,&value,true,h.x);
-      return symbol(p,h.y,inner,pos);
-    }
-    bool parens=pos == NESTED || pos == HEAD || pos == DEFINITION_HEAD;
-    expose(p,node(p,h.f));
-    if (parens && fputc('(',p->out) == EOF) return false;
-    if (fprintf(p->out,"let b%u := ",scope.fresh) < 0 || !symbol(p,h.x,scope,NESTED) ||
-        fputs("; ",p->out) == EOF) return false;
-    Binding entry;
-    scope=scope_push(scope,&entry,false,0);
-    if (!symbol(p,h.y,scope,BINDER_BODY)) return false;
-    return !parens || fputc(')',p->out) != EOF;
-  }
-  *handled=false;
-  return true;
+  if (!n->extra && pos!=HEAD && (p->options.terms>=PRINT_TERMS_ARITY || n->infix))
+    return body(p,(ThmBody){.f=s,.x=X,.y=Y},scope,pos==BINDER_BODY?BINDER_BODY:NESTED);
+  return print_named_token(p,n);
 }
 
 /* Inspection and output orchestration. These paths do not know about scope. */
@@ -420,27 +243,17 @@ static void warnings(Printer *p, const PrintName *const *names, size_t count) {
   }
   if (!first) fputc('\n',stderr);
 }
-static bool raw(Printer *p, ThmBody h) {
-  return named_token(p,node(p,h.out)) && fputs(" = ",p->out) != EOF &&
-    named_token(p,node(p,h.f)) && fputc(' ',p->out) != EOF &&
-    named_token(p,node(p,h.x)) && fputc(' ',p->out) != EOF && named_token(p,node(p,h.y));
-}
-static bool equation(Printer *p, ThmBody h, Theorem t) {
-  Node *n=node(p,h.out);
-  bool definition=n->defined && n->definition == t;
-  if (p->level>=9 && !definition && p->truth!=ABSENT && h.out==p->truth)
+static bool equation(Printer *p,ThmBody h,Theorem t) {
+  Node *n=print_node(p,h.out);bool definition=n->defined && n->definition==t;
+  if (p->options.terms>=PRINT_TERMS_CLASSIFIED && fputs(definition?"def ":"axiom ",p->out)==EOF) return false;
+  if (p->options.omit_true && !definition && p->truth!=ABSENT && h.out==p->truth)
     return body(p,h,(Scope){0},TOP);
-  if (p->level >= 2 && fputs(definition ? "def " : "axiom ",p->out) == EOF) return false;
-  if (p->level < 3) return raw(p,h);
-  if (p->level >= 6 && h.out == h.f && h.x == h.y && h.x <= Y)
-    return fputc('(',p->out) != EOF && named_token(p,n) &&
-      fprintf(p->out," X Y) doesn't depend on %c",h.x == X ? 'Y' : 'X') >= 0;
-  /* Keep a named definition's head visible, even when its ordinary uses
-   * have special notation (notably let and bvar0). */
-  bool lhs=p->level >= 6 && n->name && !n->extra && definition
-    ? body(p,(ThmBody){.f=h.out,.x=X,.y=Y},(Scope){0},DEFINITION_HEAD)
-    : symbol(p,h.out,(Scope){0},TOP);
-  return lhs && fputs(" = ",p->out) != EOF && body(p,h,(Scope){0},TOP);
+  if (p->options.terms>=PRINT_TERMS_ARITY && h.out==h.f && h.x==h.y && h.x<=Y)
+    return fputc('(',p->out)!=EOF && print_named_token(p,n) && fprintf(p->out," X Y) doesn't depend on %c",h.x==X?'Y':'X')>=0;
+  bool lhs=p->options.terms>=PRINT_TERMS_ARITY && n->name && !n->extra && definition
+    ?body(p,(ThmBody){.f=h.out,.x=X,.y=Y},(Scope){0},DEFINITION_HEAD)
+    :print_symbol(p,h.out,(Scope){0},TOP);
+  return lhs && fputs(" = ",p->out)!=EOF && body(p,h,(Scope){0},TOP);
 }
 /* Buffer one equation so its newly exposed names can be declared before it.
  * Both the discovery pass and declarations use the ordinary term renderer. */
@@ -449,8 +262,8 @@ static bool emit_equation(Printer *p, ThmBody h, Theorem t) {
   char *line=NULL; size_t length=0;
   FILE *buffer=open_memstream(&line,&length);
   if (!buffer) return false;
-  Node *n=node(p,h.out);
-  if (p->level >= 2 && n->definition == t) n->seen=true;
+  Node *n=print_node(p,h.out);
+  if (p->options.terms >= PRINT_TERMS_CLASSIFIED && n->definition == t) n->seen=true;
   p->pending_count=0;
   p->out=buffer;
   bool ok=equation(p,h,t) && fputc('\n',buffer) != EOF;
@@ -459,22 +272,24 @@ static bool emit_equation(Printer *p, ThmBody h, Theorem t) {
   for (size_t i=0; ok && i<p->pending_count; ++i) {
     Node *constant=p->pending[i];
     ok=fputs("declare ",out) != EOF &&
-      (p->level < 3 ? token(p,out,constant) : symbol(p,constant->symbol,(Scope){0},TOP)) &&
+      print_symbol(p,constant->symbol,(Scope){0},TOP) &&
       fputc('\n',out) != EOF;
   }
   if (ok) ok=fwrite(line,1,length,out) == length;
   free(line);
   return ok;
 }
-bool print_dump(FILE *out, const TheoremMetadata *m, unsigned level, const char **error) {
-  Printer p={.out=out,.level=level};
+bool print_dump(FILE *out, const TheoremMetadata *m, const PrintOptions *options, const char **error) {
+  Printer p={.out=out};
+  if (options) p.options=*options;
+  bool kernel=options && options->names==PRINT_NAMES_NONE && options->terms==PRINT_TERMS_RAW && !options->numbers && !options->projections;
   const PrintName **names=NULL;
   const char *failure="invalid metadata or output stream";
   if (error) *error=NULL;
-  if (!out || !m || level > 9 || (m->symbol_id_count && !m->symbol_ids) || (m->name_count && !m->names) ||
+  if (!out || !m || !options || (unsigned)options->names>PRINT_NAMES_INFIX || (unsigned)options->terms>PRINT_TERMS_FULLCONTEXT || (options->omit_true && options->terms<PRINT_TERMS_CLASSIFIED) || (m->symbol_id_count && !m->symbol_ids) || (m->name_count && !m->names) ||
       (m->infix_count && !m->infix) || (m->syntax_count && !m->syntax)) goto done;
-  if (level && m->name_count) {
-    failure="symbol names must be identifiers outside the reserved s<digits>, b<digits>, X<bits>, Y<bits> patterns";
+  if (options->names!=PRINT_NAMES_NONE && m->name_count) {
+    failure="symbol names must be identifiers outside the reserved s<digits>, b<digits>, X<bits>, Y<bits>, b<digits>_<bits>, bvar0_<bits> patterns";
     for (size_t i=0; i<m->name_count; ++i)
       if (!valid_name(m->names[i].name)) goto done;
     failure="could not allocate name index";
@@ -495,7 +310,7 @@ bool print_dump(FILE *out, const TheoremMetadata *m, unsigned level, const char 
     ThmBody h=*get_thm(t);
     if (!nonzero(h)) continue;
     if (!add(&p,h.out) || !add(&p,h.f) || !add(&p,h.x) || !add(&p,h.y)) goto done;
-    Node *n=node(&p,h.out);
+    Node *n=print_node(&p,h.out);
     definition_select(h,t,&n->definition);
     n->defined=n->definition != NO_DEFINITION;
   }
@@ -505,24 +320,26 @@ bool print_dump(FILE *out, const TheoremMetadata *m, unsigned level, const char 
       Symbol expected=!strcmp(m->names[i].name,"true") ? m->roles.truth :
                       !strcmp(m->names[i].name,"false") ? m->roles.falsity : m->roles.challenge;
       if (!expected || expected!=m->names[i].symbol) {
-        if (level) fprintf(stderr,"warning: reserved name %s ignored for s%" PRIu64 "\n",
+        if (!kernel) fprintf(stderr,"warning: reserved name %s ignored for s%" PRIu64 "\n",
                            m->names[i].name,m->names[i].symbol);
         continue;
       }
     }
-    if (level >= 2) node(&p,m->names[i].symbol)->name=m->names[i].name;
+    Node *n=print_node(&p,m->names[i].symbol);n->name=m->names[i].name;
+    if (options->names>=PRINT_NAMES_ALL) n->label=n->name;
   }
   PrintName roles[]={{m->roles.truth,"true"},{m->roles.falsity,"false"},{m->roles.challenge,"challenge"}};
   for (unsigned i=0; i<3; ++i) if (roles[i].symbol) {
     if (!add(&p,roles[i].symbol)) goto done;
-    if (level) node(&p,roles[i].symbol)->name=roles[i].name;
+    Node *n=print_node(&p,roles[i].symbol);n->name=roles[i].name;
+    if (options->names>=PRINT_NAMES_ROLES) n->label=n->name;
   }
-  node(&p,X)->name="X"; node(&p,Y)->name="Y";
+  print_node(&p,X)->name=print_node(&p,X)->label="X"; print_node(&p,Y)->name=print_node(&p,Y)->label="Y";
   for (size_t i=0; i<m->infix_count; ++i) {
     PrintInfix a=m->infix[i];
     if (!add(&p,a.symbol)) goto done;
-    Node *n=node(&p,a.symbol);
-    if (level < 4 || n->extra) continue;
+    Node *n=print_node(&p,a.symbol);
+    if (options->names<PRINT_NAMES_INFIX || n->extra) continue;
     failure="infix symbols need a name and unique nonempty single-line operator text";
     if (!n->name || n->infix || !a.text || !*a.text || strpbrk(a.text,"\r\n")) goto done;
     failure="infix operator text must be valid UTF-8";
@@ -534,32 +351,36 @@ bool print_dump(FILE *out, const TheoremMetadata *m, unsigned level, const char 
     if (!add(&p,a.symbol)) goto done;
     failure="invalid symbol syntax";
     if (a.arity > 2 || a.bind_mask >= (1u << a.arity)) goto done;
-    Node *n=node(&p,a.symbol);
+    Node *n=print_node(&p,a.symbol);
     if (!n->extra) { n->arity=a.arity; n->bind_mask=a.bind_mask; }
   }
   qsort(p.nodes,p.count,sizeof(Node),compare_nodes);
   failure="could not allocate declaration list";
   p.pending=malloc(p.count * sizeof(*p.pending));
   if (!p.pending) goto done;
-  if (level) warnings(&p,names,m->name_count);
-  p.p0=named(&p,"p0"); p.p1=named(&p,"p1");
-  if (p.p0 == ABSENT || p.p1 == ABSENT) p.p0=p.p1=ABSENT;
-  p.bvar=named(&p,"bvar0"); p.lift=named(&p,"ctxLift"); p.let=named(&p,"let"); p.pair=named(&p,"pair");
-  p.comp=named(&p,"ctxComp");
-  p.id=named(&p,"ctxId"); p.tail=named(&p,"ctxTail"); p.keep=named(&p,"ctxKeep");
+  if (!kernel) warnings(&p,names,names?m->name_count:0);
+  p.truth=m->roles.truth>Y && m->roles.truth<=get_last_const()?m->roles.truth:ABSENT;
+#define RESOLVE(field,key,fallback) p.field=print_resolve(&p,m,key,fallback)
+  RESOLVE(p0,"bool.P0","p0");RESOLVE(p1,"bool.P1","p1");
+  if (p.p0==ABSENT || p.p1==ABSENT) p.p0=p.p1=ABSENT;
+  RESOLVE(bvar,"context.Bvar0","bvar0");RESOLVE(lift,"context.Lift","ctxLift");
+  RESOLVE(let,"context.Let","let");RESOLVE(pair,"bool.Pair","pair");
+  RESOLVE(comp,"context.Comp","ctxComp");RESOLVE(id,"context.Id","ctxId");
+  RESOLVE(tail,"context.Tail","ctxTail");RESOLVE(keep,"context.Keep","ctxKeep");
+#undef RESOLVE
   failure="could not allocate numeral presentation";
-  if (level>=9 && !numerals_prepare(&p,m)) goto done;
+  if (options->numbers && !print_numerals_prepare(&p,m)) goto done;
   failure="output error";
   for (Theorem t=0; t<limit; ++t) {
     ThmBody h=*get_thm(t); if (!nonzero(h)) continue;
-    Node *n=node(&p,h.out);
-    if (level >= 3 && expandable(n) && n->definition == t) continue;
+    Node *n=print_node(&p,h.out);
+    if (options->terms >= PRINT_TERMS_EXPANDED && print_expandable(n) && n->definition == t) continue;
     if (!emit_equation(&p,h,t)) goto done;
   }
-  if (level >= 3) for (size_t i=0; i<p.count; ++i)
-    if (expandable(p.nodes+i) && !p.nodes[i].covered)
+  if (options->terms >= PRINT_TERMS_EXPANDED) for (size_t i=0; i<p.count; ++i)
+    if (print_expandable(p.nodes+i) && !p.nodes[i].covered)
       fprintf(stderr,"Warning: omitting unused definition s%" PRIu64 " (theorem %" PRIu64 ")\n",p.nodes[i].symbol,p.nodes[i].definition);
-  if (!level && fprintf(out,"last symbol: s%" PRIu64 "\n",get_last_const()) < 0) goto done;
+  if (kernel && fprintf(out,"last symbol: s%" PRIu64 "\n",get_last_const()) < 0) goto done;
   if (!ferror(out)) failure=NULL;
 done:
   free(names);
@@ -569,62 +390,98 @@ done:
   if (error) *error=failure;
   return failure == NULL;
 }
-bool print_theorems(FILE *out, const PrintName *names, size_t count) {
-  TheoremMetadata m={.names=(PrintName *)names,.name_count=count};
-  return print_dump(out,&m,2,NULL);
+bool print_preset(const char *name,PrintOptions *o) {
+  static const struct { const char *name;PrintOptions options; } presets[]={
+    {"kernel",{PRINT_NAMES_NONE,PRINT_TERMS_RAW,false,false,false}},
+    {"checker",{PRINT_NAMES_ROLES,PRINT_TERMS_RAW,false,false,false}},
+    {"named",{PRINT_NAMES_ALL,PRINT_TERMS_CLASSIFIED,false,false,false}},
+    {"sat",{PRINT_NAMES_INFIX,PRINT_TERMS_EXPANDED,false,true,true}},
+    {"smt",{PRINT_NAMES_INFIX,PRINT_TERMS_EXPANDED,true,true,true}},
+    {"math",{PRINT_NAMES_INFIX,PRINT_TERMS_FULLCONTEXT,true,true,true}}
+  };
+  for (size_t i=0;i<sizeof(presets)/sizeof(*presets);++i) if (!strcmp(name,presets[i].name)) { *o=presets[i].options;return true; }
+  return false;
 }
-bool print_theorems_expanded(FILE *out, const PrintName *names, size_t count,
-    const PrintInfix *infix, size_t n, const char **error) {
+bool print_theorems(FILE *out,const PrintName *names,size_t count) {
+  TheoremMetadata m={.names=(PrintName *)names,.name_count=count};PrintOptions o;
+  print_preset("named",&o);return print_dump(out,&m,&o,NULL);
+}
+bool print_theorems_expanded(FILE *out,const PrintName *names,size_t count,const PrintInfix *infix,size_t n,const char **error) {
   TheoremMetadata m={.names=(PrintName *)names,.name_count=count,.infix=(PrintInfix *)infix,.infix_count=n};
-  return print_dump(out,&m,n ? 4 : 3,error);
+  PrintOptions o={.names=n?PRINT_NAMES_INFIX:PRINT_NAMES_ALL,.terms=PRINT_TERMS_EXPANDED};
+  return print_dump(out,&m,&o,error);
 }
 
 #ifndef PRINT_DUMP_LIBRARY
 static void usage(FILE *out) {
-  fputs("Usage: print-dump [-l N] FILE\n"
-        "Read a Micromath dump (.umd); FILE may be - for stdin.\n"
-        "Levels are cumulative; default: 9.\n"
-        "Named constants are declared before first use, unless defined on that line.\n"
-        "  0  Kernel raw: X, Y and s<id>; report last kernel symbol.\n"
-        "  1  Checker raw: also name true, false, challenge; warn about extra symbols.\n"
-        "  2  All names; classify equations as def or axiom.\n"
-        "  3  Expand unnamed definitions, using prefix notation.\n"
-        "  4  Use infix operators.\n"
-        "  5  Compose projections into variables (X0, Y1, X10, ...).\n"
-        "  6  Use expected arities and describe independence equations.\n"
-        "  7  Show context binders, bound variables and lifting.\n"
-        "  8  Interpret context erasures and let assignments/applications.\n"
-        "  9  Canonical numerals (false=0, true=1), numeral minus; omit axiom true =.\n"
-        "     Numeric expansion is limited to 65,536 bits; larger terms stay structural.\n"
-        "  -h, --help  Show this help.\n",out);
+  fputs("Usage: print-dump [OPTIONS] FILE\n"
+        "Read a Micromath dump; FILE may be - for stdin.\n"
+        "  --names MODE        none, roles, all, infix\n"
+        "  --terms MODE        raw, classified, expanded, arity, context, fullcontext\n"
+        "  --[no-]projections  X010, Y10, bvar0_010 or b2_010\n"
+        "  --[no-]omit-true    Omit true =, keeping axiom; requires classified terms or above\n"
+        "  --[no-]numbers      Canonical numeral notation (at most 65,536 bits)\n"
+        "  -h, --help          Show this help\n"
+        "Infix text is not sanitized against ambiguous or misleading notation.\n"
+        "Presets (default: math)\n"
+        "              --names   --terms        Proj  True   Num\n"
+        "  --kernel      none      raw            -     -     -\n"
+        "  --checker     roles     raw            -     -     -\n"
+        "  --named       all       classified     -     -     -\n"
+        "  --sat         infix     expanded      yes   yes    -\n"
+        "  --smt         infix     expanded      yes   yes   yes\n"
+        "  --math        infix     fullcontext   yes   yes   yes\n"
+        "Explicit options override presets regardless of their position.\n",out);
 }
-int main(int argc, char **argv) {
-  unsigned level=9; const char *path=NULL; bool set_level=false;
-  for (int i=1; i<argc; ++i) {
-    if (!strcmp(argv[i],"-h") || !strcmp(argv[i],"--help")) { usage(stdout); return 0; }
-    if (!strcmp(argv[i],"-l")) {
-      if (set_level || ++i == argc || strlen(argv[i]) != 1 || argv[i][0] < '0' || argv[i][0] > '9') { usage(stderr); return EXIT_FAILURE; }
-      level=argv[i][0]-'0'; set_level=true;
-    } else {
-      if (path || (argv[i][0] == '-' && argv[i][1])) { usage(stderr); return EXIT_FAILURE; }
-      path=argv[i];
-    }
+static int option_value(const char *text,const char *const *values,size_t count) {
+  for (size_t i=0;i<count;++i) if (!strcmp(text,values[i])) return (int)i;
+  return -1;
+}
+int main(int argc,char **argv) {
+  PrintOptions options,overrides={0};print_preset("math",&options);
+  unsigned specified=0;const char *path=NULL;bool positional=false;
+  static const char *const names[]={"none","roles","all","infix"};
+  static const char *const terms[]={"raw","classified","expanded","arity","context","fullcontext"};
+  for (int i=1;i<argc;++i) {
+    const char *arg=argv[i],*value=NULL;size_t len=strcspn(arg,"=");
+    if (!positional && (!strcmp(arg,"-h") || !strcmp(arg,"--help"))) { usage(stdout);return 0; }
+    if (!positional && !strcmp(arg,"--")) { positional=true;continue; }
+    if (!positional && !strncmp(arg,"--",2) && print_preset(arg+2,&options)) continue;
+    if (!positional && len==7 && (!strncmp(arg,"--names",len) || !strncmp(arg,"--terms",len))) {
+      if (arg[len]=='=') value=arg+len+1;
+      else if (++i<argc) value=argv[i];
+      if (!value) goto bad_options;
+      if (!strncmp(arg,"--names",len)) {
+        int n=option_value(value,names,4);if (n<0) goto bad_options;overrides.names=(PrintNames)n;specified|=1;
+      } else {
+        int n=option_value(value,terms,6);if (n<0) goto bad_options;overrides.terms=(PrintTerms)n;specified|=2;
+      }
+    } else if (!positional && (!strcmp(arg,"--numbers") || !strcmp(arg,"--no-numbers"))) { overrides.numbers=!strcmp(arg,"--numbers");specified|=4; }
+    else if (!positional && (!strcmp(arg,"--projections") || !strcmp(arg,"--no-projections"))) { overrides.projections=!strcmp(arg,"--projections");specified|=8; }
+    else if (!positional && (!strcmp(arg,"--omit-true") || !strcmp(arg,"--no-omit-true"))) { overrides.omit_true=!strcmp(arg,"--omit-true");specified|=16; }
+    else { if (path || (!positional && arg[0]=='-' && arg[1])) goto bad_options;path=arg; }
   }
-  if (!path) { usage(stderr); return EXIT_FAILURE; }
-  FILE *in=!strcmp(path,"-") ? stdin : cli_fopen(path,"rb");
-  if (!in) return EXIT_FAILURE;
-  TheoremMetadata m={0};
-  bool ok=load_theorem_snapshot(in,&m);
-  if (ok) ok=fgetc(in) == EOF && !ferror(in);
-  if (in != stdin && fclose(in)) ok=false;
+  if (specified&1) options.names=overrides.names;
+  if (specified&2) options.terms=overrides.terms;
+  if (specified&4) options.numbers=overrides.numbers;
+  if (specified&8) options.projections=overrides.projections;
+  if (specified&16) options.omit_true=overrides.omit_true;
+  if (!path) goto bad_options;
+  if (options.omit_true && options.terms<PRINT_TERMS_CLASSIFIED) {
+    fputs("--omit-true requires --terms classified or above; use --no-omit-true with raw terms.\n",stderr);return EXIT_FAILURE;
+  }
+  FILE *in=!strcmp(path,"-")?stdin:cli_fopen(path,"rb");if (!in) return EXIT_FAILURE;
+  TheoremMetadata m={0};bool ok=load_theorem_snapshot(in,&m);
+  if (ok) ok=fgetc(in)==EOF && !ferror(in);
+  if (in!=stdin && fclose(in)) ok=false;
   const char *error=NULL;
   if (!ok) fputs("Could not load snapshot: invalid, incomplete, or unreadable data\n",stderr);
   else {
-    ok=print_dump(stdout,&m,level,&error);
-    if (fflush(stdout) == EOF) ok=false;
-    if (!ok) fprintf(stderr,"Could not print snapshot: %s\n",error ? error : "output error");
+    ok=print_dump(stdout,&m,&options,&error);if (fflush(stdout)==EOF) ok=false;
+    if (!ok) fprintf(stderr,"Could not print snapshot: %s\n",error?error:"output error");
   }
-  free_theorem_metadata(&m);
-  return ok ? 0 : EXIT_FAILURE;
+  free_theorem_metadata(&m);return ok?0:EXIT_FAILURE;
+bad_options:
+  usage(stderr);return EXIT_FAILURE;
 }
 #endif

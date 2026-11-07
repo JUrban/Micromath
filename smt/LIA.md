@@ -13,7 +13,7 @@ mkdir -p build/lia-example
 ./build-axioms --fragment finitary build/lia-example/axioms.umd
 ./smt/build-lia-challenge build/lia-example/axioms.umd \
     smt/examples/lia.smt2 build/lia-example/challenge.umd
-./print-dump -l 9 build/lia-example/challenge.umd
+./print-dump --smt build/lia-example/challenge.umd
 ./smt/prove-lia build/lia-example/challenge.umd smt/examples/lia.sexp \
     build/lia-example/solution.ump
 ./check-solution build/lia-example/challenge.umd build/lia-example/solution.ump
@@ -36,7 +36,7 @@ commands are unsupported.
 Integer inputs use balanced projections of X and Y followed by `toInt`;
 Boolean inputs use `roundBool`. All integer arithmetic definitions are loaded
 before the problem-specific definitions. Arithmetic operations and comparisons
-use infix notation; level 9 also recognizes numeral expressions.
+use infix notation; the SMT printer preset also recognizes numeral expressions.
 
 The challenge negates the **original source assertions**. Tseitin clauses and
 arithmetic equality/`ite` bridges are proved, never added as axioms. A producer's

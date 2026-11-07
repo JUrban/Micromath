@@ -38,7 +38,7 @@ A given set of axioms is considered contradictory, if they allow proving arbitra
 In essence, the foundational theory has first-order binary functions, can build terms of them, and can write equations with at most two variables.
 Unary functions are represented with symbols `a` with a theorem `a = a(X,X)` -- that guarantees that `a` doesn't depend on its second argument. Similarly `a = a(Y,Y)` guarantees it doesn't depend on its first argument. When applying a unary function, the standard convention is to plug both arguments equal -- `a(t) = a(t,t)`.
 
-## Printing levels
+## Printing options
 
 A state of the kernel can be printed on various levels of readability. When you build a kernel dump, for example with
 ```
@@ -47,26 +47,45 @@ A state of the kernel can be printed on various levels of readability. When you 
 ```
 these `.umd` files can then be printed with
 ```
-./print-dump -l 0 cantor-bernstein.umd
+./print-dump --kernel cantor-bernstein.umd  # unreadable, but faithful kernel representation
 ...
-./print-dump -l 9 cantor-bernstein.umd
+./print-dump --math cantor-bernstein.umd  # mostly readable, but connection to kernel takes a while to explain
 ```
-Let us explain the levels.
 
-0. This is how the kernel sees the state. All symbols are represented with indices, and the kernel assigns them no special meaning except `X = s0`, `Y = s1`.
-1. This is what the checker sees. The checker is aware only of 3 more constants: `true`, `false`, and `challenge`. The checker accepts a challenge as proven if it is provided kernel steps to prove `true = challenge X Y`, and disproven, if it is provided kernel steps to prove `false = challenge a b` for some nodes `a`, `b`.
-2. The same, only using user names (saved in the metadata). The equalities are automatically classified for better readability as `axiom` / `def`. An equality is considered a definition by the printer, if the output constant is more recent than all the constants in the body, and it was not defined before. Note that proven lemmas are still denoted `axiom` (the printer cannot tell what is proven / assumed). Every new constant which is not just defined is first explicitly shown with `declare`.
-3. First relatively readable representation: Unnamed constants are expanded into their bodies. **Note:** Levels 3 to 5, auto-detect unary application (to avoid term expansion). So any time the argument repeats, it is printed as a unary function, for example `(upair X)` although naturally `upair` takes two arguments, and it should be `(upair X X)`.
-4. Represents some symbols infix operators (always wrapped into parentheses). An example binary infix is `pair` represented with a comma: `(a, b)`.
-5. More compact variable notation: `X010` instead of `(p0 (p1 p0))`, discussed later. This is the best level for SAT representation, as it keeps the SAT variables represented as `x1`, `x2`, ... rather than `x1(X,Y)`, `x2(X,Y)`, although the latter is mathematically more appropriate.
-6. Taking symbol arities from the metadata, the same argument heuristic from earlier levels no longer apply.
-7. Context handling: binders & second order expressions, explained later.
-8. Even better context handling, natively treating `let`.
-9. Print `axiom true = (some fact)` directly as `axiom (some fact)`, and also prints integer numerals as numerals.
+These `--kernel`, `--math` are in fact presets. All the presets can be shown by `./print-dump -h`. When checking a challenge, all that a checker sees is
+```
+./print-dump --checker cantor-bernstein.umd
+```
+It looks about the same with the exception that three more symbols got a name: `true`, `false`, and `challenge`. A challenge is considered proven, if there is a proof for `true = challenge X Y`, and disproven, if there a proof of `false = challenge a b` for some symbols `a`, `b`.
+
+There are several ways to increase readability since:
+
+Names option (`--names`)
+
+1. `none`: symbols are just indexed (except `X`, `Y`), this is chosen by `--kernel`
+2. `roles`: chosen by `--checker`
+3. `all`: Every constant gets a name from metadata (if available)
+4. `infix`: If a constant has infix notation in metadata, it is chosen. Note that a pair is infix denoted with comma: `(X, Y)`
+
+Term printing option (`--terms`)
+1. `raw`: Every kernel theorem written separately
+2. `classified`: Each kernel theorem is automatically classified as `def`, or `axiom`. A theorem is `def` in case its head is newer than all symbols in its body, and the head was not defined before. Note that even theorems in a proven theory are denoted as axioms, as the printer cannot distinguish them. When a named symbol is used before it is defined (or if it is not defined), it prints `declare <symbol>`
+3. `expanded`: Replaces unnamed defined symbols with their bodies. For example, instead of `s9 = not Y Y`, `s10 = and not s9`, `or = not s10 s10`, it writes `or = not (and not (not Y))`. Note that `not` is written as unary. At this level, the printer doesn't assume anything about the constants, but uses the following heuristics: Whenever a constant is applied to an argument twice (convention here to call unary functions), write it as a unary application (unless printed as infix operation). The leaves are implicitly still parametrized with `X`, `Y`.
+4. `arity`: Reads each function's arity (0,1,2) from metadata. Unary function drops its second argument, constant printing ignores the arguments. This printing is safe under the assumption that the involved functions are indeed unary / constants.
+5. `context`: Understand context & binders (from function metadata), explained in [Context management](#context-management).
+6. `fullcontext`: More advanced context handling, explained in [More advanced context](#more-advanced-context).
+
+Switches
+
+* `--omit-true`: The standard way of writing that a statement is true is by equating `axiom true = some_expression`. If this option is on, it is then written only as `axiom some_expression`
+* `--projections`: Explained in [Pairing & Boolean algebra](#pairing--boolean-algebra).
+* `--numbers`: Explained in [Numeral representation](#numeral-representation).
+
+The most low-level representation which is already readable is: `--kernel --names all --terms expanded` -- it names the constants, and expands unnamed terms, but doesn't do anything besides.
 
 ### On printer safety
 
-The printer on higher levels is generally not considered fully trusted (at this point). While it does some basic checks for name collisions & validity, it is **not** expecting maliciously constructed metadata. In particular, the infix validity check is relatively crude, and since level 4 is not guaranteed to protect against "infix injections".
+The printer on higher levels is generally not considered fully trusted (at this point). While it does some basic checks for name collisions & validity, it is **not** expecting maliciously constructed metadata. In particular, the infix validity check is relatively crude, so `--names infix` is not guaranteed to protect against "infix injections".
 
 On the other hand, while expecting "standard input", it is supposed to be safe (catch mistakes) in the
 following sense. The procedure usually is:
@@ -75,17 +94,18 @@ Kernel state --(printer)--> String representation --(human interpretation)--> Ma
 
 Then the interpreted mathematical representation is stronger (assuming generally more) than the kernel state. In other words:
 * What could happen (with wrong metadata): Human reader thinks `challenge` is provable, while it is not due to a missing implicit assumption.
-* What is guaranteed: As long as notation is unambiguous and its implicit arity & context laws are included in the mathematical interpretation, everything provable in the system, is also provable under that interpretation.
+* What is guaranteed: As long as notation is unambiguous and its implicit assumptions are included in the mathematical interpretation, everything provable in the system, is also provable under that interpretation.
 
-Consider for example level 6, where the symbol arities are taken from metadata (without the kernel state necessarily backing them). Assume there is a symbol `f`, where the metadata says it is unary. Then kernel stores a term `(f a b)`, while the printer only shows `(f a)`.
+Consider for example `--terms arity`, where the symbol arities are taken from metadata (without the kernel state necessarily backing them). Assume there is a symbol `f`, where the metadata says it is unary. Then kernel stores a term `(f a b)`, while the printer only shows `(f a)`.
 
-Printing `f` as unary on level 6. immediately signals to the human reader: `f` is unary, it doesn't depend on the second argument, so the human imagines there is an assumption / theorem: `(f X Y) = (f X X) = (f X)` (which might not be present). Under this assumption, dropping `b` from `(f a b)` is valid.
+Printing `f` as unary with `--terms arity` immediately signals to the human reader: `f` is unary, it doesn't depend on the second argument, so the human imagines there is an assumption / theorem: `(f X Y) = (f X X) = (f X)` (which might not be present). Under this assumption, dropping `b` from `(f a b)` is valid.
 
 ## Pairing & Boolean algebra
 
 Let's discuss the standard axiomatic foundations -- the theorems we put in. The first fragment covers booleans:
 ```
-./build-axioms --fragment bool - | ./print-dump -l 4 -   # try levels 4,5,6
+# try names all / infix, and terms expanded / arity
+./build-axioms --fragment bool - | ./print-dump --kernel --names all --terms expanded -
 ```
 
 Atomic boolean operations are `and` (binary), `not` (unary), and `false` (constant) satisfying
@@ -126,7 +146,7 @@ axiom (((p0 X) && (p1 X)) && Y) = ((p0 X) && ((p1 X) && Y))
 ```
 To instantiate actual expressions `a`, `b`, `c`, we set `X := (a,b)`, `Y := c`.
 
-Since this is a standard practice in Micromath to pack variables, there is a shortcut in the printer since level 5: replace `p0` / `p1` applied to a variable by just appending suffix `0` / `1` to that variable. That happens in opposite order, so for example `(p1 (p0 Y)) = Y01`.
+Since this is a standard practice in Micromath to pack variables, printer prints them with `--projections` on (on by default). Then it replace `p0` / `p1` applied to a variable by just appending suffix `0` / `1` to that variable. That happens in opposite order, so for example `(p1 (p0 Y)) = Y01`. Similarly, bound variables (explained later) get a similar suffix.
 
 Since we allow packing objects into pairs, and at the same time boolean operations, our objects cannot be just
 `{ true, false }`, yet they must still satisfy all the boolean laws. But it is not a problem, there are many other boolean algebras.
@@ -148,7 +168,8 @@ This model is possible for Micromath, but not axiomatically forced (except for c
 ## Context management
 
 ```
-./build-axioms --fragment context - | ./print-dump -l 6 -   # try levels 6,7,8
+# try terms: arity / context / fullcontext
+./build-axioms --fragment context - | ./print-dump --kernel --names infix --terms arity -
 ```
 
 In mathematics, we often need to introduce local variables, binders, ... or state a theorem generally about a formula scheme. In Micromath, we achieve this second-order reasoning by thinking of our objects as functions from an environment to a value `o = V -> V`, where `V` is the actual set-theoretical universe. This means that the full type of kernel functions is `(V -> V) -> (V -> V) -> (V -> V)`.
@@ -195,9 +216,7 @@ can be written using `bvar0` & `ctxLift` as
 let X (let (ctxLift Y) (ctxLift bvar0, bvar0))
 ```
 
-Similarly as `let`, some later constants will be considered second-order. On printing level 7 & 8,
-they are displayed more naturally higher-order. Each constant keeps in its metadata if its argument
-is supposed to capture a bound variable, or not.
+Similarly as `let`, some later constants will be considered second-order. With printer option `--terms context`, `--terms fullcontext`, they are displayed more naturally higher-order. Each constant keeps in its metadata if its argument is supposed to capture a bound variable, or not.
 
 A standard function (except the context handling functions above) is considered pure first order,
 if it satisfies the context propagation law above.
@@ -210,7 +229,7 @@ g A B ** X = g (A ** X) (B ** (bvar0, (ctxLift X)))
 ```
 this would be an implicit assumption, if the printer prints `g` as `g expr1 (b0. expr2)` -- writing second argument of `g` as introducing a bound variable. Note that for all introduced functions in standard axioms, such context propagation is provable. The exact printing algorithm is:
 
-While printing at level 7,
+While printing with `--terms context`,
 * the printer remembers the current stack of bound variables
 * entering a binder argument adds a new bound variable to the context, and prints that as a binder `(b1. argument_body)`
 * when encountering `ctxLift` (and the context is nonempty), it doesn't print this function, only removes the last variable from the context
@@ -238,7 +257,7 @@ for editing the context under head. This definition is supplied on demand by the
 | `b0`, `b1`             | `X ** (ctxKeep ctxTail)`                        | `(X b1)`    |
 | `b0`, `b1`, `b2`, `b3` | `X ** (ctxKeep (ctxKeep (ctxTail ** ctxTail)))` | `(X b2 b3)` |
 
-At level 8, the printer understands this representation, as well as `let` used for substitutions into a variable, so it would print
+With `--terms fullcontext`, the printer understands this representation, as well as `let` used for substitutions into a variable, so it would print
 ```
 (let zero X && all (X => let (succ bvar0) (X ** (ctxKeep ctxTail)))) => all X
 ```
@@ -246,12 +265,12 @@ as the intended
 ```
 ((X zero) && (all (b0. (X b0) => (X (succ b0))))) => (all (b0. X b0))
 ```
-Level 7 leaves `ctxKeep` and `ctxTail` explicit; it only resets the printing context inside the argument of `ctxKeep`.
+Option `--terms context` leaves `ctxKeep` and `ctxTail` explicit; it only resets the printing context inside the argument of `ctxKeep`.
 
 ## Equality, ITE & rounding
 
 ```
-./build-axioms --fragment equality - | ./print-dump -
+./build-axioms --fragment equality - | ./print-dump --no-numbers -
 ```
 
 First, we declare `ite C (A,B)` as something that returns `A` if `C` holds, and otherwise it returns `B`.
@@ -303,7 +322,7 @@ ite (not C) AB = ite C (p1 AB, p0 AB)
 ```
 (actual low-level negation rule)
 
-Finally, we have equality as a relation. Its name is `eq`, since level 4 it is printed as `(X = Y)` but we use `eq` here to distinguish from kernel equality.
+Finally, we have equality as a relation. Its name is `eq`, its infix representation `(X = Y)`. Here we use `eq` here to distinguish from kernel equality.
 Although there already is the equivalence relation `iff` that can provide kernel's `A = B` from `true = A <-> B`, equality must be exact. At a given context, equality returns `true` only if the compared elements are exactly equal, in all the other cases, it must return false. The axioms are:
 
 ```
@@ -353,7 +372,8 @@ def (allImpl (b0. X b0) (b0. Y b0)) = all (b0. (X b0) => (Y b0))
 ## Set theory axioms
 
 ```
-./build-axioms --fragment finitary - | ./print-dump -
+# try print-dump with / without the switches
+./build-axioms --fragment finitary - | ./print-dump --no-omit-true --no-numbers -
 ```
 
 Set theory is based on the following atomic functions:
@@ -377,6 +397,11 @@ We assume `false` is the empty set, and `true` the set containing it.
 ```
 axiom false = (X ∈ false)
 axiom true = upair false false
+```
+They are also denoted `0`, `1` with numeral representation on
+```
+axiom 0 = (X ∈ 0)
+axiom 1 = upair 0 0
 ```
 
 We also assume regularity: every nonempty set contains an element disjoint with it.
@@ -428,36 +453,36 @@ Micromath axiom generator allows setting the theory strength by choosing the num
 Now, how the universes are set up.
 The idea is to define a single predicate `isUnivBase` (the only part depending on the settings), and then axiomatically introduce a unary, context-independent function `rawUniv X`. We assume that `rawUniv X` is always closed under the set-theoretical constructions (including opaque ordered pair), and is transitive:
 ```
-axiom true = (((X0 ∈ (rawUniv Y)) && (X1 ∈ (rawUniv Y))) => ((X0, X1) ∈ (rawUniv Y)))
-axiom true = (((X0 ∈ (rawUniv Y)) && (X1 ∈ (rawUniv Y))) => ((upair X0 X1) ∈ (rawUniv Y)))
-axiom true = ((Y ∈ (rawUniv X)) => ((powerset Y) ∈ (rawUniv X)))
-axiom true = isTransitiveSet (rawUniv X)
-axiom true = (((X0 ∈ (rawUniv Y)) && (all (b0. (b0 ∈ X0) -> ((X1 b0) ∈ (rawUniv Y))))) => ((iunion X0 (b0. X1 b0)) ∈ (rawUniv Y)))
+axiom (((X0 ∈ (rawUniv Y)) && (X1 ∈ (rawUniv Y))) => ((X0, X1) ∈ (rawUniv Y)))
+axiom (((X0 ∈ (rawUniv Y)) && (X1 ∈ (rawUniv Y))) => ((upair X0 X1) ∈ (rawUniv Y)))
+axiom ((Y ∈ (rawUniv X)) => ((powerset Y) ∈ (rawUniv X)))
+axiom isTransitiveSet (rawUniv X)
+axiom (((X0 ∈ (rawUniv Y)) && (all (b0. (b0 ∈ X0) -> ((X1 b0) ∈ (rawUniv Y))))) => ((iunion X0 (b0. X1 b0)) ∈ (rawUniv Y)))
 ```
 This means that `rawUniv X` should always form a Grothendieck universe. However, so far none of this guarantees that `rawUniv X` is nonempty, or that they should be distinct.
 
 We define a predicate `isUnivBase`, and assume these properties for the inputs satisfying `isUnivBase`
 ```
-axiom true = ((isUnivBase X) => (not ((rawUniv X) = false))) -- nonempty
-axiom true = ((((isUnivBase X) && (isUnivBase Y)) && ((rawUniv X) = (rawUniv Y))) => (X = Y)) -- injective
+axiom ((isUnivBase X) => (not ((rawUniv X) = 0))) -- nonempty
+axiom ((((isUnivBase X) && (isUnivBase Y)) && ((rawUniv X) = (rawUniv Y))) => (X = Y)) -- injective
 ```
 
 The reason why we call them "raw" is that we don't impose any order on the universes. In fact, Grothendieck universes must always form a linear chain on their own, but the assumption doesn't give anything else than their number.
 Lastly, let's look how we build `isUnivBase` of the intended cardinalities.
 
-When the number is finite N, we build a set of size N using `UBD0` & `UBD1` (universe base digit). The purpose of these functions is just to produce a set of size 2x, or 2x+1 from a set of size x. Together, they form a binary base to write the number of universes in, starting with the empty set (`false`).
+When the number is finite N, we build a set of size N using `UBD0` & `UBD1` (universe base digit). The purpose of these functions is just to produce a set of size 2x, or 2x+1 from a set of size x. Together, they form a binary base to write the number of universes in, starting with the empty set (`false`, `0`).
 ```
-def (UBD0 X) = cartProd two X
-def (UBD1 X) = ((UBD0 X) ∪ (singleton (two, false)))
-def (isUnivBase X) = (X ∈ (UBD1 (UBD1 (UBD0 (UBD1 false))))) -- eleven universes
+def (UBD0 X) = cartProd 2 X
+def (UBD1 X) = ((UBD0 X) ∪ (singleton (2, 0)))
+def (isUnivBase X) = (X ∈ (UBD1 (UBD1 (UBD0 (UBD1 0))))) -- eleven universes
 ```
 
 When we want omega-many universes, the definition is:
 ```
-def (isUnivBase X) = ((X = false) || (X ∈ (rawUniv false)))
+def (isUnivBase X) = ((X = 0) || (X ∈ (rawUniv 0)))
 ```
-This definition does two things: first it guarantees that `rawUniv false` is a nonempty Grothendieck universe.
-Hence `rawUniv false` must be infinite. The smallest nonempty Grothendieck universe is the countable set of all hereditarily finite sets. This guarantees that there are infinitely many universes.
+This definition does two things: first it guarantees that `rawUniv 0` is a nonempty Grothendieck universe.
+Hence `rawUniv 0` must be infinite. The smallest nonempty Grothendieck universe is the countable set of all hereditarily finite sets. This guarantees that there are infinitely many universes.
 
 Finally, to get class-many universes, the definition is simple
 ```
@@ -467,15 +492,23 @@ Assuming axiom of global choice (which we assume), all proper classes are equipo
 
 ## Numeral representation
 
+```
+make definitions/number-demo
+# Show a number literal 12345 as a term
+./definitions/number-demo 12345 axioms.umd - | ./print-dump --sat -
+# Show how number 12345 is built through gradual definitions
+./definitions/number-demo 12345 axioms.umd - | ./print-dump --names infix --terms classified -
+```
+
 Numbers are already relatively far from axioms, and they have no special treatment from the axioms, nor from the kernel. First, the theory develops (transfinite) recursion, then weak recursion on natural numbers (finite ordinals), and then recursively defined addition & multiplication on integers (negative numbers `- n` represented as `singleton n`).
-However, on level 9, the printer prints numerals natively, so it might be worth explaining how numbers are usualy represented, since it differs a bit from standard binary digits. In essence, a numeral is stored in a balanced binary tree of its binary digits, not a list. For example, consider the number 2026, in binary `11111101010`. Such numbers gets grouped like this:
+However, with `--numbers` option on (default), the printer prints numerals natively, so it might be worth explaining how numbers are usually represented, since it differs a bit from standard binary digits. In essence, a numeral is stored in a balanced binary tree of its binary digits, not a list. For example, consider the number 2026, in binary `11111101010`. These digits are grouped like this:
 ```(1 11) ((11 10) (10 10))```
 and written as
 ```
-(1 + (2+1)) * (2^2)^2 +
-  ( ((2+1) + (2)) * 2^2 + (2 + 2) )
+(4 + (2+1)) * 256 +
+  ( ((2+1) * 4 + 2) * 16 + (2 * 4 + 2) )
 ```
-The recursive formula is: `0`,`1`,`2` are constants (also named `false`, `true` & `two`).
+The recursive formula is: `0`,`1`,`2` are constants (also named `false`, `true` & `two` with `--numbers` off).
 If the number `n` is higher, find the biggest `e` such that `n >= 2^(2^e)`, and write
 ```
 n = a * 2^(2^e) + b

@@ -9,7 +9,7 @@ mkdir -p build/set-theory
 ./build-axioms --fragment finitary build/set-theory/finitary.umd
 ./definitions/build-set-theory-challenge membership-induction \
   build/set-theory/finitary.umd build/set-theory/induction.umd
-./print-dump -l 8 build/set-theory/induction.umd
+./print-dump --no-numbers --no-omit-true build/set-theory/induction.umd
 ./prover/prove-set-theory build/set-theory/induction.umd build/set-theory/induction.ump
 ./check-solution build/set-theory/induction.umd build/set-theory/induction.ump
 ```
@@ -567,6 +567,29 @@ including all prerequisites, and checks independent and resumed proofs.
 
 ### Natural numerals
 
+Try the standalone demo with an axiom dump of your choice:
+
+```sh
+make build-axioms definitions/number-demo print-dump
+mkdir -p build/number-demo
+./build-axioms --fragment finitary build/number-demo/axioms.umd
+./definitions/number-demo 12345 build/number-demo/axioms.umd build/number-demo/number.umd
+./print-dump --smt --no-numbers build/number-demo/number.umd
+./print-dump --named --numbers build/number-demo/number.umd
+./print-dump build/number-demo/number.umd
+```
+
+The three views show the expanded arithmetic expression, the individual
+number-labeled definitions, and the decimal shorthand `def my_number = 12345`.
+`definitions/number-demo NUMBER AXIOMS.umd OUTPUT.umd` accepts nonnegative
+decimal integers of arbitrary size, including leading zeros. Either file can
+be `-` for piping. It adds a fresh alias named `my_number` and any missing
+arithmetic definitions, preserving the input axioms and existing symbol names.
+Integer addition, subtraction, multiplication, and comparisons receive infix
+notation when present; `intSquare` remains unary prefix notation. An input
+already containing `my_number` is rejected. Finitary axioms suffice;
+a stronger axiom dump or a saved theory also works. No proofs are generated.
+
 `require_integer_square(state)` defines `intSquare(X) = intMul(X,X)`.
 `definitions/numerals.h` provides `definition_numeral(state, decimal)` for
 arbitrary-size decimal naturals and `definition_numeral_u64(state, value)` for
@@ -590,12 +613,12 @@ a and b, and omit multiplication by 1 and addition of 0. For example:
 | 16 | `intSquare(intSquare(two))` |
 
 These terms require only the finitary axioms and arithmetic definitions.
-`print-dump -l 9` (the default) displays them as decimal numbers and omits the
-`axiom true =` prefix. Use `-l 8` to inspect their arithmetic structure.
+`print-dump` defaults to displaying them as decimal numbers and omitting the
+`true =` part while keeping `axiom`. Use `--no-numbers` to inspect their arithmetic structure.
 The printer preserves noncanonical arithmetic expressions and named aliases;
 very large square chains retain structural notation as described in Formats.md.
 `make check-numerals` checks exact canonical shapes, large inputs, sharing,
-definitions-only construction and both printing levels.
+definitions-only construction and numeral/structural printing.
 
 `prover/arithmetic/numerals.h` adds proof-producing addition of these canonical
 terms. In an active prover/lemma-store session, create a `NumeralProver` with

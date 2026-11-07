@@ -78,10 +78,19 @@ with tempfile.TemporaryDirectory(prefix='micromath-numerals-') as tmp:
 
     for i, n in enumerate(values):
         assert actual(ids[f'test.numeral.{i}']) == shape(n), n
-    low = run('./print-dump', '-l', '8', dump)
+    low = run('./print-dump', '--math', '--no-numbers', '--no-omit-true', dump)
     high = run('./print-dump', dump)
     assert not low.stderr and not high.stderr, (low.stderr, high.stderr)
-    assert high.stdout == run('./print-dump', '-l', '9', dump).stdout
+    assert high.stdout == run('./print-dump', '--math', dump).stdout
+    raw = run('./print-dump', '--named', '--numbers', dump).stdout.decode()
+    assert 'def 4 = intSquare 2 2\n' in raw
+    assert 'def 8 = intMul 2 4\n' in raw
+    assert 'def 9 = intAdd 8 1\n' in raw
+    assert 'def -9 = intNeg 9 9\n' in raw
+    assert 'def negative_9 = X -9 -9\n' in raw
+    infix_raw = run('./print-dump', '--named', '--names', 'infix', '--numbers', dump).stdout.decode()
+    # The raw RHS remains structural even when its LHS is a numeral label.
+    assert 'def 4 = intSquare 2 2\n' in infix_raw
     printed = high.stdout.decode()
     for i, n in enumerate(values):
         assert f'def number_{i} = {n}\n' in printed, n
@@ -94,15 +103,37 @@ with tempfile.TemporaryDirectory(prefix='micromath-numerals-') as tmp:
                       ('negativeSquare', 'intSquare -9')]:
         assert f'def {name} = ({rhs})\n' in printed, name
     assert 'def (intSquare X) = intMul X X\n' in printed
-    assert '(9 = 9)\n' in printed and 'axiom 1 =' not in printed
-    assert 'axiom true = (9 = 9)' not in low.stdout.decode()  # level 8 retains the arithmetic terms
+    assert 'axiom (9 = 9)\n' in printed and 'axiom 1 =' not in printed
+    assert 'axiom true = (9 = 9)' not in low.stdout.decode()  # numbers disabled retains the arithmetic terms
     for name, rhs in [('notCanonicalSum', 'intAdd 1 1'), ('notCanonicalZero', 'intAdd 2 0'),
                       ('notCanonicalOne', 'intMul 1 2'), ('notCanonicalProduct', 'intMul 2 2'),
                       ('notCanonicalSquare', 'intSquare 3')]:
         assert f'def {name} = ({rhs})\n' in printed, (name, printed[-1000:])
     huge = next(line for line in printed.splitlines() if line.startswith('def hugePower = '))
     assert 'intSquare' in huge and len(huge) < 25000
+    # Demo appends definitions, preserving the supplied foundation and names,
+    # including the 0/1/2 cases whose value already has a library name.
+    demo = Path(tmp)/'demo.umd'
+    for value in ('0', '1', '2', '9', '00012345', str(2**128+1)):
+        run('./definitions/number-demo', value, base, demo)
+        _, demo_bodies, demo_names, _ = decode(demo)
+        assert demo_bodies[:len(axioms)] == axioms
+        assert all(max(f, x, y) < out for out, f, x, y in demo_bodies[len(axioms):])
+        assert demo_names['my_number'] > base_last
+        assert f'def my_number = {int(value)}\n' in run('./print-dump', demo).stdout.decode()
+    saved = demo.read_bytes()
+    assert b'already contains' in run('./definitions/number-demo', '3', demo, demo, ok=False).stderr
+    assert demo.read_bytes() == saved
+    pipe = subprocess.run(['./definitions/number-demo', '9', '-', '-'], input=base.read_bytes(), capture_output=True)
+    assert pipe.returncode == 0 and not pipe.stderr
+    demo.write_bytes(pipe.stdout)
+    structure = run('./print-dump', '--smt', '--no-numbers', demo).stdout.decode()
+    assert 'def my_number = ((two * (intSquare two)) + true)\n' in structure
+    steps = run('./print-dump', '--named', '--names', 'infix', '--numbers', demo).stdout.decode()
+    assert 'def 8 = (2 * 4)\n' in steps and 'def 9 = (8 + 1)\n' in steps
+    assert b'Usage:' in run('./definitions/number-demo', '--help').stdout
     for bad in ('', '-1', '+1', '1x', ' 1', '1.0'):
         result = run('./build/tests/test-numerals', base, dump, bad, ok=False)
         assert b'decimal' in result.stderr
-print('Canonical numerals, arbitrary precision, definitions-only sharing, and level 9 passed.')
+        assert b'decimal' in run('./definitions/number-demo', bad, base, demo, ok=False).stderr
+print('Canonical numerals, arbitrary precision, definitions-only sharing, and numeral printing passed.')
