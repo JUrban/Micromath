@@ -94,8 +94,8 @@ To inspect the encoded challenge or check just the theory conflicts:
 ./smt/check-conflicts smt/cejtin.primo
 ```
 
-Level 5 is recommended for SMT: it shows infix operators and composed
-projection variables, without the arity and context rendering of higher levels.
+The preset `--smt` shows infix operators, composed
+projection variables, and numbers, without the arity and context rendering of higher levels.
 
 `check-conflicts` checks no claim about the CNF itself. Add `--stats` for timing
 or `--explain` to also construct the congruence explanation DAG.
