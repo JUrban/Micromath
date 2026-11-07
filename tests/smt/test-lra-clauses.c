@@ -8,6 +8,7 @@
 #include "prover/logic/meet.h"
 #include <assert.h>
 #include <inttypes.h>
+#include <stdlib.h>
 int main(int argc,char **argv) {
   assert(argc==4);TheoremMetadata m={0};FILE *in=fopen(argv[1],"rb");assert(in);
   assert(prover_state_load(in,&m,AXIOMS_FINITARY));assert(!fclose(in));
@@ -15,12 +16,13 @@ int main(int argc,char **argv) {
   Symbol body=boolean.True;
   for (size_t i=0;i<lra_clause_count();++i) {
     LraClause cl=lra_clause(i);Symbol fact=cl.global?cl.s:term(boolean.Impl,lra_assertions(),cl.s);
+    assert(cl.global || cl.s==cl.source);
     body=term(boolean.And,body,fact);
   }
   Symbol challenge=definition_fresh(s,X,body,body);m.roles.challenge=challenge;
   FILE *out=fopen(argv[2],"wb");assert(out);assert(dump_theorem_snapshot_metadata(out,&m));assert(!fclose(out));
   out=fopen(argv[3],"wb");assert(out);assert(record_proof_begin(out));
-  axioms_prove_equality_metadata();proof_cache_begin(4096);proof_recipes_begin_standard(256,true);lra_boolean_proofs_begin(s);
+  axioms_prove_equality_metadata();proof_cache_begin(4096);proof_recipes_begin_standard(getenv("LRA_TEST_TINY_CACHE")?1:256,true);lra_boolean_proofs_begin(s);
   Theorem result=proof_refl(boolean.True);
   for (size_t i=0;i<lra_clause_count();++i) {
     ScratchMark mark=theory_scratch_mark();Theorem t=lra_prove_boolean_clause(i);LraClause cl=lra_clause(i);

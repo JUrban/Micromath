@@ -41,6 +41,8 @@ Symbol definition_require(DefinitionState *, const DefinitionRecipe *);
 Symbol definition_term(DefinitionState *, Symbol f, Symbol x, Symbol y);
 Symbol definition_unary(DefinitionState *, Symbol f, Symbol x);
 Symbol definition_fresh(DefinitionState *, Symbol f, Symbol x, Symbol y);
+/* Read an existing definition without constructing or expanding any terms. */
+bool definition_body(DefinitionState *, Symbol, ThmBody *);
 /* Small declarative expression trees for larger library definitions. A leaf
  * has x=NULL; an application with y=NULL is unary. Compilation visits the
  * first argument before the second, so C argument evaluation order cannot

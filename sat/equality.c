@@ -1,6 +1,7 @@
 #include <string.h>
 #include "equality.h"
 #include "prover/core/recipes.h"
+#include "prover/logic/boolean-prover.h"
 
 static Theorem weak, split[2], block[2], finish, zero_and, and_zero, zero_or, or_zero, excluded;
 static Theorem binary_unit[2], binary_global[2], duplicate_unit, unit_block[2], unit_false_diagonal;
@@ -31,26 +32,6 @@ static Theorem sub2(Theorem law, Theorem u, Theorem v, Theorem out) {
   return r;
 }
 
-/* a | (a & b) = a, using a=(a&b)|(a&!b) and OR idempotence.
- * Only needed while preparing the generic split laws. */
-static Theorem or_absorb(Symbol a, Symbol b) {
-  Symbol ab=A(a,b), anb=A(a,N(b));
-  Theorem expand=proof_congruence(boolean.And,proof_refl(a),bool_or_complement(b));
-  expand=proof_trans(expand,proof_symm(proof_equation(proof_instantiate(boolean.identity,a,Y))));
-  expand=proof_trans(proof_symm(expand),proof_equation(proof_instantiate3(boolean.distributive,a,b,N(b))));
-  Theorem r=proof_congruence(boolean.Or,expand,proof_refl(ab));
-  r=proof_trans(r,bool_or_associative(ab,anb,ab));
-  r=proof_trans(r,proof_congruence(boolean.Or,proof_refl(ab),bool_or_commutative(anb,ab)));
-  r=proof_trans(r,proof_symm(bool_or_associative(ab,ab,anb)));
-  r=proof_trans(r,proof_congruence(boolean.Or,bool_or_idempotent(ab),proof_refl(anb)));
-  return proof_trans(r,proof_symm(expand));
-}
-static Theorem and_or_absorb(Symbol a, Symbol b) {
-  Theorem r=proof_equation(proof_instantiate3(boolean.distributive,a,a,b));
-  r=proof_trans(r,proof_congruence(boolean.Or,bool_and_idempotent(a),proof_refl(A(a,b))));
-  return proof_trans(r,or_absorb(a,b));
-}
-
 void sat_equality_prepare(void) {
   binary_unit[0]=binary_unit[1]=unit_false_diagonal=0;
   binary_global[0]=binary_global[1]=0;
@@ -76,14 +57,20 @@ void sat_equality_prepare(void) {
   r=proof_trans(r,proof_congruence(boolean.And,proof_refl(a),commute(b,c)));
   r=proof_trans(r,proof_symm(assoc(a,c,b)));
   weak=theory_keep(raw(r,boolean.And,A(a,c),b));
+  /* Retrieve the small algebraic identity once. Clause replay continues to
+   * instantiate the retained SAT templates with direct kernel operations. */
+  Symbol absorb_args[]={X,Y};BooleanLemma *absorb=NULL;
+  theory_require(boolean_equation_acquire(A(X,O(X,Y)),X,2,absorb_args,
+    BOOLEAN_DEFAULT_BUDGET,&absorb)==BOOLEAN_PROVED,"SAT absorption schema");
   for (unsigned side=0;side<2;++side) {
     Symbol child=side ? c : b, other=side ? b : c, either=O(b,c);
     Theorem inner=commute(either,child);
     if (side) inner=proof_trans(inner,proof_congruence(boolean.And,proof_refl(child),bool_or_commutative(b,c)));
-    inner=proof_trans(inner,and_or_absorb(child,other));
+    Symbol args[]={child,other};inner=proof_trans(inner,boolean_lemma_apply(absorb,2,args));
     r=proof_trans(assoc(a,either,child),proof_congruence(boolean.And,proof_refl(a),inner));
     split[side]=theory_keep(raw(proof_symm(r),boolean.And,A(a,either),child));
   }
+  boolean_lemma_release(absorb);
   for (unsigned side=0;side<2;++side) {
     Symbol first=side ? N(Y) : Y, second=side ? Y : N(Y);
     Theorem complement=proof_equation(proof_instantiate(boolean.complement,Y,X));

@@ -104,6 +104,9 @@ static Theorem rational_minimum_positive(Theorem witness) {
   theory_require(chosen_direct!=0,"chosen denominator binder substitution");
   Theorem chosen_round=ite_rewrite(proof_trans(chosen_direct,chosen_value),
     proof_refl(boolean.True),proof_refl(boolean.False));
+  /* Evaluation may already remove rounding from a known predicate. Align
+   * that proved form before transporting it back through the witness. */
+  selected_predicate=matched(selected_predicate,get_thm(chosen_round)->f);
   selected_predicate=logic_rewrite_reverse(selected_predicate,chosen_round);
   selected_predicate=logic_rewrite_reverse(selected_predicate,rational_predicate_proposition(chosen_positive));
   Symbol result=un(require_positive_natural(state),selected);

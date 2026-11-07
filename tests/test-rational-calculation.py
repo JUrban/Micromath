@@ -21,14 +21,15 @@ def normalized(n,d):
 
 
 def result(op,a,d,b,e):
-    if op=='add': n,den = a*e+b*d,d*e
+    if op=='neg': n,den = -a,d
+    elif op=='add': n,den = a*e+b*d,d*e
     elif op=='mul': n,den = a*b,d*e
     elif b==0: n,den = 0,1  # Micromath inverse; SMT input rejects division by zero.
     else:
         ni,di = normalized(e if b>0 else -e,abs(b))
         n,den = a*ni,d*di
     n,den=normalized(n,den)
-    expected={'add':lambda x,y:x+y,'mul':lambda x,y:x*y,'div':lambda x,y:x/y if y else 0}[op](Fraction(a,d),Fraction(b,e))
+    expected={'neg':lambda x,y:-x,'add':lambda x,y:x+y,'mul':lambda x,y:x*y,'div':lambda x,y:x/y if y else 0}[op](Fraction(a,d),Fraction(b,e))
     assert Fraction(n,den)==expected
     return n,den
 
@@ -40,9 +41,10 @@ with tempfile.TemporaryDirectory(prefix='rational-calculation-') as tmp:
     inputs=[(0,1,0,1),(1,1,-2,1),(1,2,1,2),(-1,2,1,2),(2,3,3,2),(3,5,-7,2),
             (2,3,-1,5),(0,3,5,2),(1,1,3,5),(3,5,1,1),(-3,4,-5,2),
             (1,2,-3,5),(3,5,0,1),(2,3,2,3),(1,1,1,1),(3,5,2,2)]
-    for op in ('add','mul','div'):
+    for op in ('add','mul','div','neg'):
         cases=root/'cases.txt';challenge=root/'challenge.umd';proof=root/'solution.ump';state=root/'state.umd'
-        cases.write_text(''.join(' '.join(map(str,(*v,*result(op,*v))))+'\n' for v in inputs)*4)
+        selected=inputs+[(-2,2,0,1),(-1,1,0,1)] if op=='neg' else inputs
+        cases.write_text(''.join(' '.join(map(str,(*v,*result(op,*v))))+'\n' for v in selected)*4)
         run(TOOL,'build',base,cases,challenge,op)
         plain=run(TOOL,'prove',challenge,cases,proof,op,'--no-cache')
         assert run('./check-solution',challenge,proof).stdout==b'challenge proven\n'

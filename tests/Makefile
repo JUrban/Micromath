@@ -147,7 +147,8 @@ check-fragments: build-axioms print-dump definitions/build-cantor-bernstein-chal
 
 check-sat: check-proof-compression sat/build-challenge build/tests/sat/prove-clauses \
     build/tests/sat/check-clauses sat/prove-lrat sat/disprove-model build/tests/sat/test-equality build/tests/sat/test-signed \
-    check-solution build-axioms print-dump
+    check-solution build-axioms print-dump build/tests/sat/test-lrat-plan
+	./build/tests/sat/test-lrat-plan
 	python3 tests/sat/test-encoding.py
 	python3 tests/sat/test-clauses.py
 	./build/tests/sat/test-equality
@@ -317,6 +318,10 @@ build/tests/sat/test-signed: $(BOOLEAN) build/proof-stream.o build/prover/core/e
     build/prover/core/record.o build/sat/equality.o build/sat/proving-signed.o build/tests/sat/test-signed.o
 	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
 
+build/tests/sat/test-lrat-plan: $(BOOLEAN) build/proof-stream.o build/prover/core/export.o \
+    build/prover/core/record.o build/sat/equality.o build/sat/proving-signed.o build/sat/lrat.o build/tests/sat/test-lrat-plan.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
+
 build/tests/test-lemma-store: $(BOOLEAN) build/proof-stream.o build/prover/core/export.o \
     build/prover/core/record.o build/tests/test-lemma-store.o
 	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
@@ -448,3 +453,10 @@ build/tests/test-lia-laws: $(COMMON) $(DEFINITIONS) build/prover/sets/theorems.o
 check-lia: build-axioms print-dump smt/build-lia-challenge smt/prove-lia build/tests/test-lia-laws check-solution
 	python3 tests/smt/test-lia.py
 check: check-lia
+
+build/tests/test-boolean-prover: $(BOOLEAN) build/proof-stream.o build/prover/core/export.o build/prover/core/record.o build/tests/test-boolean-prover.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
+.PHONY: check-boolean-prover
+check-boolean-prover: build/tests/test-boolean-prover
+	./build/tests/test-boolean-prover
+check: check-boolean-prover

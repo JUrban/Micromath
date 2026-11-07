@@ -21,6 +21,7 @@ Symbol rational_number_value(RationalCalculator *,RationalNumber);
 /* Exact operation(input values) = output value, all replayed by the kernel.
  * Numerator arithmetic shares the existing small numeral caches. */
 Theorem rational_calculate_add(RationalCalculator *,RationalNumber,RationalNumber,RationalNumber *out);
+Theorem rational_calculate_negate(RationalCalculator *,RationalNumber,RationalNumber *out);
 Theorem rational_calculate_mul(RationalCalculator *,RationalNumber,RationalNumber,RationalNumber *out);
 Theorem rational_calculate_inverse(RationalCalculator *,RationalNumber,RationalNumber *out);
 Theorem rational_calculate_div(RationalCalculator *,RationalNumber,RationalNumber,RationalNumber *out);

@@ -579,6 +579,11 @@ static Theorem match_head(Symbol s, Match *m) {
     ThmBody inner;
     if (match_application(h.x,&inner,m) && inner.f==conditional.Ite && inner.y==h.y)
       return ite_round_idempotent(inner.x);
+    /* Evaluation can retain round(P) while a theorem uses P directly.
+     * Remove the rounding only through a proved Boolean-valuedness law;
+     * an arbitrary opaque term must remain rounded. */
+    if (!m->options->boundary_count && logic_proposition_available(h.x))
+      return proof_symm(logic_proposition(h.x));
   }
   if (h.f==context.Comp) {
     Theorem result=match_context(h.x,h.y,m);

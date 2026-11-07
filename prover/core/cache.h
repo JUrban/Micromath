@@ -7,7 +7,7 @@
  * scope, including its returned scratch proofs; use results before ending.
  * Disabled until begin. Hits copy the stored theorem into caller scratch,
  * so later eviction cannot invalidate a returned result. */
-enum { PROOF_CACHE_SUBSTITUTE, PROOF_CACHE_CONTEXT, PROOF_CACHE_EVALUATE, PROOF_CACHE_EQUAL, PROOF_CACHE_EXTRACT_MEET, PROOF_CACHE_ITE_GUARD };
+enum { PROOF_CACHE_SUBSTITUTE, PROOF_CACHE_CONTEXT, PROOF_CACHE_EVALUATE, PROOF_CACHE_EQUAL, PROOF_CACHE_EXTRACT_MEET, PROOF_CACHE_ITE_GUARD, PROOF_CACHE_PROPOSITION, PROOF_CACHE_BOOLEAN_SCHEMA };
 typedef struct { unsigned operation; Symbol a,b,c; } ProofCacheKey;
 typedef struct { uint64_t requests,hits,stores; size_t occupied,capacity; } ProofCacheStats;
 void proof_cache_begin(size_t capacity);

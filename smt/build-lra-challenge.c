@@ -18,8 +18,8 @@ static void close_file(FILE *f) { if (f!=stdin && f!=stdout && fclose(f)) die("c
 static void usage(FILE *f) { fputs("Usage: " PROGRAM " THEORY.umd INPUT.smt2 CHALLENGE.umd [--cnf PROBLEM.cnf]\n"
   "Translate a nonincremental " LOGIC " problem. Finitary axioms suffice.\n"
   "Inputs may use - (only one at a time); either output may use - (not both).\n"
-  "The challenge negates the source assertions. CNF definitions are also stored;\n"
-  "global clauses are proof obligations, never additional axioms.\n",f); }
+  "The challenge stores source assertions and source-variable mappings;\n"
+  "SAT clauses are reconstructed by the prover, never stored as axioms.\n",f); }
 int main(int argc,char **argv) {
   if (argc==2 && (!strcmp(argv[1],"-h") || !strcmp(argv[1],"--help"))) { usage(stdout);return 0; }
   if (argc!=4 && !(argc==6 && !strcmp(argv[4],"--cnf"))) { usage(stderr);return EXIT_FAILURE; }
@@ -29,11 +29,12 @@ int main(int argc,char **argv) {
   definitions_require(load_theorem_snapshot(in,&metadata),"load theory");
   definitions_require(fgetc(in)==EOF && !ferror(in),"end of theory");close_file(in);
   DefinitionState *state=definitions_begin(&metadata,NULL);lra_encoding_begin(state,&metadata);
-  in=open_file(argv[2],"r");LraExpr *source=lra_read(in,argv[2]);close_file(in);
-  lra_encoding_build(source);
+  in=open_file(argv[2],"r");lra_encoding_build(in,argv[2]);close_file(in);
   FILE *out=open_file(argv[3],"wb");definitions_require(dump_theorem_snapshot_metadata(out,&metadata) && !fflush(out),"write challenge");close_file(out);
   if (argc==6) { out=open_file(argv[5],"w");lra_write_cnf(out);close_file(out); }
-  size_t global=0;for (size_t i=0;i<lra_clause_count();++i) global+=lra_clause(i).global;
-  fprintf(stderr,LABEL " challenge: %zu variables, %zu Boolean atoms, %zu global clause obligations, %zu assertion clauses\n",lra_variable_count(),lra_boolean_count(),global,lra_clause_count()-global);
-  lra_encoding_end();lra_expr_free(source);definitions_end(state);free_theorem_metadata(&metadata);return 0;
+  if (argc==6) {
+    size_t global=0;for (size_t i=0;i<lra_clause_count();++i) global+=lra_clause(i).global;
+    fprintf(stderr,LABEL " challenge: %zu variables, %zu Boolean atoms, %zu global clause obligations, %zu assertion clauses\n",lra_variable_count(),lra_boolean_count(),global,lra_clause_count()-global);
+  } else fprintf(stderr,LABEL " challenge: %zu source variables\n",lra_variable_count());
+  lra_encoding_end();definitions_end(state);free_theorem_metadata(&metadata);return 0;
 }

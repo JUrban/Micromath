@@ -199,11 +199,14 @@ SMT challenge dumps contain **`smt.declarations`**, the number of source declara
 
 SMT-LIB arithmetic challenges use separate `smt.lra.N.*` and `smt.lia.N.*`
 metadata namespaces, where `N` identifies a problem within a saved theory.
-They record source-variable indices and numeric/Boolean sorts, Boolean gate
-shapes, signed clause literals, and the assertions/CNF/challenge symbols.
-The numeric sort means Real in the LRA namespace and Int in LIA. Provers select
-the namespace matching the challenge role. This metadata plans proof generation;
-the standalone checker only needs the kernel data and checker roles. See
+Encoding format 3 stores `input.<source-name>` symbol identifiers, a
+`challenge.0` symbol identifier, and the `encoding-format.0` property. Source
+sorts are recovered from the variable coercions (`roundBool`, `toRat`, or
+`toInt`); the assertions are recovered from the challenge definition. SAT
+atoms, gate shapes, clause literals and provenance are reconstructed in
+memory rather than serialized. Provers select the namespace matching the
+challenge role. Legacy encoding formats 1 and 2, which stored SAT internals,
+remain readable. The standalone checker only needs kernel data and roles. See
 [smt/LRA.md](smt/LRA.md) and [smt/LIA.md](smt/LIA.md) for the source and witness
 formats.
 

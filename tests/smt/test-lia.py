@@ -93,6 +93,14 @@ with tempfile.TemporaryDirectory(prefix='micromath-lia-') as directory:
     def conflict(premises, refs, divisor=1):
         return '(conflict-lia (premises '+premises+') (proof (cut bad '+str(divisor)+' '+refs+') (contradiction bad)))'
 
+    source, cert = fixture('unused-inputs',
+        '(declare-const p Bool)(declare-const q Bool)(declare-const r Bool)(declare-const x Int)',
+        '(assert p)(assert (not p))(assert (or q (and q r)))',
+        conflict('(a (<= x 0)) (b (<= 1 x))', '(a 1) (b 1)'))
+    _, _, report = prove(source, cert)
+    assert '2/3 source clauses, 0/3 gate clauses, 0/1 theory conflicts' in report, report
+    assert 'LIA checking: 0 kernel steps' in report, report
+
     cases = [
         ('strict', '(declare-const x Int)', '(assert (< x x))',
          '(conflict-lia (premises (a (< x x))) (proof (contradiction a)))'),
@@ -107,6 +115,8 @@ with tempfile.TemporaryDirectory(prefix='micromath-lia-') as directory:
          '(conflict-lia (premises (a (<= (* 5 x) (- 17))) (b (<= (- 3) x))) '
          '(proof (cut rounded 5 (a 1)) (cut bad 1 (rounded 1) (b 1)) (contradiction bad)))'),
         ('propositional', '(declare-const p Bool)', '(assert p) (assert (not p))', ''),
+        ('overlapping-gates', '(declare-const p Bool) (declare-const q Bool)',
+         '(assert (or p (and p q))) (assert (not p))', ''),
         ('constant-false', '', '(assert false)', ''),
     ]
     for args in cases:

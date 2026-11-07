@@ -10,8 +10,10 @@ typedef struct LraExpr {
 typedef enum { LRA_REAL, LRA_BOOL } LraSort;
 typedef struct { Symbol s;LraSort sort;int lit;bool constant,numeric,zero; } LraValue;
 enum { LRA_LEAF, LRA_CONJ, LRA_DISJ, LRA_IMPLIES, LRA_EQUIV, LRA_CONDITIONAL, LRA_FIXED_FALSE, LRA_FIXED_TRUE };
-typedef struct { Symbol s;int kind,a,b,c; } LraBoolean;
-typedef struct { int literals[4];size_t n;bool global;Symbol s;size_t gate; } LraClause;
+typedef struct { Symbol s;int kind,a,b,c;int *inputs;size_t n; } LraBoolean;
+/* AND/OR gates have a packed list of inputs. Clause rule zero is the long
+ * gate clause; rules 1..n select its inputs. Other gates use fixed rules. */
+typedef struct { int *literals;size_t n;bool global;Symbol s;size_t gate,rule;Symbol source; } LraClause;
 LraExpr *lra_read(FILE *,const char *path);
 void lra_expr_free(LraExpr *);
 bool lra_atom(const LraExpr *,const char *);
@@ -19,8 +21,12 @@ bool lra_form(const LraExpr *,const char *);
 void lra_encoding_begin(DefinitionState *,TheoremMetadata *);
 /* Same encoding, integer operations and separate metadata namespace. */
 void lia_encoding_begin(DefinitionState *,TheoremMetadata *);
-void lra_encoding_build(const LraExpr *commands);
+/* Two source passes: collect declarations, then compile/free one command at
+ * a time. Nonseekable input is spooled. The caller owns the input stream. */
+void lra_encoding_build(FILE *,const char *path);
 void lra_encoding_import(void);
+/* Reconstruct temporary SAT data; newly created definitions must be recorded. */
+void lra_encoding_prepare(void);
 void lra_encoding_end(void);
 LraValue lra_compile(const LraExpr *);
 size_t lra_variable_count(void);

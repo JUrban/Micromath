@@ -10,6 +10,14 @@ Theorem meet_projection(Symbol a,Symbol b,bool second);
 Theorem meet_chain(Theorem ab,Theorem bc);
 Theorem meet_conjoin(Theorem ab,Theorem ac);
 Theorem meet_rewrite(Theorem ab,Theorem equality); /* A<=B, B=C -> A<=C */
+/* Shared balanced-conjunction descent, also used by SAT clause extraction.
+ * Given C=And(C,node) and node=And(a,b), derive both C=And(C,a/b), sharing
+ * the packing and substitution work. Results have scratch lifetime. */
+typedef struct { Theorem left,right,inner,outer; } MeetDescent;
+MeetDescent meet_prepare_descent(void);
+Theorem meet_descend_both(const MeetDescent *,Theorem parent,Theorem definition);
+/* The second child is in the slot immediately following the returned first. */
+Theorem meet_descend_one(const MeetDescent *,Theorem parent,Theorem definition,bool second);
 Theorem meet_refute(Theorem positive,Theorem negative); /* A<=B, A<=!B -> True=!A */
 Theorem meet_refute_false(Theorem afalse);
 #endif

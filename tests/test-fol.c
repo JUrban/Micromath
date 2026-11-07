@@ -98,7 +98,17 @@ static void lazy_comparison(Symbol f, Symbol a, Symbol b) {
   theory_require(!fol_match(ctx_comp(f,a),f),"opaque context dependence retained");
   theory_require(!fol_match(term(boolean.Pair,context.Bvar0,context.Tail),context.Id),"no pair eta assumption");
   theory_require(!fol_match(ite_round(a),a),"no implicit roundedness assumption");
+  theory_require(!fol_match(ite_round(eq_value(a,b)),eq_value(a,a)),
+                 "rounding does not identify distinct predicates");
   theory_require(theory_scratch_mark()==before,"failed matches release scratch");
+  /* A rounded predicate is equal to its unrounded representation only
+   * when its Boolean-valuedness can itself be proved. */
+  Symbol predicate=term(boolean.Or,eq_value(a,b),unary(boolean.Not,set_in(a,b)));
+  equation(fol_match(ite_round(predicate),predicate),ite_round(predicate),predicate);
+  equation(fol_match(predicate,ite_round(predicate)),predicate,ite_round(predicate));
+  FolMatchOptions protected_predicate={.work_limit=100,.boundaries=&predicate,.boundary_count=1};
+  theory_require(!fol_match_with(ite_round(predicate),predicate,&protected_predicate),
+                 "roundedness matching respects explicit unfolding boundaries");
   Symbol definition=term(boolean.And,X,unary(boolean.Not,Y));
   first=term(definition,a,b);
   second=term(boolean.And,a,unary(boolean.Not,b));

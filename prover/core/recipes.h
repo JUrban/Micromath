@@ -72,6 +72,10 @@ Theorem proof_recipe_template(const ProofRecipe *recipe);
 /* Specialize a proved lhs=rhs(X,Y) directly, sharing substitutions between
  * both sides and preserving the current recipe constructor vocabulary. */
 Theorem proof_template_instantiate(Theorem lemma,Symbol x,Symbol y);
+/* The same checked specialization with exact application facts, independent
+ * of the bounded recipe cache. The caller owns the saved template handle. */
+Theorem proof_template_instantiate_facts(Theorem lemma,Symbol x,Symbol y,
+                                       size_t fact_count,const Theorem *facts);
 Theorem proof_recipe_apply_many(const ProofRecipe *recipe, const Symbol *arguments);
 /* Normalize application subterms using already proved out=f(x,y) facts.
  * The facts are consumed by ordinary kernel substitutions. They must remain

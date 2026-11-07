@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include "prover/logic/ite.h"
 #include "prover/logic/ctx.h"
+#include "prover/logic/guarded.h"
 
 static unsigned checks;
 
@@ -46,6 +47,24 @@ static void rules_at(Symbol c, Symbol d, Symbol a, Symbol b, Symbol u, Symbol v)
   theory_scratch_reset(mark);
 }
 
+static void overlapping_atoms(Symbol a, Symbol b, Symbol c, Symbol d) {
+  ScratchMark mark=theory_scratch_mark();
+  Symbol atoms[]={ite_round(a),0,0,0};
+  atoms[1]=term(boolean.And,atoms[0],ite_round(b));
+  atoms[2]=term(boolean.Or,atoms[1],ite_round(c));
+  atoms[3]=term(boolean.And,atoms[2],ite_round(d));
+  Theorem props[4];
+  for(size_t i=0;i<4;++i) props[i]=logic_proposition(atoms[i]);
+  Symbol disjunction=term(boolean.Or,atoms[0],atoms[3]);
+  Symbol formula=term(boolean.Or,unary(boolean.Not,disjunction),disjunction);
+  equality(ite_tautology(formula,4,props),boolean.True,formula);
+  for(size_t i=0;i<4;++i)
+    theory_require(get_thm(props[i])->out==atoms[i],"tautology preserves supplied atom order");
+  Theorem reverse[]={props[3],props[2],props[1],props[0]};
+  equality(ite_tautology(formula,4,reverse),boolean.True,formula);
+  theory_scratch_reset(mark);
+}
+
 int main(void) {
   theory_require(init(), "kernel initialization");
   axioms_init();
@@ -53,6 +72,7 @@ int main(void) {
   Symbol c = theory_opaque("C"), d = theory_opaque("D");
   Symbol a = theory_opaque("A"), b = theory_opaque("B");
   Symbol u = theory_opaque("U"), v = theory_opaque("V");
+  overlapping_atoms(a,b,c,d);
   ScratchMark constants = theory_scratch_mark();
   equality(ite_true(boolean.True, boolean.False), ite_round(boolean.True), boolean.True);
   equality(ite_false(boolean.True, boolean.False), ite_round(boolean.False), boolean.False);

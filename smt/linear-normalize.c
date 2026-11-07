@@ -12,7 +12,7 @@ typedef struct { Node *node;Theorem equality; } Normal;
 typedef struct { Node *head,*tail;Theorem equality; } Extracted;
 struct LinearNormalizer {
   LinearArithmetic arithmetic;
-  Symbol add,mul,sub,div,neg,inv,to,minus;
+  Symbol add,mul,sub,div,neg,inv,to,numeral_neg;
   Symbol *variables;Theorem *identities;size_t count;
   size_t *variable_index,index_capacity;
   Node *allocated;
@@ -45,10 +45,37 @@ static Node *allocate(LinearNormalizer *n) {
 static bool zero(Node *a) { return a && !a->left && a->coefficient.numerator==boolean.False; }
 static bool one(LinearNumber q) { return q.numerator==boolean.True && q.denominator==boolean.True; }
 static Symbol number(LinearNormalizer *n,LinearNumber q) { return n->arithmetic.value(n->arithmetic.data,q); }
+/* Coefficients remain signed numbers, but term syntax keeps the sign outside
+ * the monomial: -x and -(2*x), never (-1)*x or (-2)*x. */
+static bool magnitude(LinearNormalizer *n,LinearNumber q,LinearNumber *positive) {
+  *positive=q;Theorem d=theory_node(q.numerator).definition;
+  if (d && get_thm(d)->f==n->numeral_neg) { positive->numerator=get_thm(d)->x;return true; }
+  return false;
+}
+static LinearNumber opposite_number(LinearNormalizer *n,LinearNumber q) {
+  LinearNumber positive;
+  if (magnitude(n,q,&positive)) return positive;
+  if (q.numerator!=boolean.False) q.numerator=unary(n->numeral_neg,q.numerator);
+  return q;
+}
+static Theorem cancel_pair(LinearNormalizer *n,Symbol a,Symbol b) {
+  Theorem d=theory_node(b).definition;
+  if (d && get_thm(d)->f==n->neg && get_thm(d)->x==a) return equation(n,"add-neg",a,a);
+  d=theory_node(a).definition;
+  if (d && get_thm(d)->f==n->neg && get_thm(d)->x==b)
+    return chain(comm(n,a,b),equation(n,"add-neg",b,b));
+  return 0;
+}
 static Node *leaf(LinearNormalizer *n,size_t v,LinearNumber q) {
   Node *p=allocate(n);if (q.numerator==boolean.False) { v=SIZE_MAX;q.denominator=boolean.True; }
   p->variable=p->minimum=v;p->coefficient=q;
-  p->value=v==SIZE_MAX?number(n,q):one(q)?n->variables[v]:term(n->mul,number(n,q),n->variables[v]);return p;
+  if (v==SIZE_MAX) p->value=number(n,q);
+  else {
+    LinearNumber positive;bool negative=magnitude(n,q,&positive);
+    p->value=one(positive)?n->variables[v]:term(n->mul,number(n,positive),n->variables[v]);
+    if (negative) p->value=unary(n->neg,p->value);
+  }
+  return p;
 }
 static Node *branch(LinearNormalizer *n,Node *a,Node *b) {
   Node *p=allocate(n);p->left=a;p->right=b;p->minimum=a->minimum<b->minimum?a->minimum:b->minimum;
@@ -81,6 +108,8 @@ static Normal join(LinearNormalizer *n,Node *a,Node *b) {
   if (zero(b)) return (Normal){a,addzero(n,a)};
   if (zero(a)) return (Normal){b,chain(comm(n,a->value,b->value),addzero(n,b))};
   if (!a->left && !b->left && a->variable==SIZE_MAX && b->variable==SIZE_MAX) {
+    Theorem cancelled=cancel_pair(n,a->value,b->value);
+    if (cancelled) return (Normal){leaf(n,SIZE_MAX,(LinearNumber){boolean.False,boolean.True}),cancelled};
     LinearNumber q;Theorem t=n->arithmetic.add_numbers(n->arithmetic.data,a->coefficient,b->coefficient,&q);
     return (Normal){leaf(n,SIZE_MAX,q),t};
   }
@@ -92,7 +121,31 @@ static Theorem multiply_one(LinearNormalizer *n,Symbol v) {
 }
 static Theorem leaf_expanded(LinearNormalizer *n,Node *p) {
   theory_require(!p->left && p->variable!=SIZE_MAX,"symbolic monomial");
-  return one(p->coefficient)?proof_symm(multiply_one(n,p->value)):proof_refl(p->value);
+  LinearNumber positive;
+  if (!magnitude(n,p->coefficient,&positive))
+    return one(p->coefficient)?proof_symm(multiply_one(n,p->value)):proof_refl(p->value);
+  Symbol x=n->variables[p->variable],q=number(n,positive);
+  Theorem t=one(positive)?proof_diagonal_congruence(n->neg,proof_symm(multiply_one(n,x))):proof_refl(p->value);
+  t=chain(t,n->arithmetic.negative_factor(n->arithmetic.data,q,x));
+  LinearNumber ignored;Theorem coefficient=n->arithmetic.negate_number(n->arithmetic.data,positive,&ignored);
+  return chain(t,proof_congruence(n->mul,coefficient,proof_refl(x)));
+}
+static Normal negate(LinearNormalizer *n,Node *p) {
+  if (p->left) {
+    Theorem t=equation(n,"neg-add",p->left->value,p->right->value);
+    Normal a=negate(n,p->left),b=negate(n,p->right);
+    t=chain(t,proof_congruence(n->add,a.equality,b.equality));
+    Normal out=join(n,a.node,b.node);out.equality=chain(t,out.equality);return out;
+  }
+  if (p->variable==SIZE_MAX) {
+    LinearNumber q;Theorem t=n->arithmetic.negate_number(n->arithmetic.data,p->coefficient,&q);
+    return (Normal){leaf(n,SIZE_MAX,q),t};
+  }
+  Node *out=leaf(n,p->variable,opposite_number(n,p->coefficient));
+  LinearNumber positive;
+  if (!magnitude(n,p->coefficient,&positive)) return (Normal){out,proof_refl(out->value)};
+  Theorem t=equation(n,"neg-involution",out->value,out->value);
+  return (Normal){out,chain(t,linear_identity(n,out->value))};
 }
 static Normal product(LinearNormalizer *n,LinearNumber q,Node *p) {
   Symbol factor=number(n,q);
@@ -101,11 +154,25 @@ static Normal product(LinearNormalizer *n,LinearNumber q,Node *p) {
     return (Normal){leaf(n,SIZE_MAX,(LinearNumber){boolean.False,boolean.True}),t};
   }
   if (one(q)) return (Normal){p,multiply_one(n,p->value)};
+  LinearNumber positive;
+  if (magnitude(n,q,&positive)) {
+    LinearNumber ignored;Theorem coefficient=n->arithmetic.negate_number(n->arithmetic.data,positive,&ignored);
+    Theorem t=proof_congruence(n->mul,proof_symm(coefficient),proof_refl(p->value));
+    t=chain(t,proof_symm(n->arithmetic.negative_factor(n->arithmetic.data,number(n,positive),p->value)));
+    Normal multiplied=product(n,positive,p);
+    t=chain(t,proof_diagonal_congruence(n->neg,multiplied.equality));
+    Normal out=negate(n,multiplied.node);out.equality=chain(t,out.equality);return out;
+  }
   if (p->left) {
     Theorem t=equation(n,"distributive",term(boolean.Pair,factor,p->left->value),p->right->value);
     Normal a=product(n,q,p->left),b=product(n,q,p->right);
     t=chain(t,proof_congruence(n->add,a.equality,b.equality));
     Normal out=join(n,a.node,b.node);out.equality=chain(t,out.equality);return out;
+  }
+  /* A positive scalar times an unscaled variable already has its final
+   * syntax. Do not expand x to 1*x just to evaluate q*1 and fold it again. */
+  if (p->variable!=SIZE_MAX && one(p->coefficient)) {
+    Node *out=leaf(n,p->variable,q);return (Normal){out,proof_refl(out->value)};
   }
   LinearNumber result;Theorem calculation=n->arithmetic.mul_numbers(n->arithmetic.data,q,p->coefficient,&result);
   if (p->variable==SIZE_MAX) return (Normal){leaf(n,SIZE_MAX,result),calculation};
@@ -116,10 +183,8 @@ static Normal product(LinearNormalizer *n,LinearNumber q,Node *p) {
   Node *out=leaf(n,p->variable,result);
   if (zero(out)) t=chain(t,chain(mulcomm(n,boolean.False,x),equation(n,"mul-zero",x,x)));
   else if (one(result)) t=chain(t,multiply_one(n,x));
+  else { LinearNumber positive;if (magnitude(n,result,&positive)) t=chain(t,proof_symm(leaf_expanded(n,out))); }
   return (Normal){out,t};
-}
-static Theorem negative_as_product(LinearNormalizer *n,Symbol v) {
-  return n->arithmetic.negative_product(n->arithmetic.data,v);
 }
 static Normal normalize(LinearNormalizer *n,Symbol value) {
   size_t variable=variable_index(n,value);
@@ -153,8 +218,7 @@ static Normal normalize(LinearNormalizer *n,Symbol value) {
   }
   if (d.f==n->neg) {
     Normal a=normalize(n,d.x);Theorem t=proof_diagonal_congruence(n->neg,a.equality);
-    t=chain(t,negative_as_product(n,a.node->value));
-    Normal out=product(n,(LinearNumber){n->minus,boolean.True},a.node);out.equality=chain(t,out.equality);return out;
+    Normal out=negate(n,a.node);out.equality=chain(t,out.equality);return out;
   }
   /* Anything else must be a canonical integer numeral. Its validity is
    * subsequently proved by the numeral library, never inferred from syntax. */
@@ -179,19 +243,30 @@ static Theorem shuffle(LinearNormalizer *n,Symbol a,Symbol b,Symbol c,Symbol d) 
   active=n;const ProofRecipe recipe={.name=n->arithmetic.shuffle_key,.arity=4,.equation=true,.derive_many=shuffle_derive};
   Symbol args[]={a,b,c,d};return proof_recipe_apply_many(&recipe,args);
 }
+static Theorem collect_derive(Symbol a,Symbol b,Symbol x) {
+  LinearNormalizer *n=active;
+  Theorem t=proof_congruence(n->add,mulcomm(n,a,x),mulcomm(n,b,x));
+  t=chain(t,proof_symm(equation(n,"distributive",term(boolean.Pair,x,a),b)));
+  return chain(t,mulcomm(n,x,term(n->add,a,b)));
+}
+static Theorem collect(LinearNormalizer *n,Symbol a,Symbol b,Symbol x) {
+  active=n;const ProofRecipe recipe={.name=n->arithmetic.collect_key,.arity=3,.equation=true,.derive=collect_derive};
+  return proof_recipe_apply(&recipe,a,b,x);
+}
 static Normal merge_heads(LinearNormalizer *n,Node *a,Node *b) {
   if (a->variable==SIZE_MAX) return join(n,a,b);
   theory_require(a->variable==b->variable,"collect same linear variable");
+  Theorem cancelled=cancel_pair(n,a->value,b->value);
+  if (cancelled) return (Normal){leaf(n,SIZE_MAX,(LinearNumber){boolean.False,boolean.True}),cancelled};
   Symbol x=n->variables[a->variable],qa=number(n,a->coefficient),qb=number(n,b->coefficient);
-  Theorem first=chain(leaf_expanded(n,a),mulcomm(n,qa,x)),second=chain(leaf_expanded(n,b),mulcomm(n,qb,x));
-  Theorem t=proof_congruence(n->add,first,second);
-  t=chain(t,proof_symm(equation(n,"distributive",term(boolean.Pair,x,qa),qb)));
+  Theorem t=proof_congruence(n->add,leaf_expanded(n,a),leaf_expanded(n,b));
+  t=chain(t,collect(n,qa,qb,x));
   LinearNumber q;Theorem calculation=n->arithmetic.add_numbers(n->arithmetic.data,a->coefficient,b->coefficient,&q);
-  t=chain(t,proof_congruence(n->mul,proof_refl(x),calculation));
-  t=chain(t,mulcomm(n,x,number(n,q)));
+  t=chain(t,proof_congruence(n->mul,calculation,proof_refl(x)));
   Node *p=leaf(n,a->variable,q);
   if (zero(p)) t=chain(t,chain(mulcomm(n,boolean.False,x),equation(n,"mul-zero",x,x)));
   else if (one(q)) t=chain(t,multiply_one(n,x));
+  else { LinearNumber positive;if (magnitude(n,q,&positive)) t=chain(t,proof_symm(leaf_expanded(n,p))); }
   return (Normal){p,t};
 }
 static Extracted extract(LinearNormalizer *n,Node *p,size_t variable) {
@@ -258,7 +333,7 @@ Theorem linear_constant(LinearNormalizer *n,Symbol expression,LinearNumber *out)
 LinearNormalizer *linear_normalizer_begin(const LinearArithmetic *a) {
   LinearNormalizer *n=calloc(1,sizeof(*n));theory_require(n!=NULL,"linear normalizer");n->arithmetic=*a;
   n->add=a->add;n->mul=a->mul;n->sub=a->sub;n->div=a->div;
-  n->neg=a->neg;n->inv=a->inv;n->to=a->to;n->minus=a->minus;
+  n->neg=a->neg;n->inv=a->inv;n->to=a->to;n->numeral_neg=a->numeral_neg;
   n->count=lra_variable_count();n->variables=calloc(n->count?n->count:1,sizeof(*n->variables));n->identities=calloc(n->count?n->count:1,sizeof(*n->identities));
   theory_require(n->variables && n->identities,"linear variable identities");
   for (size_t i=0;i<n->count;++i) n->variables[i]=lra_variable(i).sort==LRA_REAL?lra_variable(i).s:UINT64_MAX;

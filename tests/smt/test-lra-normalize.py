@@ -40,6 +40,14 @@ with tempfile.TemporaryDirectory(prefix='micromath-lra-normalize-') as directory
                 terms += [f'(* {a} x{i})', f'(* (- {a}) x{i})']
         rng.shuffle(terms)
         forms += f'({balanced(terms)} 0)\n'
+    forms += '''
+((+ (* (- 2) x0) (* 2 x0)) 0)
+((+ (* 3 (- (* 2 x0))) (* 6 x0)) 0)
+((+ (* (- 3) (- (* 2 x0))) (* (- 6) x0)) 0)
+((+ (- (* (/ 2 3) x0)) (* (/ 2 3) x0)) 0)
+((+ (- (* (/ (- 2) 3) x0)) (* (/ (- 2) 3) x0)) 0)
+((+ (- (- x0)) (- x0)) 0)
+'''
     (d/'expressions.sexp').write_text(forms)
     report = run('./build/tests/smt/test-lra-normalize', d/'variables.umd', d/'expressions.sexp', d/'challenge.umd', d/'solution.ump')
     assert 'challenge proven' in run('./check-solution', d/'challenge.umd', d/'solution.ump')

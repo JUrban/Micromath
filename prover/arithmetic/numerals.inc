@@ -815,6 +815,14 @@ Theorem numeral_prove_signed_add(NumeralProver *p,Symbol a,Symbol b) {
   if (get_thm(t)->out!=requested) t=proof_trans(fol_equal(requested,get_thm(t)->out),t);
   return theory_scratch_return(mark,t);
 }
+Theorem numeral_prove_negate(NumeralProver *p,Symbol value) {
+  numeral_prover_prepare(p);bool negative;
+  Symbol magnitude=numeral_magnitude(p,value,&negative),minus=require_integer_neg(state);
+  if (value==boolean.False) return exact_arithmetic("int-neg-zero",X,Y);
+  if (!negative) return proof_refl(un(minus,value));
+  return numeral_signed_chain(exact_arithmetic("int-neg-involution",magnitude,magnitude),
+                              numeral_prove_to_int(p,magnitude));
+}
 Theorem numeral_prove_signed_mul(NumeralProver *p,Symbol a,Symbol b) {
   numeral_prover_prepare_mul(p);ScratchMark mark=theory_scratch_mark();
   bool na,nb;Symbol ma=numeral_magnitude(p,a,&na),mb=numeral_magnitude(p,b,&nb),minus=require_integer_neg(state);

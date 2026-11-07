@@ -21,6 +21,14 @@ static Split split(const LinearBridges *s,Symbol value) {
   t=chain(t,fol_ite_argument(d.f,c,a,b,fixed,second));
   return (Split){true,c,term(d.f,second?fixed:a,second?a:fixed),term(d.f,second?fixed:b,second?b:fixed),t};
 }
+/* Negation is a signed SAT literal, including when its only occurrence is
+ * inside a numeric ite and no clause has indexed the negated symbol yet. */
+static int condition_literal(Symbol s) {
+  Theorem d=theory_node(s).definition;
+  if (s!=boolean.True && d && get_thm(d)->f==boolean.Not && get_thm(d)->x==get_thm(d)->y)
+    return -condition_literal(get_thm(d)->x);
+  return lra_literal_for_symbol(s);
+}
 void linear_prepare_bridges(const LinearBridges *s) {
   Symbol le=s->le,less=s->less;
   for (size_t i=0;i<lra_boolean_count();++i) {
@@ -34,7 +42,7 @@ void linear_prepare_bridges(const LinearBridges *s) {
       Theorem t=proof_congruence(d.f,second?proof_refl(fixed):branch.equation,second?branch.equation:proof_refl(fixed));
       t=chain(t,fol_ite_argument(d.f,c,a,b,fixed,second));
       Symbol yes=term(d.f,second?fixed:a,second?a:fixed),no=term(d.f,second?fixed:b,second?b:fixed);
-      int lc=lra_literal_for_symbol(c),la=lra_boolean_add(yes,LRA_LEAF,0,0,0).lit,lb=lra_boolean_add(no,LRA_LEAF,0,0,0).lit;
+      int lc=condition_literal(c),la=lra_boolean_add(yes,LRA_LEAF,0,0,0).lit,lb=lra_boolean_add(no,LRA_LEAF,0,0,0).lit;
       Theorem selected=ite_boolean_selection(c,yes,no),rounded=proof_symm(lra_proposition(c));
       Theorem left=proof_congruence(boolean.And,rounded,proof_refl(yes));
       Theorem right=proof_congruence(boolean.And,proof_diagonal_congruence(boolean.Not,rounded),proof_refl(no));

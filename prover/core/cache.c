@@ -124,7 +124,7 @@ void proof_cache_put(ProofCacheKey key, Theorem result, uint64_t started) {
    * results, where storing and copying a theorem would cost more than reuse.
    * Nontrivial meet extraction paths already perform several algebraic
    * steps even without nested cache requests, so store them directly. */
-  if (!entries || (stats.requests-started<4 && key.operation!=PROOF_CACHE_EXTRACT_MEET)) return;
+  if (!entries || (stats.requests-started<4 && key.operation!=PROOF_CACHE_EXTRACT_MEET && key.operation!=PROOF_CACHE_BOOLEAN_SCHEMA)) return;
   size_t slot=bucket(key);
   Entry *e=&entries[slot];
   if (!e->valid) {

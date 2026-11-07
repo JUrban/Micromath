@@ -1,3 +1,4 @@
+#include "prover/logic/boolean-prover.h"
 #include "prover/core/profile.h"
 #include "prover/core/recipes.h"
 #include "prover/cantor-bernstein/construction.h"
@@ -233,12 +234,8 @@ PROFILE_PROOF(cb_glued_functional, (Symbol a, Symbol b, Symbol f, Symbol g, Symb
 
 PROFILE_STATIC_PROOF(propositional, (Theorem premises, Symbol conclusion, size_t count, const Symbol *atoms), (premises, conclusion, count, atoms)) {
   ScratchMark mark = theory_scratch_mark();
-  theory_require(count <= 4, "small propositional graph step");
-  Theorem propositions[4];
-  for (size_t i = 0; i < count; ++i)
-    propositions[i] = logic_proposition(atoms[i]);
   Symbol premise = get_thm(premises)->y;
-  Theorem law = ite_tautology(term(boolean.Impl, premise, conclusion), count, propositions);
+  Theorem law = boolean_tautology(term(boolean.Impl, premise, conclusion), count, atoms);
   return theory_scratch_return(
       mark,
       bool_implication_transitive(premises, proof_as_application(law, boolean.Impl, premise, conclusion)));

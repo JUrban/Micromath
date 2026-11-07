@@ -63,9 +63,27 @@ Proof output supports `.ump.zst`, `--zstd-level 1` through `19`, `--raw`, and
 `-` for stdout, using the existing proof stream format. Without `--raw`,
 export removes unused derivations. `--raw` streams the executed steps.
 
+For large proofs, stream directly to the checker without creating a proof file:
+
+```sh
+set -o pipefail
+./smt/prove-lra build/lra-example/challenge.umd smt/examples/lra.sexp - --raw |
+    ./check-solution build/lra-example/challenge.umd -
+```
+
+Both processes must exit successfully and the checker must print
+`challenge proven`. This avoids buffering the proof for dependency pruning;
+the prover still retains live terms, definitions, lemmas, and clause data.
+
 ## Statement translation
 
 The input is a single, nonincremental SMT2 problem with `set-logic QF_LRA`.
+The LRA and LIA builders first scan declarations, then compile and release
+one command at a time. They retain the challenge's expression graph but not
+the whole input syntax tree, and construct SAT bookkeeping only when requested
+with `--cnf`. Seekable inputs are read twice; piped stdin is spooled to a
+temporary file for the second pass.
+
 Supported constructs are:
 
 - Nullary `Real` and `Bool` declarations, including quoted identifiers.
@@ -90,10 +108,43 @@ Unary minus is represented by multiplication by `-1`; arithmetic sums and
 products are balanced binary trees. Rational operators have infix metadata.
 
 The `assertions` definition is the conjunction of the original assertions;
-`challenge` is its negation. Tseitin clauses and a separate `cnf` are also
-defined, but no clause is asserted as an axiom. Optional `--cnf FILE` on the
-builder writes that initial Boolean abstraction; it does not yet include
-the prover's arithmetic bridges or theory conflict clauses.
+`challenge` is its negation. The snapshot contains source-variable mappings,
+not SAT atoms, clause literals, gate recipes, clause names, or a second CNF
+expression. The prover reconstructs the Boolean encoding from the source DAG
+and records any new clause definitions in the proof stream. Optional
+`--cnf FILE` on the builder reconstructs the same initial Boolean abstraction
+without adding it to the snapshot. Its comments identify the source symbols
+of SAT atoms; it does not yet include arithmetic bridges or theory conflicts.
+Legacy challenges with stored SAT encodings remain readable.
+
+Before `--save`, the prover releases its temporary SAT state and collects
+unreferenced definitions. Reusable lemmas and their dependencies survive;
+unneeded reconstructed clause definitions do not become saved state metadata.
+
+Asserted conjunctions are split and asserted disjunctions become clauses
+without an extra SAT variable. Internal AND/OR chains share one definition;
+shared subexpressions remain separate to avoid expanding a DAG into an
+exponentially large tree. Clauses may contain arbitrarily many literals.
+The original assertion expressions remain unchanged in the challenge.
+
+Before proving input clauses, the prover scans LRAT dependencies and marks
+only the inputs required by the refutation and retained global unit facts.
+Unused source clauses, gate clauses, and arithmetic conflicts receive no
+kernel proof. All witness parsing/validation and LRAT syntax/reference checks
+still run. The `LRAT inputs proved` report gives used/total counts for each
+category. Nonseekable LRAT input conservatively retains every input clause.
+
+The prover extracts needed source clauses in one conjunction traversal,
+skipping subtrees without needed clauses. It uses
+checked projection, complement, De Morgan and associativity lemmas for packed
+AND/OR definitions. Implication, equivalence and Boolean `ite` clauses use the
+small Boolean prover, which automatically learns and reuses their shapes.
+No named gate recipes or rounding premises are needed for the propositional
+step. Equality and `ite` conversions remain separate checked theory steps.
+Source clauses retain their original disjunction trees through LRAT replay;
+there is no rebalancing proof or duplicate SAT clause definition. Imported
+trees are checked against the clause's literal list, respecting shared Boolean
+expressions that serve as SAT atoms. Learned clauses use balanced trees.
 
 The Micromath statement uses rational values. Finite rational-coefficient
 linear arithmetic has the same feasibility over the rationals and the reals;

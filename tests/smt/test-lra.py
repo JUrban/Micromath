@@ -1,5 +1,6 @@
 """Complete QF_LRA proofs, independent replay, theory reuse and bad witnesses."""
 from pathlib import Path
+from snapshot import Snapshot
 import os
 import re
 import shutil
@@ -68,15 +69,86 @@ with tempfile.TemporaryDirectory(prefix='micromath-lra-') as directory:
         cert.write_text('(primo-conflicts (version 2) (logic QF_LRA) (signature '+signature+') (cnf) (conflicts '+conflicts+'))\n')
         return source, cert
 
+    # A Boolean contradiction leaves unrelated gate clauses and an arithmetic
+    # witness unused. Parsing still validates all supplied witnesses.
+    source, cert = fixture('unused-inputs',
+        '(declare-const p Bool)(declare-const q Bool)(declare-const r Bool)(declare-const x Real)',
+        '(assert p)(assert (not p))(assert (or q (and q r)))',
+        '(conflict-lra ((<= x 0) 1) ((<= 1 x) 1))')
+    for raw in (False, True):
+        _, _, report = prove(source, cert, options=('--raw',) if raw else ())
+        assert '2/3 source clauses, 0/3 gate clauses, 0/1 theory conflicts' in report, report
+        assert 'LRA checking: 0 kernel steps' in report, report
+
     source, cert = fixture('zero-weight', '(declare-const x Real) (declare-const y Real)',
         '(assert (<= x 0)) (assert (>= x 1))',
         '(conflict-lra ((<= x 0) 1) ((<= 1 x) 1) ((<= y 10) 0))')
     prove(source, cert, theory=saved)
+    source, cert = fixture('overlapping-gates', '(declare-const p Bool) (declare-const q Bool)',
+        '(assert (or p (and p q))) (assert (not p))', '')
+    prove(source, cert)
+    source, cert = fixture('packed-gate-reuse', ''.join(f'(declare-const {n} Bool)' for n in 'pqrs'),
+        '(assert (= (or p q r s) (and p q r s))) (assert p) (assert (not q))', '')
+    boolean_theory = d/'boolean-theory.umd'
+    prove(source, cert, save=boolean_theory)
+    prove(source, cert, theory=boolean_theory)
     source, cert = fixture('nested-ite', '(declare-const x Real) (declare-const p Bool)',
         '(assert (<= (+ x (ite (not p) 1 2)) 0)) (assert (>= x 0))',
         '(conflict-lra ((<= (+ x 1) 0) 1) ((<= 0 x) 1))\n'
         '(conflict-lra ((<= (+ x 2) 0) 1) ((<= 0 x) 1))')
     prove(source, cert, theory=saved)
+    # The negated compound condition appears only inside a numeric ite.
+    # Its SAT definition must survive pruning and signed-literal renumbering.
+    source, cert = fixture('ite-condition', '(declare-const p Bool) (declare-const q Bool)',
+        '(assert p) (assert (<= (ite (not (or p q)) 0 1) 0))',
+        '(conflict-lra ((<= 1 0) 1))')
+    prove(source, cert, theory=saved)
+    source, cert = fixture('ite-true-condition', '',
+        '(assert (<= (ite true 1 0) 0))', '(conflict-lra ((<= 1 0) 1))')
+    prove(source, cert, theory=saved)
+    # LRAT consumes the source tree directly, including odd widths and
+    # explicitly nested chains with a different shape from learned clauses.
+    names = [f'b{i}' for i in range(33)]
+    source, cert = fixture('wide-clause', ''.join(f'(declare-const {n} Bool)' for n in names),
+        '(assert (or ' + ' '.join(names) + '))' + ''.join(f'(assert (not {n}))' for n in names), '')
+    wide_saved = d/'wide-theory.umd'
+    wide_challenge, _, _ = prove(source, cert, save=wide_saved)
+    initial, developed = (Snapshot(p.read_bytes()) for p in (wide_challenge, wide_saved))
+    for snapshot in (initial, developed):
+        assert all('.input.' in k or '.challenge.' in k for k in snapshot.ids if k.startswith('smt.'))
+        assert all('.encoding-format.' in k for k in snapshot.properties if k.startswith('smt.'))
+    # No ceil-balanced copy of the floor-balanced source clause is needed,
+    # either during construction or in the saved theory.
+    inputs = [initial.ids['smt.lra.1.input.' + n] for n in names]
+    or_symbol = initial.ids['bool.Or']
+    def balanced_clause(values):
+        if len(values)==1: return values[0]
+        mid=(len(values)+1)//2
+        return balanced_clause(values[:mid]), balanced_clause(values[mid:])
+    target = balanced_clause(inputs)
+    def expand_or(snapshot, symbol):
+        h=snapshot.defs.get(symbol)
+        if h and h[0]==or_symbol:
+            return expand_or(snapshot,h[1]), expand_or(snapshot,h[2])
+        return symbol
+    for snapshot in (initial, developed):
+        assert not any(expand_or(snapshot,s)==target for s in snapshot.defs)
+    left, right = names[0], names[-1]
+    for name in names[1:]:
+        left = f'(or {left} {name})'
+    for name in reversed(names[:-1]):
+        right = f'(or {name} {right})'
+    for direction, tree in (('left', left), ('right', right)):
+        source, cert = fixture(f'{direction}-nested-clause',
+            ''.join(f'(declare-const {n} Bool)' for n in names),
+            f'(assert {tree})'+''.join(f'(assert (not {n}))' for n in names), '')
+        for options in ((), ('--raw',)):
+            prove(source, cert, options=options)
+    # A shared OR remains one SAT atom inside the outer clause. Import must
+    # stop at that literal instead of descending into its definition.
+    source, cert = fixture('or-defined-atom', ''.join(f'(declare-const {n} Bool)' for n in 'pqr'),
+        '(assert (or (or p q) r))(assert (not (or p q)))(assert (not r))', '')
+    prove(source, cert)
     source, cert = fixture('negative-divisor', '(declare-const x Real)',
         '(assert (>= (/ x (- 2)) 0)) (assert (>= x 1))',
         '(conflict-lra ((<= 0 (/ x (- 2))) 2) ((<= 1 x) 1))')

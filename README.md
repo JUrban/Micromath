@@ -130,6 +130,38 @@ also reuse their formal templates, even when their in-memory cache is full
 or disabled. Saving newly built lemmas is opt-in, so ordinary SAT/SMT proof
 export retains its temporary-theorem reclamation.
 
+Small propositional steps can be requested directly through
+[`boolean-prover.h`](prover/logic/boolean-prover.h). The prover works in the
+Boolean fragment on arbitrary symbols. It proves schemas up to atom renaming,
+simplifies branches before further splitting, and memoizes residual formulas.
+The active proof cache retains anonymous schemas; a saving lemma store also
+publishes them for later theory development. Atom arguments are opaque, so a
+large arithmetic or quantified predicate can be one parameter of a small law.
+
+```c
+Symbol atoms[] = {a, b};
+Symbol conclusion = term(boolean.Impl, term(boolean.And, a, b), a);
+Theorem proof = boolean_tautology(conclusion, 2, atoms);
+Theorem equation = boolean_equation(
+    term(boolean.And, a, term(boolean.Or, a, b)), a, 2, atoms);
+```
+
+`boolean_prove` and `boolean_equal` accept explicit work budgets and return
+separate statuses for success, an abstract non-tautology, unsupported syntax,
+and budget exhaustion. A non-tautological abstraction can still represent a
+true concrete statement when its atoms have additional relationships. The
+budget counts visits during abstraction and search, not kernel instructions;
+expression/search recursion is also limited to 512. Worst-case search remains
+exponential. The convenience functions above use a default budget and fail
+with distinct diagnostics when unsuccessful.
+
+For repeated use, acquire a `BooleanLemma` with `boolean_lemma_acquire` or
+`boolean_equation_acquire`, then call `boolean_lemma_apply` with new symbols in
+the original atom order. Applying a retained handle skips shape traversal and
+search. Release it with `boolean_lemma_release`; instances have scratch lifetime.
+This supports SAT setup lemmas, SMT gate clauses and small theory-building
+steps through the same Boolean-only interface.
+
 To save the prepared library and proved theorem for later development:
 
 ```sh

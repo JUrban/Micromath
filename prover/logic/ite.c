@@ -3,6 +3,7 @@
 #include "prover/logic/ite.h"
 #include "prover/logic/ctx.h"
 #include "prover/core/recipes.h"
+#include <stdlib.h>
 
 Symbol ite(Symbol c, Symbol a, Symbol b) {
   return term(conditional.Ite, c, term(boolean.Pair, a, b));
@@ -329,55 +330,10 @@ Theorem ite_boolean_selection(Symbol c,Symbol a,Symbol b) {
   return theory_scratch_return(mark,proof_trans(proof_symm(split),folded));
 }
 
-typedef struct { Theorem equality; Symbol yes, no; } BoolSplit;
-
-static BoolSplit split_boolean(Symbol formula, Theorem proposition) {
-  ScratchMark mark = theory_scratch_mark();
-  Symbol atom = get_thm(proposition)->out;
-  BoolSplit result;
-  if (formula == atom) {
-    result = (BoolSplit){ proposition, boolean.True, boolean.False };
-  } else {
-    Theorem definition = theory_node(formula).definition;
-    ThmBody d = definition ? *get_thm(definition) : (ThmBody){0};
-    bool connective = formula != boolean.True && formula != boolean.False && definition &&
-      (d.f == boolean.Not || d.f == boolean.And || d.f == boolean.Or ||
-       d.f == boolean.Impl || prover_library_matches(d.f, LIB_IFF) || prover_library_matches(d.f, LIB_XOR));
-    if (connective) {
-      BoolSplit first = split_boolean(d.x, proposition);
-      BoolSplit second = d.x == d.y ? first : split_boolean(d.y, proposition);
-      Theorem eq = proof_congruence(d.f, first.equality, second.equality);
-      eq = proof_trans(eq, ite_congruence(d.f, atom, first.yes, first.no, second.yes, second.no));
-      result = (BoolSplit){ eq, term(d.f, first.yes, second.yes), term(d.f, first.no, second.no) };
-    } else {
-      result = (BoolSplit){ proof_symm(ite_diagonal(atom, formula)), formula, formula };
-    }
-  }
-  result.equality = theory_scratch_return(mark, result.equality);
-  return result;
-}
-
-static Theorem tautology(Symbol formula, size_t count, const Theorem *propositions) {
-  ScratchMark mark = theory_scratch_mark();
-  if (!count) {
-    Theorem value = bool_evaluate(formula);
-    theory_require(get_thm(value)->f == boolean.True, "formula is not a tautology");
-    return theory_scratch_return(mark, value);
-  }
-  BoolSplit split = split_boolean(formula, *propositions);
-  Theorem yes = tautology(split.yes, count - 1, propositions + 1);
-  Theorem no = split.yes == split.no ? yes : tautology(split.no, count - 1, propositions + 1);
-  Symbol atom = get_thm(*propositions)->out;
-  Theorem result = proof_trans(split.equality, ite_rewrite(proof_refl(atom), yes, no));
-  return theory_scratch_return(mark, proof_trans(result, ite_diagonal(atom, boolean.True)));
-}
-
-PROFILE_PROOF(ite_tautology, (Symbol formula, size_t atom_count, const Theorem *propositions), (formula, atom_count, propositions)) {
-  ScratchMark mark = theory_scratch_mark();
-  for (size_t i = 0; i < atom_count; ++i) {
-    ThmBody h = *get_thm(propositions[i]);
-    theory_require(h.x == X && h.y == Y && h.f == ite_round(h.out),
-                   "tautology atom needs a proved rounding equality");
-  }
-  return theory_scratch_return(mark, proof_symm(tautology(formula, atom_count, propositions)));
+#include "boolean-prover.h"
+Theorem ite_tautology(Symbol formula,size_t count,const Theorem *propositions) {
+  theory_require(count<=BOOLEAN_DEFAULT_BUDGET && (!count || propositions),"Boolean proof budget or arguments");
+  Symbol *atoms=malloc((count?count:1)*sizeof(*atoms));theory_require(atoms!=NULL,"Boolean compatibility atoms");
+  for (size_t i=0;i<count;++i) atoms[i]=get_thm(propositions[i])->out;
+  Theorem result=boolean_tautology(formula,count,atoms);free(atoms);return result;
 }

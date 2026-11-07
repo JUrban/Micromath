@@ -29,7 +29,9 @@ nor the checker links GMP.
 The supported subset has zero-argument `Int` and `Bool` declarations, integer
 numerals, linear `+`, `-`, `*`, comparisons `<`, `<=`, `>`, `>=`, equality,
 `distinct`, Boolean connectives, `ite`, and SMT `let`. N-ary operations become
-binary trees. Multiplication requires at most one nonconstant operand. Decimal
+binary expression trees; the SAT encoding preserves asserted clauses and packs
+unshared AND/OR chains into one definition, as described in [LRA.md](LRA.md).
+Multiplication requires at most one nonconstant operand. Decimal
 literals, `/`, `div`, `mod`, quantifiers, uninterpreted functions and incremental
 commands are unsupported.
 
@@ -38,7 +40,9 @@ Boolean inputs use `roundBool`. All integer arithmetic definitions are loaded
 before the problem-specific definitions. Arithmetic operations and comparisons
 use infix notation; the SMT printer preset also recognizes numeral expressions.
 
-The challenge negates the **original source assertions**. Tseitin clauses and
+The challenge negates the **original source assertions** and stores only their
+source-variable mappings, not SAT encoding metadata. The prover reconstructs
+its temporary SAT state from the expressions. Tseitin clauses and
 arithmetic equality/`ite` bridges are proved, never added as axioms. A producer's
 `cnf` section cannot replace the source statement.
 
@@ -58,6 +62,19 @@ output uses external `zstd`; `--zstd-level N` selects levels 1–19 (default 19)
 Proof output may be `-`. The challenge builder accepts `-` for either input or
 its output, with the same restrictions as the LRA builder. Both programs
 support `-h` and `--help`.
+
+For large proofs, use `--raw` and pipe stdout directly to the checker:
+
+```sh
+set -o pipefail
+./smt/prove-lia build/lia-example/challenge.umd smt/examples/lia.sexp - --raw |
+    ./check-solution build/lia-example/challenge.umd -
+```
+
+This avoids buffering the proof for dependency pruning and does not create a
+proof file. Both processes must exit successfully and the checker must print
+`challenge proven`. The prover still retains its live terms, definitions,
+lemmas, and clause data; `--raw` does not bound those structures' memory use.
 
 ## Conflict witnesses
 
@@ -104,6 +121,11 @@ In the example, `a + 2*b` gives `3*x <= 2`, hence `x <= 0`. The second cut gives
 example exercises integer rounding rather than just linear cancellation.
 
 ## Kernel proofs and cost
+
+LRAT dependency planning selects the source clauses, gate clauses and theory
+conflicts that need kernel proofs, as described in [LRA.md](LRA.md). The report
+shows used/total counts. Unused conflicts are still parsed and validated, but
+their kernel derivations are skipped.
 
 GMP computes candidate coefficients and floor quotients. Those computations
 are not trusted: the prover establishes each weighted identity by exact kernel

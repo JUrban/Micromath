@@ -1,3 +1,4 @@
+#include "prover/core/recipes.h"
 #include "prover/logic/binder.h"
 #include "prover/logic/guarded.h"
 
@@ -8,7 +9,7 @@ static void exact(Theorem t, Symbol left, Symbol right) {
 }
 
 static Theorem propagate(BinderPropagation f, Symbol body, Symbol env) {
-  Theorem result = proof_equation(proof_instantiate(f.propagation, body, env));
+  Theorem result = proof_template_instantiate(proof_equation(f.propagation), body, env);
   exact(result, ctx_comp(unary(f.op, body), env), unary(f.op, quant_rebase(body, env)));
   return result;
 }

@@ -13,7 +13,7 @@ DEFINITIONS = $(DEFINITION_CORE) build/definitions/functions.o build/definitions
 BOOLEAN = $(DEFINITION_CORE) build/prover/core/definition-state.o build/prover/core/library.o build/theorem-dump.o build/snapshot.o build/prover/core/lemma-store.o build/prover/core/load-axioms.o build/prover/core/state.o \
     build/kernel.o build/axiom-declarations.o build/axioms.o build/prover/core/theory.o \
     build/prover/core/cache.o build/prover/core/profile.o build/prover/core/recipes.o \
-    build/prover/core/constants.o build/prover/core/setup-bool.o build/prover/logic/bool.o build/prover/logic/meet.o
+    build/prover/core/constants.o build/prover/core/setup-bool.o build/prover/logic/bool.o build/prover/logic/meet.o build/prover/logic/boolean-prover.o
 BOOTSTRAP = $(BOOLEAN) build/prover/core/recipes-standard.o build/prover/core/setup.o \
     build/prover/logic/ctx.o build/prover/logic/ite.o
 COMMON = $(BOOTSTRAP) build/prover/logic/eq.o build/prover/logic/quant.o build/prover/logic/binder.o \

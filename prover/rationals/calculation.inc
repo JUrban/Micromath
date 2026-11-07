@@ -117,6 +117,24 @@ static Theorem rational_number_finish(RationalCalculator *c,RationalNumber *a) {
   }
   return proof_refl(value);
 }
+static Theorem rational_calculate_negate_uncached(RationalCalculator *c,RationalNumber a,RationalNumber *out) {
+  state=c->definitions;ScratchMark mark=theory_scratch_mark();
+  Symbol neg=require_rational_neg(state),mul=require_rational_mul(state);
+  Theorem integer=rational_compatible_unary("rat-neg-integer",neg,a.numerator,
+    logic_from_truth(boolean.True,rational_number_integer(c,a.numerator)));
+  Theorem numerator=rational_chain(integer,numeral_prove_negate(c->numbers,a.numerator));
+  *out=(RationalNumber){get_thm(numerator)->f,a.denominator};
+  if (a.denominator==boolean.True || a.numerator==boolean.False) {
+    if (out->numerator==boolean.False) out->denominator=boolean.True;
+    return theory_scratch_return(mark,numerator);
+  }
+  Symbol inverse=un(require_rational_inv(state),a.denominator);
+  Theorem t=proof_diagonal_congruence(neg,rational_number_expand(c,a));
+  t=rational_chain(t,rational_negative_product(state,a.numerator,inverse));
+  t=rational_chain(t,proof_congruence(mul,numerator,proof_refl(inverse)));
+  t=rational_chain(t,proof_symm(rational_number_expand(c,*out)));
+  return theory_scratch_return(mark,rational_chain(t,rational_number_finish(c,out)));
+}
 static Theorem rational_calculate_mul_uncached(RationalCalculator *c,RationalNumber a,RationalNumber b,RationalNumber *out) {
   state=c->definitions;ScratchMark mark=theory_scratch_mark();
   Symbol mul=require_rational_mul(state);
@@ -241,6 +259,7 @@ static Theorem rational_calculation_derive(RationalCalculator *c,unsigned op,Rat
     case 0:return rational_calculate_add_uncached(c,a,b,out);
     case 1:return rational_calculate_mul_uncached(c,a,b,out);
     case 2:return rational_calculate_inverse_uncached(c,a,out);
+    case 4:return rational_calculate_negate_uncached(c,a,out);
     default:return rational_calculate_div_uncached(c,a,b,out);
   }
 }
@@ -256,8 +275,8 @@ static Theorem rational_calculation(RationalCalculator *c,unsigned op,RationalNu
   char name[120];snprintf(name,sizeof(name),"lemma.rational.small.%u.%d_%d.%d_%d.v1",op,values[0],values[1],values[2],values[3]);
   Theorem t=lemma_find(name,NULL);
   if (t) {
-    Symbol f=op==0?require_rational_add(state):op==1?require_rational_mul(state):op==2?require_rational_inv(state):require_rational_div(state);
-    Symbol av=rational_number_value(c,a),bv=op==2?av:rational_number_value(c,b);
+    Symbol f=op==0?require_rational_add(state):op==1?require_rational_mul(state):op==2?require_rational_inv(state):op==4?require_rational_neg(state):require_rational_div(state);
+    Symbol av=rational_number_value(c,a),bv=(op==2 || op==4)?av:rational_number_value(c,b);
     ThmBody h=*get_thm(t);
     theory_require(h.out==term(f,av,bv) && h.x==X && h.y==Y,"cached rational calculation statement");
     Theorem d=theory_node(h.f).definition;
@@ -279,6 +298,7 @@ Theorem rational_calculate_add(RationalCalculator *c,RationalNumber a,RationalNu
 Theorem rational_calculate_mul(RationalCalculator *c,RationalNumber a,RationalNumber b,RationalNumber *out) { return rational_calculation(c,1,a,b,out); }
 Theorem rational_calculate_inverse(RationalCalculator *c,RationalNumber a,RationalNumber *out) { return rational_calculation(c,2,a,(RationalNumber){boolean.False,boolean.True},out); }
 Theorem rational_calculate_div(RationalCalculator *c,RationalNumber a,RationalNumber b,RationalNumber *out) { return rational_calculation(c,3,a,b,out); }
+Theorem rational_calculate_negate(RationalCalculator *c,RationalNumber a,RationalNumber *out) { return rational_calculation(c,4,a,(RationalNumber){boolean.False,boolean.True},out); }
 
 Theorem rational_natural_positive_part(RationalCalculator *c,Symbol n) {
   state=c->definitions;ScratchMark mark=theory_scratch_mark();

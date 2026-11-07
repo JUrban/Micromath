@@ -21,7 +21,7 @@ static Symbol value(DefinitionState *s,RationalNumber v) {
   return definition_term(s,require_rational_div(s),v.numerator,v.denominator);
 }
 int main(int argc,char **argv) {
-  assert(argc>=6);bool build=!strcmp(argv[1],"build"),mul=!strcmp(argv[5],"mul"),div=!strcmp(argv[5],"div"),cache=true;
+  assert(argc>=6);bool build=!strcmp(argv[1],"build"),mul=!strcmp(argv[5],"mul"),div=!strcmp(argv[5],"div"),neg=!strcmp(argv[5],"neg"),cache=true;
   const char *save=NULL;
   for (int i=6;i<argc;++i) {
     if (!strcmp(argv[i],"--no-cache")) cache=false;
@@ -39,16 +39,16 @@ int main(int argc,char **argv) {
     rational_calculator_cache_small(calculator,cache);
   }
   Symbol one=definition_symbol(s,"bool.True"),eq=definition_symbol(s,"eq.Eq"),and=definition_symbol(s,"bool.And");
-  Symbol op=div?require_rational_div(s):mul?require_rational_mul(s):require_rational_add(s),body=one;
+  Symbol op=neg?require_rational_neg(s):div?require_rational_div(s):mul?require_rational_mul(s):require_rational_add(s),body=one;
   Theorem result=build?0:proof_refl(one);
   in=fopen(argv[3],"r");assert(in);char n[3][256],d[3][256];size_t count=0;
   while (fscanf(in,"%255s %255s %255s %255s %255s %255s",n[0],d[0],n[1],d[1],n[2],d[2])==6) {
     RationalNumber a[3];for (unsigned i=0;i<3;++i) a[i]=(RationalNumber){integer(s,n[i]),definition_numeral(s,d[i])};
-    Symbol x=value(s,a[0]),y=value(s,a[1]),z=value(s,a[2]),expression=definition_term(s,op,x,y);
+    Symbol x=value(s,a[0]),y=value(s,a[1]),z=value(s,a[2]),expression=definition_term(s,op,x,neg?x:y);
     Symbol statement=definition_term(s,eq,expression,z);body=definition_term(s,and,statement,body);
     if (!build) {
       RationalNumber calculated;
-      Theorem t=div?rational_calculate_div(calculator,a[0],a[1],&calculated):
+      Theorem t=neg?rational_calculate_negate(calculator,a[0],&calculated):div?rational_calculate_div(calculator,a[0],a[1],&calculated):
         mul?rational_calculate_mul(calculator,a[0],a[1],&calculated):rational_calculate_add(calculator,a[0],a[1],&calculated);
       if (get_thm(t)->out!=expression || get_thm(t)->f!=z) fprintf(stderr,"case %zu: unexpected result\n",count);
       assert(get_thm(t)->out==expression && get_thm(t)->f==z);

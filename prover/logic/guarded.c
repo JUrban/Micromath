@@ -1,3 +1,4 @@
+#include "boolean-prover.h"
 #include "prover/core/library.h"
 #include "prover/core/profile.h"
 #include "prover/core/cache.h"
@@ -163,34 +164,49 @@ static Theorem proposition_by_equality(Theorem equality, Theorem proposition) {
 }
 
 bool logic_proposition_available(Symbol formula) {
+  if(formula<=Y) return false;
   if (formula==boolean.True || formula==boolean.False || formula==equality_axioms.Eq ||
-      formula==sets.In || formula==quantifiers.All || formula==quantifiers.Exists) return true;
+      (sets.In && formula==sets.In) || formula==quantifiers.All || formula==quantifiers.Exists) return true;
   Theorem d=theory_node(formula).definition;
   if (!d) return false;
   ThmBody h=*get_thm(d);
-  if (h.f==equality_axioms.Eq || h.f==sets.In || h.f==quantifiers.All || h.f==quantifiers.Exists ||
-      h.f==quantifiers.AllImpl || h.f==quantifiers.ExistsAnd || h.f==sets.Subset) return true;
+  if(h.f==X || h.f==Y) return logic_proposition_available(h.f==X?h.x:h.y);
+  if(h.f==conditional.RoundBool) return true;
+  if (h.f==equality_axioms.Eq || (sets.In && h.f==sets.In) || h.f==quantifiers.All || h.f==quantifiers.Exists ||
+      h.f==quantifiers.AllImpl || h.f==quantifiers.ExistsAnd || (sets.Subset && h.f==sets.Subset)) return true;
   if (h.f==conditional.Ite && h.y==term(boolean.Pair,boolean.True,boolean.False)) return true;
+  if(h.f==conditional.Ite && theory_node(h.y).definition) {
+    ThmBody branches=*get_thm(theory_node(h.y).definition);
+    if(branches.f==boolean.Pair)
+      return logic_proposition_available(branches.x) && logic_proposition_available(branches.y);
+  }
   if (h.f!=boolean.Not && h.f!=boolean.And && h.f!=boolean.Or && h.f!=boolean.Impl &&
-      !prover_library_matches(h.f,LIB_IFF) && !prover_library_matches(h.f,LIB_XOR)) return false;
+      !prover_library_matches(h.f,LIB_IFF) && !prover_library_matches(h.f,LIB_XOR))
+    return logic_proposition_available(h.f);
   return logic_proposition_available(h.x) && (h.x==h.y || logic_proposition_available(h.y));
 }
 
-PROFILE_PROOF(logic_proposition, (Symbol formula), (formula)) {
+static Theorem proposition_derive(Symbol formula) {
   ScratchMark mark = theory_scratch_mark();
   if (formula == boolean.True || formula == boolean.False) {
     Theorem value = formula == boolean.True ? ite_true(boolean.True, boolean.False) : ite_false(boolean.True, boolean.False);
     return theory_scratch_return(mark, proof_symm(value));
   }
   if (formula == equality_axioms.Eq) return theory_scratch_return(mark, eq_proposition(X, Y));
-  if (formula == sets.In) return theory_scratch_return(mark, set_in_proposition(X, Y));
+  if (sets.In && formula==sets.In) return theory_scratch_return(mark, set_in_proposition(X, Y));
   if (formula == quantifiers.All) return theory_scratch_return(mark, quant_all_proposition(X));
   if (formula == quantifiers.Exists) return theory_scratch_return(mark, quant_exists_proposition(X));
   Theorem definition = theory_node(formula).definition;
   theory_require(definition != 0, "rounding an opaque formula requires an explicit theorem");
   ThmBody d = *get_thm(definition);
+  Symbol rhs=term(d.f,d.x,d.y);
+  if(rhs!=formula)
+    return theory_scratch_return(mark,proposition_by_equality(proof_equation(definition),logic_proposition(rhs)));
+  if(d.f==conditional.RoundBool)
+    return theory_scratch_return(mark,proposition_by_equality(ite_round_definition(d.x),
+      proof_symm(ite_round_idempotent(d.x))));
   if (d.f == equality_axioms.Eq) return theory_scratch_return(mark, eq_proposition(d.x, d.y));
-  if (d.f == sets.In) return theory_scratch_return(mark, set_in_proposition(d.x, d.y));
+  if (sets.In && d.f==sets.In) return theory_scratch_return(mark, set_in_proposition(d.x, d.y));
   if (d.f == quantifiers.All) return theory_scratch_return(mark, quant_all_proposition(d.x));
   if (d.f == quantifiers.Exists) return theory_scratch_return(mark, quant_exists_proposition(d.x));
   if (d.f == quantifiers.AllImpl || d.f == quantifiers.ExistsAnd) {
@@ -199,19 +215,42 @@ PROFILE_PROOF(logic_proposition, (Symbol formula), (formula)) {
     Symbol next = get_thm(unfolded)->f;
     return theory_scratch_return(mark, proposition_by_equality(unfolded, logic_proposition(next)));
   }
-  if (d.f == sets.Subset) {
+  if (sets.Subset && d.f==sets.Subset) {
     Theorem unfolded = set_powerset_membership(d.x, d.y);
     return theory_scratch_return(mark,
       proposition_by_equality(unfolded, set_in_proposition(d.x, set_powerset(d.y))));
   }
   if (d.f == conditional.Ite && d.y == term(boolean.Pair, boolean.True, boolean.False))
     return theory_scratch_return(mark, proof_symm(ite_round_idempotent(d.x)));
-  theory_require(d.f == boolean.Not || d.f == boolean.And || d.f == boolean.Or ||
-                 d.f == boolean.Impl || prover_library_matches(d.f, LIB_IFF) || prover_library_matches(d.f, LIB_XOR),
-                 "unrecognized proposition shape");
+  if(d.f==conditional.Ite && theory_node(d.y).definition) {
+    ThmBody branches=*get_thm(theory_node(d.y).definition);
+    if(branches.f==boolean.Pair) {
+      Symbol values=term(boolean.Pair,boolean.True,boolean.False);
+      Theorem round=proof_congruence(conditional.Ite,proof_refl(formula),proof_symm(ite_diagonal(d.x,values)));
+      round=proof_trans(round,ite_congruence(conditional.Ite,d.x,branches.x,branches.y,values,values));
+      Theorem result=ite_rewrite(proof_refl(d.x),logic_proposition(branches.x),logic_proposition(branches.y));
+      return theory_scratch_return(mark,proof_trans(result,proof_symm(round)));
+    }
+  }
+  if (!(d.f == boolean.Not || d.f == boolean.And || d.f == boolean.Or ||
+        d.f == boolean.Impl || prover_library_matches(d.f, LIB_IFF) || prover_library_matches(d.f, LIB_XOR))) {
+    theory_require(logic_proposition_available(d.f),"unrecognized proposition shape");
+    Symbol branches=term(boolean.Pair,boolean.True,boolean.False);
+    Theorem law=proof_as_application(logic_proposition(d.f),conditional.Ite,d.f,branches);
+    Theorem app=proof_app(d.f,d.x,d.y),values=proof_substitute(branches,d.x,d.y),t=theory_scratch_reserve(1);
+    theory_require(rule_substitute1(law,app,values,app,t),"defined predicate roundedness");
+    return theory_scratch_return(mark,proof_equation(t));
+  }
   Theorem first = logic_proposition(d.x), second = d.x == d.y ? first : logic_proposition(d.y);
   Theorem result = proof_congruence(d.f, first, second);
   return theory_scratch_return(mark, proof_trans(result, proof_symm(ite_round_boolean(d.f, d.x, d.y))));
+}
+PROFILE_PROOF(logic_proposition, (Symbol formula), (formula)) {
+  ProofCacheKey key={PROOF_CACHE_PROPOSITION,formula,0,0};
+  uint64_t started=proof_cache_stats().requests;
+  Theorem t=proof_cache_get(key);
+  if(!t) {t=proposition_derive(formula);proof_cache_put(key,t,started);}
+  return t;
 }
 
 PROFILE_PROOF(logic_round_result, (Theorem equality), (equality)) {
@@ -226,8 +265,8 @@ static Theorem rounded_equivalence_derive(const Symbol *v) {
   Symbol a=v[0],b=v[1],ra=ite_round(a),rb=ite_round(b);
   Symbol premise=term(boolean.And,term(boolean.Impl,ra,rb),term(boolean.Impl,rb,ra));
   Symbol iff=term(prover_iff(),ra,rb);
-  Theorem props[]={proof_symm(ite_round_idempotent(a)),proof_symm(ite_round_idempotent(b))};
-  Theorem truth=ite_tautology(term(boolean.Impl,premise,iff),2,props);
+  Symbol atoms[]={ra,rb};
+  Theorem truth=boolean_tautology(term(boolean.Impl,premise,iff),2,atoms);
   truth=proof_as_application(truth,boolean.Impl,premise,iff);
   Theorem eq=proof_trans(eq_round_iff(a,b),ite_round_boolean(prover_iff(),a,b));
   truth=proof_rewrite_arguments(truth,proof_refl(premise),proof_symm(eq));
@@ -239,9 +278,8 @@ Theorem logic_equivalence(Theorem forward, Theorem backward) {
   ThmBody p=application(f.y,boolean.Impl),q=application(b.y,boolean.Impl);
   theory_require(f.x==b.x && p.x==q.y && p.y==q.x,"guarded equivalence directions");
   Symbol a=p.x,c=p.y;
-  static const ProofRecipe recipe={.name="rounded Boolean equivalence.v1",.arity=3,.derive_many=rounded_equivalence_derive};
-  const Symbol args[]={a,c,Y};
-  Theorem law=proof_recipe_apply_many(&recipe,args);
+  const Symbol args[]={a,c};
+  Theorem law=rounded_equivalence_derive(args);
   Theorem ar=proof_symm(logic_proposition(a)),cr=proof_symm(logic_proposition(c));
   Theorem premise=proof_congruence(boolean.And,proof_congruence(boolean.Impl,ar,cr),proof_congruence(boolean.Impl,cr,ar));
   law=proof_rewrite_arguments(law,premise,proof_congruence(equality_axioms.Eq,ar,cr));

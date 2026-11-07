@@ -27,6 +27,7 @@ Theorem numeral_prove_mul(NumeralProver *,Symbol a,Symbol b);
  * outputs use the same representation, with zero always represented by false. */
 Theorem numeral_prove_signed_add(NumeralProver *,Symbol a,Symbol b);
 Theorem numeral_prove_signed_mul(NumeralProver *,Symbol a,Symbol b);
+Theorem numeral_prove_negate(NumeralProver *,Symbol); /* intNeg(n)=canonical -n */
 Theorem numeral_prove_integer(NumeralProver *,Symbol n); /* True=integer(n) */
 Theorem numeral_prove_to_int(NumeralProver *,Symbol n);  /* toInt(n)=n */
 /* Exact order of canonical nonnegative numerals, without expanding their

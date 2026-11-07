@@ -17,6 +17,21 @@ int main(void) {
   FILE *snapshot=tmpfile(),*proof=tmpfile();
   theory_require(snapshot && proof && dump_theorems(snapshot) && record_proof_begin_raw(proof),"signed test recording");
   proof_recipes_begin_boolean(128); sat_equality_prepare(); sat_signed_begin();
+  /* Conjunction descent uses unrounded atoms and fresh argument pairs.
+   * Unlike repeated SAT propagation, these counts include pair setup. */
+  MeetDescent descent=meet_prepare_descent();
+  Theorem conjunction=proof_app(boolean.And,a,b);Symbol ab=get_thm(conjunction)->out;
+  Symbol guards[]={c,a,b};
+  for (unsigned mode=0;mode<3;++mode) {
+    ScratchMark mark=theory_scratch_mark();
+    Theorem parent=meet_projection(guards[mode],ab,true);Symbol guard=get_thm(parent)->out;
+    uint64_t start=record_proof_input_steps();
+    Theorem children=mode ? meet_descend_one(&descent,parent,conjunction,mode==2) : meet_descend_both(&descent,parent,conjunction);
+    theory_require(record_proof_input_steps()-start==(mode ? 12 : 13),"conjunction descent includes cold pair setup");
+    expect(children,guard,mode==2?b:a,false);
+    if (!mode) expect(children+1,guard,b,false);
+    theory_scratch_reset(mark);
+  }
   Theorem last=0;
   for (unsigned signs=0;signs<4;++signs) {
     ScratchMark mark=theory_scratch_mark();

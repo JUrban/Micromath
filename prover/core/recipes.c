@@ -115,6 +115,10 @@ static Theorem substitute(Instance *in, Symbol s) {
   for (size_t i=0;i<in->count;++i) if (in->memo[i].symbol==s) return in->memo[i].proof;
   TheoryNode node=theory_node(s);
   bool constructor=s<2 || prover_library_constructor(s) || (in->fixed_operator && s==in->operator);
+  /* Anonymous Boolean templates are also usable outside a recipe scope.
+   * Their formal bodies can themselves equal a primitive such as Or(X,Y). */
+  constructor|=s==boolean.Not || s==boolean.And || s==boolean.Or || s==boolean.Impl ||
+               s==boolean.Pair || s==boolean.P0 || s==boolean.P1;
   /* A loaded axiom also marks its anonymous subterms as foundation symbols.
    * Only its declared operators are constructors: composite subterms still
    * need their parameters substituted when there is no recipe scope. */
@@ -226,13 +230,18 @@ static Theorem instantiate_template(Theorem lemma,Instance *in,bool equation) {
   if (in->memo!=in->local) free(in->memo);
   return result;
 }
-Theorem proof_template_instantiate(Theorem lemma,Symbol x,Symbol y) {
+Theorem proof_template_instantiate_facts(Theorem lemma,Symbol x,Symbol y,
+                                       size_t fact_count,const Theorem *facts) {
   ThmBody h=*get_thm(lemma);
   theory_require(h.x==X && h.y==Y,"exact template equality");
-  if (x==X && y==Y) return lemma;
+  theory_require(!fact_count || facts,"template facts");
+  if (x==X && y==Y && !fact_count) return lemma;
   ScratchMark frame=theory_scratch_mark();
-  Instance in={.x=x,.y=y,.imported_vocabulary=!atom_count};
+  Instance in={.x=x,.y=y,.facts=facts,.fact_count=fact_count,.imported_vocabulary=!atom_count};
   return theory_scratch_return(frame,instantiate_template(lemma,&in,true));
+}
+Theorem proof_template_instantiate(Theorem lemma,Symbol x,Symbol y) {
+  return proof_template_instantiate_facts(lemma,x,y,0,NULL);
 }
 
 static Theorem apply_recipe(const ProofRecipe *recipe,const Symbol *arguments,

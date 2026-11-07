@@ -93,6 +93,11 @@ static Theorem definition(DefinitionState *s, Symbol symbol) {
   if (s->backend.definition) return s->backend.definition(s->backend.data,symbol);
   return symbol<s->symbol_capacity ? s->definitions[symbol] : NO_DEFINITION;
 }
+bool definition_body(DefinitionState *s, Symbol symbol, ThmBody *body) {
+  Theorem t=definition(s,symbol);
+  if (t==NO_DEFINITION) return false;
+  *body=*get_thm(t);return true;
+}
 DefinitionState *definitions_begin(TheoremMetadata *m, const DefinitionBackend *backend) {
   definitions_require(m && theorem_metadata_index(m),"metadata required");
   DefinitionState *s=calloc(1,sizeof(*s)); definitions_require(s!=NULL,"state allocation");

@@ -27,18 +27,19 @@ static Theorem add(void *p,LinearNumber a,LinearNumber b,LinearNumber *out) {
 static Theorem mul(void *p,LinearNumber a,LinearNumber b,LinearNumber *out) {
   Theorem t=numeral_prove_signed_mul(((LiaNormalizer *)p)->numbers,value(p,a),value(p,b));*out=(LinearNumber){get_thm(t)->f,boolean.True};return t;
 }
-static Theorem negative_product(void *p,Symbol v) {
-  LiaNormalizer *n=p;Symbol neg=require_integer_neg(n->s);
-  Theorem t=chain(equation(n,"mul-one-left",v,v),linear_identity(n->linear,v));
-  t=proof_diagonal_congruence(neg,proof_symm(t));
-  return chain(t,proof_symm(equation(n,"mul-neg-left",boolean.True,v)));
+static Theorem negate_number(void *p,LinearNumber a,LinearNumber *out) {
+  Theorem t=numeral_prove_negate(((LiaNormalizer *)p)->numbers,value(p,a));
+  *out=(LinearNumber){get_thm(t)->f,boolean.True};return t;
+}
+static Theorem negative_factor(void *p,Symbol a,Symbol b) {
+  return proof_symm(equation(p,"mul-neg-left",a,b));
 }
 LiaNormalizer *lia_normalizer_begin(DefinitionState *s) {
   LiaNormalizer *n=calloc(1,sizeof(*n));theory_require(n!=NULL,"integer normalizer");n->s=s;n->numbers=numeral_prover_begin(s);
   LinearArithmetic a={.data=n,.add=require_integer_add(s),.mul=require_integer_mul(s),.sub=require_integer_sub(s),
-    .neg=require_integer_neg(s),.to=require_to_int(s),.minus=unary(require_integer_neg(s),boolean.True),
-    .exchange_key="integer linear add exchange.v1",.shuffle_key="integer linear add shuffle.v1",.equation=equation,.open=open_term,.normalized=normalized,
-    .negative_product=negative_product,.value=value,.number_normalized=number_normalized,.add_numbers=add,.mul_numbers=mul};
+    .neg=require_integer_neg(s),.to=require_to_int(s),.numeral_neg=require_integer_neg(s),
+    .exchange_key="integer linear add exchange.v1",.shuffle_key="integer linear add shuffle.v1",.collect_key="integer linear collect.v1",.equation=equation,.open=open_term,.normalized=normalized,
+    .negative_factor=negative_factor,.negate_number=negate_number,.value=value,.number_normalized=number_normalized,.add_numbers=add,.mul_numbers=mul};
   n->linear=linear_normalizer_begin(&a);return n;
 }
 void lia_normalizer_end(LiaNormalizer *n) { linear_normalizer_end(n->linear);numeral_prover_end(n->numbers);free(n); }

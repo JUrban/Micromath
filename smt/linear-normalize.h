@@ -7,16 +7,17 @@ typedef struct LinearNormalizer LinearNormalizer;
  * algorithm itself knows neither rationals nor integers. */
 typedef struct {
   void *data;
-  Symbol add,mul,sub,div,neg,inv,to,minus;
-  const char *exchange_key,*shuffle_key;
+  Symbol add,mul,sub,div,neg,inv,to,numeral_neg;
+  const char *exchange_key,*shuffle_key,*collect_key;
   Theorem (*equation)(void *,const char *,Symbol,Symbol);
   Theorem (*open)(void *,Symbol,Symbol,Symbol);
   Theorem (*normalized)(void *,Symbol,Symbol,Symbol);
-  Theorem (*negative_product)(void *,Symbol);
+  Theorem (*negative_factor)(void *,Symbol,Symbol); /* neg(a*b)=neg(a)*b */
   Symbol (*value)(void *,LinearNumber);
   Theorem (*number_normalized)(void *,LinearNumber);
   Theorem (*add_numbers)(void *,LinearNumber,LinearNumber,LinearNumber *);
   Theorem (*mul_numbers)(void *,LinearNumber,LinearNumber,LinearNumber *);
+  Theorem (*negate_number)(void *,LinearNumber,LinearNumber *);
   Theorem (*inverse_number)(void *,LinearNumber,LinearNumber *);
 } LinearArithmetic;
 LinearNormalizer *linear_normalizer_begin(const LinearArithmetic *);

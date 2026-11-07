@@ -17,6 +17,9 @@ typedef struct Clause {
 typedef struct { uint64_t id; Clause *clause; } Bucket;
 static Bucket *table; static size_t table_size,table_used;
 static Clause *all_clauses;
+static bool declared_inputs,plan_attempted,dependencies_planned;
+static uint64_t initial_count;
+static FILE *planned_file;
 static uint64_t hash(uint64_t v) { v^=v>>30; v*=UINT64_C(0xbf58476d1ce4e5b9); v^=v>>27; return v; }
 static void insert(Clause *c) {
   if (!table_size || table_used>=table_size/2) {
@@ -69,46 +72,52 @@ static size_t node(Clause *c,Symbol symbol,Theorem d,size_t left,size_t right,si
   c->nodes[i]=(Node){.symbol=symbol,.definition=d ? theory_retain(d) : 0,.left=left,.right=right,.index=index,.negative=negative,.signs=signs};
   return i;
 }
-/* Imported dumps keep their original OR/NOT encoding. Prove its equivalence
- * to the signed tree once, then use only the signed tree during propagation. */
-static size_t build_tree(Clause *c,size_t first,size_t count,bool root,Symbol loaded,bool existing,Theorem *conversion) {
+/* Keep the source OR tree, attaching its signed view once. A literal can
+ * itself be defined by OR, so literal identity takes precedence over descent.
+ * Learned clauses below still use balanced trees. */
+static size_t import_tree(Clause *c,Symbol loaded,bool root,size_t *position,Theorem *conversion) {
+  theory_require(*position<c->literals.n || (!c->literals.n && root),"snapshot clause has too many literals");
+  int64_t lit=c->literals.n ? c->literals.v[*position] : 0;
+  Symbol value=atom_value(lit);bool neg=!constant_literal(lit) && lit<0;
+  Theorem d=theory_node(loaded).definition;ThmBody h=d?*get_thm(d):(ThmBody){0};
+  if (root && c->literals.n<=1 && loaded!=value && d && h.f==X && h.x==h.y) {
+    size_t leaf=import_tree(c,h.x,true,position,conversion);
+    *conversion=proof_trans(proof_equation(d),*conversion);return leaf;
+  }
+  bool matches=neg ? d && h.f==boolean.Not && h.x==value && h.y==value : loaded==value;
+  if (matches) {
+    size_t index=c->literals.n ? (*position)++ : SIZE_MAX;
+    if (conversion) *conversion=neg ? proof_equation(d) : proof_refl(value);
+    return node(c,value,0,SIZE_MAX,SIZE_MAX,index,neg,0);
+  }
+  theory_require(d && h.f==boolean.Or,"snapshot clause tree matches its literals");
+  size_t a=import_tree(c,h.x,false,position,NULL);
+  size_t b=import_tree(c,h.y,false,position,NULL);
+  Node na=c->nodes[a],nb=c->nodes[b];unsigned signs=na.negative+2*nb.negative;
+  if (conversion) *conversion=0;
+  Theorem body=sat_signed_import(signs,d,na.symbol,nb.symbol);
+  return node(c,loaded,body,a,b,SIZE_MAX,false,signs);
+}
+static size_t build_tree(Clause *c,size_t first,size_t count) {
   if (count<2) {
     int64_t lit=count ? c->literals.v[first] : 0;
-    Symbol value=atom_value(lit); bool neg=count && !constant_literal(lit) && lit<0;
-    if (existing) {
-      Theorem d=theory_node(loaded).definition; ThmBody h=d?*get_thm(d):(ThmBody){0};
-      if (root && d && h.f==X && h.x==h.y) {
-        size_t leaf=build_tree(c,first,count,false,h.x,true,conversion);
-        *conversion=proof_trans(proof_equation(d),*conversion); return leaf;
-      }
-      if (neg) {
-        theory_require(h.f==boolean.Not && h.x==value && h.y==value,"snapshot negative literal matches snapshot");
-        if (conversion) *conversion=proof_equation(d);
-      } else {
-        theory_require(loaded==value,"snapshot literal matches snapshot");
-        if (conversion) *conversion=proof_refl(value);
-      }
-    }
+    Symbol value=atom_value(lit);bool neg=count && !constant_literal(lit) && lit<0;
     return node(c,value,0,SIZE_MAX,SIZE_MAX,count ? first : SIZE_MAX,neg,0);
   }
-  size_t left=count/2+count%2; ThmBody h={0}; Theorem old=0;
-  if (existing) { old=theory_node(loaded).definition; h=*get_thm(old); theory_require(h.f==boolean.Or,"snapshot balanced OR node"); }
-  size_t a=build_tree(c,first,left,false,existing ? h.x : 0,existing,NULL);
-  size_t b=build_tree(c,first+left,count-left,false,existing ? h.y : 0,existing,NULL);
-  Node na=c->nodes[a],nb=c->nodes[b]; unsigned signs=na.negative+2*nb.negative;
-  if (existing) {
-    if (conversion) *conversion=0;
-    Theorem body=sat_signed_import(signs,old,na.symbol,nb.symbol);
-    return node(c,loaded,body,a,b,SIZE_MAX,false,signs);
-  }
-  Theorem d=proof_app(sat_signed_operator(signs),na.symbol,nb.symbol); Symbol result=get_thm(d)->out;
+  size_t left=count/2+count%2;
+  size_t a=build_tree(c,first,left),b=build_tree(c,first+left,count-left);
+  Node na=c->nodes[a],nb=c->nodes[b];unsigned signs=na.negative+2*nb.negative;
+  Theorem d=proof_app(sat_signed_operator(signs),na.symbol,nb.symbol);Symbol result=get_thm(d)->out;
   return node(c,result,d,a,b,SIZE_MAX,false,signs);
 }
 static void build_clause(Clause *c,Numbers list,Symbol loaded) {
   c->literals=list;
   theory_require(list.n<=(SIZE_MAX-3)/2,"clause tree capacity");
   c->nodes=alloc(2*list.n+3,sizeof(*c->nodes));
-  c->root=build_tree(c,0,list.n,true,loaded,loaded!=0,&c->conversion);
+  if (loaded) {
+    size_t position=0;c->root=import_tree(c,loaded,true,&position,&c->conversion);
+    theory_require(position==list.n,"snapshot clause has too few literals");
+  } else c->root=build_tree(c,0,list.n);
   c->symbol=c->nodes[c->root].symbol;
 }
 static Clause *new_clause(uint64_t id, Numbers list, Symbol loaded) {
@@ -349,12 +358,26 @@ void sat_lrat_begin(Symbol formula,size_t count,const Symbol *atoms) {
   global=alloc(2*nvars,sizeof(*global)); local=alloc(2*nvars,sizeof(*local));
   epoch=alloc(2*nvars,sizeof(*epoch)); lift_epoch=alloc(2*nvars,sizeof(*lift_epoch)); lifted=alloc(2*nvars,sizeof(*lifted));
 }
+void sat_lrat_declare(uint64_t id,const int64_t *lits,size_t count) {
+  theory_require(!plan_attempted && (declared_inputs || !table_used) && id==table_used+1,"initial clause declaration order");
+  declared_inputs=true;
+  Clause *c=alloc(1,sizeof(*c));c->id=id;c->active=true;
+  c->literals=(Numbers){.v=alloc(count,sizeof(*lits)),.n=count};
+  if (count) memcpy(c->literals.v,lits,count*sizeof(*lits));
+  for (size_t i=0;i<count;++i) if (!constant_literal(lits[i])) key(lits[i]);
+  insert(c);
+}
 void sat_lrat_add(uint64_t id,const int64_t *lits,size_t count,Symbol symbol,Theorem premise,bool truth) {
-  theory_require(id==table_used+1,"initial clause IDs must be consecutive");
+  theory_require(declared_inputs ? plan_attempted && id<=initial_count && sat_lrat_needed(id) : !plan_attempted && id==table_used+1,"initial clause proof order");
   Numbers list={.v=alloc(count,sizeof(*lits)),.n=count};
   if(count) memcpy(list.v,lits,count*sizeof(*lits));
   ScratchMark mark=theory_scratch_mark();
-  Clause *c=new_clause(id,list,symbol);
+  Clause *c;
+  if (declared_inputs) {
+    c=lookup(id);
+    theory_require(c && !c->nodes && c->literals.n==count && (!count || !memcmp(c->literals.v,lits,count*sizeof(*lits))),"proof matches declared clause");
+    free(c->literals.v);build_clause(c,list,symbol);
+  } else c=new_clause(id,list,symbol);
   ThmBody h=*get_thm(premise);
   if (truth) {
     theory_require(h.out==boolean.True && h.f==symbol && h.x==X && h.y==Y,"global clause theorem");
@@ -436,6 +459,15 @@ static bool plan_dependencies(FILE *file,const char *path,uint64_t initial) {
   uint64_t last=initial; Clause *target=NULL;
   bool *units=alloc(2*nvars,sizeof(*units));
   for (size_t i=0;i<2*nvars;++i) units[i]=global[i]!=0;
+  if (declared_inputs) for (uint64_t id=1;id<=initial;++id) {
+    Clause *c=lookup(id);bool empty=true,tautology=false;
+    for (size_t j=0;j<c->literals.n;++j) { empty &= c->literals.v[j]==0;tautology |= c->literals.v[j]==INT64_MIN; }
+    if (empty) c->needed=true;
+    else if (!tautology && c->literals.n==1) {
+      size_t k=key(-c->literals.v[0]);
+      if (!units[k]) { c->needed=true;units[k]=true; }
+    }
+  }
   while (read_step(&r,&step,true)) {
     if (step.deletion) {
       for (size_t i=0;i<step.hints.n;++i) active_clause(&r,step.hints.v[i],true)->active=false;
@@ -474,9 +506,23 @@ static bool plan_dependencies(FILE *file,const char *path,uint64_t initial) {
   if (fseeko(file,start,SEEK_SET)) fail(&r,"cannot rewind LRAT input");
   free(r.line); return true;
 }
+bool sat_lrat_plan(FILE *file,const char *path) {
+  theory_require(!plan_attempted,"single LRAT dependency plan");
+  initial_count=table_used;planned_file=file;plan_attempted=true;
+  dependencies_planned=plan_dependencies(file,path,initial_count);
+  return dependencies_planned;
+}
+bool sat_lrat_needed(uint64_t id) {
+  theory_require(plan_attempted && id && id<=initial_count,"planned initial clause");
+  return !dependencies_planned || lookup(id)->needed;
+}
 Theorem sat_lrat_replay(FILE *file,const char *path) {
-  uint64_t setup_end=record_proof_input_steps(), last_id=table_used;
-  bool planned=plan_dependencies(file,path,last_id);
+  if (!plan_attempted) sat_lrat_plan(file,path);
+  theory_require(file==planned_file,"replay planned LRAT input");
+  if (declared_inputs) for (uint64_t id=1;id<=initial_count;++id)
+    theory_require(!sat_lrat_needed(id) || lookup(id)->nodes,"needed input clause has a proof");
+  uint64_t setup_end=record_proof_input_steps(), last_id=initial_count;
+  bool planned=dependencies_planned;
   Reader lrat={.path=path,.f=file}; LratStep step;
   while (read_step(&lrat,&step,false)) {
     if (step.deletion) {
@@ -521,5 +567,6 @@ void sat_lrat_end(void) {
   sat_signed_end();
   cnf_false=round_id=hint_id=0;
   additions=deletions=rup_steps=unused_additions=0;
+  declared_inputs=plan_attempted=dependencies_planned=false;initial_count=0;planned_file=NULL;
   join_count=join_steps=unit_count=conflict_count=skipped_count=global_hint_count=0;
 }

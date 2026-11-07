@@ -53,11 +53,8 @@ Theorem ite_boolean_selection(Symbol c, Symbol a, Symbol b);
 /* I(c,a,b) = or(and(round(c),a),and(not(round(c)),b)). */
 Theorem ite_mask(Symbol c, Symbol a, Symbol b);          /* and(round(c),I(c,a,b)) = and(round(c),a) */
 
-/* Prove True=formula(X,Y) by Boolean case splitting. Each supplied theorem
- * must be atom=round(atom). Connectives are Not/And/Or/Impl/Iff/Xor; other
- * expressions are atoms and must be covered. No assumptions are introduced,
- * and even closed truth-table leaves are replayed through kernel rules.
- * Exponential in the number of atoms; intended for small logical steps. */
-Theorem ite_tautology(Symbol formula, size_t atom_count, const Theorem *propositions);
-
+/* Compatibility API: extracts the atoms from the supplied rounding proofs.
+ * New callers should use boolean_tautology (boolean-prover.h), which needs
+ * only atom symbols and the Boolean fragment, without rounding premises. */
+Theorem ite_tautology(Symbol formula,size_t atom_count,const Theorem *propositions);
 #endif
