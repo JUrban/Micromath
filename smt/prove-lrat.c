@@ -131,13 +131,20 @@ int main(int argc,char **argv) {
   }
   if(!a.atom_count && a.variable_count) variables[0]=X; /* tautology-only DIMACS dummy */
   sat_lrat_begin(s.cnf,a.variable_count,variables);
-  Theorem *initial=primo_alloc(s.count,sizeof(*initial)); sat_prove_clauses(&s,initial);
-  for(size_t i=0;i<s.count;++i)
+  for(size_t i=0;i<a.clause_count;++i)
+    sat_lrat_declare(i+1,a.clauses[i].literals,a.clauses[i].count);
+  sat_lrat_plan(lrat,argv[3]);
+  bool *needed=primo_alloc(s.count,sizeof(*needed));
+  for(size_t i=0;i<s.count;++i) needed[i]=sat_lrat_needed(i+1);
+  Theorem *initial=primo_alloc(s.count,sizeof(*initial)); sat_prove_needed_clauses(&s,initial,needed);
+  for(size_t i=0;i<s.count;++i) if(needed[i])
     sat_lrat_add(i+1,a.clauses[i].literals,a.clauses[i].count,s.clauses[i],initial[i],false);
+  free(needed);
   smt_conflicts_begin(&p,decls,values,true);
   theory_report_slots("sat-input",0);
   conditional_equations_use_ite(false);
   for(size_t i=0;i<p.conflict_count;++i) {
+    if(!sat_lrat_needed(p.clause_count+i+1)) continue;
     CostMark checking=cost_mark();
     ScratchMark mark=theory_scratch_mark();
     Symbol clause=smt_conflict_clause(i);

@@ -56,6 +56,7 @@ static bool plan_goals(FILE *file, const char *path, uint64_t initial) {
         Clause *c = active_clause(&r, step.hints.v[i], true);
         c->active = false;
         if (c->id > initial) {
+          fsmall_plan_record(c);
           live_literals -= c->literals.n;
           free(c->literals.v);
           c->literals = (Numbers){0};
@@ -115,7 +116,9 @@ static bool plan_goals(FILE *file, const char *path, uint64_t initial) {
         valid = false;
         break;
       } /* Leave semantic rejection to replay. */
+      if(!used->first_proof_use) used->first_proof_use=step.id;
       used->last_proof_use = step.id;
+      ++used->proof_uses;
       if (!unit) {
         used->conflict_needed = true;
         contradiction = true;
@@ -138,16 +141,19 @@ static bool plan_goals(FILE *file, const char *path, uint64_t initial) {
       output_count += (size_t)__builtin_popcountll(c->goal_bits[i]);
     output_bytes += c->goal_words * sizeof(*c->goal_bits);
     if (c->id > initial) {
+      if(valid)fsmall_plan_record(c);
       free(c->literals.v);
       c->literals = (Numbers){0};
     }
     c->active = c->id <= initial;
     if (!valid) {
+      c->small_counted=false;
       free(c->goal_bits);
       c->goal_bits = NULL;
       c->goal_words = 0;
     }
   }
+  if(!valid)fsmall_plan_clear();
   if (fseeko(file, start, SEEK_SET))
     fail(&r, "cannot rewind goal plan");
   if (getenv("MICROMATH_FILTER_PROFILE"))

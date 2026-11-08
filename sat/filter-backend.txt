@@ -1,6 +1,177 @@
 Unary-filter LRAT backend
 ========================
 
+Current defaults and shortcut policy
+------------------------------------
+CNF-carrying filters are now the default for SAT, SMT, LRA and LIA replay.
+MICROMATH_SAT_FILTERS=0 selects the original signed backend; =1 remains valid.
+MICROMATH_FILTER_EMBED_CNF=0 selects the previous plain-filter representation.
+MICROMATH_FILTER_SMALL=auto|generic|light|heavy controls small-clause preparation:
+  auto (default): choose with a conservative preparation-cost estimate;
+  generic: use the ordinary output-aware tree path;
+  light: use joint binary schemas, generic preparation for ternaries;
+  heavy: use the per-literal binary/ternary specialization.
+MICROMATH_FILTER_NO_SMALL=1 overrides this with generic for compatibility.
+Legacy mode retains the older generic reconstruction and disables this policy.
+
+Seven retained application schemas prepare literal containment, complement,
+coverage, annihilation and signed bridges. They avoid repeated assembly of
+Boolean equations and prevent Boolean-shape cache misses from rebuilding
+these proofs. Common warm preparation of both literal signs and their shared
+facts dropped from 591 to 405 kernel steps in the isolated full-cache test.
+
+The light binary path needs no extra per-literal package. Preparing all
+assumptions and both directions takes 28 warm steps, versus generic 46 or
+heavy 15. Heavy ternary preparation remains 49 steps for two requested
+outputs and 60 for three. Actual UP is identical for these choices.
+
+The existing goal-plan pass counts eligible learned binary/ternary clause
+preparations, by signed literal and ternary position. Counts are collected
+before deleting each active literal vector, so no additional LRAT history is
+retained. Four uint64 counters per signed variable are allocated only if an
+eligible clause exists. Replay consumes each candidate's demand exactly once,
+including candidates ultimately using generic preparation. Input reductions
+are not forecast; their optional shortcuts can reuse already prepared support.
+Aliases and duplicate literal vectors are excluded from this forecast; the
+general proof path still supports them and arbitrary clause sizes.
+
+Costs are estimated from existing cached prerequisites and remaining demand.
+The model charges 4096 steps for cold light/global prefix schemas, 12288 for
+cold ternary schemas, 224 for a missing literal prefix, and 400/280/224 for its
+three positional packages. Package charges are doubled to allow for future
+candidates choosing another path. Light needs at least four estimated steps
+of benefit; heavy needs a 20% margin against the best other option. The model
+is deliberately conservative, not a guarantee of globally minimal proof size.
+It counts clause preparations, not propagation hits. Selection has no kernel
+steps and cannot change LRAT acceptance or the final theorem.
+
+On the measured traces auto chooses generic for all 114 random3sat and 42
+pigeonhole eligible preparations; bv_decide uses 3729 light preparations and
+13319 generic, with no heavy packages. Six BV light uses are shortened input
+clauses reusing the shared schemas. End-to-end fixtures also cover heavy
+selection when repeated literal packages have sufficient forecast reuse.
+
+Final executed / compact exported steps with the defaults:
+  random3sat-200-900       1,358,404 / 1,205,171
+  pigeonhole-9-8          8,769,432 / 7,900,876
+  lia-35940               1,501,207 / 9,941
+  lia-110273              4,565,786 / 112,622
+  bv_decide             92,535,552 / raw only
+All these artifacts passed independent replay. Scripts/logs/proofs are under
+experiments/filter-backend/implementation/default-filters/auto/; reproduce with
+python3 experiments/filter-backend/implementation/run-default-filters.py.
+The same driver accepts generic, light or heavy as a comparison argument.
+The chronological measurements below describe earlier implementation stages.
+
+Selective and lazy input preparation
+------------------------------------
+SAT and congruence-SMT frontends declare inputs and plan LRAT dependencies
+before proving source-clause projections. A prefix count of selected clauses
+lets conjunction descent skip whole unused subtrees and derive only one child
+when the other is unused. Original input expressions and metadata remain in
+the challenge/theory; no source tree is rewritten or discarded by this pass.
+
+Input clauses retain their signed source certificate until their first
+effective use. Global assignments are tracked independently of filter views.
+Before converting a clause, discard its globally false literals. A unit or
+empty remainder is proved directly with signed propagation. The resulting
+fact is converted to a filter view only if a filter-context proof asks for it.
+Signed facts obtained by global UP require neither literal filters nor CNF
+filters. Learned global units use the same direct path, including a proof-free
+attempt to replay pending single-use recipes without negating the goal.
+Successful global recipe replay uses an explicit stack and releases pinned
+dependencies after deriving the result. If additional assumptions are needed,
+the ordinary filter replay remains available. Logical LRAT deletion checks
+still apply independently of physical certificate retention.
+
+For clauses needing filters, preparation packs the negated source tree while
+proving its signed falsity certificate. Each parent transports child
+certificates through local absorption facts and joins them with a prepared
+signed-node lemma. The CNF factor supplies the source truth and closes the
+contradiction. This avoids building a separate expanded De Morgan equality
+tree. If global literals were removed, build only the residual packed mask;
+carry it through the source tree using scalar global certificates at removed
+leaves. These are globally valid kernel equalities, not additional assumptions.
+
+Cached residual clauses use only globals available at their earliest planned
+use. This matters when an older deferred recipe is replayed after a later
+use has prepared the shared clause. Per-literal signed/filter bridges and
+requested global filter facts are cached. Opposing global facts are detected
+when registered; local RUP setup scans its own assumptions instead of every
+SAT variable.
+
+Executed steps, previous lazy-filter backend -> current:
+  random3sat-200-900       1,706,134 -> 1,661,218
+  pigeonhole-9-8          9,672,259 -> 9,698,631
+  lia-35940              23,070,108 -> 1,501,207
+  lia-110273             56,053,158 -> 4,584,219
+  bv_decide             116,897,191 -> 116,042,926
+The two LIA-derived CNFs create respectively 0 and 552 literal filters. Their
+current signed-backend controls execute 1,879,558 and 7,370,513 steps (both
+controls also receive selective source-clause extraction). This measures SAT
+reconstruction, not arithmetic conflict reconstruction. Compact exports are
+9,941 and 125,312 steps; the latter remains larger than the signed export of
+92,005 steps despite lower executed work.
+
+A controlled random-3SAT comparison with the same lazy/global paths reduced
+input conversion itself from 190,434 steps for the old expanded converter to
+153,516 for the packed converter. That diagnostic old-converter path was
+removed after comparison. Tests cover unused source branches, residual binary
+and ternary clauses, global chains producing no filters, both polarities,
+pinned/deleted recipes, and historical cached directions. Raw and compact
+proofs pass independent replay; the large bv_decide run was raw only.
+Measurements and proofs: experiments/filter-backend/implementation/lazy-input-final/.
+
+Lazy single-use learned clauses
+-------------------------------
+Planned filter replay now defers learned nonunit clauses with exactly one
+effective proof use (unit propagation or conflict). Inputs and global units
+keep their existing representation. MICROMATH_FILTER_NO_LAZY=1 disables this
+optimization for comparisons; MICROMATH_SAT_FILTERS=0 selects the signed comparison
+backend. Legacy and nonseekable replay keep the eager fallback.
+
+A deferred clause keeps its checked RUP hint list, not a filter tree or prepared
+orientations. At a unit use with output d and caller mask M, define
+N = f_!d(X,M). This is !d(X) && M. Derive the equivalent M && !d(X) form once
+for packing; then lift the CNF fact and each other negated clause literal to N
+in three substitutions per fact. Cached per-filter schemas (including CNF)
+justify these substitutions; there is no cache over literal pairs. Idempotence
+provides the new !d fact. Replay the recipe under N and discharge its
+contradiction to M=f_d(X,M). At a conflict use, replay directly under M with no
+lifting or discharge. The recipe's unit-propagation work is executed once.
+
+Replay inherits only the original clause assumptions. It also restricts global
+units to those available at the original declaration. This preserves the
+lookahead's effective hint uses and prepared directions even when the caller
+knows additional literals. A heap frame stack and a sparse undo log handle
+nested recipes without copying the full assignment arrays or using C recursion
+for the replay chain. There is no clause-width or nesting-depth cutoff.
+
+Dependencies are pinned until their recipe is consumed. LRAT deletion still
+invalidates the ID immediately for subsequent trace references; only physical
+release is postponed. Dependencies with a last use in the current outer RUP
+row remain alive until the row finishes. Only pending recipes are stored, and
+their hint arrays and pins are released after use. All proofs, including the
+cached lifting schemas, are derived through the unchanged kernel and support
+both raw streaming and compact export.
+
+Measured executed steps, eager -> lazy:
+  random3sat-200-900              2,027,279 -> 1,706,134  (-15.8%)
+  bv_decide                    166,816,503 -> 116,897,191 (-29.9%)
+Random compact export falls from 1,758,148 to 1,443,976 steps. The bv_decide run
+defers 129,740 clauses: 122,540 unit uses and 7,200 conflicts. Maximum replay
+depth is 34; peak pending hints are 802,055 int64_t IDs (about 6.1 MiB).
+Ordinary propagation costs 71,014,638 steps; lifting costs 9,142,557, branch
+entry 3,733,428, discharge 680,953, and cached lifting schema preparation
+129,345. The latter category is separate from entry/lifting/discharge.
+
+Validation covers both polarities, duplicate literals, deleted dependencies,
+historical global units, same-row dependency reuse, 1,500 nested recipes,
+wide clauses through 2,048 literals, and nonseekable fallback. Raw and compact
+small proofs and the complete raw bv_decide proof pass independent replay.
+See experiments/filter-backend/implementation/lazy-replay/ for measurements
+and proofs; run-lazy-replay.py in its parent directory reproduces the benchmark.
+
 Prepared learned-clause lifetimes
 ---------------------------------
 After proving a planned learned clause, prepare its requested directions and
@@ -90,8 +261,8 @@ Linear rest reduces tree preparation to 914,597 and output preparation to
 the carry cache, the chain executes 2,354,629 steps, despite its smaller
 compact proof. Reusing its certificates is essential to the raw-export gain.
 
-Enable with MICROMATH_SAT_FILTERS=1 for SAT, SMT, LRA or LIA proof frontends.
-The original backend remains the default while larger-proof coverage expands.
+This historical stage used MICROMATH_SAT_FILTERS=1 to enable filters.
+Filters are now the default; see the current settings above.
 Compact and --raw streamed export both work; the kernel and challenge/proof
 formats are unchanged. The full bv_decide run now passes generation and
 independent raw replay: linear rest executes 167,153,312 steps versus
@@ -257,7 +428,8 @@ Unique facts are attributed to first derivations, duplicates to repeated calls.
 Opaque declarations are excluded from fact counts (none occur in the measured
 SAT trace). Diagnostics live in the untrusted exporter; checker code is unchanged.
 MICROMATH_FILTER_AND_NEGATIVE=1 is an experimental A/B control for negative
-filter representation. Default filter mode uses diff.
+filter representation. Plain-filter mode uses diff by default. CNF-carrying mode uses And forms
+and diff for complement discharge.
 MICROMATH_FILTER_LEGACY=1 disables goal planning, output-aware layouts, carry
 preparation and diff closing for comparison with the preceding filter backend.
 MICROMATH_FILTER_NO_SMALL=1 disables only the joint small-clause specialization.
@@ -269,3 +441,70 @@ for at most one/two hint uses increased bv_decide kernel steps by 7.28%/8.70%.
 Historical results and independently checked proofs remain in
 experiments/filter-backend/implementation/hybrid/. Its environment switch,
 backend code and dedicated test target are no longer present.
+
+CNF-carrying literal experiment
+-------------------------------
+This experiment originally required both enable flags; CNF-carrying filters
+are now the default. The figures below precede the current policy.
+
+For C(X)=cnf(P0(X),P1(X)), each ordinary literal has a filter
+  G_l(X,Y) = (C(X) AND l(X)) AND Y.
+Negative literals use C AND NOT a, never NOT(C AND a). The original atom
+predicate remains separate for signed input/global proofs. All Boolean schema
+proofs treat C as an opaque atom; they never traverse the input CNF formula.
+
+A nonempty, distinct-literal mask/cofactor needs no separate C filter. Empty,
+constant and aliased fallback layouts retain their conservative CNF factor.
+Consequently an ordinary nonunit width-w propagation needs w-1 kernel calls instead
+of w. Conflict evaluation also loses a composition when its mask loses C.
+
+Containment is cached as M=C_filter(X,M). A composite inherits this from its
+left child with a local substitution, without expanding the whole mask.
+Complement closure uses
+  G_l = diff(C_filter, G_not_l),
+so the cached containment certificate substitutes for the old Y projection.
+Lazy replay uses relative coverage G_l OR G_not_l = C_filter and the caller's
+CNF certificate. Signed global UP still creates no filters unless a filter
+context actually requests a bridge. This prototype uses And for gated filter
+forms; diff remains the complement-discharge operator.
+
+The binary/ternary specializations are adapted: their warmed joint preparation
+still costs 15/60 steps. Their per-literal setup remains significant. The
+existing MICROMATH_FILTER_NO_SMALL=1 comparison is useful; generic preparation
+wins overall on the measured examples despite its higher warm clause cost.
+These measurements predate the automatic selection policy described above.
+
+Executed kernel steps (all setup included):
+                        previous     embedded     embedded + NO_SMALL
+random3sat-200-900      1,661,218    1,501,776                1,391,076
+pigeonhole-9-8         9,698,631    8,823,967                8,780,003
+lia-35940              1,501,207    1,501,207                1,501,207
+lia-110273             4,584,219    4,600,891                4,596,339
+bv_decide            116,042,926   95,881,534               93,132,746
+
+Compact exported steps:
+random3sat-200-900      1,421,663    1,248,038                1,217,757
+pigeonhole-9-8         8,364,059    7,918,919                7,905,537
+lia-35940                  9,941        9,941                    9,941
+lia-110273               125,312      125,474                  123,895
+bv_decide compact export was not attempted here.
+
+BV hot propagation: 71,014,531 -> 50,862,666 steps, exactly one saved for
+all 20,151,865 ordinary filter applications. Measured raw exporter peak RSS:
+464,156 -> 416,764 KiB (409,556 KiB with NO_SMALL). Independent checker peak
+RSS: 48,812 -> 33,220 KiB (33,160 KiB with NO_SMALL). Timing comparisons are
+not controlled; the experiment is primarily a proof-step comparison.
+
+Validation/reproduction:
+  make check-sat-filters-embedded
+  python3 experiments/filter-backend/implementation/run-embed-cnf.py
+  python3 experiments/filter-backend/implementation/run-embed-cnf.py --no-small
+
+Both filter suites cover raw/compact replay, all small-clause polarities,
+width 2048, 65 requested directions, nonseekable input, repeated/aliased atoms,
+historical globals, deferred deletions and deep lazy replay. All benchmark
+proofs were independently checked. The full SMT, LRA and LIA regression suites
+also pass with embedded filters enabled. Logs, resource counts, and compressed proofs
+are retained in experiments/filter-backend/implementation/embed-cnf/ and
+embed-cnf-no-small/. The pre-experiment executable is saved as
+embed-cnf/prove-lrat-before; the baseline numbers are in lazy-input-final/.

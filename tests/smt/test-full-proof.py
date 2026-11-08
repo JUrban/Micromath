@@ -108,9 +108,9 @@ with tempfile.TemporaryDirectory(prefix='micromath-smt-full-') as tmp:
         assert conflicts == 2 and additions == 5
         # Signed templates prepare every polarity once. Importing alternate
         # clause bodies adds a small fixed cost on this tiny problem.
-        if not os.environ.get("MICROMATH_SAT_FILTERS"):
+        if os.environ.get("MICROMATH_SAT_FILTERS") == "0":
             assert all(cost <= limit for cost, limit in zip(costs, (9551, 288, 240))), costs
-        if not os.environ.get('MICROMATH_SAT_FILTERS'):
+        if os.environ.get('MICROMATH_SAT_FILTERS') == '0':
             assert b'4 unit hints, 1 contradiction hints,' in result.stderr
         assert run('./check-solution', goal, proof).stdout == b'challenge proven\n'
         tested += 1
@@ -187,7 +187,7 @@ with tempfile.TemporaryDirectory(prefix='micromath-smt-full-') as tmp:
         tested += 1
     # The experimental filter backend builds additional small Boolean schemas
     # lazily; their cache-miss mix can differ with the imported clause shapes.
-    if not os.environ.get('MICROMATH_SAT_FILTERS'):
+    if os.environ.get('MICROMATH_SAT_FILTERS') == '0':
         assert comparisons[0][0] == comparisons[1][0], comparisons
     assert comparisons[1][1] > comparisons[0][1], comparisons
 

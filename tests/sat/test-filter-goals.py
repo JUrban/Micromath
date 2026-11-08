@@ -30,7 +30,7 @@ with tempfile.TemporaryDirectory(prefix='sat-filter-goals-') as directory:
                        ''.join(' '.join(map(str, c)) + ' 0\n' for c in clauses))
         lrat.write_text(text)
         run(['./sat/build-challenge', axioms, cnf, goal])
-        env = dict(os.environ, MICROMATH_SAT_FILTERS='1',
+        env = dict(os.environ, MICROMATH_SAT_FILTERS='1', MICROMATH_FILTER_NO_LAZY='1',
                    MICROMATH_FILTER_CLAUSE_PROFILE='1',
                    MICROMATH_FILTER_ORIENTATION_PROFILE='1')
         env.pop('MICROMATH_FILTER_LEGACY', None)
@@ -40,8 +40,14 @@ with tempfile.TemporaryDirectory(prefix='sat-filter-goals-') as directory:
             log = p.stderr.decode()
             assert f'Filter layout id={n+1} width={width} outputs=1 goal_words={(width+63)//64}' in log, log
             assert f'Filter orientation literal={width} width={width} visited=0' in log, log
+        # Single-use wide clauses also replay lazily, without a width cutoff.
+        lazy_env = dict(env, MICROMATH_FILTER_PROFILE='1')
+        lazy_env.pop('MICROMATH_FILTER_NO_LAZY')
+        p = run(['./sat/prove-lrat', goal, lrat, proof, '--raw'], env=lazy_env)
+        assert b'Filter lazy deferred 1; unit 1; conflict 0;' in p.stderr, p.stderr
+        assert run(['./check-solution', goal, proof]).stdout == b'challenge proven\n'
         # A pipe has no lookahead. Its proof must still be accepted and checked.
-        p = run(['./sat/prove-lrat', goal, '/dev/stdin', proof, '--raw'], env=env, input=text.encode())
+        p = run(['./sat/prove-lrat', goal, '/dev/stdin', proof, '--raw'], env=lazy_env, input=text.encode())
         assert b'Filter layout ' not in p.stderr
         assert run(['./check-solution', goal, proof]).stdout == b'challenge proven\n'
         print(f'width {width}: bitvector, compact/raw proof, and pipe fallback passed')

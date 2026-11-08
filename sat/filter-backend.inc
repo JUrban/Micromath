@@ -27,11 +27,13 @@ struct Filter {
   Symbol s, p;
   Theorem form, unary, definition, split[2], cnf_exchange[2], opposite_zero, partition, form_equation[2],
           arguments[2], idempotent, or_neutral;
-  Filter *left, *right;
+  Filter *left, *right, *plain;
+  Theorem cnf_fixed, embedded;
   size_t refs;
   FilterCarry *carry; /* Per-literal schemas, never per literal pair. */
   Symbol carry_pack;
   Theorem carry_p,carry_q,carry_x,carry_value,right_zero,dual;
+  Theorem lazy_u,lazy_v,lazy_law, signed_form, signed_idempotent;
 };
 typedef struct LeafIndex {
   Symbol symbol;
@@ -53,12 +55,20 @@ static uint64_t filter_cut_visits, filter_compositions;
 static uint64_t filter_replay_tree, filter_replay_orientation, filter_replay_hot, filter_replay_other;
 static uint64_t filter_compose_cost[5], filter_factor_cost[3];
 static Filter *filter_cnf, **filter_literals;
+static bool filter_embed;
+static Theorem fcnf(Filter *f);
 static Filter **filter_literal_prefixes;
 /* Binary orientations share CNF followed by the same antecedent filter.
  * At most one retained cofactor per signed SAT literal. */
 static Filter **filter_binary_cofactors, **filter_binary_orientations;
 static struct FilterClause **filter_globals;
 static Theorem filter_false;
+static uint64_t *filter_global_ids, filter_global_cutoff;
+static Theorem *filter_global_laws;
+static Theorem fglobal_law(size_t k);
+static Theorem fglobal_signed(size_t k);
+static void flazy_discard(Clause *c);
+static void flazy_global(Clause *c,int64_t output);
 static Theorem fs1(Theorem t, Theorem a, Theorem b, Theorem c) {
   Theorem r = theory_scratch_reserve(1);
   theory_require(rule_substitute1(t, a, b, c, r), "filter SUB1");
@@ -79,8 +89,12 @@ static Filter *fhold(Filter *f) {
 static void fdrop(Filter *f) {
   if (!f || --f->refs)
     return;
+  fdrop(f->plain);
+  theory_release(f->cnf_fixed); theory_release(f->embedded);
   fdrop(f->left);
   fdrop(f->right);
+  theory_release(f->signed_form); theory_release(f->signed_idempotent);
+  theory_release(f->lazy_u); theory_release(f->lazy_v); theory_release(f->lazy_law);
   theory_release(f->form);
   theory_release(f->unary);
   theory_release(f->definition);
@@ -373,6 +387,13 @@ static Filter *flift(Symbol s) {
   Theorem u = fs2(d, boolean.p0_unary, boolean.p1_unary, d);
   return fleaf(p, u);
 }
+static Filter *fembed_literal(Filter *plain) {
+  if (!filter_embed) return plain;
+  Theorem d=theory_define(boolean.And,filter_cnf->p,plain->p);
+  Filter *f=fleaf(get_thm(d)->out,fs2(d,filter_cnf->unary,plain->unary,d));
+  f->plain=plain;
+  return f;
+}
 static Filter *fliteral(int64_t lit) {
   if (constant_literal(lit)) {
     Symbol p = lit ? boolean.True : boolean.False;
@@ -386,18 +407,19 @@ static Filter *fliteral(int64_t lit) {
   if (!filter_literals[k]) {
     Filter *pos = filter_literals[k & ~(size_t)1];
     if (!pos) {
-      pos = flift(atom_value(lit));
+      pos = fembed_literal(flift(atom_value(lit)));
       filter_literals[k & ~(size_t)1] = pos;
       pos->literal = true;
       pos->literal_index = k & ~(size_t)1;
     }
     if (k & 1) {
-      Theorem d = theory_define(boolean.Not, pos->p, pos->p);
-      filter_literals[k] = fleaf(get_thm(d)->out, fs2(d, pos->unary, pos->unary, d));
+      Filter *base=pos->plain ? pos->plain : pos;
+      Theorem d = theory_define(boolean.Not, base->p, base->p);
+      filter_literals[k] = fembed_literal(fleaf(get_thm(d)->out, fs2(d, base->unary, base->unary, d)));
       Filter *negative = filter_literals[k];
       /* The operational negative filter is diff(Y,v(X)). Its And form is
        * certified once for the preparation algebra, never expanded by replay. */
-      if (!getenv("MICROMATH_FILTER_AND_NEGATIVE")) {
+      if (!filter_embed && !getenv("MICROMATH_FILTER_AND_NEGATIVE")) {
         Theorem expanded = proof_expand(signed_filter(true), Y, pos->p);
         Theorem swapped = proof_equation(proof_instantiate(boolean.commutative, Y, negative->p));
         Theorem form = proof_as_application(proof_trans(expanded, swapped), boolean.And, negative->p, Y);
@@ -630,8 +652,10 @@ static Filter *fclone_composition(Filter *saved) {
   }
   return f;
 }
+#include "filter-embed.inc"
 #include "filter-carry.inc"
 #include "filter-small.inc"
+#include "filter-policy.inc"
 static struct FilterClause *fcandidate(Clause *c) {
   unsigned scope = proof_export_profile_scope(2);
   int64_t *v = alloc(c->literals.n, sizeof(*v));
@@ -679,15 +703,17 @@ static struct FilterClause *fcandidate(Clause *c) {
     for(size_t i=0;i<n;++i)if(wanted[i])ordered[active++]=v[i];
     size_t at=active;
     for(size_t i=0;i<n;++i)if(!wanted[i])ordered[at++]=v[i];
-    if(n<=3 && active>1 && !getenv("MICROMATH_FILTER_NO_SMALL"))fc->small=fsmall_build(fc,ordered,n);
+    enum SmallMode mode=n<=3 && active>1 ? fsmall_choose(c,ordered,n,active) : SMALL_GENERIC;
+    if(mode==SMALL_HEAVY)fc->small=fsmall_build(fc,ordered,n);
+    else if(mode==SMALL_LIGHT)fc->small=cheap_build(fc,ordered);
     else {
-      Filter *rest=fcarry_rest(ordered+active,n-active);
+      Filter *rest=(filter_embed && active==n) ? NULL : fcarry_rest(ordered+active,n-active);
       fc->tree=factive_tree(ordered,active,rest,true);fdrop(rest);
     }
     fc->target_layout=true;free(ordered);
     if(getenv("MICROMATH_FILTER_CLAUSE_PROFILE"))fprintf(stderr,
-        "Filter layout id=%llu width=%zu outputs=%zu goal_words=%zu small=%u\n",
-        (unsigned long long)c->id,n,active,c->goal_words,fc->small!=NULL);
+        "Filter layout id=%llu width=%zu outputs=%zu goal_words=%zu small=%u mode=%s\n",
+        (unsigned long long)c->id,n,active,c->goal_words,fc->small!=NULL,small_mode_name(mode));
   } else if (n == 2 && !constant_literal(v[0]) && !constant_literal(v[1]) &&
       getenv("MICROMATH_FILTER_BINARY")) {
     Filter *a = fliteral(fneg(v[0])), *neg = fliteral(fneg(v[1]));
@@ -701,6 +727,7 @@ static struct FilterClause *fcandidate(Clause *c) {
     fc->tree = lazy ? fmask(filter_cnf, r) : fcompose(filter_cnf, r);
     fdrop(r);
   }
+  fsmall_plan_forget(c);
   free(v);
   free(wanted);
   filter_candidate_build = false;
@@ -739,85 +766,6 @@ static size_t fselect(struct FilterClause *c, Symbol target) {
         p->selected = true;
     }
   return count;
-}
-/* Input conversion follows the original signed source tree, one local De
- * Morgan proof per node. Return also p=Not(actual source expression). */
-static Filter *fsource(Clause *c, size_t at, Theorem *negative) {
-  Node n = c->nodes[at];
-  Filter *f;
-  if (n.left == SIZE_MAX) {
-    int64_t lit = n.index == SIZE_MAX ? 0 : c->literals.v[n.index];
-    f = fliteral(fneg(lit));
-    Filter *atom = flift(n.symbol);
-    Symbol actual = n.negative ? fn(atom->p) : atom->p;
-    if (f->p == fn(actual))
-      *negative = proof_refl(f->p);
-    else if (n.negative)
-      *negative = flaw(FL_INVOLUTION, atom->p, Y, Y);
-    else {
-      theory_require(actual == boolean.True && f->p == boolean.False, "constant source complement");
-      *negative = flaw(FL_INVOLUTION, boolean.False, Y, Y);
-    }
-    fdrop(atom);
-    return f;
-  }
-  Theorem nl, nr;
-  Filter *l = fsource(c, n.left, &nl), *r = fsource(c, n.right, &nr);
-  f = fcompose(l, r);
-  Filter *a = flift(c->nodes[n.left].symbol), *b = flift(c->nodes[n.right].symbol), *s = flift(n.symbol);
-  Theorem lifted = fs1(n.definition, proof_app(c->nodes[n.left].symbol, boolean.P0, boolean.P1),
-                       proof_app(c->nodes[n.right].symbol, boolean.P0, boolean.P1),
-                       proof_app(n.symbol, boolean.P0, boolean.P1));
-  Theorem e = proof_trans(proof_equation(lifted), signed_expand(n.signs, a->p, b->p));
-  e = proof_congruence(boolean.Not, e, e);
-  Symbol av = n.signs & 1 ? fn(a->p) : a->p, bv = n.signs & 2 ? fn(b->p) : b->p;
-  e = proof_trans(e, flaw(FL_DEMORGAN, av, bv, Y));
-  e = proof_trans(e, proof_congruence(boolean.And, proof_symm(nl), proof_symm(nr)));
-  *negative = proof_symm(e);
-  fdrop(a);
-  fdrop(b);
-  fdrop(s);
-  fdrop(l);
-  fdrop(r);
-  return f;
-}
-static void finput(Clause *c) {
-  unsigned scope = proof_export_profile_scope(1);
-  if (!filter_cnf)
-    filter_cnf = flift(cnf);
-  ScratchMark mark = theory_scratch_mark();
-  Theorem neg;
-  Filter *r = fsource(c, c->root, &neg);
-  struct FilterClause *fc = alloc(1, sizeof(*fc));
-  fc->tree = fcompose(filter_cnf, r);
-  Theorem absorption;
-  Theorem bc = theory_define(cnf, boolean.P0, boolean.P1), cc = proof_app(c->symbol, boolean.P0, boolean.P1);
-  if (c->truth) {
-    Theorem tr = fs1(c->truth, proof_app(X, boolean.P0, boolean.P1), proof_app(Y, boolean.P0, boolean.P1),
-                     proof_app(boolean.True, boolean.P0, boolean.P1));
-    absorption = meet_from_truth(filter_cnf->p, proof_equation(tr));
-  } else
-    absorption = fs1(c->absorption, bc, cc, bc);
-  /* Importer uses signed roots only for leaf clauses. */
-  Symbol actual = c->nodes[c->root].negative ? fn(get_thm(cc)->out) : get_thm(cc)->out;
-  if (c->nodes[c->root].negative) {
-    /* signed negative-unit absorption already refers to the positive atom. */
-    Theorem ex = proof_expand(signed_filter(true), filter_cnf->p, get_thm(cc)->out);
-    absorption =
-        proof_as_application(proof_trans(proof_equation(absorption), ex), boolean.And, filter_cnf->p, actual);
-  }
-  Symbol n = fn(actual);
-  Theorem law = flaw(FL_SOURCE_ZERO, filter_cnf->p, actual, Y);
-  law = proof_trans(proof_congruence(boolean.And, proof_equation(absorption), proof_refl(n)), law);
-  law = proof_trans(proof_congruence(boolean.And, proof_refl(filter_cnf->p), neg), law);
-  Theorem form = proof_trans(fview(fc->tree, false), proof_congruence(boolean.And, law, proof_refl(Y)));
-  form = proof_trans(form, flaw(FL_FALSE_LEFT, Y, Y, Y)); /* False AND Y handled below */
-  fc->zero = theory_retain(proof_symm(form));
-  c->filtered = fc;
-  findex(fc);
-  fdrop(r);
-  theory_scratch_reset(mark);
-  proof_export_profile_scope(scope);
 }
 /* Factor every occurrence of the output filter out, preserving untouched
  * subtrees. Repeated output literals are absorbed by idempotence. */
@@ -1012,6 +960,7 @@ static Theorem fpair_partition(size_t index) {
   Filter *p = filter_literals[index], *n = filter_literals[index + 1];
   if (p->partition)
     return p->partition;
+  if (filter_embed) return fembed_partition(p,n);
   unsigned scope = proof_export_profile_scope(9);
   ScratchMark mark = theory_scratch_mark();
   if (!filter_pair_template) {
@@ -1028,6 +977,7 @@ static Theorem fpair_opposites(size_t index) {
   Filter *p = filter_literals[index], *n = filter_literals[index + 1];
   if (p->opposite_zero)
     return p->opposite_zero;
+  if (filter_embed) return fembed_opposites(p,n);
   unsigned scope = proof_export_profile_scope(9);
   ScratchMark mark = theory_scratch_mark();
   if (!filter_opposites_template) {
@@ -1048,7 +998,7 @@ static Theorem fpair_refute(size_t index, Symbol mask, Theorem positive, Theorem
   proof_export_profile_scope(scope);
   return result;
 }
-static Theorem fprepare_output_zero(Filter *pos, Symbol mask, Theorem zero) {
+static Theorem fprepare_output_zero(Filter *pos, Symbol mask, Theorem zero, Theorem base) {
   bool negative = pos->literal_index & 1;
   size_t pair = pos->literal_index & ~(size_t)1;
   Theorem partition = fpair_partition(pair);
@@ -1069,13 +1019,13 @@ static Theorem fprepare_output_zero(Filter *pos, Symbol mask, Theorem zero) {
   /* Coverage gives mask=Or(output(X,mask),False). Instantiate the neutral
    * identity for the FILTER itself, so SUB2 immediately yields the directed
    * filter law. No equality conversion or symmetry detour is needed. */
-  Theorem coverage = fs1(partition, negative ? zero : app, negative ? app : zero, proof_app(Y, X, mask));
+  Theorem coverage = fs1(partition, negative ? zero : app, negative ? app : zero, filter_embed ? base : proof_app(Y, X, mask));
   Theorem false_at = proof_app(boolean.False, X, mask);
   return fs2(pos->or_neutral, negative ? false_at : app, negative ? app : false_at, coverage);
 }
 static Theorem fprepare_output(Filter *pos, Filter *neg, Symbol mask, Theorem false_product) {
   Theorem zero = fs2(neg->form, f_unary_at(neg, mask), proof_app(Y, X, mask), false_product);
-  return fprepare_output_zero(pos, mask, zero);
+  return fprepare_output_zero(pos, mask, zero, 0);
 }
 static Orientation *forientation(struct FilterClause *c, int64_t lit) {
   for (Orientation *o = c->orientations; o; o = o->next)
@@ -1130,7 +1080,7 @@ static Orientation *forientation(struct FilterClause *c, int64_t lit) {
   if(filter_optimized) {
     Theorem zero=function?raw:fs2(neg->form,f_unary_at(neg,s->s),fargument(s,true),raw);
     o->law=theory_retain(fdual_finish(pos,neg,s,zero));
-  }else o->law = theory_retain(function ? fprepare_output_zero(pos, s->s, raw) : fprepare_output(pos, neg, s->s, raw));
+  }else o->law = theory_retain(function ? fprepare_output_zero(pos, s->s, raw, 0) : fprepare_output(pos, neg, s->s, raw));
   o->next = c->orientations;
   c->orientations = o;
   uint64_t total = record_proof_input_steps() - start;
@@ -1139,11 +1089,11 @@ static Orientation *forientation(struct FilterClause *c, int64_t lit) {
     fprintf(stderr,
             "Filter orientation literal=%lld width=%zu visited=%llu created=%llu cut=%llu finish=%llu "
             "total=%llu\n",
-            (long long)lit, c->tree->leaves - 1, (unsigned long long)(filter_cut_visits - visits),
+            (long long)lit, c->tree->leaves - (filter_embed && c->target_layout ? 0 : 1), (unsigned long long)(filter_cut_visits - visits),
             (unsigned long long)(filter_compositions - created), (unsigned long long)(cut_end - start),
             (unsigned long long)(record_proof_input_steps() - cut_end), (unsigned long long)total);
   if (getenv("MICROMATH_FILTER_ORIENTATION_PROFILE")) {
-    fprintf(stderr, "Filter detail literal=%lld width=%zu compose", (long long)lit, c->tree->leaves - 1);
+    fprintf(stderr, "Filter detail literal=%lld width=%zu compose", (long long)lit, c->tree->leaves - (filter_embed && c->target_layout ? 0 : 1));
     for (size_t i = 0; i < 5; ++i)
       fprintf(stderr, " %llu", (unsigned long long)(filter_compose_cost[i] - cc[i]));
     fprintf(stderr, " factor");
@@ -1159,6 +1109,7 @@ static Orientation *forientation(struct FilterClause *c, int64_t lit) {
 }
 static Theorem filter_projection, filter_base;
 static Symbol filter_mask;
+#include "filter-context.inc"
 static void fassumptions(Filter *f, Theorem fact) {
   if (!f->left) {
     if (f == filter_cnf) {
@@ -1166,8 +1117,8 @@ static void fassumptions(Filter *f, Theorem fact) {
       return;
     }
     if (f->literal) {
-      local[f->literal_index] = fact;
-      epoch[f->literal_index] = round_id;
+      fset_local(f->literal_index, fact);
+      if (filter_embed && !filter_base) filter_base=fs1(fcnf(f),filter_projection,fact,fact);
     }
     return;
   }
@@ -1179,7 +1130,10 @@ static void fassumptions(Filter *f, Theorem fact) {
   fassumptions(f->right, r);
 }
 static uint64_t filter_materialization_steps;
-static bool fknown(size_t k) { return epoch[k] == round_id || filter_globals[k]; }
+static bool fglobal_known(size_t k) {
+  return (filter_globals[k] || global[k^1]) && filter_global_ids[k] < filter_global_cutoff;
+}
+static bool fknown(size_t k) { return epoch[k] == round_id || fglobal_known(k); }
 static Theorem fevaluate(Filter *f) {
   if (!f->left) {
     if (f == filter_cnf)
@@ -1187,13 +1141,9 @@ static Theorem fevaluate(Filter *f) {
     if (f->literal) {
       size_t i = f->literal_index;
       if (epoch[i] != round_id) {
-        theory_require(filter_globals[i] != NULL, "filter known leaf");
+        theory_require(fglobal_known(i), "filter known leaf");
         uint64_t start = record_proof_input_steps();
-        int64_t lit = (int64_t)(i / 2 + 1) * (i & 1 ? -1 : 1);
-        Orientation *o = forientation(filter_globals[i], lit);
-        theory_require(o->tree == filter_cnf, "global unit cofactor");
-        local[i] = fs1(o->law, filter_projection, filter_base, filter_base);
-        epoch[i] = round_id;
+        fset_local(i, fs1(fglobal_law(i), filter_projection, filter_base, filter_base));
         filter_materialization_steps += record_proof_input_steps() - start;
       }
       return local[i];
@@ -1244,12 +1194,17 @@ static void fregister(Clause *c) {
   size_t k = key(c->literals.v[0]);
   Filter *literal = fliteral(c->literals.v[0]);
   fdrop(literal);
-  if (!filter_globals[k]) {
+  if (!filter_globals[k] && !global[k^1]) {
+    filter_global_ids[k] = c->id;
     filter_globals[k] = alloc(1, sizeof(**filter_globals));
     filter_globals[k]->tree = fhold(c->filtered->tree);
     filter_globals[k]->zero = theory_retain(c->filtered->zero);
   }
-  if (filter_globals[k ^ 1]) {
+  if (global[k] && (global[k^1] || filter_globals[k])) {
+    Theorem p=fglobal_signed(k & ~(size_t)1), n=fglobal_signed(k | 1);
+    theory_release(cnf_false); cnf_false=theory_retain(signed_refute(p,n));
+  }
+  if (filter_globals[k] && filter_globals[k ^ 1]) {
     size_t pos = k & ~(size_t)1;
     int64_t l = (int64_t)(pos / 2 + 1);
     Orientation *op = forientation(filter_globals[pos], l), *on = forientation(filter_globals[pos + 1], -l);
@@ -1258,13 +1213,17 @@ static void fregister(Clause *c) {
     filter_false = theory_retain(fpair_refute(pos, m, op->law, on->law));
   }
 }
+#include "filter-input.inc"
 #include "filter-lifetime.inc"
+#include "filter-lazy.inc"
 static void frup(Reader *r, Clause *c, Numbers hints) {
   uint64_t replay_start = record_proof_input_steps(), orientation_start = filter_orientation_steps,
            hot_start = filter_hot_steps;
   ScratchMark mark = theory_scratch_mark();
   ++round_id;
+  filter_global_cutoff = c->id;
   uint64_t tree_begin = record_proof_input_steps();
+  if(!filter_cnf) filter_cnf=flift(cnf);
   c->filtered = fcandidate(c);
   uint64_t tree_steps = record_proof_input_steps() - tree_begin;
   filter_mask = c->filtered->tree->s;
@@ -1309,69 +1268,17 @@ static void frup(Reader *r, Clause *c, Numbers hints) {
             (unsigned long long)(be.cache_hits - bs.cache_hits), (unsigned long long)(be.work - bs.work));
   }
   Theorem contradiction = filter_false ? fclose_zero(filter_cnf, filter_false) : 0;
-  for (size_t k = 0; k < 2 * nvars; k += 2)
-    if (!contradiction && fknown(k) && fknown(k + 1)) {
-      Theorem positive = fevaluate(filter_literals[k]), negative = fevaluate(filter_literals[k + 1]);
-      contradiction = fpair_refute(k, filter_mask, positive, negative);
-      break;
-    }
-  for (size_t i = 0; i < hints.n; ++i) {
-    if (hints.v[i] < 0)
-      fail(r, "RAT unsupported");
-    Clause *used = lookup(hints.v[i]);
-    if (!used || !used->active || used == c)
-      fail(r, "unknown, deleted, or self-referencing hint");
-    if (contradiction)
-      continue;
-    int64_t unit = 0;
-    bool sat = false, multiple = false;
-    for (size_t j = 0; j < used->literals.n; ++j) {
-      int64_t lit = used->literals.v[j];
-      if (lit == INT64_MIN) {
-        sat = true;
-        break;
-      }
-      if (lit == 0)
-        continue;
-      if (fknown(key(lit))) {
-        sat = true;
-        break;
-      }
-      if (!fknown(key(-lit))) {
-        if (unit && unit != lit)
-          multiple = true;
-        unit = lit;
-      }
-    }
-    if (sat) {
-      ++skipped_count;
-      continue;
-    }
-    if (multiple)
-      fail(r, "hint is neither unit nor conflicting");
-    theory_require(used->filtered && (used->filtered->zero || used->filtered->sealed), "filter input certificate");
-    if (!unit) {
-      theory_require(used->filtered->zero, "prepared filter conflict exists");
-      contradiction = used->filtered->sealed
-          ? fprogram_close(used->filtered->program, used->filtered->zero)
-          : fclose_zero(used->filtered->tree, used->filtered->zero);
-      ++conflict_count;
-    } else {
-      Orientation *o = forientation(used->filtered, unit);
-      unsigned scope = proof_export_profile_scope(7);
-      uint64_t start = record_proof_input_steps(), materialized = filter_materialization_steps;
-      Theorem v = o->program ? fprogram_evaluate(o->program) : fevaluate(o->tree);
-      local[key(unit)] = fs1(o->law, filter_projection, v, v);
-      uint64_t steps = record_proof_input_steps() - start - (filter_materialization_steps - materialized);
-      theory_require((o->program ? o->program->constants || steps == o->program->leaves
-                                 : o->tree->constants || steps == o->tree->leaves), "filter width application count");
-      filter_hot_steps += steps;
-      ++filter_hot_uses;
-      epoch[key(unit)] = round_id;
-      ++unit_count;
-      proof_export_profile_scope(scope);
+  /* Opposing global facts are handled when registered. Any new opposition
+   * here must involve a clause assumption: scan the clause, not all variables. */
+  for(size_t i=0;i<c->literals.n && !contradiction;++i) {
+    size_t k=key(c->literals.v[i]) & ~(size_t)1;
+    if(fknown(k) && fknown(k+1)) {
+      Filter *p=fliteral((int64_t)(k/2+1)), *n=fliteral(-(int64_t)(k/2+1));
+      contradiction=fpair_refute(k,filter_mask,fevaluate(p),fevaluate(n));
+      fdrop(p); fdrop(n);
     }
   }
+  contradiction = flazy_trace(r, c, hints, contradiction);
   if (!contradiction)
     fail(r, "RUP hints do not establish a contradiction");
   c->filtered->zero = theory_retain(contradiction);

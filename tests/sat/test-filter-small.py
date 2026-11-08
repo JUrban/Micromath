@@ -66,18 +66,21 @@ with tempfile.TemporaryDirectory(prefix='sat-filter-small-') as directory:
                                    ' '.join(str(cid(h)) for h in hints) + ' 0\n'
                                    for i, (c, hints) in enumerate(learned)))
             run(['./sat/build-challenge', axioms, cnf, goal])
-            env = dict(os.environ, MICROMATH_SAT_FILTERS='1', MICROMATH_FILTER_CLAUSE_PROFILE='1',
+            env = dict(os.environ, MICROMATH_SAT_FILTERS='1', MICROMATH_FILTER_NO_LAZY='1', MICROMATH_FILTER_CLAUSE_PROFILE='1',
                        MICROMATH_FILTER_ORIENTATION_PROFILE='1')
             env.pop('MICROMATH_FILTER_LEGACY', None)
             env.pop('MICROMATH_FILTER_NO_SMALL', None)
-            for raw in (False, True):
-                p = run(['./sat/prove-lrat', goal, lrat, proof] + (['--raw'] if raw else []), env=env)
-                assert run(['./check-solution', goal, proof]).stdout == b'challenge proven\n'
-                lines = p.stderr.decode().splitlines()
-                setup = next(s for s in lines if s.startswith(f'Filter setup id={cid(target)} '))
-                outputs = [next(s for s in reversed(lines) if s.startswith(
-                    f'Filter orientation literal={literal} width={width} ')) for literal in targets]
-                total = sum(int(re.search(fr' {key}=(\d+)', setup)[1]) for key in ('tree', 'assumptions'))
-                total += sum(int(re.search(r' total=(\d+)', s)[1]) for s in outputs)
-                assert total == (15 if width == 2 else 60), (width, signs, raw, total, setup, outputs)
-            print(f'width {width}, signs {signs}: {total} warm steps; compact/raw replay passed')
+            policies = ('heavy', 'light') if width == 2 and os.environ.get('MICROMATH_FILTER_EMBED_CNF') != '0' else ('heavy',)
+            for policy in policies:
+                env['MICROMATH_FILTER_SMALL'] = policy
+                for raw in (False, True):
+                    p = run(['./sat/prove-lrat', goal, lrat, proof] + (['--raw'] if raw else []), env=env)
+                    assert run(['./check-solution', goal, proof]).stdout == b'challenge proven\n'
+                    lines = p.stderr.decode().splitlines()
+                    setup = next(s for s in lines if s.startswith(f'Filter setup id={cid(target)} '))
+                    outputs = [next(s for s in reversed(lines) if s.startswith(
+                        f'Filter orientation literal={literal} width={width} ')) for literal in targets]
+                    total = sum(int(re.search(fr' {key}=(\d+)', setup)[1]) for key in ('tree', 'assumptions'))
+                    total += sum(int(re.search(r' total=(\d+)', s)[1]) for s in outputs)
+                    assert total == (28 if policy == 'light' else 15 if width == 2 else 60), (width, signs, raw, total, setup, outputs)
+                print(f'{policy}, width {width}, signs {signs}: {total} warm steps; compact/raw replay passed')

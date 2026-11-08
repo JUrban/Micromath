@@ -30,7 +30,7 @@ with tempfile.TemporaryDirectory(prefix='sat-filter-lifetimes-') as directory:
     root = Path(directory)
     axioms, cnf, goal, lrat, proof = [root / x for x in ('axioms', 'input.cnf', 'goal', 'input.lrat', 'proof')]
     run(['./build-axioms', '--boolean', axioms])
-    env = dict(os.environ, MICROMATH_SAT_FILTERS='1', MICROMATH_FILTER_PROFILE='1')
+    env = dict(os.environ, MICROMATH_SAT_FILTERS='1', MICROMATH_FILTER_NO_LAZY='1', MICROMATH_FILTER_PROFILE='1')
     env.pop('MICROMATH_FILTER_LEGACY', None)
     env.pop('MICROMATH_FILTER_KEEP_PREPARATION', None)
     for name, clauses, trace in cases:

@@ -93,10 +93,10 @@ static void aliased_binary(void) {
   assert(load_theorems(snapshot)&&proof_stream_replay(proof,&checked));
   assert(!memcmp(&result,&checked,sizeof(result)));fclose(snapshot);fclose(proof);
 }
-static void prepared_aliases(void) {
+static void prepared_aliases(bool same_clause) {
   /* Two distinct SAT variables denote the same expression, but their local
    * assignments differ. Sharing execution nodes must preserve that identity. */
-  Symbol a=theory_opaque("alias"),b=theory_opaque("b"),z=theory_opaque("z"),
+  Symbol a=theory_opaque("alias"),b=same_clause?a:theory_opaque("b"),z=theory_opaque("z"),
          w=theory_opaque("w"),t=theory_opaque("t"),u=theory_opaque("u");
   Symbol variables[]={a,a,b,a,z,w,t,u},clauses[9],tail[9];
   const int64_t rows[][3]={{1,3,5},{1,3,-5},{2,3,6},{2,3,-6},
@@ -170,10 +170,12 @@ int main(void) {
   sat_lrat_end();
   reject_clause(swapped,3);reject_clause(negative,3);
   reject_clause(correct,2);reject_clause(extra,4);reject_clause(correct,0);
-  pid_t child=fork();assert(child>=0);
-  if(!child) {prepared_aliases();_exit(0);}
-  int status;assert(waitpid(child,&status,0)==child);
-  assert(WIFEXITED(status)&&WEXITSTATUS(status)==0);
+  for(unsigned aliases=0;aliases<2;++aliases) {
+    pid_t child=fork();assert(child>=0);
+    if(!child) {prepared_aliases(aliases!=0);_exit(0);}
+    int status;assert(waitpid(child,&status,0)==child);
+    assert(WIFEXITED(status)&&WEXITSTATUS(status)==0);
+  }
   aliased_binary();
   puts("LRAT input planning: dependencies, units, deletion, nonseekable fallback and rejection checks passed");
 }

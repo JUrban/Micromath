@@ -9,4 +9,6 @@
  * proofs and parent substitution; only the final kernel calls differ.
  * Caller supplies count output slots in C; no literal bodies are unfolded. */
 void sat_prove_clauses(const SatClauses *s, Theorem *results);
+/* Skip unselected subtrees entirely; NULL selects every clause. */
+void sat_prove_needed_clauses(const SatClauses *s, Theorem *results, const bool *needed);
 #endif

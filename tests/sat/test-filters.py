@@ -64,7 +64,7 @@ with tempfile.TemporaryDirectory(prefix='sat-filters-') as directory:
         costs = []
         for filters in (False, True):
             env = dict(os.environ)
-            env.pop('MICROMATH_SAT_FILTERS', None)
+            env['MICROMATH_SAT_FILTERS'] = '0'
             env.pop('MICROMATH_FILTER_PROFILE', None)
             if filters:
                 env.update(MICROMATH_SAT_FILTERS='1', MICROMATH_FILTER_PROFILE='1')

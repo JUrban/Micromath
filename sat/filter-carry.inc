@@ -138,6 +138,7 @@ static Theorem fright_zero(Filter *f) {
   return f->right_zero;
 }
 static Theorem fdual_law(Filter *pos, Filter *neg) {
+  if (filter_embed) return fembed_dual(pos,neg);
   if (!pos->dual) {
     ScratchMark mark = theory_scratch_mark();
     Theorem expanded = proof_expand(signed_filter(true), Y, neg->s);
@@ -158,12 +159,13 @@ static Theorem fdual_law(Filter *pos, Filter *neg) {
 }
 static Theorem fdual_finish(Filter *pos, Filter *neg, Filter *mask,
                             Theorem zero) {
-  return fs2(fdual_law(pos, neg), fargument(mask, true), zero,
+  return fs2(fdual_law(pos, neg), filter_embed ? fcnf(mask) : fargument(mask, true), zero,
              fright_zero(mask));
 }
 /* Reuse prefix algebra, but never its mutable parent links. */
 static Filter *fliteral_prefix(int64_t literal) {
   Filter *n = fliteral(fneg(literal));
+  if (filter_embed) return n;
   size_t k = n->literal_index;
   if (!filter_literal_prefixes[k]) {
     Filter *p = fcarry_compose(n, filter_cnf, true);
@@ -197,6 +199,7 @@ static Filter *factive_tree(const int64_t *v, size_t n, Filter *rest,
                             bool root) {
   if (!n)
     return fhold(rest);
+  if (filter_embed && !rest) return fbalanced(v,n);
   if (n == 1) {
     Filter *l = fliteral(fneg(v[0])), *f = fcarry_compose(l, rest, !root);
     fdrop(l);

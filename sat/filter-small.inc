@@ -19,7 +19,17 @@ static Theorem small_unary(SmallLit *l, Symbol arg) {
 
 static SmallPrefix small_prefix_prepare(SmallLit *n) {
   SmallPrefix d = {0};
-  d.def = theory_define(n->s, X, small_cnf.s);
+  if(filter_embed) {
+    /* The literal already contains C: N(X,C(X,Y))=N(X,Y). */
+    Theorem app=theory_define(n->s,X,small_cnf.s);
+    Theorem form=fs1(n->form,small_unary(n,small_cnf.s),fargument(filter_cnf,true),app);
+    Theorem e=proof_trans(proof_equation(form),proof_congruence(boolean.And,proof_refl(n->p),fview(filter_cnf,false)));
+    /* Expose only C in the gated predicate; the remaining atom stays opaque. */
+    Symbol atom=get_thm(theory_node(n->p).definition)->y;
+    Symbol atoms[]={small_cnf.p,atom,Y};
+    e=proof_trans(proof_equation(n->form),proof_trans(boolean_equation(fa(n->p,Y),get_thm(e)->f,3,atoms),proof_symm(e)));
+    d.def=proof_as_application(e,n->s,X,small_cnf.s);
+  } else d.def = theory_define(n->s, X, small_cnf.s);
   d.s = get_thm(d.def)->out;
   d.normal = fs1(n->form, small_unary(n, small_cnf.s),
                  proof_app(Y, X, small_cnf.s), d.def);
@@ -163,7 +173,16 @@ static SmallTernary small_ternary_prepare(unsigned i, SmallLit *n, SmallLit *p,
               proof_as_application(e, boolean.And, cp, t.t));
   t.rd = theory_define(p->s, small_context, t.h);
   t.r = get_thm(t.rd)->out;
-  t.dual = fs1(p->dual, proof_app(Y, small_context, t.h), t.transport, t.rd);
+  Theorem covered=proof_app(Y,small_context,t.h);
+  if(filter_embed) {
+    Theorem he=proof_congruence(boolean.And,proof_equation(cform),proof_refl(fa(small_slot[j],small_slot[k])));
+    Symbol ha[]={cp,small_base,small_slot[j],small_slot[k]};
+    Theorem hfix=proof_trans(he,boolean_equation(get_thm(he)->f,fa(cp,get_thm(he)->f),4,ha));
+    hfix=proof_trans(hfix,proof_congruence(boolean.And,proof_refl(cp),proof_symm(he)));
+    covered=fs2(small_cnf.form,small_at_context(&small_cnf,t.h),covered,
+                 proof_as_application(hfix,boolean.And,cp,t.h));
+  }
+  t.dual = fs1(p->dual, covered, t.transport, t.rd);
   Symbol h = t.h;
   e = boolean_equation(h, fa(h, unary(boolean.Not, boolean.False)), 1, &h);
   e = proof_trans(
@@ -231,6 +250,9 @@ typedef struct {
       base_ka, slot_ka;
 } SmallLiteral;
 struct SmallClause {
+  bool cheap;
+  Filter *cheap_neg[3];
+  Theorem cheap_direction[3];
   SmallOwner owner;
   size_t count;
   int64_t literals[3];
@@ -380,6 +402,7 @@ static void small_cofactor(struct SmallClause *s, unsigned i) {
   s->cofactor[i] = small_composition(s->literal[j]->neg, prefix, composition);
   fdrop(prefix);
 }
+#include "filter-cheap.inc"
 static struct SmallClause *fsmall_build(struct FilterClause *clause,
                                         const int64_t *v, size_t n) {
   struct SmallClause *s = alloc(1, sizeof(*s));
@@ -451,11 +474,12 @@ static Theorem fsmall_output(struct FilterClause *c, int64_t lit,
   while (i < s->count && s->literals[i] != lit)
     ++i;
   theory_require(i < s->count, "small clause output literal");
+  if(s->cheap) return cheap_output(s,i,c->zero,mask);
   if (s->count == 2) {
     SmallPrefix *d = &s->literal[1 - i]->d;
     Theorem zero = fs1(s->oriented[i], proof_refl(X), d->rf, c->zero);
     *mask = fliteral_prefix(s->literals[1 - i]);
-    return fs2(s->literal[i]->p.dual, d->py, zero, d->right_zero);
+    return fs2(s->literal[i]->p.dual, filter_embed ? d->cfix : d->py, zero, d->right_zero);
   }
   SmallOwner *o = &s->owner;
   SmallTernary *t = &s->literal[i]->t[i];
@@ -476,10 +500,12 @@ static void fsmall_free(struct SmallClause *s) {
     return;
   for (unsigned i = 0; i < 3; ++i)
     fdrop(s->cofactor[i]);
+  for(unsigned i=0;i<3;++i) fdrop(s->cheap_neg[i]);
   small_release(&s->owner);
   free(s);
 }
 static void fsmall_end(void) {
+  for(unsigned i=0;i<2;++i) {theory_release(cheap_binary[i]);cheap_binary[i]=0;}
   if (filter_small_literals)
     for (size_t i = 0; i < 2 * nvars; ++i) {
       SmallLiteral *s = filter_small_literals[i];

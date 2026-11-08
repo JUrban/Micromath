@@ -110,7 +110,7 @@ static void fseal_clause(Clause *c) {
 static void fretire_clause(Clause *c, uint64_t round) {
   /* Keep input/source data and all logical clause records. Units have implicit
    * uses outside explicit hints, so retain their certificates conservatively. */
-  if (c->id <= initial_count || c->literals.n < 2 ||
+  if (c->pins || c->id <= initial_count || c->literals.n < 2 ||
       c->last_proof_use > round || !c->filtered) return;
   fclause_free(c->filtered); c->filtered = NULL;
   ++filter_retired_clauses;

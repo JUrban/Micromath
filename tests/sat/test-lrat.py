@@ -88,7 +88,7 @@ with tempfile.TemporaryDirectory(prefix='sat-rup-') as directory:
             s, f, a, b, _ = args
             # These syntax constraints describe the signed backend. Filters
             # prepare local complement schemas during lazy orientation setup.
-            if i > start and not os.environ.get("MICROMATH_SAT_FILTERS"):
+            if i > start and os.environ.get("MICROMATH_SAT_FILTERS") == "0":
                 assert f != names.get('eq'), (i, args)
                 if f == names['not']:
                     assert a != names['not'] and not (a in defs and defs[a][0] == names['not']), (i, args, defs.get(a))

@@ -500,8 +500,16 @@ check-sat-filters: sat/prove-lrat sat/build-challenge build-axioms check-solutio
 	python3 tests/sat/test-filter-goals.py
 	python3 tests/sat/test-filter-small.py
 	python3 tests/sat/test-filter-lifetimes.py
+	python3 tests/sat/test-filter-lazy.py
+	python3 tests/sat/test-filter-input.py
+	python3 tests/sat/test-filter-policy.py
 
 build/tests/test-model-substitution: $(COMMON) build/tptp/model-substitution.o build/tptp/split-guards.o \
     build/proof-stream.o build/prover/core/export.o build/prover/core/record.o \
     build/tests/tptp/test-model-substitution.o
 	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
+
+# Exercise the same fixtures and exact small-clause costs with CNF in literals.
+.PHONY: check-sat-filters-embedded
+check-sat-filters-embedded:
+	MICROMATH_FILTER_EMBED_CNF=1 $(MAKE) check-sat-filters

@@ -17,7 +17,12 @@ typedef struct Clause {
   /* One bit per literal position; literals are reread for the proof replay. */
   uint64_t *goal_bits;
   size_t goal_words;
-  uint64_t last_proof_use;
+  uint64_t last_proof_use, first_proof_use, proof_uses;
+  Numbers deferred; /* Validated RUP recipe, retained only until its sole use. */
+  size_t pins;
+  Theorem input_law;
+  int64_t input_output;
+  bool small_counted; /* Eligible preparation counted by the goal plan. */
   bool conflict_needed;
   bool active; struct Clause *next;
 } Clause;
@@ -25,9 +30,11 @@ typedef struct { uint64_t id; Clause *clause; } Bucket;
 static Bucket *table; static size_t table_size,table_used;
 static Clause *all_clauses;
 static bool declared_inputs,plan_attempted,dependencies_planned;
-static bool filter_optimized,goals_planned,filter_lifetimes;
+static bool filter_optimized,goals_planned,filter_lifetimes,filter_lazy;
 static uint64_t initial_count;
 static FILE *planned_file;
+static uint64_t replay_row;
+static void release_clause(Clause *c);
 static uint64_t hash(uint64_t v) { v^=v>>30; v*=UINT64_C(0xbf58476d1ce4e5b9); v^=v>>27; return v; }
 static void insert(Clause *c) {
   if (!table_size || table_used>=table_size/2) {
@@ -356,18 +363,25 @@ static void rup_body(Reader *r, Clause *c, Numbers hints) {
 
 static void rup(Reader *r, Clause *c, Numbers hints) {
   proof_share_begin();
-  if (filter_backend) frup(r,c,hints);
+  if (filter_backend) { if(!fglobal_rup(r,c,hints)) frup(r,c,hints); }
   else rup_body(r,c,hints);
   proof_share_end();
 }
 
+bool sat_lrat_filters_enabled(void) {
+  const char *value=getenv("MICROMATH_SAT_FILTERS");
+  return !value || strcmp(value,"0")!=0;
+}
 void sat_lrat_begin(Symbol formula,size_t count,const Symbol *atoms) {
   theory_require(!table && !global,"LRAT session already active");
   theory_require(count<=SIZE_MAX/2 && count<=INT64_MAX,"SAT variable capacity");
   cnf=formula; nvars=count; variables=atoms;
-  filter_backend=getenv("MICROMATH_SAT_FILTERS")!=NULL;
+  filter_backend=sat_lrat_filters_enabled();
   filter_optimized=filter_backend && !getenv("MICROMATH_FILTER_LEGACY");
+  filter_embed=filter_optimized && (!getenv("MICROMATH_FILTER_EMBED_CNF") || strcmp(getenv("MICROMATH_FILTER_EMBED_CNF"),"0"));
+  fsmall_policy_begin();
   filter_lifetimes=filter_optimized && !getenv("MICROMATH_FILTER_KEEP_PREPARATION");
+  filter_lazy=filter_optimized && !getenv("MICROMATH_FILTER_NO_LAZY");
   if (filter_backend) {
     filter_cnf=NULL; /* Definitions must be created after proof recording begins. */
     filter_literals=alloc(2*nvars,sizeof(*filter_literals));
@@ -375,6 +389,8 @@ void sat_lrat_begin(Symbol formula,size_t count,const Symbol *atoms) {
     filter_binary_orientations=alloc(2*nvars,sizeof(*filter_binary_orientations));
     filter_literal_prefixes=alloc(2*nvars,sizeof(*filter_literal_prefixes));
     filter_globals=alloc(2*nvars,sizeof(*filter_globals));
+    filter_global_laws=alloc(2*nvars,sizeof(*filter_global_laws));
+    filter_global_ids=alloc(2*nvars,sizeof(*filter_global_ids));
   }
   variable_roots=theory_roots(variables,nvars);
   cnf_roots=theory_roots(&cnf,1);
@@ -417,12 +433,16 @@ void sat_lrat_add(uint64_t id,const int64_t *lits,size_t count,Symbol symbol,The
     c->absorption=theory_retain(converted);
   }
   c->conversion=0;
-  if (filter_backend) { finput(c); fregister(c); }
-  else learn_global(c);
+  learn_global(c);
+  if (filter_backend && count==1 && !constant_literal(lits[0]))
+    filter_global_ids[key(lits[0])]=c->id;
   theory_scratch_reset(mark);
 }
 static void release_clause(Clause *c) {
+  if (c->pins) return;
+  flazy_discard(c);
   fclause_free(c->filtered);c->filtered=NULL;
+  theory_release(c->input_law); c->input_law=0;
   theory_release(c->absorption); c->absorption=0;
   theory_release(c->truth); c->truth=0;
   for (size_t i=0;c->nodes && i<c->used;++i) { signed_packing_release(&c->nodes[i].cache); theory_release(c->nodes[i].definition); }
@@ -564,7 +584,7 @@ Theorem sat_lrat_replay(FILE *file,const char *path) {
     }
     if (step.id<=last_id) fail(&lrat,"addition IDs must increase");
     Clause *c=planned ? lookup(step.id) : NULL;
-    last_id=step.id;
+    last_id=step.id; replay_row=step.id;
     if (planned) {
       theory_require(c && !c->active,"planned LRAT addition"); c->active=true;
       if (!c->needed) { free(step.literals.v); free(step.hints.v); ++unused_additions; continue; }
@@ -573,7 +593,7 @@ Theorem sat_lrat_replay(FILE *file,const char *path) {
     } else if (filter_backend) {
       c=alloc(1,sizeof(*c));c->id=step.id;c->active=true;c->literals=step.literals;insert(c);
     } else c=new_clause(step.id,step.literals,0);
-    rup(&lrat,c,step.hints);
+    if (!flazy_defer(&lrat,c,&step.hints)) rup(&lrat,c,step.hints);
     if (filter_lifetimes && goals_planned) {
       for (size_t i=0;i<step.hints.n;++i)
         fretire_clause(lookup(step.hints.v[i]),c->id);
@@ -583,9 +603,9 @@ Theorem sat_lrat_replay(FILE *file,const char *path) {
     theory_collect_definitions(false);
     theory_report_slots("rup-clause",c->id);
   }
-  if (!(filter_backend?filter_false:cnf_false)) fail(&lrat,"no empty clause or global contradiction was proved");
+  if (!(cnf_false || (filter_backend && filter_false))) fail(&lrat,"no empty clause or global contradiction was proved");
   free(lrat.line);
-  if(filter_backend){theory_release(cnf_false);cnf_false=theory_retain(ffinish());}
+  if(filter_backend && !cnf_false) cnf_false=theory_retain(ffinish());
   rup_steps=record_proof_input_steps()-setup_end;
   return cnf_false;
 
@@ -597,14 +617,22 @@ SatLratStats sat_lrat_stats(void) {
     .kernel_steps=rup_steps,.or_nodes=join_count,.or_steps=join_steps};
 }
 void sat_lrat_end(void) {
+  /* Teardown releases all records together, without walking recipe edges. */
+  for (Clause *c=all_clauses;c;c=c->next) {
+    free(c->deferred.v); c->deferred=(Numbers){0}; c->pins=0;
+  }
   while (all_clauses) { Clause *c=all_clauses; all_clauses=c->next; release_clause(c); free(c->goal_bits); free(c); }
   for (size_t i=0;i<2*nvars;++i) theory_release(global[i]);
   theory_roots_end(variable_roots); theory_roots_end(cnf_roots);
   free(table); table=NULL; table_size=table_used=0;
   free(global); global=NULL; free(local); free(epoch); free(lift_epoch); free(lifted);
   if (filter_backend) {
+    finput_end();
+    flazy_end();
     fprogram_end();
     fsmall_end();
+    fsmall_policy_end();
+    for(unsigned i=0;i<EMBED_LAW_COUNT;++i){theory_release(embed_templates[i]);embed_templates[i]=0;}
     if (getenv("MICROMATH_FILTER_PROFILE"))
       fprintf(stderr,"Filter applications %llu: %llu kernel steps; orientation preparation %llu; assumptions %llu\n",
         (unsigned long long)filter_hot_uses,(unsigned long long)filter_hot_steps,
@@ -614,11 +642,11 @@ void sat_lrat_end(void) {
       (unsigned long long)filter_replay_orientation,(unsigned long long)filter_replay_hot,(unsigned long long)filter_replay_other);
     filter_replay_tree=filter_replay_orientation=filter_replay_hot=filter_replay_other=0;
     filter_hot_steps=filter_hot_uses=filter_orientation_steps=filter_assumption_steps=filter_materialization_steps=0;
-    for (size_t i=0;i<2*nvars;++i) { fdrop(filter_literal_prefixes[i]);fdrop(filter_binary_cofactors[i]);fdrop(filter_binary_orientations[i]);fdrop(filter_literals[i]); fclause_free(filter_globals[i]); }
+    for (size_t i=0;i<2*nvars;++i) { theory_release(filter_global_laws[i]); fdrop(filter_literal_prefixes[i]);fdrop(filter_binary_cofactors[i]);fdrop(filter_binary_orientations[i]);fdrop(filter_literals[i]); fclause_free(filter_globals[i]); }
     free(filter_literal_prefixes);filter_literal_prefixes=NULL;
     free(filter_binary_cofactors);filter_binary_cofactors=NULL;
     free(filter_binary_orientations);filter_binary_orientations=NULL;
-    free(filter_literals); free(filter_globals); fdrop(filter_cnf); theory_release(filter_false);
+    free(filter_literals); free(filter_globals); free(filter_global_ids); free(filter_global_laws); fdrop(filter_cnf); theory_release(filter_false);
     if(getenv("MICROMATH_FILTER_PROFILE"))fprintf(stderr,"Filter certificate cache hits %llu; misses %llu; capacity %u\n",
       (unsigned long long)filter_certificate_hits,(unsigned long long)filter_certificate_misses,FILTER_CERTIFICATE_CACHE);
     for(size_t i=0;i<FILTER_CERTIFICATE_CACHE;++i)fcertificate_clear(&filter_certificates[i]);
@@ -645,6 +673,6 @@ void sat_lrat_end(void) {
   cnf_false=round_id=hint_id=0;
   additions=deletions=rup_steps=unused_additions=0;
   declared_inputs=plan_attempted=dependencies_planned=false;initial_count=0;planned_file=NULL;
-  goals_planned=filter_optimized=filter_lifetimes=false;
+  goals_planned=filter_optimized=filter_lifetimes=filter_lazy=filter_embed=false; replay_row=0;
   join_count=join_steps=unit_count=conflict_count=skipped_count=global_hint_count=0;
 }

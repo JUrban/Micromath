@@ -18,7 +18,10 @@
 static void usage(FILE *out) {
   fputs("Usage: sat/prove-lrat CHALLENGE.umd INPUT.lrat SOLUTION.ump[.zst] [--raw] [--zstd-level N]\n"
         "  --raw           Stream steps without certificate slicing.\n"
-        "  --zstd-level N  Compression level 1 (fast) to 19 (default); .zst output only.\n", out);
+        "  --zstd-level N  Compression level 1 (fast) to 19 (default); .zst output only.\n"
+        "  Default: CNF-carrying filters with automatic small-clause selection.\n"
+        "  MICROMATH_SAT_FILTERS=0 selects the original signed backend.\n"
+        "  MICROMATH_FILTER_SMALL=auto|generic|light|heavy selects preparation.\n", out);
 }
 
 int main(int argc, char **argv) {
@@ -41,17 +44,24 @@ int main(int argc, char **argv) {
   FILE *output=proof_file_open_write(&proof_file,argv[3],level); if (!output) return EXIT_FAILURE;
   theory_require(raw ? record_proof_begin_raw(output) : record_proof_begin(output),"record RUP proof");
   axioms_prove_bool_metadata();
-  bool filter_cache=getenv("MICROMATH_SAT_FILTERS")!=NULL;
+  bool filter_cache=sat_lrat_filters_enabled();
   if (filter_cache) proof_cache_begin(4096);
   proof_recipes_begin_boolean(128);
   signed_begin(); signed_prepare();
   theory_report_slots("library",0);
   uint64_t prepared=record_proof_input_steps();
-  Theorem *initial=calloc(s.count ? s.count : 1,sizeof(*initial));
-  theory_require(initial!=NULL,"initial clause proofs"); sat_prove_clauses(&s,initial);
-  uint64_t initial_steps=record_proof_input_steps()-prepared;
   for (size_t i=0;i<s.count;++i)
+    sat_lrat_declare(i+1,encoding.clauses[i].literals,encoding.clauses[i].count);
+  sat_lrat_plan(lrat,argv[2]);
+  bool *needed=calloc(s.count ? s.count : 1,sizeof(*needed));
+  theory_require(needed!=NULL,"input clause selection");
+  for(size_t i=0;i<s.count;++i) needed[i]=sat_lrat_needed(i+1);
+  Theorem *initial=calloc(s.count ? s.count : 1,sizeof(*initial));
+  theory_require(initial!=NULL,"initial clause proofs"); sat_prove_needed_clauses(&s,initial,needed);
+  uint64_t initial_steps=record_proof_input_steps()-prepared;
+  for (size_t i=0;i<s.count;++i) if(needed[i])
     sat_lrat_add(i+1,encoding.clauses[i].literals,encoding.clauses[i].count,s.clauses[i],initial[i],false);
+  free(needed);
   uint64_t setup_end=record_proof_input_steps();
   theory_report_slots("sat-input",0);
   Theorem cnf_false=sat_lrat_replay(lrat,argv[2]);
