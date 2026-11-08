@@ -14,6 +14,7 @@ Why is it cool:
 * Can do mathematics, for example the proof of Cantor-Bernstein theorem checks below 10ms.
 * Flexible theory strength: simple switch in the axiom generator chooses the number of universes to match the theoretical strength of Peano, ZFC, or stronger systems.
 * Merges defined constants with their bodies, at the same time doesn't distinguish definitional / proven equality
+* Clear optimization task for AI's: minimize the number of proof steps.
 
 ## Try it out
 
