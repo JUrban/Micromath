@@ -94,6 +94,8 @@ typedef struct { Symbol f,x,y; Theorem proof; } AppMemo;
 typedef struct {
   const Theorem *facts;
   size_t fact_count;
+  const Theorem *conclusions;
+  size_t conclusion_count;
   AppMemo apps[128];
   size_t app_count;
   Symbol x,y,operator;
@@ -111,6 +113,10 @@ static Theorem application(void *data, Symbol f, Symbol x, Symbol y) {
   for (size_t i=0;i<in->fact_count;++i) {
     ThmBody h=*get_thm(in->facts[i]);
     if (h.f==f && h.x==x && h.y==y) return in->facts[i];
+  }
+  for (size_t i=0;i<in->conclusion_count;++i) {
+    ThmBody h=*get_thm(in->conclusions[i]);
+    if (h.f==f && h.x==x && h.y==y) return in->conclusions[i];
   }
   for (size_t i=0;i<in->app_count;++i) {
     AppMemo *m=&in->apps[i];
@@ -234,8 +240,7 @@ static Theorem derive_formal(const ProofRecipe *recipe) {
   return proof;
 }
 /* Instantiate an existing template without deriving or retaining another copy. */
-static Theorem instantiate_template(Theorem lemma,Instance *in,bool equation) {
-  in->memo=in->local; in->capacity=sizeof(in->local)/sizeof(*in->local);
+static Theorem instantiate_shared_template(Theorem lemma,Instance *in,bool equation) {
   ThmBody h=*get_thm(lemma);
   Theorem u=substitute(in,h.x), v=substitute(in,h.y), out=substitute(in,h.out);
   Theorem result=theory_scratch_reserve(1);
@@ -245,8 +250,29 @@ static Theorem instantiate_template(Theorem lemma,Instance *in,bool equation) {
     unique_out(result,rhs,dest,dest+1);
     result=dest;
   }
-  if (in->memo!=in->local) free(in->memo);
   return result;
+}
+static Theorem instantiate_template(Theorem lemma,Instance *in,bool equation) {
+  in->memo=in->local;in->capacity=sizeof(in->local)/sizeof(*in->local);
+  Theorem result=instantiate_shared_template(lemma,in,equation);
+  if(in->memo!=in->local)free(in->memo);
+  return result;
+}
+void proof_applications_instantiate_facts(size_t n,const Theorem *lemmas,Symbol x,Symbol y,
+                                         size_t fact_count,const Theorem *facts,Theorem *results){
+  theory_require((!n||(lemmas&&results))&&(!fact_count||facts),"shared application templates");
+  ScratchMark frame=theory_scratch_mark();
+  Instance in={.x=x,.y=y,.facts=facts,.fact_count=fact_count,.conclusions=results,
+               .imported_vocabulary=!atom_count};
+  in.memo=in.local;in.capacity=sizeof(in.local)/sizeof(*in.local);
+  for(size_t i=0;i<n;++i){
+    results[i]=instantiate_shared_template(lemmas[i],&in,false);
+    /* A following template can consume this checked conclusion directly,
+     * rather than reconstructing its application as an intermediate term. */
+    ++in.conclusion_count;
+  }
+  if(in.memo!=in.local)free(in.memo);
+  theory_scratch_return_many(frame,n,results);
 }
 Theorem proof_template_instantiate_facts(Theorem lemma,Symbol x,Symbol y,
                                        size_t fact_count,const Theorem *facts) {
@@ -260,6 +286,13 @@ Theorem proof_template_instantiate_facts(Theorem lemma,Symbol x,Symbol y,
 }
 Theorem proof_template_instantiate(Theorem lemma,Symbol x,Symbol y) {
   return proof_template_instantiate_facts(lemma,x,y,0,NULL);
+}
+Theorem proof_application_instantiate_facts(Theorem lemma,Symbol x,Symbol y,
+                                           size_t fact_count,const Theorem *facts) {
+  theory_require(!fact_count || facts,"application template facts");
+  ScratchMark frame=theory_scratch_mark();
+  Instance in={.x=x,.y=y,.facts=facts,.fact_count=fact_count,.imported_vocabulary=!atom_count};
+  return theory_scratch_return(frame,instantiate_template(lemma,&in,false));
 }
 Theorem proof_template_substitute(Symbol symbol,Symbol x,Symbol y) {
   ScratchMark frame=theory_scratch_mark();

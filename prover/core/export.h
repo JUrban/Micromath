@@ -10,5 +10,8 @@ size_t proof_export_source(Theorem source);
 void proof_export_record(unsigned opcode, const uint64_t *args, const size_t *sources);
 bool proof_export_write(FILE *out);
 void proof_export_free(void);
+/* Optional construction provenance for MICROMATH_EXPORT_PROFILE. Tags are
+ * caller-defined (0..15); restore the returned tag when leaving a scope. */
+unsigned proof_export_profile_scope(unsigned tag);
 uint64_t proof_export_steps(void);
 #endif

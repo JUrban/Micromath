@@ -2,6 +2,9 @@
 #include "sat/lrat.h"
 #include "prover/core/setup.h"
 #include "prover/logic/meet.h"
+#include "prover/core/record.h"
+#include "prover/core/recipes.h"
+#include "prover/core/cache.h"
 #include <assert.h>
 #include <string.h>
 #include <sys/wait.h>
@@ -53,6 +56,43 @@ static void reject_clause(const int64_t *literals,size_t count) {
   }
   int status;assert(waitpid(child,&status,0)==child);assert(WIFEXITED(status) && WEXITSTATUS(status)!=0);
 }
+static void aliased_binary(void) {
+  Symbol a=theory_opaque("aliased atom"),z=theory_opaque("z"),t=theory_opaque("t");
+  Symbol variables[]={a,a,z,t},clauses[5],tail[5];
+  const int64_t rows[][2]={{1,3},{1,-3},{-1,4},{-2,4},{-4}};
+  const size_t sizes[]={2,2,2,2,1};
+  for(size_t i=0;i<5;++i) {
+    Symbol v[2];
+    for(size_t j=0;j<sizes[i];++j) {
+      int64_t l=rows[i][j];v[j]=variables[(size_t)(l<0?-l:l)-1];
+      if(l<0)v[j]=unary(boolean.Not,v[j]);
+    }
+    clauses[i]=sizes[i]==1?v[0]:term(boolean.Or,v[0],v[1]);
+  }
+  tail[4]=clauses[4];
+  for(size_t i=4;i--;)tail[i]=term(boolean.And,clauses[i],tail[i+1]);
+  Theorem premises[5],rest=meet_projection(clauses[0],tail[1],true);
+  premises[0]=meet_projection(clauses[0],tail[1],false);
+  for(size_t i=1;i<4;++i) {
+    premises[i]=meet_chain(rest,meet_projection(clauses[i],tail[i+1],false));
+    rest=meet_chain(rest,meet_projection(clauses[i],tail[i+1],true));
+  }
+  premises[4]=rest;
+  FILE *snapshot=tmpfile(),*proof=tmpfile();
+  assert(snapshot&&proof&&dump_theorems(snapshot)&&record_proof_begin_raw(proof));
+  proof_cache_begin(4096);proof_recipes_begin_boolean(128);
+  sat_lrat_begin(tail[0],4,variables);
+  for(size_t i=0;i<5;++i)sat_lrat_add(i+1,rows[i],sizes[i],clauses[i],premises[i],false);
+  /* Learned (1 OR 2) has two identical expression leaves. Its unit use must
+   * construct the lazy root form and take the repeated-output fallback. */
+  FILE *f=trace("6 1 2 0 1 2 0\n7 4 0 3 6 4 0\n8 0 7 5 0\n",true);
+  ThmBody result=*get_thm(sat_lrat_replay(f,"aliased binary"));
+  assert(result.out==boolean.False&&result.f==tail[0]&&result.x==X&&result.y==Y);
+  sat_lrat_end();proof_recipes_end();proof_cache_end();fclose(f);
+  assert(record_proof_end());rewind(snapshot);rewind(proof);ThmBody checked;
+  assert(load_theorems(snapshot)&&proof_stream_replay(proof,&checked));
+  assert(!memcmp(&result,&checked,sizeof(result)));fclose(snapshot);fclose(proof);
+}
 int main(void) {
   assert(init());axioms_init_bool();
   for (size_t i=0;i<3;++i) atoms[i]=theory_opaque("atom");
@@ -70,7 +110,15 @@ int main(void) {
   assert(sat_lrat_plan(f,"empty input clause") && sat_lrat_needed(7));sat_lrat_end();fclose(f);
   const int64_t correct[]={1,2,3},swapped[]={2,1,3},negative[]={-1,2,3},extra[]={1,2,3,1};
   import_clause(correct,3);
+  /* X is a valid source atom and symbol zero; it is not a learned-clause
+   * sentinel. Filter mode must still import its initial certificate. */
+  Symbol projection_atom=X;const int64_t projection_literal=1;
+  Theorem projection_premise=meet_projection(atoms[0],X,true);
+  sat_lrat_begin(get_thm(projection_premise)->out,1,&projection_atom);
+  sat_lrat_add(1,&projection_literal,1,X,projection_premise,false);
+  sat_lrat_end();
   reject_clause(swapped,3);reject_clause(negative,3);
   reject_clause(correct,2);reject_clause(extra,4);reject_clause(correct,0);
+  aliased_binary();
   puts("LRAT input planning: dependencies, units, deletion, nonseekable fallback and rejection checks passed");
 }

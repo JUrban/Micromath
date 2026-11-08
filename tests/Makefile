@@ -491,6 +491,15 @@ check: check-tptp-ir
 build/tests/test-term-layout: build/tests/tptp/test-term-layout.o build/tptp/term-layout.o build/tptp/ir.o
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
+# Unary-filter reconstruction, checked with the independent unchanged kernel.
+.PHONY: check-sat-filters
+check-sat-filters: sat/prove-lrat sat/build-challenge build-axioms check-solution build/tests/sat/test-lrat-plan
+	MICROMATH_SAT_FILTERS=1 ./build/tests/sat/test-lrat-plan
+	MICROMATH_SAT_FILTERS=1 python3 tests/sat/test-lrat.py
+	python3 tests/sat/test-filters.py
+	python3 tests/sat/test-filter-goals.py
+	python3 tests/sat/test-filter-small.py
+
 build/tests/test-model-substitution: $(COMMON) build/tptp/model-substitution.o build/tptp/split-guards.o \
     build/proof-stream.o build/prover/core/export.o build/prover/core/record.o \
     build/tests/tptp/test-model-substitution.o

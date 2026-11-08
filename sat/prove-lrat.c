@@ -12,6 +12,7 @@
 #include "prover/logic/signed.h"
 #include "prover/core/recipes.h"
 #include "prover/core/record.h"
+#include "prover/core/cache.h"
 #include "lrat.h"
 
 static void usage(FILE *out) {
@@ -40,6 +41,8 @@ int main(int argc, char **argv) {
   FILE *output=proof_file_open_write(&proof_file,argv[3],level); if (!output) return EXIT_FAILURE;
   theory_require(raw ? record_proof_begin_raw(output) : record_proof_begin(output),"record RUP proof");
   axioms_prove_bool_metadata();
+  bool filter_cache=getenv("MICROMATH_SAT_FILTERS")!=NULL;
+  if (filter_cache) proof_cache_begin(4096);
   proof_recipes_begin_boolean(128);
   signed_begin(); signed_prepare();
   theory_report_slots("library",0);
@@ -70,6 +73,7 @@ int main(int argc, char **argv) {
   fprintf(stderr,"Preparation %" PRIu64 ", initial clause proofs %" PRIu64 ", initial clause import/global facts %" PRIu64 ", RUP %" PRIu64 " kernel calls\n",prepared,initial_steps,setup_end-prepared-initial_steps,rup_steps);
   fprintf(stderr,"exported %" PRIu64 " of %" PRIu64 " kernel steps\n",record_proof_steps(),record_proof_input_steps());
   fclose(lrat); sat_lrat_end();
+  if (filter_cache) proof_cache_end();
   theory_collect_definitions(true);
   theory_report_slots("released",0);
   sat_encoding_free(&encoding); free(initial);

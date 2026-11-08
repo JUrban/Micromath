@@ -80,6 +80,15 @@ Theorem proof_template_instantiate(Theorem lemma,Symbol x,Symbol y);
 Theorem proof_template_instantiate_facts(Theorem lemma,Symbol x,Symbol y,
                                        size_t fact_count,const Theorem *facts);
 /* out=s(x,y), with the same folded constructor vocabulary as templates. */
+/* Specialize a raw out=f(u,v) template, keeping its operator f fixed and
+ * consuming existing application certificates for substituted subterms. */
+Theorem proof_application_instantiate_facts(Theorem lemma,Symbol x,Symbol y,
+                                           size_t fact_count,const Theorem *facts);
+/* Instantiate related raw templates with ONE shared parameter substitution.
+ * Common subterms, supplied facts and projections are evaluated only once.
+ * Later templates also consume earlier results as exact application facts. */
+void proof_applications_instantiate_facts(size_t count,const Theorem *lemmas,Symbol x,Symbol y,
+                                         size_t fact_count,const Theorem *facts,Theorem *results);
 Theorem proof_template_substitute(Symbol symbol,Symbol x,Symbol y);
 /* Current template vocabulary. Registered constructors stay folded. */
 bool proof_template_constructor(Symbol symbol);

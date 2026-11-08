@@ -8,11 +8,21 @@
  * LRAT additions accept ordinary nonzero variable literals only.
  * Prepare prover/logic/signed.h's Boolean library inside proof recording before
  * adding clauses. It is released by sat_lrat_end. */
+/* MICROMATH_SAT_FILTERS=1 selects the experimental unary-filter backend.
+ * MICROMATH_FILTER_PROFILE=1 reports its preparation/application costs at end.
+ * Seekable proofs get output-aware learned trees and joint binary/ternary
+ * preparation. MICROMATH_FILTER_LEGACY=1 disables those optimizations for A/B
+ * measurements. MICROMATH_FILTER_BINARY=1 is the older direction heuristic
+ * for cases without an output plan.
+ * The filter backend is proof checked but currently has expensive setup. */
 void sat_lrat_begin(Symbol cnf,size_t count,const Symbol *variables);
 /* Optional two-phase input: declare all clauses without constructing proofs,
  * plan on the LRAT file, then add proofs only for needed initial clauses.
  * IDs remain consecutive, including skipped inputs. Planning rewinds a
  * seekable file; a nonseekable file conservatively needs all inputs.
+ * Filter mode also performs a proof-free replay to record requested output
+ * positions in dynamically sized bitvectors, with no clause-width cutoff.
+ * Planning is independent of compact versus raw kernel-proof export.
  * Keep the same file open and unchanged until replay. Initial/learned units
  * used as global facts are conservative roots, as are initial empty clauses. */
 void sat_lrat_declare(uint64_t id,const int64_t *literals,size_t count);

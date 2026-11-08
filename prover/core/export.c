@@ -10,7 +10,7 @@ typedef struct {
   ThmBody body;
   size_t sources[4], uses;
   Theorem slot;
-  unsigned char op;
+  unsigned char op, category;
   bool needed;
 } Fact;
 typedef struct {
@@ -28,6 +28,12 @@ static Symbol first_symbol, protected_symbol;
 static Theorem next_slot, *free_slots;
 static size_t free_count, free_capacity;
 static uint64_t emitted;
+static bool profile_enabled;
+static unsigned profile_category;
+static struct {uint64_t executed,unique,kept,duplicates[8];} profile_counts[16];
+unsigned proof_export_profile_scope(unsigned tag){
+ unsigned old=profile_category;if(profile_enabled && tag<16)profile_category=tag;return old;
+}
 
 static void require(bool ok, const char *what) {
   if (!ok) { fprintf(stderr,"Proof export: %s\n",what); exit(EXIT_FAILURE); }
@@ -93,6 +99,8 @@ void proof_export_free(void) {
 }
 void proof_export_begin(void) {
   proof_export_free(); emitted=0;
+  profile_enabled=getenv("MICROMATH_EXPORT_PROFILE")!=NULL;profile_category=0;
+  memset(profile_counts,0,sizeof(profile_counts));
   Theorem used=get_thm_used_space();
   require(used < UINT64_MAX,"initial theorem limit");
   /* Include a dummy theorem, and keep its slot and the original snapshot
@@ -111,6 +119,7 @@ size_t proof_export_source(Theorem t) { return find(*get_thm(t),false); }
 void proof_export_preserve(Symbol s) { if (s>protected_symbol) protected_symbol=s; }
 
 void proof_export_record(unsigned op, const uint64_t *a, const size_t *sources) {
+  if(profile_enabled && op!=PROOF_OPAQUE)++profile_counts[profile_category].executed;
   if (op==PROOF_OPAQUE || op==PROOF_DEFINE) {
     if (!declaration_count) first_symbol=a[0];
     require(a[0]>=first_symbol && a[0]-first_symbol==declaration_count,"nonsequential symbol allocation");
@@ -124,11 +133,13 @@ void proof_export_record(unsigned op, const uint64_t *a, const size_t *sources) 
   size_t count=op==PROOF_REFL ? 2 : op==PROOF_PROJ1 || op==PROOF_PROJ2 ? 3 : 5;
   size_t before=fact_count, id=find(*get_thm(a[count-1]),true);
   if (id==before) {
-    facts[id].op=op;
+    facts[id].op=op;facts[id].category=profile_category;
+    if(profile_enabled)++profile_counts[profile_category].unique;
     if (op==PROOF_SUB1 || op==PROOF_SUB2)
       memcpy(facts[id].sources,sources,sizeof(facts[id].sources));
     if (op==PROOF_DEFINE) declarations[declaration_count-1].definition=id;
   }
+  if(profile_enabled && id!=before && op<8)++profile_counts[profile_category].duplicates[op];
   last=id;
 }
 
@@ -179,6 +190,18 @@ bool proof_export_write(FILE *out) {
         require(facts[f->sources[j]].uses<SIZE_MAX,"reference count overflow");
         ++facts[f->sources[j]].uses;
       }
+  }
+  if(profile_enabled){
+    for(size_t i=0;i<fact_count;++i)if(facts[i].op&&facts[i].needed)++profile_counts[facts[i].category].kept;
+    for(unsigned tag=0;tag<16;++tag)if(profile_counts[tag].executed){
+      uint64_t e=profile_counts[tag].executed,u=profile_counts[tag].unique,k=profile_counts[tag].kept;
+      fprintf(stderr,"Export facts tag=%u executed=%llu unique=%llu kept=%llu duplicates=%llu unused_unique=%llu dup_refl=%llu dup_sub=%llu dup_projection=%llu\n",tag,
+        (unsigned long long)e,(unsigned long long)u,(unsigned long long)k,
+        (unsigned long long)(e-u),(unsigned long long)(u-k),
+        (unsigned long long)profile_counts[tag].duplicates[PROOF_REFL],
+        (unsigned long long)(profile_counts[tag].duplicates[PROOF_SUB1]+profile_counts[tag].duplicates[PROOF_SUB2]),
+        (unsigned long long)(profile_counts[tag].duplicates[PROOF_PROJ1]+profile_counts[tag].duplicates[PROOF_PROJ2]));
+    }
   }
   /* Names/IDs in the trusted input stay fixed, including any future symbols
    * it mentions. Unused later allocations can disappear; needed symbols

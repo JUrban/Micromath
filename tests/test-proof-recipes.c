@@ -118,6 +118,54 @@ static void copy(Theorem source, Theorem dest) {
   Theorem x=proof_refl(h.x), y=proof_refl(h.y), out=proof_refl(h.out);
   theory_require(rule_substitute1(source,x,y,out,dest),"test copies a derived theorem");
 }
+static Theorem paired_left(Symbol a,Symbol b,Symbol c){
+ return meet_projection(term(boolean.And,a,b),c,false);
+}
+static Theorem paired_right(Symbol a,Symbol b,Symbol c){
+ return meet_projection(term(boolean.And,a,b),c,true);
+}
+static Theorem prior_commutation(Symbol a,Symbol b,Symbol unused){
+ (void)unused;return proof_instantiate(boolean.commutative,b,a);
+}
+static void paired_applications(Symbol a,Symbol b){
+ ScratchMark frame=theory_scratch_mark();proof_recipes_begin_boolean(8);
+ static const ProofRecipe left={"test paired raw left",.arity=3,.derive=paired_left};
+ static const ProofRecipe right={"test paired raw right",.arity=3,.derive=paired_right};
+ Theorem templates[]={proof_recipe_template(&left),proof_recipe_template(&right)};
+ Symbol aa[]={a,a,X,boolean.True},bb[]={b,a,Y,boolean.False};
+ for(size_t i=0;i<4;++i){
+  ScratchMark mark=theory_scratch_mark();Symbol p=aa[i],q=bb[i],mask=unary(boolean.Not,a);
+  Symbol packed=term(boolean.Pair,p,q),reversed=term(boolean.And,q,p),parent=term(boolean.And,reversed,mask);
+  Theorem fact=proof_instantiate(boolean.commutative,q,p),out[2];
+  /* Warm definitions first, so sharing is measured without allocation bias. */
+  for(size_t j=0;j<2;++j)proof_application_instantiate_facts(templates[j],packed,mask,1,&fact);
+  proof_applications_instantiate_facts(2,templates,packed,mask,1,&fact,out);
+  uint64_t start=record_proof_input_steps();
+  for(size_t j=0;j<2;++j)proof_application_instantiate_facts(templates[j],packed,mask,1,&fact);
+  uint64_t separate=record_proof_input_steps()-start;start=record_proof_input_steps();
+  proof_applications_instantiate_facts(2,templates,packed,mask,1,&fact,out);
+  uint64_t shared=record_proof_input_steps()-start;
+  same(out[0],(ThmBody){parent,boolean.And,parent,reversed});
+  same(out[1],(ThmBody){parent,boolean.And,parent,mask});
+  theory_require(shared<separate,"paired templates reuse actual kernel work");
+  theory_scratch_reset(mark);
+ }
+ proof_applications_instantiate_facts(0,NULL,X,Y,0,NULL,NULL);
+ static const ProofRecipe commute={"test prior raw result",.arity=2,.derive=prior_commutation};
+ static const ProofRecipe projection={"test consume prior raw result",.arity=2,.derive=facts_projection};
+ Theorem chained[]={proof_recipe_template(&commute),proof_recipe_template(&projection)};
+ for(size_t i=0;i<4;++i){
+  ScratchMark mark=theory_scratch_mark();Theorem out[2];
+  Symbol p=aa[i],q=bb[i],reversed=term(boolean.And,q,p);
+  /* The first conclusion deliberately changes the representation of p AND q.
+   * The second must consume that conclusion without an explicit supplied fact. */
+  proof_applications_instantiate_facts(2,chained,p,q,0,NULL,out);
+  same(out[0],(ThmBody){reversed,boolean.And,p,q});
+  same(out[1],(ThmBody){reversed,boolean.And,reversed,p});
+  theory_scratch_reset(mark);
+ }
+ proof_recipes_end();theory_scratch_reset(frame);
+}
 static void template_access(void) {
   static const ProofRecipe identity={.name="formal identity",.arity=2,.equation=true,.derive=facts_identity};
   static const ProofRecipe projection={.name="formal projection",.arity=2,.derive=facts_projection};
@@ -195,6 +243,7 @@ int main(int argc, char **argv) {
   theory_require(snapshot && trace && dump_theorems(snapshot),"recipe snapshot");
   theory_require(record_proof_begin_raw(trace),"recipe recording");
   template_access();
+  paired_applications(a,b);
   parameter_transport(b,a);
   enum { kinds=49, cases=8 };
   ThmBody expected[kinds][cases];

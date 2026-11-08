@@ -7,17 +7,23 @@
 #include "text.h"
 
 typedef struct { Symbol symbol; Theorem definition; size_t left,right,index; bool negative; unsigned signs; SignedPacking cache; } Node;
+struct FilterClause;
 typedef struct Clause {
+  struct FilterClause *filtered;
   uint64_t id; Symbol symbol; Theorem absorption,truth,conversion;
   Numbers literals; Node *nodes; size_t used,root;
   /* Dependency pass: hints stay in the input file, not in a retained DAG. */
   off_t hint_position; size_t hint_line; bool needed;
+  /* One bit per literal position; literals are reread for the proof replay. */
+  uint64_t *goal_bits;
+  size_t goal_words;
   bool active; struct Clause *next;
 } Clause;
 typedef struct { uint64_t id; Clause *clause; } Bucket;
 static Bucket *table; static size_t table_size,table_used;
 static Clause *all_clauses;
 static bool declared_inputs,plan_attempted,dependencies_planned;
+static bool filter_optimized,goals_planned;
 static uint64_t initial_count;
 static FILE *planned_file;
 static uint64_t hash(uint64_t v) { v^=v>>30; v*=UINT64_C(0xbf58476d1ce4e5b9); v^=v>>27; return v; }
@@ -110,6 +116,7 @@ static size_t build_tree(Clause *c,size_t first,size_t count) {
   Theorem d=proof_app(signed_operator(signs),na.symbol,nb.symbol);Symbol result=get_thm(d)->out;
   return node(c,result,d,a,b,SIZE_MAX,false,signs);
 }
+static bool filter_backend;
 static void build_clause(Clause *c,Numbers list,Symbol loaded) {
   c->literals=list;
   theory_require(list.n<=(SIZE_MAX-3)/2,"clause tree capacity");
@@ -343,9 +350,12 @@ static void rup_body(Reader *r, Clause *c, Numbers hints) {
   theory_scratch_reset(mark);
 }
 
+#include "filter-backend.inc"
+
 static void rup(Reader *r, Clause *c, Numbers hints) {
   proof_share_begin();
-  rup_body(r,c,hints);
+  if (filter_backend) frup(r,c,hints);
+  else rup_body(r,c,hints);
   proof_share_end();
 }
 
@@ -353,6 +363,16 @@ void sat_lrat_begin(Symbol formula,size_t count,const Symbol *atoms) {
   theory_require(!table && !global,"LRAT session already active");
   theory_require(count<=SIZE_MAX/2 && count<=INT64_MAX,"SAT variable capacity");
   cnf=formula; nvars=count; variables=atoms;
+  filter_backend=getenv("MICROMATH_SAT_FILTERS")!=NULL;
+  filter_optimized=filter_backend && !getenv("MICROMATH_FILTER_LEGACY");
+  if (filter_backend) {
+    filter_cnf=NULL; /* Definitions must be created after proof recording begins. */
+    filter_literals=alloc(2*nvars,sizeof(*filter_literals));
+    filter_binary_cofactors=alloc(2*nvars,sizeof(*filter_binary_cofactors));
+    filter_binary_orientations=alloc(2*nvars,sizeof(*filter_binary_orientations));
+    filter_literal_prefixes=alloc(2*nvars,sizeof(*filter_literal_prefixes));
+    filter_globals=alloc(2*nvars,sizeof(*filter_globals));
+  }
   variable_roots=theory_roots(variables,nvars);
   cnf_roots=theory_roots(&cnf,1);
   global=alloc(2*nvars,sizeof(*global)); local=alloc(2*nvars,sizeof(*local));
@@ -394,9 +414,12 @@ void sat_lrat_add(uint64_t id,const int64_t *lits,size_t count,Symbol symbol,The
     c->absorption=theory_retain(converted);
   }
   c->conversion=0;
-  learn_global(c); theory_scratch_reset(mark);
+  if (filter_backend) { finput(c); fregister(c); }
+  else learn_global(c);
+  theory_scratch_reset(mark);
 }
 static void release_clause(Clause *c) {
+  fclause_free(c->filtered);c->filtered=NULL;
   theory_release(c->absorption); c->absorption=0;
   theory_release(c->truth); c->truth=0;
   for (size_t i=0;c->nodes && i<c->used;++i) { signed_packing_release(&c->nodes[i].cache); theory_release(c->nodes[i].definition); }
@@ -506,10 +529,12 @@ static bool plan_dependencies(FILE *file,const char *path,uint64_t initial) {
   if (fseeko(file,start,SEEK_SET)) fail(&r,"cannot rewind LRAT input");
   free(r.line); return true;
 }
+#include "lrat-goals.inc"
 bool sat_lrat_plan(FILE *file,const char *path) {
   theory_require(!plan_attempted,"single LRAT dependency plan");
   initial_count=table_used;planned_file=file;plan_attempted=true;
   dependencies_planned=plan_dependencies(file,path,initial_count);
+  if(filter_optimized && dependencies_planned)goals_planned=plan_goals(file,path,initial_count);
   return dependencies_planned;
 }
 bool sat_lrat_needed(uint64_t id) {
@@ -540,15 +565,19 @@ Theorem sat_lrat_replay(FILE *file,const char *path) {
     if (planned) {
       theory_require(c && !c->active,"planned LRAT addition"); c->active=true;
       if (!c->needed) { free(step.literals.v); free(step.hints.v); ++unused_additions; continue; }
-      build_clause(c,step.literals,0);
+      if (filter_backend) c->literals=step.literals;
+      else build_clause(c,step.literals,0);
+    } else if (filter_backend) {
+      c=alloc(1,sizeof(*c));c->id=step.id;c->active=true;c->literals=step.literals;insert(c);
     } else c=new_clause(step.id,step.literals,0);
     rup(&lrat,c,step.hints); free(step.hints.v); ++additions;
     theory_collect_definitions(false);
     theory_report_slots("rup-clause",c->id);
   }
-  if (!cnf_false) fail(&lrat,"no empty clause or global contradiction was proved");
-  rup_steps=record_proof_input_steps()-setup_end;
+  if (!(filter_backend?filter_false:cnf_false)) fail(&lrat,"no empty clause or global contradiction was proved");
   free(lrat.line);
+  if(filter_backend){theory_release(cnf_false);cnf_false=theory_retain(ffinish());}
+  rup_steps=record_proof_input_steps()-setup_end;
   return cnf_false;
 
 }
@@ -559,14 +588,53 @@ SatLratStats sat_lrat_stats(void) {
     .kernel_steps=rup_steps,.or_nodes=join_count,.or_steps=join_steps};
 }
 void sat_lrat_end(void) {
-  while (all_clauses) { Clause *c=all_clauses; all_clauses=c->next; release_clause(c); free(c); }
+  while (all_clauses) { Clause *c=all_clauses; all_clauses=c->next; release_clause(c); free(c->goal_bits); free(c); }
   for (size_t i=0;i<2*nvars;++i) theory_release(global[i]);
   theory_roots_end(variable_roots); theory_roots_end(cnf_roots);
   free(table); table=NULL; table_size=table_used=0;
   free(global); global=NULL; free(local); free(epoch); free(lift_epoch); free(lifted);
+  if (filter_backend) {
+    fsmall_end();
+    if (getenv("MICROMATH_FILTER_PROFILE"))
+      fprintf(stderr,"Filter applications %llu: %llu kernel steps; orientation preparation %llu; assumptions %llu\n",
+        (unsigned long long)filter_hot_uses,(unsigned long long)filter_hot_steps,
+        (unsigned long long)filter_orientation_steps,(unsigned long long)filter_assumption_steps);
+    if(getenv("MICROMATH_FILTER_PROFILE"))fprintf(stderr,"Filter replay tree %llu; assumptions %llu; orientations %llu; propagation %llu; other %llu\n",
+      (unsigned long long)filter_replay_tree,(unsigned long long)filter_assumption_steps,
+      (unsigned long long)filter_replay_orientation,(unsigned long long)filter_replay_hot,(unsigned long long)filter_replay_other);
+    filter_replay_tree=filter_replay_orientation=filter_replay_hot=filter_replay_other=0;
+    filter_hot_steps=filter_hot_uses=filter_orientation_steps=filter_assumption_steps=filter_materialization_steps=0;
+    for (size_t i=0;i<2*nvars;++i) { fdrop(filter_literal_prefixes[i]);fdrop(filter_binary_cofactors[i]);fdrop(filter_binary_orientations[i]);fdrop(filter_literals[i]); fclause_free(filter_globals[i]); }
+    free(filter_literal_prefixes);filter_literal_prefixes=NULL;
+    free(filter_binary_cofactors);filter_binary_cofactors=NULL;
+    free(filter_binary_orientations);filter_binary_orientations=NULL;
+    free(filter_literals); free(filter_globals); fdrop(filter_cnf); theory_release(filter_false);
+    if(getenv("MICROMATH_FILTER_PROFILE"))fprintf(stderr,"Filter certificate cache hits %llu; misses %llu; capacity %u\n",
+      (unsigned long long)filter_certificate_hits,(unsigned long long)filter_certificate_misses,FILTER_CERTIFICATE_CACHE);
+    for(size_t i=0;i<FILTER_CERTIFICATE_CACHE;++i)fcertificate_clear(&filter_certificates[i]);
+    filter_certificate_hits=filter_certificate_misses=0;
+    theory_release(filter_compose_template);filter_compose_template=0;
+    theory_release(filter_idempotence_template);filter_idempotence_template=0;
+    theory_release(filter_mask_right_template);filter_mask_right_template=0;
+    theory_release(filter_exchange_template);filter_exchange_template=0;
+    theory_release(filter_pair_template);filter_pair_template=0;
+    theory_release(filter_opposites_template);filter_opposites_template=0;
+    theory_release(filter_or_left_identity_template);filter_or_left_identity_template=0;
+    theory_release(filter_or_identity_template);filter_or_identity_template=0;
+    theory_release(filter_diff_zero);filter_diff_zero=0;
+    filter_carry_first=filter_carry_second=filter_carry_inner=0;
+    flaw_end();
+    theory_release(filter_split_templates[0]);theory_release(filter_split_templates[1]);
+    filter_split_templates[0]=filter_split_templates[1]=0;
+    boolean_lemma_release(filter_split_lemmas[0]);boolean_lemma_release(filter_split_lemmas[1]);
+    boolean_lemma_release(filter_idempotent_lemma);
+    filter_split_lemmas[0]=filter_split_lemmas[1]=filter_idempotent_lemma=NULL;
+    filter_false=0; filter_cnf=NULL; filter_backend=false;
+  }
   signed_end();
   cnf_false=round_id=hint_id=0;
   additions=deletions=rup_steps=unused_additions=0;
   declared_inputs=plan_attempted=dependencies_planned=false;initial_count=0;planned_file=NULL;
+  goals_planned=filter_optimized=false;
   join_count=join_steps=unit_count=conflict_count=skipped_count=global_hint_count=0;
 }

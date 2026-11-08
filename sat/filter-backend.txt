@@ -1,0 +1,233 @@
+Unary-filter LRAT backend
+========================
+
+Latest implementation: output-aware preparation
+-----------------------------------------------
+After dependency pruning, a proof-free replay records requested output
+positions in per-clause uint64_t bitvectors. They grow with the clause;
+neither width nor output count has a hard cutoff. The dry pass temporarily
+keeps active learned literals, frees them before proof replay, and rewinds.
+It does not retain the full LRAT. Piped input keeps one-pass generic replay.
+The bitvectors guide layout only; every proof step is still kernel checked.
+
+Learned clauses cluster requested outputs and put the unused literals in
+one distant branch, e.g. ((a,b),(c,rest)). Inside rest, literals form a
+right-associated filter chain ending in CNF. Every link uses the retained
+per-literal carry lemmas for transport, idempotence and right extraction.
+The bounded composition cache also retains carry certificates and tail
+packing projections, avoiding repeated proof work in raw export. Per-literal
+carry and
+complement certificates are recorded once and retained. Small clauses with
+multiple requested outputs use joint preparation: 15 warm steps for binary,
+60 for ternary, including every literal assumption, CNF, and every direction.
+The integrated ternary proof needs one additional composition certificate
+compared with the 59-step standalone experiment. Propagation remains exactly
+two/three steps. Tests warm each literal independently using other clauses;
+they do not precompute the final pair/triple. All sign combinations pass.
+
+Larger clauses use output-aware placement and lazy individual cuts; the fully
+shared outside-context traversal in subset-goal-plan.txt remains a proposal.
+Full-proof counts include cold preparation. On random3sat-200-900:
+                         executed       compact exported
+Previous filters         2,430,590          2,184,942
+Output-aware filters     2,247,737          1,925,955
+Savings                    182,853 (7.5%)     258,987 (11.9%)
+Linear rest + carry cache 2,033,839          1,758,840
+Additional savings         213,898 (9.5%)     167,115 (8.7%)
+
+The warm small-clause gain does not amortize on this trace: disabling only
+that specialization executes 2,154,889 / exports 1,900,898. About 97k steps
+are spent preparing its per-literal prefix/ternary lemmas, plus support, for
+only 114 selected clauses. MICROMATH_FILTER_NO_SMALL=1 exposes this comparison.
+Reducing this cold preparation is follow-up work; see implementation/findings.txt.
+
+With balanced rest, learned-clause assumption setup cost 1,116,907 for constructing
+the filter tree and its local certificates, plus 107,667 for extracting the
+individual literal assumptions. Output preparation costs 240,012 and actual
+unit propagation costs 505,411, unchanged. The output bitvectors use 65,504
+bytes; peak temporary learned literals number 25,656 (205,248 payload bytes).
+The latter excludes assignment arrays, allocation and clause-record overhead.
+Lookahead took roughly 25-42 ms CPU in these runs, depending on concurrent work.
+See experiments/filter-backend/implementation/ for checked logs and scripts.
+Linear rest reduces tree preparation to 914,597 and output preparation to
+229,501; assumption extraction and unit propagation are unchanged. Without
+the carry cache, the chain executes 2,354,629 steps, despite its smaller
+compact proof. Reusing its certificates is essential to the raw-export gain.
+
+Enable with MICROMATH_SAT_FILTERS=1 for SAT, SMT, LRA or LIA proof frontends.
+The original backend remains the default while larger-proof coverage expands.
+Compact and --raw streamed export both work; the kernel and challenge/proof
+formats are unchanged. The full bv_decide run now passes generation and
+independent raw replay: linear rest executes 167,153,312 steps versus
+169,832,046 with balanced rest (1.58% fewer). Propagation remains 74,062,157.
+See experiments/filter-backend/implementation/linear-rest/results.txt for
+phase counts, resource observations, proof paths and validation. The older
+checked proof in sat/examples is preserved.
+
+Representation and certificates
+--------------------------------
+Each literal has a data-at-X filter. Positive filters are v(X) AND Y;
+negative filters use diff(Y,v(X)). An And normal form for preparation is
+certified once and retained. Replay treats the filters as opaque operators.
+Complement coverage and annihilation are cached per variable on first use.
+They are not eagerly prepared for unused variables.
+
+A clause is certified by a refutation filter CNF AND NOT(clause) AND Y=False.
+Input conversion follows the original signed source tree, with local De Morgan
+steps. Learned clauses use an output-aware filter-composition tree; their RUP zero
+proof is retained directly. No learned OR tree is constructed or normalized.
+Aliases, constant literals, repeated output literals, global units and deletion
+preserve the checked LRAT semantics and dependency-planning behavior.
+
+Learned-node construction prepares its normal form and child-extraction laws
+together. Fixed child predicates are packed as one pair, with the mask separate.
+Retained raw templates share ONE instantiation context; later templates consume
+earlier conclusions as checked application facts. Projections, supplied facts
+and common parent expressions are evaluated once. Cached idempotence yields
+every left-child extraction law in one SUB1, without unfolding filters. For
+composite filters, their child-extraction laws prove idempotence in one SUB2.
+At the root the split laws are already the required facts.
+The remaining traversal takes one substitution per edge below the root.
+Input nodes acquire split laws lazily if a later learned clause reuses them.
+Folding/unfolding views and argument projections are retained and reused.
+Nonconstant learned clauses of width >=2 defer the root normal form and unary
+certificate. Ordinary replay and orientation need only its composition and
+extraction laws; aliased-output fallback constructs the form when needed.
+
+Orientations are lazy per clause/output literal. A leaf-occurrence index marks
+only the affected paths. Unique-output factoring uses composition certificates;
+new cofactors retain definitions and children, without auxiliary predicate
+normal forms. A retained conjunction-shuffle template consumes original forms
+directly. Internal steps fold only when an operator certificate is needed;
+the root stays unfolded for its immediate zero/complement use. Repeated outputs
+use the certified predicate/idempotence fallback. Binary cofactors and useful
+CNF/target instances have bounded per-literal sharing.
+
+Prepared propagation takes one SUB2 per cofactor node and one final SUB1.
+For distinct nonconstant width-w clauses this is exactly w steps with shared
+facts. Constants and implicit global-unit materialization are charged separately.
+The count is asserted at runtime. Output preparation is O(tree height) after
+linear construction/indexing; requested outputs remain in a shallow tree,
+while the unused rest is linear and opaque to these cuts. Recursive source/tree
+walks still need stack hardening before adversarially deep inputs.
+
+Memory and ownership
+---------------------
+Filter nodes, orientations, local certificates and cached literal laws have
+explicit ownership. Deletion releases clause resources; global units retain
+needed proofs independently. A bounded 4096-entry cache retains composition,
+normal-form, unary, split, projection, idempotence and carry certificates for repeated
+subtrees, including
+reuse after deletion. It shares algebra only; clause-local parent and selection
+links remain separate. Per-RUP known facts use epochs and scratch slots.
+No SMT/SAT proof-internal names or metadata are registered. Internals are not
+added to challenge snapshots. The bounded per-session caches retain proofs,
+not an accumulated list of exported operations.
+
+Earlier optimization measurements (before output-aware preparation)
+-------------------------------------------------------------------
+On the same random 200-variable/900-clause LRAT proof:
+                         executed       compact exported
+Original signed          5,397,548          5,171,836
+Filter before this pass  3,357,675          2,346,954
+Filter after this pass   2,595,041          2,303,560
+Current output closing   2,509,751          2,241,969
+Current initialization   2,430,590          2,184,942
+
+These are kernel operation counts, not timing measurements. This pass saves
+762,634 executed operations (22.7%), including 43,394 fewer compact-exported
+operations (1.85%). Joint construction and assumption preparation now costs
+1,346,003 operations (51.9%); orientations 466,402 (18.0%); applications
+505,411 (19.5%). Tree construction includes the eagerly prepared split laws,
+so compare tree+assumption totals rather than assumption counters alone.
+The certificate cache reports 14,353 hits and 49,769 misses. The remaining
+executed/exported gap is 245,989 duplicate facts plus 45,492 unused unique facts.
+Compact export removes them; raw streaming retains all executed operations.
+Both large raw and compact outputs were independently checked.
+
+Warm learned-clause preparation, including tree construction and assumptions:
+width 2: 64 -> 45 operations; width 3: 100 -> 76; width 4: 134 -> 107.
+Small cases still pay library/input setup. Pigeonhole 6/5: filters execute
+56,526 and export 40,344 versus 56,909 / 52,837 in the original backend.
+Pigeonhole 5/4 still executes 28,715 versus 13,805 in the original backend.
+Details and the rejected direct-conjunction experiment are documented in
+experiments/filter-backend/preparation-findings.txt.
+
+The subsequent general initialization pass saves another 79,161 executed and
+57,027 exported operations versus the output-closing version. Warm setup for
+widths 2/3/4 is now 40/70/101 steps; construction plus assumptions costs
+1,265,047 on the larger trace, about 52% of total execution. The optional
+directed binary conversion is now 30 steps with prefix and per-variable laws
+warm (22 setup + 8 closing). See
+experiments/filter-backend/root-initialization-findings.txt for current counts,
+the composite-idempotence derivation, scaling and complete validation.
+
+Directed binary experiment
+---------------------------
+MICROMATH_FILTER_BINARY=1 chooses the last literal of a learned binary clause
+as its prepared output. For a=>b, D=CNF(X,A) and M=N_b(X,D). D is cached per
+antecedent; clause-local copies keep parent links separate. The root extracts
+its children without preparing an unused predicate normal form. Repeated-output
+aliases construct that normal form lazily and use the general fallback.
+The contradiction already gives N_b(X,D)=False, so output preparation needs
+no commutation. Coverage and a cached OR-neutral identity for the output filter
+give D=B(X,D) directly, without equality/symmetry conversions. This last closing
+optimization is enabled throughout the filter backend, including general clauses.
+
+With fixed schemas warm and a reused prefix, setup+directed output drops from
+107 to 45 steps (28+17). Reusing per-variable laws across different clauses gives
+86 -> 32 (24+8). These counts cover mask construction, all three assumptions and
+the conversion of the RUP zero certificate into a directed clause. The actual
+RUP derivation is separate and depends on its hints. Subsequent binary propagation
+still takes two operations. Complete raw and compact proofs were replayed.
+
+On the random-200 proof the closing optimization saves another 85,290 executed
+and 61,591 exported operations versus the preparation pass. The binary mask option
+executes 2,511,981 / exports 2,243,596, slightly more than closing alone, so it
+remains optional. Its chosen direction need not match later LRAT propagation.
+See experiments/filter-backend/binary-directed-findings.txt for exact fixtures,
+warm-up boundaries, full-proof costs and validation.
+
+Tests
+------
+  make check-sat-filters
+  MICROMATH_SAT_FILTERS=1 python3 tests/smt/test-full-proof.py
+  MICROMATH_SAT_FILTERS=1 python3 tests/smt/test-lra.py
+  MICROMATH_SAT_FILTERS=1 python3 tests/smt/test-lia.py
+
+The arithmetic/SMT tests need their usual build dependencies. SAT tests cover
+56 raw/compact RUP fixtures, malformed inputs, shared binary cofactors and
+CaDiCaL-generated pigeonhole 5/4 and 6/5 proofs when the solver is available.
+All outputs are independently replayed. The recipe suite has
+793 checks, including supplied facts, aliases, constants, empty batches,
+earlier batch results used as application facts, and strictly fewer kernel
+operations than independent instantiations. SAT comparisons also cover two
+learned clauses sharing a subtree with separate clause-local parent links.
+
+Diagnostics
+------------
+MICROMATH_FILTER_PROFILE=1: application counts, an exclusive replay breakdown
+and bounded certificate-cache hits/misses. Learned trees include their split
+preparation; assumption traversal is charged separately.
+MICROMATH_FILTER_CLAUSE_PROFILE=1: per-learned-clause setup breakdown.
+MICROMATH_FILTER_ORIENTATION_PROFILE=1: per-new-orientation path and step counts.
+MICROMATH_EXPORT_PROFILE=1: executed, unique, kept, duplicate and unused facts.
+Export provenance tags: 0 library/other; 1 input conversion; 2 learned trees;
+3 assumption root; 4 split preparation; 5 assumption extraction; 6 orientation;
+7 propagation; 8 conflict; 9 cached per-variable complement identities.
+Unique facts are attributed to first derivations, duplicates to repeated calls.
+Opaque declarations are excluded from fact counts (none occur in the measured
+SAT trace). Diagnostics live in the untrusted exporter; checker code is unchanged.
+MICROMATH_FILTER_AND_NEGATIVE=1 is an experimental A/B control for negative
+filter representation. Default filter mode uses diff.
+MICROMATH_FILTER_LEGACY=1 disables goal planning, output-aware layouts, carry
+preparation and diff closing for comparison with the preceding filter backend.
+MICROMATH_FILTER_NO_SMALL=1 disables only the joint small-clause specialization.
+
+Hybrid experiment
+------------------
+The signed/filter hybrid was removed after measurement: using signed clauses
+for at most one/two hint uses increased bv_decide kernel steps by 7.28%/8.70%.
+Historical results and independently checked proofs remain in
+experiments/filter-backend/implementation/hybrid/. Its environment switch,
+backend code and dedicated test target are no longer present.
