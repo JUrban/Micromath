@@ -17,13 +17,15 @@ typedef struct Clause {
   /* One bit per literal position; literals are reread for the proof replay. */
   uint64_t *goal_bits;
   size_t goal_words;
+  uint64_t last_proof_use;
+  bool conflict_needed;
   bool active; struct Clause *next;
 } Clause;
 typedef struct { uint64_t id; Clause *clause; } Bucket;
 static Bucket *table; static size_t table_size,table_used;
 static Clause *all_clauses;
 static bool declared_inputs,plan_attempted,dependencies_planned;
-static bool filter_optimized,goals_planned;
+static bool filter_optimized,goals_planned,filter_lifetimes;
 static uint64_t initial_count;
 static FILE *planned_file;
 static uint64_t hash(uint64_t v) { v^=v>>30; v*=UINT64_C(0xbf58476d1ce4e5b9); v^=v>>27; return v; }
@@ -365,6 +367,7 @@ void sat_lrat_begin(Symbol formula,size_t count,const Symbol *atoms) {
   cnf=formula; nvars=count; variables=atoms;
   filter_backend=getenv("MICROMATH_SAT_FILTERS")!=NULL;
   filter_optimized=filter_backend && !getenv("MICROMATH_FILTER_LEGACY");
+  filter_lifetimes=filter_optimized && !getenv("MICROMATH_FILTER_KEEP_PREPARATION");
   if (filter_backend) {
     filter_cnf=NULL; /* Definitions must be created after proof recording begins. */
     filter_literals=alloc(2*nvars,sizeof(*filter_literals));
@@ -570,7 +573,13 @@ Theorem sat_lrat_replay(FILE *file,const char *path) {
     } else if (filter_backend) {
       c=alloc(1,sizeof(*c));c->id=step.id;c->active=true;c->literals=step.literals;insert(c);
     } else c=new_clause(step.id,step.literals,0);
-    rup(&lrat,c,step.hints); free(step.hints.v); ++additions;
+    rup(&lrat,c,step.hints);
+    if (filter_lifetimes && goals_planned) {
+      for (size_t i=0;i<step.hints.n;++i)
+        fretire_clause(lookup(step.hints.v[i]),c->id);
+      fretire_clause(c,c->id);
+    }
+    free(step.hints.v); ++additions;
     theory_collect_definitions(false);
     theory_report_slots("rup-clause",c->id);
   }
@@ -594,6 +603,7 @@ void sat_lrat_end(void) {
   free(table); table=NULL; table_size=table_used=0;
   free(global); global=NULL; free(local); free(epoch); free(lift_epoch); free(lifted);
   if (filter_backend) {
+    fprogram_end();
     fsmall_end();
     if (getenv("MICROMATH_FILTER_PROFILE"))
       fprintf(stderr,"Filter applications %llu: %llu kernel steps; orientation preparation %llu; assumptions %llu\n",
@@ -635,6 +645,6 @@ void sat_lrat_end(void) {
   cnf_false=round_id=hint_id=0;
   additions=deletions=rup_steps=unused_additions=0;
   declared_inputs=plan_attempted=dependencies_planned=false;initial_count=0;planned_file=NULL;
-  goals_planned=filter_optimized=false;
+  goals_planned=filter_optimized=filter_lifetimes=false;
   join_count=join_steps=unit_count=conflict_count=skipped_count=global_hint_count=0;
 }

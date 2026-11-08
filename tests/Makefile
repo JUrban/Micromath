@@ -499,6 +499,7 @@ check-sat-filters: sat/prove-lrat sat/build-challenge build-axioms check-solutio
 	python3 tests/sat/test-filters.py
 	python3 tests/sat/test-filter-goals.py
 	python3 tests/sat/test-filter-small.py
+	python3 tests/sat/test-filter-lifetimes.py
 
 build/tests/test-model-substitution: $(COMMON) build/tptp/model-substitution.o build/tptp/split-guards.o \
     build/proof-stream.o build/prover/core/export.o build/prover/core/record.o \

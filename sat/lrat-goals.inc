@@ -115,9 +115,11 @@ static bool plan_goals(FILE *file, const char *path, uint64_t initial) {
         valid = false;
         break;
       } /* Leave semantic rejection to replay. */
-      if (!unit)
+      used->last_proof_use = step.id;
+      if (!unit) {
+        used->conflict_needed = true;
         contradiction = true;
-      else {
+      } else {
         goal_add(used, unit);
         seen[key(unit)] = round;
       }

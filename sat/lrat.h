@@ -15,6 +15,11 @@
  * measurements. MICROMATH_FILTER_BINARY=1 is the older direction heuristic
  * for cases without an output plan.
  * The filter backend is proof checked but currently has expensive setup. */
+/* Planned learned clauses prepare their required directions, retain only
+ * execution certificates, and release those after the last effective use.
+ * Input data and global-unit certificates retain their existing ownership.
+ * MICROMATH_FILTER_KEEP_PREPARATION=1 disables this lifetime optimization
+ * for comparisons; nonseekable proofs use the existing conservative path. */
 void sat_lrat_begin(Symbol cnf,size_t count,const Symbol *variables);
 /* Optional two-phase input: declare all clauses without constructing proofs,
  * plan on the LRAT file, then add proofs only for needed initial clauses.

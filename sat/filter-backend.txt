@@ -1,6 +1,42 @@
 Unary-filter LRAT backend
 ========================
 
+Prepared learned-clause lifetimes
+---------------------------------
+After proving a planned learned clause, prepare its requested directions and
+compile their evaluation trees into shared execution DAGs. These retain only
+composition theorems and leaf identities. Release the clause's preparation
+trees, And normal forms, splitting/independence/packing certificates and
+orientation-search index. Keep the original zero theorem and its execution
+DAG only if lookahead records an actual conflict use. Global units and the
+conservative alias/constant paths retain their existing preparation strategy.
+
+Lookahead also records the final effective hint-use row. Learned nonunit proof
+certificates are released after that row, while clause literals, IDs and active
+state remain available to check later redundant hints and LRAT deletions.
+All input representations are preserved, including their signed source data
+and filter certificates, for SMT and theory-dump use. The kernel and generic
+definition collector are unchanged. Reusable literal lemmas and the bounded
+composition-certificate cache remain retained.
+
+This is enabled with planned filter replay. MICROMATH_FILTER_KEEP_PREPARATION=1
+restores the previous lifetime behavior for comparisons. Piped proofs and
+legacy mode keep their prior fallback. The execution interner compares child
+identities as well as operator symbols: different SAT IDs can denote the same
+expression but have different local assignments.
+
+Measured on bv_decide, before -> after:
+  peak live theorem slots       2,782,607 -> 1,012,549
+  raw-export prover peak RSS    1,087,812 -> 842,028 KiB
+  raw-proof checker peak RSS      107,572 -> 48,896 KiB
+  executed/raw-exported steps 167,153,312 -> 166,816,503
+  generation elapsed              52.73 -> 52.47 seconds
+Unit propagation remains 74,062,157 steps. These timings are individual runs,
+not a statistically controlled speed comparison. Both complete raw proofs
+pass independent replay. Random-200 compact export is 1,758,148 steps versus
+1,758,840 previously. No new bv_decide compact-export count is claimed here.
+See experiments/filter-backend/implementation/slot-lifetimes/results.txt.
+
 Latest implementation: output-aware preparation
 -----------------------------------------------
 After dependency pruning, a proof-free replay records requested output
@@ -94,7 +130,9 @@ Nonconstant learned clauses of width >=2 defer the root normal form and unary
 certificate. Ordinary replay and orientation need only its composition and
 extraction laws; aliased-output fallback constructs the form when needed.
 
-Orientations are lazy per clause/output literal. A leaf-occurrence index marks
+Orientations are lazy per input/fallback clause/output literal; planned learned
+clauses prepare all requested outputs before discarding preparation data.
+A leaf-occurrence index marks
 only the affected paths. Unique-output factoring uses composition certificates;
 new cofactors retain definitions and children, without auxiliary predicate
 normal forms. A retained conjunction-shuffle template consumes original forms

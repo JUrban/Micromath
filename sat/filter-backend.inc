@@ -5,6 +5,8 @@
 #include "prover/logic/boolean-prover.h"
 #include "prover/logic/meet.h"
 typedef struct Filter Filter;
+typedef struct FilterProgram FilterProgram;
+static void fprogram_drop(FilterProgram *p);
 struct SmallClause;
 static void fsmall_free(struct SmallClause *s);
 typedef struct FilterCarry {
@@ -14,6 +16,7 @@ typedef struct FilterCarry {
 typedef struct Orientation {
   int64_t lit;
   Filter *tree;
+  FilterProgram *program;
   Theorem law;
   struct Orientation *next;
 } Orientation;
@@ -37,11 +40,12 @@ typedef struct LeafIndex {
 } LeafIndex;
 struct FilterClause {
   Filter *tree;
+  FilterProgram *program;
   Theorem zero;
   Orientation *orientations;
   size_t *buckets, index_size, index_used;
   LeafIndex *index;
-  bool target_layout;
+  bool target_layout, sealed;
   struct SmallClause *small;
 };
 static uint64_t filter_hot_steps, filter_hot_uses, filter_orientation_steps, filter_assumption_steps;
@@ -543,10 +547,12 @@ static void fclause_free(struct FilterClause *c) {
     Orientation *o = c->orientations;
     c->orientations = o->next;
     fdrop(o->tree);
+    fprogram_drop(o->program);
     theory_release(o->law);
     free(o);
   }
   fdrop(c->tree);
+  fprogram_drop(c->program);
   theory_release(c->zero);
   free(c->buckets);
   free(c->index);
@@ -1075,6 +1081,7 @@ static Orientation *forientation(struct FilterClause *c, int64_t lit) {
   for (Orientation *o = c->orientations; o; o = o->next)
     if (o->lit == lit)
       return o;
+  theory_require(!c->sealed, "prepared filter output exists");
   if(c->small) {
     unsigned scope=proof_export_profile_scope(6);ScratchMark mark=theory_scratch_mark();
     uint64_t start=record_proof_input_steps();Orientation *o=alloc(1,sizeof(*o));o->lit=lit;
@@ -1251,6 +1258,7 @@ static void fregister(Clause *c) {
     filter_false = theory_retain(fpair_refute(pos, m, op->law, on->law));
   }
 }
+#include "filter-lifetime.inc"
 static void frup(Reader *r, Clause *c, Numbers hints) {
   uint64_t replay_start = record_proof_input_steps(), orientation_start = filter_orientation_steps,
            hot_start = filter_hot_steps;
@@ -1341,18 +1349,22 @@ static void frup(Reader *r, Clause *c, Numbers hints) {
     }
     if (multiple)
       fail(r, "hint is neither unit nor conflicting");
-    theory_require(used->filtered && used->filtered->zero, "filter input certificate");
+    theory_require(used->filtered && (used->filtered->zero || used->filtered->sealed), "filter input certificate");
     if (!unit) {
-      contradiction = fclose_zero(used->filtered->tree, used->filtered->zero);
+      theory_require(used->filtered->zero, "prepared filter conflict exists");
+      contradiction = used->filtered->sealed
+          ? fprogram_close(used->filtered->program, used->filtered->zero)
+          : fclose_zero(used->filtered->tree, used->filtered->zero);
       ++conflict_count;
     } else {
       Orientation *o = forientation(used->filtered, unit);
       unsigned scope = proof_export_profile_scope(7);
       uint64_t start = record_proof_input_steps(), materialized = filter_materialization_steps;
-      Theorem v = fevaluate(o->tree);
+      Theorem v = o->program ? fprogram_evaluate(o->program) : fevaluate(o->tree);
       local[key(unit)] = fs1(o->law, filter_projection, v, v);
       uint64_t steps = record_proof_input_steps() - start - (filter_materialization_steps - materialized);
-      theory_require((o->tree->constants || steps == o->tree->leaves), "filter width application count");
+      theory_require((o->program ? o->program->constants || steps == o->program->leaves
+                                 : o->tree->constants || steps == o->tree->leaves), "filter width application count");
       filter_hot_steps += steps;
       ++filter_hot_uses;
       epoch[key(unit)] = round_id;
@@ -1368,6 +1380,7 @@ static void frup(Reader *r, Clause *c, Numbers hints) {
     theory_release(filter_false);
     filter_false = theory_retain(contradiction);
   }
+  fseal_clause(c);
   uint64_t orientations = filter_orientation_steps - orientation_start, hot = filter_hot_steps - hot_start;
   uint64_t total = record_proof_input_steps() - replay_start;
   theory_require(total >= tree_steps + assumption_steps + orientations + hot, "filter phase accounting");

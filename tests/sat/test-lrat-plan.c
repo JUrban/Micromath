@@ -93,6 +93,57 @@ static void aliased_binary(void) {
   assert(load_theorems(snapshot)&&proof_stream_replay(proof,&checked));
   assert(!memcmp(&result,&checked,sizeof(result)));fclose(snapshot);fclose(proof);
 }
+static void prepared_aliases(void) {
+  /* Two distinct SAT variables denote the same expression, but their local
+   * assignments differ. Sharing execution nodes must preserve that identity. */
+  Symbol a=theory_opaque("alias"),b=theory_opaque("b"),z=theory_opaque("z"),
+         w=theory_opaque("w"),t=theory_opaque("t"),u=theory_opaque("u");
+  Symbol variables[]={a,a,b,a,z,w,t,u},clauses[9],tail[9];
+  const int64_t rows[][3]={{1,3,5},{1,3,-5},{2,3,6},{2,3,-6},
+                          {-1,7},{-3,7},{-2,8},{-3,8},{-7,-8}};
+  size_t sizes[9];
+  for(size_t i=0;i<9;++i) {
+    sizes[i]=i<4?3:2;Symbol values[3];
+    for(size_t j=0;j<sizes[i];++j) {
+      int64_t l=rows[i][j];values[j]=variables[(size_t)(l<0?-l:l)-1];
+      if(l<0)values[j]=unary(boolean.Not,values[j]);
+    }
+    clauses[i]=values[sizes[i]-1];
+    for(size_t j=sizes[i]-1;j--;)clauses[i]=term(boolean.Or,values[j],clauses[i]);
+  }
+  tail[8]=clauses[8];
+  for(size_t i=8;i--;)tail[i]=term(boolean.And,clauses[i],tail[i+1]);
+  Theorem premises[9],rest=meet_projection(clauses[0],tail[1],true);
+  premises[0]=meet_projection(clauses[0],tail[1],false);
+  for(size_t i=1;i<8;++i) {
+    premises[i]=meet_chain(rest,meet_projection(clauses[i],tail[i+1],false));
+    rest=meet_chain(rest,meet_projection(clauses[i],tail[i+1],true));
+  }
+  premises[8]=rest;
+  FILE *snapshot=tmpfile(),*proof=tmpfile();
+  assert(snapshot&&proof&&dump_theorems(snapshot)&&record_proof_begin_raw(proof));
+  proof_cache_begin(4096);proof_recipes_begin_boolean(128);
+  sat_lrat_begin(tail[0],8,variables);
+  Theorem definitions[9];ThmBody source[9];
+  for(size_t i=0;i<9;++i) {
+    definitions[i]=theory_node(clauses[i]).definition;
+    source[i]=*get_thm(definitions[i]);
+    sat_lrat_add(i+1,rows[i],sizes[i],clauses[i],premises[i],false);
+  }
+  FILE *f=trace("10 1 3 0 1 2 0\n11 2 3 0 3 4 0\n"
+                "12 7 0 5 10 6 0\n13 8 0 7 11 8 0\n14 0 12 13 9 0\n",true);
+  ThmBody result=*get_thm(sat_lrat_replay(f,"prepared aliases"));
+  assert(result.out==boolean.False&&result.f==tail[0]&&result.x==X&&result.y==Y);
+  theory_collect_definitions(true);
+  for(size_t i=0;i<9;++i) {
+    assert(theory_node(clauses[i]).definition==definitions[i]);
+    assert(!memcmp(get_thm(definitions[i]),&source[i],sizeof(ThmBody)));
+  }
+  sat_lrat_end();proof_recipes_end();proof_cache_end();fclose(f);
+  assert(record_proof_end());rewind(snapshot);rewind(proof);ThmBody checked;
+  assert(load_theorems(snapshot)&&proof_stream_replay(proof,&checked));
+  assert(!memcmp(&result,&checked,sizeof(result)));fclose(snapshot);fclose(proof);
+}
 int main(void) {
   assert(init());axioms_init_bool();
   for (size_t i=0;i<3;++i) atoms[i]=theory_opaque("atom");
@@ -119,6 +170,10 @@ int main(void) {
   sat_lrat_end();
   reject_clause(swapped,3);reject_clause(negative,3);
   reject_clause(correct,2);reject_clause(extra,4);reject_clause(correct,0);
+  pid_t child=fork();assert(child>=0);
+  if(!child) {prepared_aliases();_exit(0);}
+  int status;assert(waitpid(child,&status,0)==child);
+  assert(WIFEXITED(status)&&WEXITSTATUS(status)==0);
   aliased_binary();
   puts("LRAT input planning: dependencies, units, deletion, nonseekable fallback and rejection checks passed");
 }
