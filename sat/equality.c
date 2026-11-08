@@ -211,38 +211,13 @@ static Theorem instance(Theorem law, Symbol a, Symbol b, const Theorem *facts, s
 Theorem sat_false_or(Theorem clause, Theorem left, Theorem right) {
   return sat_false_or_cached(clause,left,right,NULL);
 }
-void sat_packed_arguments(Symbol first,Symbol second,Symbol third,SatOrCache *cache,
-                             Theorem *a,Theorem *b,Theorem *m) {
-  SatOrCache temporary={0}; bool persistent=cache!=NULL;
-  if (!cache) cache=&temporary;
-  if (!cache->first) {
-    cache->pair=term(boolean.Pair,first,second);
-    cache->first=cache->pair==boolean.Pair ? boolean.pair1 : proof_app(boolean.P0,cache->pair,cache->pair);
-    cache->second=cache->pair==boolean.Pair ? boolean.pair2 : proof_app(boolean.P1,cache->pair,cache->pair);
-    if (persistent && cache->pair!=boolean.Pair) {
-      theory_retain(cache->first); theory_retain(cache->second);
-    }
-  }
-  theory_require(get_thm(cache->first)->out==first && get_thm(cache->second)->out==second,"cached projection endpoints");
-  Theorem x=proof_app(X,cache->pair,third), y=proof_app(Y,cache->pair,third);
-  *a=sub2(boolean.p0_unary,x,x,cache->first);
-  *b=sub2(boolean.p1_unary,x,x,cache->second);
-  *m=y;
-}
-void sat_or_cache_release(SatOrCache *cache) {
-  if (cache->pair!=boolean.Pair) {
-    theory_release(cache->first); theory_release(cache->second);
-  }
-  theory_release(cache->truth);
-  *cache=(SatOrCache){0};
-}
-Theorem sat_false_or_cached(Theorem clause, Theorem left, Theorem right, SatOrCache *cache) {
+Theorem sat_false_or_cached(Theorem clause, Theorem left, Theorem right, SignedPacking *cache) {
   ScratchMark mark=theory_scratch_mark();
   ThmBody c=*get_thm(clause), l=*get_thm(left), r=*get_thm(right);
   theory_require(c.f==boolean.Or && l.out==boolean.False && r.out==boolean.False &&
     l.f==boolean.And && r.f==boolean.And && l.x==r.x && l.y==c.x && r.y==c.y,"SAT false disjunction");
   Theorem a,b,y;
-  sat_packed_arguments(c.x,c.y,l.x,cache,&a,&b,&y);
+  signed_packed_arguments(c.x,c.y,l.x,cache,&a,&b,&y);
   Theorem u=sub2(distribute_left,y,a,left), v=sub2(distribute_right,y,b,right);
   Theorem zero=sub2(distribute,u,v,zero_or);
   Theorem either=sub2(distribute_either,a,b,clause);
@@ -292,14 +267,14 @@ static Theorem binary_absorption(ThmBody clause,Symbol mask,Theorem premise) {
   theory_require(p.out==mask && p.f==boolean.And && p.x==mask && p.y==clause.out,"binary clause absorption");
   return premise;
 }
-static Theorem binary_truth(Theorem clause,Theorem premise,SatOrCache *cache) {
+static Theorem binary_truth(Theorem clause,Theorem premise,SignedPacking *cache) {
   ThmBody c=*get_thm(clause);
   if (cache && cache->truth) return cache->truth;
   Theorem truth=sub1(clause,proof_refl(c.x),proof_refl(c.y),premise);
   if (cache) cache->truth=theory_retain(truth);
   return truth;
 }
-Theorem sat_conflict_binary(Theorem clause,Theorem left,Theorem right,Theorem premise,SatOrCache *cache) {
+Theorem sat_conflict_binary(Theorem clause,Theorem left,Theorem right,Theorem premise,SignedPacking *cache) {
   ScratchMark mark=theory_scratch_mark();
   ThmBody c=*get_thm(clause),l=*get_thm(left),r=*get_thm(right);
   theory_require(c.f==boolean.Or && l.out==boolean.False && r.out==boolean.False &&
@@ -308,7 +283,7 @@ Theorem sat_conflict_binary(Theorem clause,Theorem left,Theorem right,Theorem pr
   bool global=p.out==boolean.True && p.f==c.out && p.x==X && p.y==Y;
   if (!global) premise=binary_absorption(c,l.x,premise);
   Theorem a,b,m;
-  sat_packed_arguments(c.x,c.y,l.x,cache,&a,&b,&m);
+  signed_packed_arguments(c.x,c.y,l.x,cache,&a,&b,&m);
   Theorem u=sub2(distribute_left,m,a,left),v=sub2(distribute_right,m,b,right);
   Theorem zero=sub2(distribute,u,v,zero_or);
   Theorem actual=global ? binary_truth(clause,premise,cache) : clause;
@@ -356,7 +331,7 @@ Theorem sat_unit_duplicate(Theorem clause,Symbol mask,Theorem premise) {
   Theorem zero=unit_false_at(mask,x);
   return theory_scratch_return(mark,sub1(duplicate_unit,absorbed,negative,zero));
 }
-Theorem sat_unit_binary(Theorem clause,Theorem known,Theorem premise,bool right,SatOrCache *cache) {
+Theorem sat_unit_binary(Theorem clause,Theorem known,Theorem premise,bool right,SignedPacking *cache) {
   ScratchMark mark=theory_scratch_mark();
   ThmBody c=*get_thm(clause),k=*get_thm(known);
   theory_require(c.f==boolean.Or && k.out==boolean.False && k.f==boolean.And &&
@@ -378,7 +353,7 @@ Theorem sat_unit_binary(Theorem clause,Theorem known,Theorem premise,bool right,
   Theorem product=theory_node(global ? get_thm(out)->y : get_thm(out)->x).definition;
   Theorem either=theory_node(get_thm(product)->y).definition;
   Theorem a,b,m;
-  sat_packed_arguments(c.x,c.y,k.x,cache,&a,&b,&m);
+  signed_packed_arguments(c.x,c.y,k.x,cache,&a,&b,&m);
   Theorem other=sub2(theory_node(law.x).definition,m,right ? a : b,known);
   Theorem neg=sat_not(right ? c.y : c.x),unit=right ? b : a;
   Theorem negative=sub2(theory_node(law.y).definition,unit,unit,neg);
@@ -416,7 +391,7 @@ Theorem sat_false_split_both(Theorem clause, Theorem parent) {
   theory_require(c.f==boolean.Or && p.out==boolean.False &&
     p.f==boolean.And && p.y==c.out,"SAT split falsity");
   Theorem m,a,b;
-  sat_packed_arguments(p.x,c.x,c.y,NULL,&m,&a,&b);
+  signed_packed_arguments(p.x,c.x,c.y,NULL,&m,&a,&b);
   Theorem outer=theory_node(get_thm(split[0])->x).definition;
   Theorem inner=theory_node(get_thm(outer)->y).definition;
   Theorem either=sub2(inner,a,b,clause),zero=sub2(outer,m,either,parent);

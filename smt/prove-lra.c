@@ -35,7 +35,7 @@
 #endif
 #include "prover/logic/eq.h"
 #include "sat/lrat.h"
-#include "sat/proving-signed.h"
+#include "prover/logic/signed.h"
 #include "sat/equality.h"
 #include <errno.h>
 #include <inttypes.h>
@@ -144,7 +144,7 @@ int main(int argc,char **argv) {
     if (b.kind==LRA_LEAF && d && get_thm(d)->f==equality_axioms.Eq) arithmetic=true;
   }
   if (arithmetic) prepare_rationals(state);
-  sat_signed_begin();sat_signed_prepare();uint64_t library=record_proof_input_steps()-encoding_definitions-witness_definitions,after_library=record_proof_input_steps();
+  signed_begin();signed_prepare();uint64_t library=record_proof_input_steps()-encoding_definitions-witness_definitions,after_library=record_proof_input_steps();
   LraNormalizer *normal=arithmetic?lra_normalizer_begin(state):NULL;
   if (arithmetic) lra_prepare_bridges(state,normal);else lra_clausify();
   uint64_t bridges=record_proof_input_steps()-after_library;

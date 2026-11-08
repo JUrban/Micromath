@@ -55,7 +55,7 @@ compaction or more compact proof-history storage would require further work.
 ## Signed SAT propagation: implementation and measurements
 
 The signed absorption approach is now used by both LRAT frontends. The
-implementation is in `sat/proving-signed.c`; every template is formally
+implementation is in `prover/logic/signed.c`; every template is formally
 derived from the Boolean axioms with ordinary kernel equality rules. Difference,
 reverse implication, and NAND are definitions. No axioms or checker rules
 were added. The traversal retains the existing balanced order rather than

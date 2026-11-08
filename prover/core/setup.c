@@ -123,6 +123,15 @@ void axioms_prove_equality_metadata(void) {
   theory_scratch_reset(mark);
 }
 
+void axioms_prove_quantifier_metadata(void) {
+  ScratchMark mark = theory_scratch_mark();
+  axioms_prove_bool_metadata();
+  context_metadata();
+  quantifier_metadata();
+  derive_ite_diagonal();
+  theory_scratch_reset(mark);
+}
+
 void axioms_init(void) {
   axioms_declare();
   theory_import_begin(axioms_theorem_limit());

@@ -1,0 +1,114 @@
+% Running in auto input_syntax mode. Trying TPTP
+% WARNING: newcnf only useful with (non-cnf) formulas
+% Refutation found. Thanks to Tanya!
+% SZS status Unsatisfiable for PUZ001-1
+% SZS output start Proof for PUZ001-1
+fof(f2,axiom,(
+  lives(butler)),
+  file('tptp/examples/Problems/PUZ/PUZ001-1.p','butler')).
+fof(f4,axiom,(
+  ( ! [X0,X1] : (~richer(X0,X1) | ~killed(X0,X1)) )),
+  file('tptp/examples/Problems/PUZ/PUZ001-1.p','poorer_killer')).
+fof(f5,axiom,(
+  ( ! [X0] : (~hates(charles,X0) | ~hates(agatha,X0)) )),
+  file('tptp/examples/Problems/PUZ/PUZ001-1.p','different_hates')).
+fof(f6,axiom,(
+  ( ! [X0] : (~hates(X0,charles) | ~hates(X0,butler) | ~hates(X0,agatha)) )),
+  file('tptp/examples/Problems/PUZ/PUZ001-1.p','no_one_hates_everyone')).
+fof(f7,axiom,(
+  hates(agatha,agatha)),
+  file('tptp/examples/Problems/PUZ/PUZ001-1.p','agatha_hates_agatha')).
+fof(f8,axiom,(
+  hates(agatha,charles)),
+  file('tptp/examples/Problems/PUZ/PUZ001-1.p','agatha_hates_charles')).
+fof(f9,axiom,(
+  ( ! [X0,X1] : (~killed(X0,X1) | hates(X0,X1)) )),
+  file('tptp/examples/Problems/PUZ/PUZ001-1.p','killer_hates_victim')).
+fof(f10,axiom,(
+  ( ! [X0] : (~hates(agatha,X0) | hates(butler,X0)) )),
+  file('tptp/examples/Problems/PUZ/PUZ001-1.p','same_hates')).
+fof(f11,axiom,(
+  ( ! [X0] : (richer(X0,agatha) | ~lives(X0) | hates(butler,X0)) )),
+  file('tptp/examples/Problems/PUZ/PUZ001-1.p','butler_hates_poor')).
+fof(f12,negated_conjecture,(
+  killed(butler,agatha) | killed(charles,agatha)),
+  file('tptp/examples/Problems/PUZ/PUZ001-1.p','prove_neither_charles_nor_butler_did_it')).
+fof(f14,definition,(
+  spl0_1 <=> killed(charles,agatha)),
+  introduced(definition,[new_symbols(definition,[spl0_1])],[avatar_definition])).
+fof(f16,plain,(
+  killed(charles,agatha) | ~spl0_1),
+  inference(avatar_component_clause,[],[f14])).
+fof(f18,definition,(
+  spl0_2 <=> killed(butler,agatha)),
+  introduced(definition,[new_symbols(definition,[spl0_2])],[avatar_definition])).
+fof(f20,plain,(
+  killed(butler,agatha) | ~spl0_2),
+  inference(avatar_component_clause,[],[f18])).
+fof(f21,plain,(
+  spl0_1 | spl0_2),
+  inference(avatar_split_clause,[],[f12,f18,f14])).
+fof(f22,plain,(
+  hates(butler,agatha) | ~spl0_2),
+  inference(resolution,[],[f9,f20])).
+fof(f24,plain,(
+  hates(butler,charles)),
+  inference(resolution,[],[f10,f8])).
+fof(f25,plain,(
+  ( ! [X0] : (~killed(X0,agatha) | hates(butler,X0) | ~lives(X0)) )),
+  inference(resolution,[],[f11,f4])).
+fof(f27,plain,(
+  ~hates(butler,butler) | ~hates(butler,agatha)),
+  inference(resolution,[],[f6,f24])).
+fof(f28,plain,(
+  ~hates(butler,butler) | ~spl0_2),
+  inference(forward_subsumption_resolution,[],[f27,f22])).
+fof(f30,plain,(
+  hates(butler,butler) | ~lives(butler) | ~spl0_2),
+  inference(resolution,[],[f25,f20])).
+fof(f31,plain,(
+  ~lives(butler) | ~spl0_2),
+  inference(forward_subsumption_resolution,[],[f30,f28])).
+fof(f32,plain,(
+  $false | ~spl0_2),
+  inference(forward_subsumption_resolution,[],[f31,f2])).
+fof(f33,plain,(
+  ~spl0_2),
+  inference(avatar_contradiction_clause,[],[f32])).
+fof(f36,plain,(
+  hates(charles,agatha) | ~spl0_1),
+  inference(resolution,[],[f16,f9])).
+fof(f37,plain,(
+  ~hates(agatha,agatha) | ~spl0_1),
+  inference(resolution,[],[f36,f5])).
+fof(f38,plain,(
+  $false | ~spl0_1),
+  inference(forward_subsumption_resolution,[],[f37,f7])).
+fof(f39,plain,(
+  ~spl0_1),
+  inference(avatar_contradiction_clause,[],[f38])).
+cnf(s1, plain, (spl0_1 | spl0_2), inference(sat_conversion,[],[f21])).
+cnf(s2, plain, (~spl0_2), inference(sat_conversion,[],[f33])).
+cnf(s3, plain, (~spl0_1), inference(sat_conversion,[],[f39])).
+cnf(s4, plain, ($false), inference(rat,[],[s1,s2,s3])).
+fof(f40,plain,(
+  $false),
+  inference(avatar_sat_refutation,[],[s4])).
+% SZS output end Proof for PUZ001-1
+% ------------------------------
+% Version: Vampire 5.1.1 (Debug build, commit 51a5aff57 on 2026-11-06 11:35:42 +0000)
+% CaDiCaL version: 2.1.3
+% Termination reason: Refutation
+% Time elapsed: 0.011 s
+% Peak memory usage: 18 MB
+% Instructions burned: 11 (million)
+% ------------------------------
+% ----  Runtime statistics ----
+% clauses created: 35
+% ssat_new_components: 2
+% ssat_sat_clauses: 3
+% total_frozen: 2
+% total_unfrozen: 2
+% unworthy child removed: 2
+% -----------------------------
+% ------------------------------

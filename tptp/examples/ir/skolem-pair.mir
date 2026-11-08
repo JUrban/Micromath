@@ -1,0 +1,13 @@
+micromath_ir(1).
+signature(a,[],[],'$i').
+signature(b,[],[],'$i').
+signature(sK0,[],['$i','$i'],'$i').
+signature(r,[],['$i','$i','$i'],'$o').
+ir_step(f1,formula(!([:('$BOUND'(2),'$i'),:('$BOUND'(1),'$i')],?([:('$BOUND'(0),'$i')],r('$BOUND'(2),'$BOUND'(1),'$BOUND'(0))))),input(axiom,witness)).
+ir_step(sK0_def,formula(!([:('$BOUND'(2),'$i'),:('$BOUND'(1),'$i')],=>(?([:('$BOUND'(0),'$i')],r('$BOUND'(2),'$BOUND'(1),'$BOUND'(0))),r('$BOUND'(2),'$BOUND'(1),sK0('$BOUND'(2),'$BOUND'(1)))))),skolem_def(sK0,[:('$VAR'(0),'$i'),:('$VAR'(1),'$i')],?([:('$BOUND'(0),'$i')],r('$VAR'(0),'$VAR'(1),'$BOUND'(0))))).
+ir_step(f3,clause([:('$VAR'(0),'$i'),:('$VAR'(1),'$i')],[r('$VAR'(0),'$VAR'(1),sK0('$VAR'(0),'$VAR'(1)))]),proof(lam('$VAR'(0),'$i',lam('$VAR'(1),'$i',lam(h(0),~(r('$VAR'(0),'$VAR'(1),sK0('$VAR'(0),'$VAR'(1)))),let(h(1),!([:('$BOUND'(2),'$i'),:('$BOUND'(1),'$i')],?([:('$BOUND'(0),'$i')],r('$BOUND'(2),'$BOUND'(1),'$BOUND'(0)))),app(f1,[],[]),let(h(2),?([:('$BOUND'(0),'$i')],r('$VAR'(0),'$VAR'(1),'$BOUND'(0))),app(h(1),['$VAR'(0),'$VAR'(1)],[]),let(h(3),r('$VAR'(0),'$VAR'(1),sK0('$VAR'(0),'$VAR'(1))),app(sK0_def,['$VAR'(0),'$VAR'(1)],[h(2)]),app(h(0),[],[h(3)]))))))))).
+ir_step(f4,clause([:('$VAR'(0),'$i'),:('$VAR'(1),'$i')],[r('$VAR'(0),'$VAR'(1),sK0('$VAR'(0),'$VAR'(1)))]),proof(lam('$VAR'(0),'$i',lam('$VAR'(1),'$i',lam(h(0),~(r('$VAR'(0),'$VAR'(1),sK0('$VAR'(0),'$VAR'(1)))),app(f3,['$VAR'(0),'$VAR'(1)],[h(0)])))))).
+ir_step(f2,clause([:('$VAR'(0),'$i')],[~(r(a,b,'$VAR'(0)))]),input(axiom,impossible)).
+ir_step(f5,clause([:('$VAR'(0),'$i')],[~(r(a,b,'$VAR'(0)))]),proof(lam('$VAR'(0),'$i',lam(h(0),~(~(r(a,b,'$VAR'(0)))),app(f2,['$VAR'(0)],[h(0)]))))).
+ir_step(f6,clause([],[]),proof(app(f4,[a,b],[lam(h(0),r(a,b,sK0(a,b)),app(f5,[sK0(a,b)],[lam(h(1),~(r(a,b,sK0(a,b))),app(h(1),[],[h(0)]))]))]))).
+end(f6).

@@ -17,7 +17,13 @@ void fol_fold_begin(FolFold *, Symbol operation);
  * bodies instead of composing them directly with the environment. An
  * incorrect mask fails to prove the required law; it grants no assumption. */
 void fol_fold_binder_begin(FolFold *, Symbol operation, unsigned binders);
+/* An interpretation bundle (ordinary data, one-argument function bodies)
+ * rebases its two projections separately. This is prover-side syntax only:
+ * the corresponding transport equation is still derived from the definition. */
+void fol_fold_model_begin(FolFold *, Symbol operation, bool second);
 void fol_fold_end(FolFold *);
+/* Prove the registered transport shape, including at the identity environment. */
+Theorem fol_fold_context(Symbol operation,Symbol first,Symbol second,Symbol environment);
 
 /* Binder-aware proof steps. Quantified subexpressions retain an explicit
  * rebased body until the next witness is supplied. This does not assume
@@ -26,6 +32,8 @@ Theorem fol_evaluate(Symbol witness, Symbol body);
 /* round(let(witness,body)) = evaluated proposition */
 Theorem fol_value(Symbol witness, Symbol body);
 /* let(witness,body) = evaluated object, without Boolean rounding. */
+Theorem fol_compose(Symbol formula, Symbol environment);
+/* formula ** environment = evaluated value, with the same folding scopes. */
 /* Selection through a defined pointwise operation whose context law may
  * itself use quantifiers/choice. That law is derived and cached normally. */
 Theorem fol_ite_argument(Symbol operation,Symbol condition,Symbol yes,Symbol no,Symbol fixed,bool second);
@@ -59,10 +67,14 @@ Theorem fol_object_congruence(Theorem guarded_equality, Symbol body);
  * substitution and definition unfolding expose heads on demand. No logical
  * implication search is performed, and failed attempts release scratch. */
 Theorem fol_match(Symbol first, Symbol second);
+/* Query the active folding scope, without deriving a context theorem.
+ * Mask bits 1/2 bind one context argument; 4/8 carry packed model data. */
+bool fol_fold_signature(Symbol operation, unsigned *mask);
 typedef struct {
   unsigned work_limit; /* Matching/reduction visits, not kernel steps. */
   const Symbol *boundaries; /* Do not unfold these operators. */
   size_t boundary_count;
+  bool binders; /* Also try checked binder extensionality; failure still returns zero. */
 } FolMatchOptions;
 Theorem fol_match_with(Symbol first, Symbol second, const FolMatchOptions *);
 /* Default: 2048 visits, standard primitive boundaries. Additional boundaries

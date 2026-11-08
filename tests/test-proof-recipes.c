@@ -141,6 +141,30 @@ static void template_access(void) {
   theory_scratch_reset(mark);
 }
 
+/* Body size must not affect opaque let transport. All these generated steps
+ * are included in the independent raw kernel replay at the end of this test. */
+static void parameter_transport(Symbol condition, Symbol opaque) {
+  ScratchMark mark=theory_scratch_mark();
+  proof_recipes_begin_standard(64,true);
+  eq_let_round_true(condition,opaque); /* prepare the universal theorem */
+  Symbol bodies[]={term(boolean.Pair,opaque,condition),large(opaque),
+    unary(quantifiers.Choice,opaque),unary(quantifiers.All,large(opaque))};
+  Symbol rounded=unary(conditional.RoundBool,condition);
+  uint64_t cost=0;
+  for(size_t i=0;i<sizeof(bodies)/sizeof(*bodies);++i) {
+    uint64_t start=record_proof_input_steps();
+    Theorem t=eq_let_round_true(condition,bodies[i]);
+    uint64_t steps=record_proof_input_steps()-start;
+    Symbol equality=eq_value(ctx_let(rounded,bodies[i]),ctx_let(boolean.True,bodies[i]));
+    same(t,(ThmBody){boolean.True,boolean.Impl,rounded,equality});
+    if(i)theory_require(steps==cost,"constant-cost opaque parameter transport");
+    cost=steps;
+  }
+  printf("Opaque parameter transport: %llu steps per body.\n",(unsigned long long)cost);
+  proof_recipes_end();
+  theory_scratch_reset(mark);
+}
+
 int main(int argc, char **argv) {
   theory_require(init(),"kernel initialization");
   axioms_init();
@@ -171,6 +195,7 @@ int main(int argc, char **argv) {
   theory_require(snapshot && trace && dump_theorems(snapshot),"recipe snapshot");
   theory_require(record_proof_begin_raw(trace),"recipe recording");
   template_access();
+  parameter_transport(b,a);
   enum { kinds=49, cases=8 };
   ThmBody expected[kinds][cases];
   uint64_t start=record_proof_input_steps();

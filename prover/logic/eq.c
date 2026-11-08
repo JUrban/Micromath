@@ -2,6 +2,7 @@
 #include "prover/core/profile.h"
 #include "prover/logic/eq.h"
 #include "prover/logic/ctx.h"
+#include "prover/logic/ite-rewrite.h"
 #include "prover/core/recipes.h"
 
 Symbol eq_value(Symbol a, Symbol b) { return term(equality_axioms.Eq, a, b); }
@@ -466,4 +467,23 @@ static Theorem round_iff_derive(Symbol a, Symbol b, Symbol unused) {
   result = proof_trans(result, proof_symm(rounded_table(prover_iff(), a, b, booleans)));
   result = proof_trans(result, proof_symm(ite_round_boolean(prover_iff(), a, b)));
   return theory_scratch_return(mark, result);
+}
+
+/* This theorem treats P as an opaque context body. In particular, quantifiers
+ * and choices inside it incur no work when transporting the parameter. */
+static Theorem let_round_true_derive(Symbol e, Symbol p, Symbol unused) {
+  (void)unused;
+  Symbol r = ite_round(e), t = boolean.True;
+  Theorem selected =
+      proof_trans(ite_same_then(e, t, boolean.False, t), ite_diagonal(e, t));
+  Theorem let = proof_congruence(context.Let, selected, proof_refl(p));
+  let = proof_trans(proof_symm(ctx_let_ite(e, r, t, p)), let);
+  return eq_conditional_intro(e, ctx_let(r, p), ctx_let(t, p), let);
+}
+
+Theorem eq_let_round_true(Symbol condition, Symbol body) {
+  static const ProofRecipe recipe = {.name = "let rounded true parameter.v1",
+                                     .arity = 2,
+                                     .derive = let_round_true_derive};
+  return proof_recipe_apply(&recipe, condition, body, Y);
 }

@@ -14,6 +14,8 @@ void axioms_init_bool(void);
 void axioms_prove_metadata(void);
 void axioms_prove_bool_metadata(void);
 void axioms_prove_equality_metadata(void);
+/* Equality/context/quantifier metadata, without set-theoretic symbols. */
+void axioms_prove_quantifier_metadata(void);
 /* Shared derived-constant helper for prover/core/setup-bool.c and setup.c. */
 Theorem axioms_saved_constant(Symbol symbol);
 void axioms_publish_constant(Symbol symbol, Theorem laws);

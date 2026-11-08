@@ -1,0 +1,10 @@
+cnf(f1,axiom,p(a),file('resolution.p',a)).
+fof(f2,axiom,(![X]:(q(f(X)) | ~p(X))),file('resolution.p',b)).
+cnf(f3,axiom,~q(f(a)),file('resolution.p',c)).
+fof(d,plain,![X]:(qf(X) <=> q(f(X))),introduced(definition,[new_symbols(definition,[qf])],[predicate_definition_introduction])).
+fof(f4,plain,~qf(a),inference(equality_proxy_replacement,[status(thm)],[f3,d])).
+fof(f5,plain,q(f(a)),inference(resolution,[status(thm)],[f1,f2])).
+fof(f6,plain,qf(a),inference(equality_proxy_replacement,[status(thm)],[f5,d])).
+cnf(f4c,plain,~qf(a),inference(cnf_transformation,[status(thm)],[f4])).
+cnf(f6c,plain,qf(a),inference(cnf_transformation,[status(thm)],[f6])).
+cnf(f7,plain,$false,inference(resolution,[status(thm)],[f4c,f6c])).

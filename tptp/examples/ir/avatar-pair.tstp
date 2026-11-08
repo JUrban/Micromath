@@ -1,0 +1,101 @@
+% Running in auto input_syntax mode. Trying TPTP
+% WARNING: newcnf only useful with (non-cnf) formulas
+% Refutation found. Thanks to Tanya!
+% SZS status Unsatisfiable for pair
+% SZS output start Proof for pair
+fof(f1,axiom,(
+  ( ! [X0,X1,X2] : (p(X0,X1) | p(X1,X0) | q(X2)) )),
+  file('build/tptp/avatar-audit/pair.p','a')).
+fof(f2,axiom,(
+  ( ! [X0,X1,X2] : (~p(X0,X1) | q(X2)) )),
+  file('build/tptp/avatar-audit/pair.p','b')).
+fof(f3,axiom,(
+  ( ! [X0,X1,X2] : (p(X0,X1) | p(X1,X0) | ~q(X2)) )),
+  file('build/tptp/avatar-audit/pair.p','c')).
+fof(f4,axiom,(
+  ( ! [X0,X1,X2] : (~p(X0,X1) | ~q(X2)) )),
+  file('build/tptp/avatar-audit/pair.p','d')).
+fof(f6,definition,(
+  spl0_1 <=> ! [X2] : ~q(X2)),
+  introduced(definition,[new_symbols(definition,[spl0_1])],[avatar_definition])).
+fof(f7,plain,(
+  ( ! [X2] : (~q(X2)) ) | ~spl0_1),
+  inference(avatar_component_clause,[],[f6])).
+fof(f9,definition,(
+  spl0_2 <=> ! [X0,X1] : ~p(X0,X1)),
+  introduced(definition,[new_symbols(definition,[spl0_2])],[avatar_definition])).
+fof(f10,plain,(
+  ( ! [X0,X1] : (~p(X0,X1)) ) | ~spl0_2),
+  inference(avatar_component_clause,[],[f9])).
+fof(f11,plain,(
+  spl0_1 | spl0_2),
+  inference(avatar_split_clause,[],[f4,f9,f6])).
+fof(f13,definition,(
+  spl0_3 <=> ! [X0,X1] : (p(X0,X1) | p(X1,X0))),
+  introduced(definition,[new_symbols(definition,[spl0_3])],[avatar_definition])).
+fof(f14,plain,(
+  ( ! [X0,X1] : (p(X0,X1) | p(X1,X0)) ) | ~spl0_3),
+  inference(avatar_component_clause,[],[f13])).
+fof(f15,plain,(
+  spl0_1 | spl0_3),
+  inference(avatar_split_clause,[],[f3,f13,f6])).
+fof(f17,definition,(
+  spl0_4 <=> ! [X2] : q(X2)),
+  introduced(definition,[new_symbols(definition,[spl0_4])],[avatar_definition])).
+fof(f18,plain,(
+  ( ! [X2] : (q(X2)) ) | ~spl0_4),
+  inference(avatar_component_clause,[],[f17])).
+fof(f19,plain,(
+  spl0_4 | spl0_2),
+  inference(avatar_split_clause,[],[f2,f9,f17])).
+fof(f20,plain,(
+  spl0_4 | spl0_3),
+  inference(avatar_split_clause,[],[f1,f13,f17])).
+fof(f21,plain,(
+  ( ! [X0,X1] : (p(X1,X0)) ) | (~spl0_2 | ~spl0_3)),
+  inference(forward_subsumption_resolution,[],[f14,f10])).
+fof(f22,plain,(
+  $false | (~spl0_2 | ~spl0_3)),
+  inference(forward_subsumption_resolution,[],[f21,f10])).
+fof(f23,plain,(
+  ~spl0_2 | ~spl0_3),
+  inference(avatar_contradiction_clause,[],[f22])).
+fof(f24,plain,(
+  $false | (~spl0_1 | ~spl0_4)),
+  inference(forward_subsumption_resolution,[],[f18,f7])).
+fof(f25,plain,(
+  ~spl0_1 | ~spl0_4),
+  inference(avatar_contradiction_clause,[],[f24])).
+cnf(s1, plain, (spl0_1 | spl0_2), inference(sat_conversion,[],[f11])).
+cnf(s2, plain, (spl0_1 | spl0_3), inference(sat_conversion,[],[f15])).
+cnf(s3, plain, (spl0_2 | spl0_4), inference(sat_conversion,[],[f19])).
+cnf(s4, plain, (spl0_3 | spl0_4), inference(sat_conversion,[],[f20])).
+cnf(s5, plain, (~spl0_2 | ~spl0_3), inference(sat_conversion,[],[f23])).
+cnf(s6, plain, (~spl0_1 | ~spl0_4), inference(sat_conversion,[],[f25])).
+cnf(s7, plain, (spl0_1), inference(rat,[],[s5,s1,s2])).
+cnf(s8, plain, (~spl0_4), inference(rat,[],[s6,s7])).
+cnf(s9, plain, (spl0_3), inference(rat,[],[s4,s8])).
+cnf(s10, plain, (spl0_2), inference(rat,[],[s3,s8])).
+cnf(s11, plain, ($false), inference(rat,[],[s5,s9,s10])).
+fof(f26,plain,(
+  $false),
+  inference(avatar_sat_refutation,[],[s11])).
+% SZS output end Proof for pair
+% ------------------------------
+% Version: Vampire 5.1.1 (Debug build, commit 51a5aff57 on 2026-11-06 11:35:42 +0000)
+% CaDiCaL version: 2.1.3
+% Termination reason: Refutation
+% Time elapsed: 0.010 s
+% Peak memory usage: 18 MB
+% Instructions burned: 4 (million)
+% ------------------------------
+% ----  Runtime statistics ----
+% clauses created: 16
+% ssat_new_components: 4
+% ssat_reused_components: 4
+% ssat_sat_clauses: 6
+% total_frozen: 2
+% total_unfrozen: 1
+% unworthy child removed: 1
+% -----------------------------
+% ------------------------------

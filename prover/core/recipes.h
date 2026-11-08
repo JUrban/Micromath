@@ -44,6 +44,9 @@ void proof_recipes_begin(size_t capacity, const Symbol *constructors, size_t con
 void proof_recipes_begin_standard(size_t capacity, bool mathematical);
 void proof_recipes_begin_boolean(size_t capacity);
 void proof_recipes_enable_mathematical(bool enabled);
+/* Keep a newly defined operator folded in subsequent template instances.
+ * This changes substitution strategy only; every instance uses kernel rules. */
+void proof_recipes_add_constructor(Symbol symbol);
 void proof_recipes_end(void);
 /* Discard CC/context/set templates, retaining existing Boolean templates so
  * a following SAT phase does not rebuild them. No kernel calls. */
@@ -76,6 +79,10 @@ Theorem proof_template_instantiate(Theorem lemma,Symbol x,Symbol y);
  * of the bounded recipe cache. The caller owns the saved template handle. */
 Theorem proof_template_instantiate_facts(Theorem lemma,Symbol x,Symbol y,
                                        size_t fact_count,const Theorem *facts);
+/* out=s(x,y), with the same folded constructor vocabulary as templates. */
+Theorem proof_template_substitute(Symbol symbol,Symbol x,Symbol y);
+/* Current template vocabulary. Registered constructors stay folded. */
+bool proof_template_constructor(Symbol symbol);
 Theorem proof_recipe_apply_many(const ProofRecipe *recipe, const Symbol *arguments);
 /* Normalize application subterms using already proved out=f(x,y) facts.
  * The facts are consumed by ordinary kernel substitutions. They must remain

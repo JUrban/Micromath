@@ -7,10 +7,25 @@
 #include "prover/core/cache.h"
 #include "prover/core/recipes.h"
 
+static Theorem unary_arguments(Symbol s) {
+  TheoryNode node=theory_node(s);
+  if(node.unary)return node.unary;
+  if(node.constant)return node.constant;
+  if(s==Y || (s!=X && !node.definition))return 0;
+  Theorem t=theory_scratch_reserve(1);
+  if(s==X){theory_require(rule_proj1(X,X,t),"unary argument projection");return t;}
+  ThmBody h=*get_thm(node.definition);
+  Theorem a=unary_arguments(h.x),b=h.x==h.y?a:unary_arguments(h.y);
+  if(!a || !b)return 0;
+  theory_require(rule_substitute2(node.definition,a,b,node.definition,t),"unary definition arguments");
+  return t;
+}
 Theorem fol_prove_unary(Symbol operation) {
   Theorem unary_law=theory_node(operation).unary;
   if(unary_law) return unary_law;
   ScratchMark mark=theory_scratch_mark();
+  Theorem direct=unary_arguments(operation);
+  if(direct){direct=theory_keep(direct);theory_unary(operation,direct);theory_scratch_reset(mark);return direct;}
   Theorem first=proof_expand(operation,X,Y),second=proof_expand(operation,X,X);
   Theorem middle=fol_equal(get_thm(first)->f,get_thm(second)->f);
   Theorem result=proof_trans(proof_trans(first,middle),proof_symm(second));
@@ -26,14 +41,29 @@ static Symbol deriving_fold;
 void fol_fold_begin(FolFold *scope, Symbol operation) {
   fol_fold_binder_begin(scope,operation,0);
 }
-void fol_fold_binder_begin(FolFold *scope, Symbol operation,unsigned binders) {
-  theory_require(binders<4,"folding binder mask");
+static void fold_begin(FolFold *scope, Symbol operation,unsigned binders) {
   theory_require(scope && operation>Y && theory_node(operation).definition,"defined folding operator");
   for (FolFold *f=folds;f;f=f->previous) theory_require(f!=scope,"distinct folding scope");
   /* Evaluation chooses a normal form using these folds. Exact comparisons
    * and kernel substitution results retain their meaning across scopes. */
   if (proof_cache_active()) proof_cache_invalidate(PROOF_CACHE_EVALUATE);
   *scope=(FolFold){operation,theory_retain(theory_node(operation).definition),folds,binders}; folds=scope;
+}
+void fol_fold_binder_begin(FolFold *scope, Symbol operation,unsigned binders) {
+  theory_require(binders<4,"folding binder mask");
+  fold_begin(scope,operation,binders);
+}
+void fol_fold_model_begin(FolFold *scope, Symbol operation,bool second) {
+  fold_begin(scope,operation,second?8:4);
+}
+static Symbol model_rebase(Symbol value,Symbol env) {
+  return term(boolean.Pair,ctx_comp(unary(boolean.P0,value),env),
+              ctx_comp(unary(boolean.P1,value),ctx_keep(env)));
+}
+static Symbol rebase_argument(Symbol value,Symbol env,unsigned mask,bool second) {
+  unsigned bit=second?2:1;
+  if(mask&(bit<<2)) return model_rebase(value,env);
+  return mask&bit?quant_rebase(value,env):ctx_comp(value,env);
 }
 void fol_fold_end(FolFold *scope) {
   theory_require(scope && folds==scope,"nested folding scopes");
@@ -59,16 +89,23 @@ static unsigned folded_binders(Symbol operation) {
     if (f->operation==operation) return f->binders;
   SymbolSyntax syntax;return context_dependency(operation,&syntax)?syntax.bind_mask:0;
 }
+static Theorem expand_folded(Symbol op,Symbol a,Symbol b) {
+  Theorem definition=theory_node(op).definition;ThmBody h=*get_thm(definition);
+  Theorem first=proof_template_substitute(h.x,a,b),second=h.x==h.y?first:proof_template_substitute(h.y,a,b);
+  Theorem out=proof_app(h.f,get_thm(first)->out,get_thm(second)->out),t=theory_scratch_reserve(1);
+  theory_require(rule_substitute2(definition,first,second,out,t),"folded operator expansion");
+  return proof_equation_symm(t);
+}
 static Theorem folded_context_derive(Symbol op, Symbol a, Symbol b, Symbol env) {
   const char *name=theory_node(op).name;
   proof_profile_enter("context theorem derivation");
   proof_profile_enter(name ? name : "anonymous context operator");
   unsigned binders=folded_binders(op);
   Symbol previous=deriving_fold; deriving_fold=op;
-  Symbol first=binders&1?quant_rebase(a,env):ctx_comp(a,env);
-  Symbol second=binders&2?quant_rebase(b,env):ctx_comp(b,env);
-  Theorem left=proof_congruence(context.Comp,proof_expand(op,a,b),proof_refl(env));
-  Theorem right=proof_expand(op,first,second);
+  Symbol first=rebase_argument(a,env,binders,false);
+  Symbol second=rebase_argument(b,env,binders,true);
+  Theorem left=proof_congruence(context.Comp,expand_folded(op,a,b),proof_refl(env));
+  Theorem right=expand_folded(op,first,second);
   Theorem middle=fol_equal(get_thm(left)->f,get_thm(right)->f);
   Theorem result=proof_trans(proof_trans(left,middle),proof_symm(right));
   deriving_fold=previous;
@@ -77,7 +114,9 @@ static Theorem folded_context_derive(Symbol op, Symbol a, Symbol b, Symbol env) 
   return result;
 }
 static ProofRecipe context_recipe(Symbol op,unsigned binders) {
-  static const char *names[]={"folded definition context.v1","folded definition binder1 context.v1","folded definition binder2 context.v1","folded definition binders context.v1"};
+  static const char *names[]={"folded definition context.v1","folded definition binder1 context.v1","folded definition binder2 context.v1","folded definition binders context.v1",
+    "folded definition model1 context.v1",NULL,NULL,NULL,"folded definition model2 context.v1"};
+  theory_require(binders<9 && names[binders],"supported context argument shape");
   return (ProofRecipe){.name=names[binders],.arity=3,.equation=true,
     .parameter=op,.derive_for=folded_context_derive};
 }
@@ -86,8 +125,18 @@ static Theorem definition_context(Symbol op,Symbol a,Symbol b,Symbol env,unsigne
   proof_recipe_library_template(&recipe);
   return proof_recipe_apply(&recipe,a,b,env);
 }
+Theorem fol_fold_context(Symbol op,Symbol a,Symbol b,Symbol env) {
+  theory_require(folded(op),"registered context operator");
+  return definition_context(op,a,b,env,folded_binders(op));
+}
 static Theorem folded_context(Symbol op,Symbol a,Symbol b,Symbol env) {
   return definition_context(op,a,b,env,folded_binders(op));
+}
+bool fol_fold_signature(Symbol op, unsigned *mask) {
+  if (!folded(op))
+    return false;
+  *mask = folded_binders(op);
+  return true;
 }
 /* A folding scope controls normal forms and which missing laws may be built.
  * An already proved transport law remains usable after that scope ends.
@@ -99,7 +148,8 @@ static bool available_context(Symbol op,unsigned *binders) {
    * Explicit scopes above also support anonymous operators. */
   SymbolSyntax syntax;
   if(op<=Y || (!theory_node(op).name && !prover_library_syntax(op,&syntax))) return false;
-  for(unsigned mask=0;mask<4;++mask) {
+  for(unsigned mask=0;mask<9;++mask) {
+    if(mask>4 && mask<8) continue;
     ProofRecipe recipe=context_recipe(op,mask);
     if(proof_recipe_find(&recipe)) { *binders=mask;return true; }
   }
@@ -185,9 +235,9 @@ static Theorem evaluate_in(Symbol formula, Symbol env) {
     return theory_scratch_return(mark, ctx_normalize(formula, env));
   ThmBody h;
   if (formula == quantifiers.All || formula == quantifiers.Exists || formula == quantifiers.Choice || formula == quantifiers.AllImpl ||
-      formula == quantifiers.ExistsAnd || formula == sets.Subset || formula == sets.Bigunion ||
-      formula == sets.IsTransitiveSet || formula == sets.Upair || formula == sets.Singleton ||
-      formula == sets.Union2 || formula == conditional.RoundBool || connective(formula) || folded(formula))
+      formula == quantifiers.ExistsAnd || (sets.Subset && formula==sets.Subset) || (sets.Bigunion && formula==sets.Bigunion) ||
+      (sets.IsTransitiveSet && formula==sets.IsTransitiveSet) || (sets.Upair && formula==sets.Upair) || (sets.Singleton && formula==sets.Singleton) ||
+      (sets.Union2 && formula==sets.Union2) || formula == conditional.RoundBool || connective(formula) || folded(formula))
     h = (ThmBody){formula, formula, X, theory_node(formula).unary ? X : Y};
   else {
     Theorem d = theory_node(formula).definition;
@@ -198,8 +248,8 @@ static Theorem evaluate_in(Symbol formula, Symbol env) {
   if (folded(h.f)) {
     Theorem result=folded_context(h.f,h.x,h.y,env);
     unsigned binders=folded_binders(h.f);
-    Theorem a=binders&1?proof_refl(quant_rebase(h.x,env)):evaluate_in(h.x,env);
-    Theorem b=binders&2?proof_refl(quant_rebase(h.y,env)):evaluate_in(h.y,env);
+    Theorem a=binders&5?proof_refl(rebase_argument(h.x,env,binders,false)):evaluate_in(h.x,env);
+    Theorem b=binders&10?proof_refl(rebase_argument(h.y,env,binders,true)):evaluate_in(h.y,env);
     return theory_scratch_return(mark,proof_trans(result,proof_congruence(h.f,a,b)));
   }
   if (h.f == quantifiers.AllImpl || h.f == quantifiers.ExistsAnd) {
@@ -216,7 +266,7 @@ static Theorem evaluate_in(Symbol formula, Symbol env) {
     return theory_scratch_return(mark,quant_choice_context(h.x,env));
   if (h.f == context.Comp) {
     Theorem result=ctx_associative(h.x,h.y,env);
-    Theorem map=ctx_normalize(h.y,env);
+    Theorem map=evaluate_in(h.y,env);
     result=proof_trans(result,proof_congruence(context.Comp,proof_refl(h.x),map));
     return theory_scratch_return(mark,proof_trans(result,evaluate_in(h.x,get_thm(map)->f)));
   }
@@ -254,24 +304,24 @@ static Theorem evaluate_in(Symbol formula, Symbol env) {
       proof_refl(ctx_comp(h.x,env)),ctx_normalize(values,env)));
     return theory_scratch_return(mark,proof_trans(result,evaluate_rounded_in(h.x,env)));
   }
-  if (h.f == sets.IsTransitiveSet) {
+  if (sets.IsTransitiveSet && h.f==sets.IsTransitiveSet) {
     Theorem expanded=set_definition(h.f,h.x,h.y);
     Theorem result=proof_congruence(context.Comp,expanded,proof_refl(env));
     return theory_scratch_return(mark,proof_trans(result,evaluate_subset(set_bigunion(h.x),h.x,env)));
   }
-  if (h.f == sets.Upair) return theory_scratch_return(mark,evaluate_pair(h.x,h.y,env));
-  if (h.f == sets.Subset) return theory_scratch_return(mark,evaluate_subset(h.x,h.y,env));
-  if (h.f == sets.Bigunion) return theory_scratch_return(mark,evaluate_bigunion(h.x,env));
-  if (h.f == sets.Singleton || h.f == sets.Union2) {
+  if (sets.Upair && h.f==sets.Upair) return theory_scratch_return(mark,evaluate_pair(h.x,h.y,env));
+  if (sets.Subset && h.f==sets.Subset) return theory_scratch_return(mark,evaluate_subset(h.x,h.y,env));
+  if (sets.Bigunion && h.f==sets.Bigunion) return theory_scratch_return(mark,evaluate_bigunion(h.x,env));
+  if ((sets.Singleton && h.f==sets.Singleton) || (sets.Union2 && h.f==sets.Union2)) {
     Theorem expanded=set_definition(h.f,h.x,h.y);
     Theorem result=proof_congruence(context.Comp,expanded,proof_refl(env));
-    Theorem next=h.f==sets.Singleton ? evaluate_pair(h.x,h.x,env) :
+    Theorem next=(sets.Singleton && h.f==sets.Singleton) ? evaluate_pair(h.x,h.x,env) :
       evaluate_bigunion(set_upair(h.x,h.y),env);
     result=proof_trans(result,next);
     Symbol a=get_thm(evaluate_in(h.x,env))->f, b=h.x==h.y ? a : get_thm(evaluate_in(h.y,env))->f;
     return theory_scratch_return(mark,proof_trans(result,proof_symm(set_definition(h.f,a,b))));
   }
-  if (h.f == sets.Image) {
+  if (sets.Image && h.f==sets.Image) {
     /* Images bind their second argument. Their unrestricted transport law
      * is derived from indexed union; no inverse of env is required. */
     Theorem result = set_image_context(h.x,h.y,env);
@@ -285,7 +335,7 @@ static Theorem evaluate_in(Symbol formula, Symbol env) {
     return theory_scratch_return(mark,proof_trans(result,
       proof_congruence(h.f,first,proof_refl(quant_rebase(h.y,env)))));
   }
-  if (connective(h.f) || h.f == equality_axioms.Eq || h.f == sets.In || h.f==conditional.Ite || h.f==boolean.Pair) {
+  if (connective(h.f) || h.f == equality_axioms.Eq || (sets.In && h.f==sets.In) || h.f==conditional.Ite || h.f==boolean.Pair) {
     Theorem result = ctx_congruence(h.f, h.x, h.y, env);
     Theorem first = evaluate_in(h.x, env), second = h.x == h.y ? first : evaluate_in(h.y, env);
     return theory_scratch_return(mark, proof_trans(result, proof_congruence(h.f, first, second)));
@@ -295,7 +345,7 @@ static Theorem evaluate_in(Symbol formula, Symbol env) {
 
 static Theorem rounded_context_derive(Symbol f, Symbol a, Symbol b, Symbol env) {
   ScratchMark mark=theory_scratch_mark();
-  if (f==equality_axioms.Eq || f==sets.In)
+  if (f==equality_axioms.Eq || (sets.In && f==sets.In))
     return theory_scratch_return(mark,logic_round_result(ctx_congruence(f,a,b,env)));
   Theorem result=ite_rewrite(ctx_congruence(f,a,b,env),
     proof_refl(boolean.True),proof_refl(boolean.False));
@@ -319,11 +369,11 @@ static Theorem evaluate_rounded_in(Symbol formula, Symbol env) {
   if (formula==boolean.True || formula==boolean.False)
     return theory_scratch_return(mark,logic_round_result(evaluate_in(formula,env)));
   ThmBody h={0};
-  if (connective(formula) || formula==equality_axioms.Eq || formula==sets.In)
+  if (connective(formula) || formula==equality_axioms.Eq || (sets.In && formula==sets.In))
     h=(ThmBody){formula,formula,X,theory_node(formula).unary ? X : Y};
   else if (theory_node(formula).definition)
     h=*get_thm(theory_node(formula).definition);
-  if (connective(h.f) || h.f==equality_axioms.Eq || h.f==sets.In) {
+  if (connective(h.f) || h.f==equality_axioms.Eq || (sets.In && h.f==sets.In)) {
     Theorem result=rounded_context(h.f,h.x,h.y,env);
     Theorem (*evaluate)(Symbol,Symbol)=connective(h.f) ? evaluate_rounded_in : evaluate_in;
     Theorem a=evaluate(h.x,env), b=h.x==h.y ? a : evaluate(h.y,env);
@@ -365,6 +415,11 @@ static Theorem evaluate_uncached(Symbol witness, Symbol body) {
     result = proof_expand(context.Let, witness, body);
   result=ite_rewrite(result,proof_refl(boolean.True),proof_refl(boolean.False));
   return theory_scratch_return(mark,proof_trans(result,evaluate_rounded_in(original,env)));
+}
+
+PROFILE_PROOF(fol_compose, (Symbol formula, Symbol environment), (formula,environment)) {
+  ScratchMark mark=theory_scratch_mark();
+  return theory_scratch_return(mark,evaluate_in(formula,environment));
 }
 
 PROFILE_PROOF(fol_evaluate, (Symbol witness, Symbol body), (witness, body)) {
@@ -452,7 +507,7 @@ static Theorem normalize_rebased(Symbol body, Symbol env) {
       return theory_scratch_return(mark,proof_trans(result,
         proof_congruence(context.Lift,value,value)));
     }
-    if (connective(h.f) || h.f==equality_axioms.Eq || h.f==sets.In ||
+    if (connective(h.f) || h.f==equality_axioms.Eq || (sets.In && h.f==sets.In) ||
         h.f==boolean.Pair || h.f==boolean.P0 || h.f==boolean.P1) {
       Theorem result=ctx_congruence(h.f,h.x,h.y,shifted);
       Theorem first=normalize_rebased(h.x,env);
@@ -552,12 +607,12 @@ static Theorem match_context(Symbol body, Symbol env, Match *m) {
   if (h.f==quantifiers.All || h.f==quantifiers.Exists)
     return h.f==quantifiers.All ? quant_all_context(h.x,env) : quant_exists_context(h.x,env);
   if (h.f==quantifiers.Choice) return quant_choice_context(h.x,env);
-  if (h.f==sets.Iunion) return set_iunion_context(h.x,h.y,env);
-  if (h.f==sets.Image) return set_image_context(h.x,h.y,env);
+  if (sets.Iunion && h.f==sets.Iunion) return set_iunion_context(h.x,h.y,env);
+  if (sets.Image && h.f==sets.Image) return set_image_context(h.x,h.y,env);
   if (prover_library_matches(h.f,LIB_SELECT)) return set_select_context(h.x,h.y,env);
-  if (h.f==sets.Upair) return set_upair_context(h.x,h.y,env);
-  if (h.f==sets.Subset) return set_subset_context(h.x,h.y,env);
-  if (h.f==sets.Bigunion) return set_bigunion_context(h.x,env);
+  if (sets.Upair && h.f==sets.Upair) return set_upair_context(h.x,h.y,env);
+  if (sets.Subset && h.f==sets.Subset) return set_subset_context(h.x,h.y,env);
+  if (sets.Bigunion && h.f==sets.Bigunion) return set_bigunion_context(h.x,env);
   if (!match_guarded(h.f,m) && ctx_is_pointwise(h.f)) return ctx_congruence(h.f,h.x,h.y,env);
   Theorem inner=match_head(body,m);
   if (inner) return proof_congruence(context.Comp,inner,proof_refl(env));
@@ -596,8 +651,8 @@ static Theorem match_head(Symbol s, Match *m) {
   if (h.f==quantifiers.AllImpl || h.f==quantifiers.ExistsAnd)
     return quant_definition(s,h.f==quantifiers.ExistsAnd);
   if (h.f==context.Let || h.f==context.Lift || prover_library_matches(h.f,LIB_KEEP) ||
-      h.f==sets.Subset || h.f==sets.Bigunion || h.f==sets.Singleton ||
-      h.f==sets.Union2 || h.f==sets.IsTransitiveSet ||
+      (sets.Subset && h.f==sets.Subset) || (sets.Bigunion && h.f==sets.Bigunion) || (sets.Singleton && h.f==sets.Singleton) ||
+      (sets.Union2 && h.f==sets.Union2) || (sets.IsTransitiveSet && h.f==sets.IsTransitiveSet) ||
       (!match_boundary(h.f,m) && theory_node(h.f).definition))
     return proof_expand_once(h.f,h.x,h.y);
   return 0;
@@ -669,7 +724,7 @@ static Theorem match_uncached(Symbol a, Symbol b, Match *m) {
    * Equality there need not be equality on arbitrary environments. Expose
    * the definition when plain argument congruence cannot establish it. */
   if(ax && by && x.f==y.f && folded(x.f) && folded_binders(x.f) && m->binders && m->fuel) {
-    Theorem left=proof_expand_once(x.f,x.x,x.y),right=proof_expand_once(y.f,y.x,y.y);
+    Theorem left=expand_folded(x.f,x.x,x.y),right=expand_folded(y.f,y.x,y.y);
     Theorem same=match_lazy(get_thm(left)->f,get_thm(right)->f,m);
     if(same) return theory_scratch_return(mark,proof_trans(proof_trans(left,same),proof_symm(right)));
     theory_scratch_reset(mark);
@@ -717,7 +772,7 @@ PROFILE_PROOF(fol_match, (Symbol first, Symbol second), (first,second)) {
 
 Theorem fol_match_with(Symbol first, Symbol second, const FolMatchOptions *options) {
   theory_require(options && (!options->boundary_count || options->boundaries),"lazy matching options");
-  Match m={.fuel=options->work_limit,.options=options};
+  Match m={.fuel=options->work_limit,.options=options,.binders=options->binders};
   return match_lazy(first,second,&m);
 }
 

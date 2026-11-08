@@ -197,6 +197,11 @@ int main(void) {
   Symbol a = theory_opaque("A"), b = theory_opaque("B"), c = theory_opaque("D");
   Symbol condition = theory_opaque("C"), predicate = theory_opaque("P");
 
+  ScratchMark transport_mark = theory_scratch_mark();
+  truth(eq_let_round_true(condition, predicate), boolean.Impl, ite_round(condition),
+        eq_value(ctx_let(ite_round(condition), predicate), ctx_let(boolean.True, predicate)));
+  theory_scratch_reset(transport_mark);
+
   /* Exercise the added Boolean support on arbitrary values. */
   ScratchMark mark = theory_scratch_mark();
   exact(bool_or_complement(a), term(boolean.Or, a, unary(boolean.Not, a)), boolean.True);

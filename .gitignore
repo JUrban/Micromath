@@ -18,6 +18,9 @@
 /sat/prove-lrat
 /sat/disprove-model
 /smt/build-challenge
+/tptp/build-challenge
+/tptp/preprocess
+/tptp/prove-ir
 /smt/build-lra-challenge
 /smt/check-conflicts
 /smt/prove-conflicts

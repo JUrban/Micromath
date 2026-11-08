@@ -1,5 +1,6 @@
 #include "prover/logic/meet.h"
 #include "prover/core/recipes.h"
+#include "prover/logic/boolean-prover.h"
 
 static ThmBody order(Theorem t) {
   ThmBody h=*get_thm(t);
@@ -167,3 +168,43 @@ static Theorem descend(const MeetDescent *d,Theorem parent,Theorem definition,un
 }
 Theorem meet_descend_both(const MeetDescent *d,Theorem parent,Theorem definition) { return descend(d,parent,definition,3); }
 Theorem meet_descend_one(const MeetDescent *d,Theorem parent,Theorem definition,bool second) { return descend(d,parent,definition,second ? 2 : 1); }
+
+/* Boolean proof abstraction/application, for formula-valued proof arguments.
+ * Clause refutations use the cheaper signed-tree rules instead. These
+ * templates consume meet premises directly without converting judgments. */
+static Theorem apply_derive(Symbol m,Symbol a,Symbol b) {
+  Symbol implication=term(boolean.Impl,a,b);
+  Symbol selected=term(boolean.And,term(boolean.And,m,implication),a);
+  Symbol atoms[]={m,a,b};
+  Theorem eq=boolean_equation(selected,term(boolean.And,selected,b),3,atoms);
+  return proof_as_application(eq,boolean.And,selected,b);
+}
+Theorem meet_apply(Theorem implication,Theorem argument) {
+  ThmBody p=order(implication),q=order(argument);
+  Theorem d=theory_node(p.y).definition;
+  theory_require(d && get_thm(d)->f==boolean.Impl,"meet implication application");
+  ThmBody h=*get_thm(d);theory_require(p.x==q.x && h.x==q.y,"meet application premise");
+  static const ProofRecipe recipe={.name="meet implication apply.v1",.arity=3,.derive=apply_derive};
+  Symbol args[]={p.x,h.x,h.y};Theorem facts[]={implication,argument};
+  return proof_recipe_apply_facts(&recipe,args,2,facts);
+}
+static Theorem curry_derive(Symbol m,Symbol a,Symbol b) {
+  Symbol ma=term(boolean.And,m,a);
+  Symbol left=term(boolean.And,m,term(boolean.Impl,a,b));
+  Symbol right=term(boolean.Or,term(boolean.And,m,unary(boolean.Not,a)),term(boolean.And,ma,b));
+  Symbol atoms[]={m,a,b};return boolean_equation(left,right,3,atoms);
+}
+static Theorem partition_derive(Symbol m,Symbol a,Symbol unused) {
+  (void)unused;Symbol atoms[]={m,a};
+  return boolean_equation(term(boolean.Or,term(boolean.And,m,unary(boolean.Not,a)),term(boolean.And,m,a)),m,2,atoms);
+}
+Theorem meet_curry(Symbol m,Symbol a,Theorem body) {
+  ThmBody h=order(body);theory_require(h.x==term(boolean.And,m,a),"meet abstraction guard");
+  static const ProofRecipe recipe={.name="meet implication curry.v1",.arity=3,.equation=true,.derive=curry_derive};
+  /* Use the same formal m/a packing as curry: the two-variable expression
+   * And(X,Not(Y)) can itself be a registered signed constructor. */
+  static const ProofRecipe partition={.name="meet partition.v1",.arity=3,.equation=true,.derive=partition_derive};
+  Symbol args[]={m,a,h.y};Theorem left=proof_recipe_apply_facts(&recipe,args,1,&body);
+  Theorem right=proof_recipe_apply(&partition,m,a,Y);
+  return proof_as_application(proof_symm(proof_trans(left,right)),boolean.And,m,term(boolean.Impl,a,h.y));
+}

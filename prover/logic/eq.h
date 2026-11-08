@@ -29,6 +29,10 @@ Theorem eq_let_substitution(Symbol a, Symbol b, Symbol body);
 /* True = Impl(eq(a,b),eq(let(a,body),let(b,body))).
  * The body can be opaque: only let's ite law is needed to propagate the
  * equality guard, with no pointwise or ite propagation assumption on body. */
+/* True = roundBool(c) -> eq(let(roundBool(c),body),let(True,body)).
+ * The body remains opaque, even when it contains quantifiers or choices.
+ * Rounding is essential: c itself need not be True when roundBool(c) is True. */
+Theorem eq_let_round_true(Symbol c, Symbol body);
 Theorem eq_pointwise_congruence(Symbol f, Symbol a, Symbol b, Symbol fixed);
 /* True=Impl(eq(a,b),eq(f(a,fixed),f(b,fixed))), for f supporting ite propagation. */
 Theorem eq_right_congruence(Symbol f, Symbol a, Symbol b, Symbol fixed);

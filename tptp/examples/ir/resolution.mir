@@ -1,0 +1,11 @@
+micromath_ir(1).
+signature(a,[],[],'$i').
+signature(f,[],['$i'],'$i').
+signature(p,[],['$i'],'$o').
+signature(q,[],['$i'],'$o').
+ir_step(f2,clause([:('$VAR'(0),'$i')],[q(f('$VAR'(0))),~(p('$VAR'(0)))]),input(axiom,b)).
+ir_step(f3,clause([],[~(q(f(a)))]),input(axiom,c)).
+ir_step(f4,clause([],[~(p(a))]),proof(lam(h(0),~(~(p(a))),app(f2,[a],[lam(h(1),q(f(a)),app(f3,[],[lam(h(2),~(q(f(a))),app(h(2),[],[h(1)]))])),h(0)])))).
+ir_step(f1,clause([],[p(a)]),input(axiom,a)).
+ir_step(f5,clause([],[]),proof(app(f1,[],[lam(h(0),p(a),app(f4,[],[lam(h(1),~(p(a)),app(h(1),[],[h(0)]))]))]))).
+end(f5).

@@ -11,8 +11,8 @@
 typedef struct { ProofRecipe recipe; bool ready, borrowed; Theorem theorem; } Entry;
 static Entry *entries;
 static size_t count, capacity;
-static Symbol *atoms;
-static size_t atom_count;
+static unsigned char *atoms;
+static size_t atom_count,atom_capacity;
 static ScratchMark scope;
 static ProofRecipeStats stats;
 static bool mathematical=true;
@@ -26,12 +26,13 @@ void proof_recipes_begin(size_t size, const Symbol *constructors, size_t constru
   theory_require(!entries && size && size<=SIZE_MAX/sizeof(*entries) && constructors &&
                  constructor_count && constructor_count<=SIZE_MAX/sizeof(*atoms),"recipe scope");
   entries=calloc(size,sizeof(*entries));
-  atoms=malloc(constructor_count*sizeof(*atoms));
+  atom_capacity=theory_symbol_count();
+  atoms=calloc(atom_capacity,sizeof(*atoms));
   theory_require(entries!=NULL && atoms!=NULL,"recipe allocation");
   atom_count=constructor_count;
   for (size_t i=0;i<atom_count;++i) {
     theory_require(constructors[i]<theory_symbol_count(),"recipe constructor symbol");
-    atoms[i]=constructors[i];
+    atoms[constructors[i]]=1;
   }
   count=0; capacity=size; stats=(ProofRecipeStats){0};
   mathematical=true;
@@ -46,7 +47,7 @@ void proof_recipes_begin_boolean(size_t size) {
 void proof_recipes_end(void) {
   theory_require(entries!=NULL,"recipe scope end");
   for (size_t i=0;i<count;++i) if (!entries[i].borrowed) theory_cache_release(entries[i].theorem);
-  free(entries); free(atoms); entries=NULL; atoms=NULL; count=capacity=atom_count=0;
+  free(entries); free(atoms); entries=NULL; atoms=NULL; count=capacity=atom_count=atom_capacity=0;
   theory_scratch_reset(scope);
 }
 void proof_recipes_retain_boolean(void) {
@@ -75,6 +76,18 @@ void proof_recipes_retain_boolean(void) {
   count=kept; free(allowed);
 }
 ProofRecipeStats proof_recipes_stats(void) { return stats; }
+void proof_recipes_add_constructor(Symbol symbol) {
+  theory_require(entries && symbol<theory_symbol_count(),"recipe constructor extension");
+  if(symbol<atom_capacity && atoms[symbol])return;
+  if(symbol>=atom_capacity) {
+    size_t next=atom_capacity;
+    while(next<=symbol){theory_require(next<=SIZE_MAX/2,"recipe constructor capacity");next*=2;}
+    unsigned char *more=realloc(atoms,next);
+    theory_require(more!=NULL,"recipe constructor extension allocation");
+    atoms=more;memset(atoms+atom_capacity,0,next-atom_capacity);atom_capacity=next;
+  }
+  atoms[symbol]=1;++atom_count;
+}
 
 typedef struct { Symbol symbol; Theorem proof; } Memo;
 typedef struct { Symbol f,x,y; Theorem proof; } AppMemo;
@@ -109,24 +122,29 @@ static Theorem application(void *data, Symbol f, Symbol x, Symbol y) {
   return result;
 }
 
+/* Anonymous axiom subterms remain templates; only declared operators are
+ * constructors when using the imported vocabulary outside a recipe scope. */
+static bool template_constructor(Symbol s, bool imported_vocabulary) {
+  if (s<2 || prover_library_constructor(s) || (s<atom_capacity && atoms[s]))
+    return true;
+  if (s==boolean.Not || s==boolean.And || s==boolean.Or || s==boolean.Impl ||
+      s==boolean.Pair || s==boolean.P0 || s==boolean.P1)
+    return true;
+  SymbolSyntax syntax;
+  return imported_vocabulary && prover_foundation_symbol(s) &&
+         prover_library_syntax(s,&syntax);
+}
+bool proof_template_constructor(Symbol s) {
+  return template_constructor(s,!atom_count);
+}
+
 /* Share every template subexpression within this instance. Its temporary
  * proofs stay live until the complete instance has been assembled. */
 static Theorem substitute(Instance *in, Symbol s) {
   for (size_t i=0;i<in->count;++i) if (in->memo[i].symbol==s) return in->memo[i].proof;
   TheoryNode node=theory_node(s);
-  bool constructor=s<2 || prover_library_constructor(s) || (in->fixed_operator && s==in->operator);
-  /* Anonymous Boolean templates are also usable outside a recipe scope.
-   * Their formal bodies can themselves equal a primitive such as Or(X,Y). */
-  constructor|=s==boolean.Not || s==boolean.And || s==boolean.Or || s==boolean.Impl ||
-               s==boolean.Pair || s==boolean.P0 || s==boolean.P1;
-  /* A loaded axiom also marks its anonymous subterms as foundation symbols.
-   * Only its declared operators are constructors: composite subterms still
-   * need their parameters substituted when there is no recipe scope. */
-  if (in->imported_vocabulary) {
-    SymbolSyntax syntax;
-    constructor|=prover_foundation_symbol(s) && prover_library_syntax(s,&syntax);
-  }
-  for (size_t i=0;i<atom_count;++i) constructor|=s==atoms[i];
+  bool constructor=template_constructor(s,in->imported_vocabulary) ||
+                   (in->fixed_operator && s==in->operator);
   Theorem result;
   if (constructor || node.constant || !node.definition || (in->x==X && in->y==Y && !in->fact_count))
     result=application(in,s,in->x,in->y);
@@ -242,6 +260,14 @@ Theorem proof_template_instantiate_facts(Theorem lemma,Symbol x,Symbol y,
 }
 Theorem proof_template_instantiate(Theorem lemma,Symbol x,Symbol y) {
   return proof_template_instantiate_facts(lemma,x,y,0,NULL);
+}
+Theorem proof_template_substitute(Symbol symbol,Symbol x,Symbol y) {
+  ScratchMark frame=theory_scratch_mark();
+  Instance in={.x=x,.y=y,.imported_vocabulary=!atom_count};
+  in.memo=in.local;in.capacity=sizeof(in.local)/sizeof(*in.local);
+  Theorem result=substitute(&in,symbol);
+  if(in.memo!=in.local)free(in.memo);
+  return theory_scratch_return(frame,result);
 }
 
 static Theorem apply_recipe(const ProofRecipe *recipe,const Symbol *arguments,

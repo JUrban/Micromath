@@ -232,3 +232,53 @@ PROFILE_PROOF(ctx_assign, (Symbol value, Symbol body), (value, body)) {
   return theory_scratch_return(mark,
     proof_trans(expanded, ctx_normalize(body, ctx_extend(value))));
 }
+
+static Theorem lift_context_derive(Symbol a, Symbol env, Symbol unused) {
+  (void)unused;
+  Symbol keep = term(boolean.Pair, context.Bvar0, ctx_lift(env));
+  Theorem left = proof_congruence(
+      context.Comp, proof_expand(context.Lift, a, a), proof_refl(keep));
+  left = proof_trans(left, ctx_associative(a, context.Tail, keep));
+  left = proof_trans(
+      left, proof_congruence(
+                context.Comp, proof_refl(a),
+                ctx_stack_projection(context.Bvar0, ctx_lift(env), true)));
+  left =
+      proof_trans(left, proof_congruence(context.Comp, proof_refl(a),
+                                         proof_expand(context.Lift, env, env)));
+  left = proof_trans(left, proof_symm(ctx_associative(a, env, context.Tail)));
+  Symbol result = ctx_comp(a, env);
+  return proof_trans(left,
+                     proof_symm(proof_expand(context.Lift, result, result)));
+}
+Theorem ctx_lift_context(Symbol a, Symbol env) {
+  static const ProofRecipe r = {.name = "lift preserved context.v1",
+                                .arity = 2,
+                                .derive = lift_context_derive,
+                                .equation = true};
+  return proof_recipe_apply(&r, a, env, Y);
+}
+static Theorem let_context_derive(Symbol a, Symbol b, Symbol env) {
+  Symbol extension = ctx_extend(a),
+         keep = term(boolean.Pair, context.Bvar0, ctx_lift(env)),
+         ae = ctx_comp(a, env);
+  Theorem l = proof_congruence(context.Comp, proof_expand(context.Let, a, b),
+                               proof_refl(env));
+  l = proof_trans(l, ctx_associative(b, extension, env));
+  Theorem lm = ctx_congruence(boolean.Pair, a, context.Id, env);
+  lm = proof_trans(lm, proof_congruence(boolean.Pair, proof_refl(ae),
+                                        ctx_left_identity(env)));
+  l = proof_trans(l, proof_congruence(context.Comp, proof_refl(b), lm));
+  Theorem r = proof_expand(context.Let, ae, ctx_comp(b, keep));
+  r = proof_trans(r, ctx_associative(b, keep, ctx_extend(ae)));
+  Theorem rm = ctx_normalize(keep, ctx_extend(ae));
+  r = proof_trans(r, proof_congruence(context.Comp, proof_refl(b), rm));
+  return proof_trans(l, proof_symm(r));
+}
+Theorem ctx_let_context(Symbol a, Symbol body, Symbol env) {
+  static const ProofRecipe recipe = {.name = "let composed context.v1",
+                                     .arity = 3,
+                                     .derive = let_context_derive,
+                                     .equation = true};
+  return proof_recipe_apply(&recipe, a, body, env);
+}

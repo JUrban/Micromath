@@ -1,5 +1,5 @@
 #include <string.h>
-#include "proving-signed.h"
+#include "prover/logic/signed.h"
 #include "prover/core/recipes.h"
 
 static Symbol operators[3]; /* difference, reverse implication, NAND */
@@ -22,6 +22,31 @@ static Theorem sub2(Theorem t,Theorem a,Theorem b,Theorem out) {
   Theorem r=theory_scratch_reserve(1);
   theory_require(rule_substitute2(t,a,b,out,r),"signed SAT SUB2"); return r;
 }
+void signed_packed_arguments(Symbol first,Symbol second,Symbol third,SignedPacking *cache,
+                             Theorem *a,Theorem *b,Theorem *m) {
+  SignedPacking temporary={0}; bool persistent=cache!=NULL;
+  if (!cache) cache=&temporary;
+  if (!cache->first) {
+    cache->pair=term(boolean.Pair,first,second);
+    cache->first=cache->pair==boolean.Pair ? boolean.pair1 : proof_app(boolean.P0,cache->pair,cache->pair);
+    cache->second=cache->pair==boolean.Pair ? boolean.pair2 : proof_app(boolean.P1,cache->pair,cache->pair);
+    if (persistent && cache->pair!=boolean.Pair) {
+      theory_retain(cache->first); theory_retain(cache->second);
+    }
+  }
+  theory_require(get_thm(cache->first)->out==first && get_thm(cache->second)->out==second,"cached projection endpoints");
+  Theorem x=proof_app(X,cache->pair,third), y=proof_app(Y,cache->pair,third);
+  *a=sub2(boolean.p0_unary,x,x,cache->first);
+  *b=sub2(boolean.p1_unary,x,x,cache->second);
+  *m=y;
+}
+void signed_packing_release(SignedPacking *cache) {
+  if (cache->pair!=boolean.Pair) {
+    theory_release(cache->first); theory_release(cache->second);
+  }
+  theory_release(cache->truth);
+  *cache=(SignedPacking){0};
+}
 static Theorem assoc(Symbol a,Symbol b,Symbol c) {
   return eq(proof_instantiate3(boolean.associative,a,b,c));
 }
@@ -39,23 +64,23 @@ static void symbols(void) {
   operators[2]=term(boolean.Or,boolean.Not,ny);
   roots=theory_roots(operators,3);
 }
-Symbol sat_signed_filter(bool negative) { symbols(); return negative ? operators[0] : boolean.And; }
-Symbol sat_signed_operator(unsigned signs) {
+Symbol signed_filter(bool negative) { symbols(); return negative ? operators[0] : boolean.And; }
+Symbol signed_operator(unsigned signs) {
   symbols(); theory_require(signs<4,"signed clause polarity");
   return signs==0 ? boolean.Or : signs==1 ? boolean.Impl : operators[signs-1];
 }
-static Symbol F(bool neg,Symbol m,Symbol a) { return term(sat_signed_filter(neg),m,a); }
+static Symbol F(bool neg,Symbol m,Symbol a) { return term(signed_filter(neg),m,a); }
 static Symbol L(bool neg,Symbol a) { return neg ? N(a) : a; }
 static Theorem expand_filter(bool neg,Symbol m,Symbol a) {
-  return neg ? proof_expand(sat_signed_filter(true),m,a) : refl(A(m,a));
+  return neg ? proof_expand(signed_filter(true),m,a) : refl(A(m,a));
 }
-Theorem sat_signed_expand(unsigned signs,Symbol a,Symbol b) {
-  return signs ? proof_expand(sat_signed_operator(signs),a,b) : refl(O(a,b));
+Theorem signed_expand(unsigned signs,Symbol a,Symbol b) {
+  return signs ? proof_expand(signed_operator(signs),a,b) : refl(O(a,b));
 }
-Theorem sat_signed_import(unsigned signs,Theorem clause,Symbol a,Symbol b) {
+Theorem signed_import(unsigned signs,Theorem clause,Symbol a,Symbol b) {
   if (!signs) return clause;
   ScratchMark mark=theory_scratch_mark(); ThmBody c=*get_thm(clause);
-  Theorem op=def(sat_signed_operator(signs)); ThmBody h=*get_thm(op);
+  Theorem op=def(signed_operator(signs)); ThmBody h=*get_thm(op);
   Theorem x=proof_app(X,a,b),y=proof_app(Y,a,b),u=x,v=y;
   if (signs&1) u=sub2(boolean.not_unary,x,x,def(c.x));
   if (signs&2) v=sub2(def(h.y),y,y,def(c.y));
@@ -123,8 +148,8 @@ static Theorem same_product(Symbol a,Symbol b) {
 }
 /* Diff(m,G) = m & (!literal_a & !literal_b). */
 static Theorem excluded(unsigned signs,Symbol m,Symbol a,Symbol b) {
-  Symbol g=term(sat_signed_operator(signs),a,b),la=L(signs&1,a),lb=L(signs&2,b);
-  Theorem inner=proof_trans(not_congr(sat_signed_expand(signs,a,b)),bool_not_or(la,lb));
+  Symbol g=term(signed_operator(signs),a,b),la=L(signs&1,a),lb=L(signs&2,b);
+  Theorem inner=proof_trans(not_congr(signed_expand(signs,a,b)),bool_not_or(la,lb));
   Theorem na=(signs&1) ? proof_equation_symm(proof_instantiate(boolean.involution,a,Y)) : refl(N(a));
   Theorem nb=(signs&2) ? proof_equation_symm(proof_instantiate(boolean.involution,b,Y)) : refl(N(b));
   inner=proof_trans(inner,congr(na,nb));
@@ -141,7 +166,7 @@ static Theorem join_derive(Symbol signs,Symbol x,Symbol m,Symbol unused) {
   Theorem r=excluded(signs,m,a,b);
   r=proof_trans(r,proof_symm(assoc(m,L(na,a),L(nb,b))));
   r=proof_trans(r,proof_symm(nested(na,nb,m,a,b)));
-  return raw(r,sat_signed_filter(nb),F(na,m,a),b);
+  return raw(r,signed_filter(nb),F(na,m,a),b);
 }
 /* G & !literal_a = !literal_a & literal_b. */
 static Theorem restrict_clause(unsigned signs,Symbol a,Symbol b,bool right) {
@@ -149,7 +174,7 @@ static Theorem restrict_clause(unsigned signs,Symbol a,Symbol b,bool right) {
   Symbol unit=right ? lb : la,other=right ? a : b;
   bool negative=right ? (signs&1)!=0 : (signs&2)!=0;
   Symbol neg=L(!negative,other);
-  Theorem r=congr(sat_signed_expand(signs,a,b),refl(neg));
+  Theorem r=congr(signed_expand(signs,a,b),refl(neg));
   if (!right) r=proof_trans(r,congr(bool_or_commutative(la,lb),refl(neg)));
   r=proof_trans(r,commute(O(known,unit),neg));
   r=proof_trans(r,eq(proof_instantiate3(boolean.distributive,neg,known,unit)));
@@ -163,37 +188,37 @@ static Theorem unit_derive(Symbol parameter,Symbol x,Symbol m,Symbol unused) {
   (void)unused; unsigned signs=parameter/2; bool right=parameter%2;
   Symbol a=unary(boolean.P0,x),b=unary(boolean.P1,x),known=right ? a : b,unit=right ? b : a;
   bool nk=!(signs&(right ? 1 : 2)),nu=(signs&(right ? 2 : 1))!=0;
-  Symbol g=term(sat_signed_operator(signs),a,b),ng=L(nk,known),ul=L(nu,unit);
+  Symbol g=term(signed_operator(signs),a,b),ng=L(nk,known),ul=L(nu,unit);
   Theorem r=expand_filter(nk,A(m,g),known);
   r=proof_trans(r,assoc(m,g,ng));
   r=proof_trans(r,congr(refl(m),restrict_clause(signs,a,b,right)));
   r=proof_trans(r,proof_symm(assoc(m,ng,ul)));
   r=proof_trans(r,proof_symm(nested(nk,nu,m,known,unit)));
-  return raw(proof_symm(r),sat_signed_filter(nk),A(m,g),known);
+  return raw(proof_symm(r),signed_filter(nk),A(m,g),known);
 }
 static Theorem split_derive(Symbol parameter,Symbol x,Symbol m,Symbol unused) {
   (void)unused; unsigned signs=parameter/2; bool right=parameter%2;
   Symbol a=unary(boolean.P0,x),b=unary(boolean.P1,x),v=right ? b : a;
   bool neg=!(signs&(right ? 2 : 1));
-  Symbol g=term(sat_signed_operator(signs),a,b),out=F(true,m,g);
+  Symbol g=term(signed_operator(signs),a,b),out=F(true,m,g);
   Theorem expanded=excluded(signs,m,a,b),r=expand_filter(neg,out,v);
   r=proof_trans(r,congr(expanded,refl(L(neg,v))));
   r=proof_trans(r,same_product(get_thm(r)->f,get_thm(expanded)->f));
   r=proof_trans(r,proof_symm(expanded));
-  return raw(proof_symm(r),sat_signed_filter(neg),out,v);
+  return raw(proof_symm(r),signed_filter(neg),out,v);
 }
 static Theorem block_derive(Symbol negative,Symbol m,Symbol a,Symbol unused) {
   (void)unused; Symbol p=F(negative,m,a);
   Theorem r=nested(negative,negative,m,a,a),e=expand_filter(negative,m,a);
   r=proof_trans(r,same_product(get_thm(r)->f,get_thm(e)->f));
-  return raw(proof_symm(proof_trans(r,proof_symm(e))),sat_signed_filter(negative),p,a);
+  return raw(proof_symm(proof_trans(r,proof_symm(e))),signed_filter(negative),p,a);
 }
 static Theorem weaken_derive(Symbol parameter,Symbol x,Symbol a,Symbol unused) {
   (void)unused; bool nf=parameter&1,nm=parameter&2;
   Symbol m=unary(boolean.P0,x),extra=unary(boolean.P1,x);
   Theorem l=nested(nm,nf,m,extra,a),r=nested(nf,nm,m,a,extra);
   Theorem t=proof_trans(l,same_product(get_thm(l)->f,get_thm(r)->f));
-  return raw(proof_trans(t,proof_symm(r)),sat_signed_filter(nm),F(nf,m,a),extra);
+  return raw(proof_trans(t,proof_symm(r)),signed_filter(nm),F(nf,m,a),extra);
 }
 static Theorem finish_derive(Symbol negative,Symbol m,Symbol a,Symbol unused) {
   (void)unused; bool other=!negative; Symbol u=F(other,m,a),lit=L(other,a);
@@ -207,12 +232,12 @@ static Theorem finish_derive(Symbol negative,Symbol m,Symbol a,Symbol unused) {
   r=proof_trans(r,bool_or_commutative(boolean.False,A(m,L(negative,a))));
   r=proof_trans(r,bool_or_false(A(m,L(negative,a))));
   r=proof_trans(r,proof_symm(expand_filter(negative,m,a)));
-  return raw(proof_symm(r),sat_signed_filter(true),m,u);
+  return raw(proof_symm(r),signed_filter(true),m,u);
 }
 static Theorem refute_derive(Symbol m,Symbol a,Symbol unused) {
   (void)unused; Theorem r=nested(false,true,m,a,a);
   r=proof_trans(r,same_product(get_thm(r)->f,boolean.False));
-  return raw(proof_symm(r),sat_signed_filter(true),A(m,a),a);
+  return raw(proof_symm(r),signed_filter(true),A(m,a),a);
 }
 static Theorem schema(Theorem *saved,const char *name,unsigned parameter,unsigned arity,
                        Theorem (*derive)(Symbol,Symbol,Symbol,Symbol)) {
@@ -222,24 +247,24 @@ static Theorem schema(Theorem *saved,const char *name,unsigned parameter,unsigne
   }
   return *saved;
 }
-Theorem sat_signed_join(unsigned signs,Theorem clause,Theorem left,Theorem right,SatOrCache *cache) {
+Theorem signed_join(unsigned signs,Theorem clause,Theorem left,Theorem right,SignedPacking *cache) {
   ScratchMark mark=theory_scratch_mark(); ThmBody c=*get_thm(clause),l=*get_thm(left);
   Theorem law=schema(joins+signs,"signed SAT false join",signs,2,join_derive);
   ThmBody h=*get_thm(law); Theorem a,b,m;
-  sat_packed_arguments(c.x,c.y,l.out,cache,&a,&b,&m);
+  signed_packed_arguments(c.x,c.y,l.out,cache,&a,&b,&m);
   Theorem u=sub2(def(h.x),m,a,left),v=sub2(law,u,b,right);
   ThmBody out=*get_thm(def(h.out));
   Theorem either=sub2(def(out.y),a,b,clause);
   return theory_scratch_return(mark,sub1(def(h.out),m,either,v));
 }
-Theorem sat_signed_unit(unsigned signs,Theorem clause,Theorem known,Theorem premise,bool right,SatOrCache *cache) {
+Theorem signed_unit(unsigned signs,Theorem clause,Theorem known,Theorem premise,bool right,SignedPacking *cache) {
   theory_require(cache!=NULL,"signed clause cache");
   ScratchMark mark=theory_scratch_mark(); ThmBody c=*get_thm(clause),p=*get_thm(premise);
   bool global=p.out==boolean.True && p.f==c.out && p.x==X && p.y==Y;
   Symbol mask=get_thm(known)->out;
   Theorem law=schema(&units[signs][right],"signed SAT unit",2*signs+right,2,unit_derive);
   ThmBody h=*get_thm(law),product=*get_thm(def(h.x)),out=*get_thm(def(h.out));
-  Theorem a,b,m; sat_packed_arguments(c.x,c.y,mask,cache,&a,&b,&m);
+  Theorem a,b,m; signed_packed_arguments(c.x,c.y,mask,cache,&a,&b,&m);
   Theorem actual=clause;
   if (global) {
     if (!cache->truth) cache->truth=theory_retain(sub1(clause,refl(c.x),refl(c.y),premise));
@@ -252,30 +277,30 @@ Theorem sat_signed_unit(unsigned signs,Theorem clause,Theorem known,Theorem prem
   Theorem other=sub2(def(out.x),m,right ? a : b,known);
   return theory_scratch_return(mark,sub1(def(h.out),other,right ? b : a,result));
 }
-void sat_signed_split(unsigned signs,Theorem clause,Theorem parent,SatOrCache *cache,Theorem children[2]) {
+void signed_split(unsigned signs,Theorem clause,Theorem parent,SignedPacking *cache,Theorem children[2]) {
   ScratchMark mark=theory_scratch_mark(); ThmBody c=*get_thm(clause),p=*get_thm(parent);
   Theorem laws[2];
   for (unsigned i=0;i<2;++i) laws[i]=schema(&splits[signs][i],"signed SAT assumptions",2*signs+i,2,split_derive);
   ThmBody out=*get_thm(def(get_thm(laws[0])->out));
-  Theorem a,b,m; sat_packed_arguments(c.x,c.y,p.out,cache,&a,&b,&m);
+  Theorem a,b,m; signed_packed_arguments(c.x,c.y,p.out,cache,&a,&b,&m);
   Theorem either=sub2(def(out.y),a,b,clause),value=sub2(def(get_thm(laws[0])->out),m,either,parent);
   children[0]=sub1(laws[0],value,a,value); children[1]=sub1(laws[1],value,b,value);
   theory_scratch_return_many(mark,2,children);
 }
-Theorem sat_signed_block(Theorem mask) {
-  ScratchMark mark=theory_scratch_mark(); ThmBody h=*get_thm(mask); bool neg=h.f==sat_signed_filter(true);
+Theorem signed_block(Theorem mask) {
+  ScratchMark mark=theory_scratch_mark(); ThmBody h=*get_thm(mask); bool neg=h.f==signed_filter(true);
   Theorem law=schema(&blocks[neg],"signed SAT mask",neg,2,block_derive);
   Theorem y=proof_app(Y,h.x,h.y);
   return theory_scratch_return(mark,sub1(law,mask,y,mask));
 }
-Theorem sat_signed_weaken(Theorem fact,Theorem mask) {
+Theorem signed_weaken(Theorem fact,Theorem mask) {
   if (!mask) return fact;
   ScratchMark mark=theory_scratch_mark(); ThmBody h=*get_thm(fact),p=*get_thm(mask);
   theory_require(h.out==p.x,"signed weakening mask");
-  bool nf=h.f==sat_signed_filter(true),nm=p.f==sat_signed_filter(true);
+  bool nf=h.f==signed_filter(true),nm=p.f==signed_filter(true);
   Theorem law=schema(&weakens[nf][nm],"signed SAT weakening",nf+2*nm,2,weaken_derive);
   ThmBody l=*get_thm(law),out=*get_thm(def(l.out));
-  Theorem m,e,a; sat_packed_arguments(p.x,p.y,h.y,NULL,&m,&e,&a);
+  Theorem m,e,a; signed_packed_arguments(p.x,p.y,h.y,NULL,&m,&e,&a);
   Theorem inner=sub2(def(l.x),m,a,fact),r=sub2(law,inner,e,mask);
   Theorem newmask=sub2(def(out.x),m,e,mask);
   return theory_scratch_return(mark,sub1(def(l.out),newmask,a,r));
@@ -286,7 +311,7 @@ static Theorem identity_derive(Symbol m,Symbol unused,Symbol unused2) {
   r=proof_trans(r,congr(refl(m),proof_symm(nf)));
   Theorem id=proof_instantiate(boolean.identity,m,Y);
   r=proof_trans(r,proof_equation_symm(id));
-  return raw(proof_symm(r),sat_signed_filter(true),m,boolean.False);
+  return raw(proof_symm(r),signed_filter(true),m,boolean.False);
 }
 static Theorem mask_identity(Symbol m,bool negative) {
   if (identities[negative] && identity_masks[negative]==m) return identities[negative];
@@ -298,19 +323,19 @@ static Theorem mask_identity(Symbol m,bool negative) {
   theory_release(identities[negative]); identities[negative]=value; identity_masks[negative]=m;
   return value;
 }
-Theorem sat_signed_false(Symbol mask) { return mask_identity(mask,true); }
-Theorem sat_signed_truth(Symbol mask,Theorem truth) {
+Theorem signed_false(Symbol mask) { return mask_identity(mask,true); }
+Theorem signed_truth(Symbol mask,Theorem truth) {
   ScratchMark mark=theory_scratch_mark();
   Theorem id=mask_identity(mask,false),m=refl(mask),r=sub1(id,m,proof_symm(truth),m);
   return theory_scratch_return(mark,r);
 }
-Theorem sat_signed_finish(Symbol mask,Symbol value,bool negative,Theorem zero) {
+Theorem signed_finish(Symbol mask,Symbol value,bool negative,Theorem zero) {
   ScratchMark mark=theory_scratch_mark(); Theorem id=mask_identity(mask,true);
   Theorem law=schema(&finishes[negative],"signed SAT close RUP",negative,2,finish_derive);
   Theorem x=proof_app(X,mask,value);
   return theory_scratch_return(mark,sub2(law,x,zero,id));
 }
-Theorem sat_signed_refute(Theorem positive,Theorem negative) {
+Theorem signed_refute(Theorem positive,Theorem negative) {
   ScratchMark mark=theory_scratch_mark(); ThmBody h=*get_thm(positive);
   if (!refutation) {
     static const ProofRecipe r={.name="signed SAT contradiction",.arity=2,.derive=refute_derive};
@@ -322,36 +347,36 @@ Theorem sat_signed_refute(Theorem positive,Theorem negative) {
   result=sub2(result,refl(h.out),refl(h.y),zero);
   return theory_scratch_return(mark,result);
 }
-Theorem sat_signed_negative_unit(Theorem fact,Theorem negation) {
+Theorem signed_negative_unit(Theorem fact,Theorem negation) {
   /* Only at imported unit-clause boundaries: replace !A with signed A. */
   ScratchMark mark=theory_scratch_mark(); ThmBody h=*get_thm(fact),n=*get_thm(negation);
   /* A source variable may be a named alias (e.g. rounded SMT Bool input).
    * sat_not can simplify its body while the imported literal retains its
    * original name. Bridge that exact equality at this boundary. */
   if (h.y!=n.out) fact=proof_rewrite_arguments(fact,refl(h.x),proof_equation_symm(negation));
-  Theorem law=def(sat_signed_filter(true)); ThmBody d=*get_thm(law);
+  Theorem law=def(signed_filter(true)); ThmBody d=*get_thm(law);
   Theorem x=proof_app(X,h.out,n.x),y=proof_app(Y,h.out,n.x);
   Theorem value=sub2(def(d.y),y,y,negation);
   Theorem r=sub2(law,x,value,fact);
   return theory_scratch_return(mark,r);
 }
-Theorem sat_signed_exfalso(Theorem zero,Symbol value,bool negative) {
+Theorem signed_exfalso(Theorem zero,Symbol value,bool negative) {
   ScratchMark mark=theory_scratch_mark();
   Theorem r=expand_filter(negative,boolean.False,value);
   Symbol v=L(negative,value);
   r=proof_trans(r,proof_trans(commute(boolean.False,v),bool_and_false(v)));
-  r=raw(proof_symm(r),sat_signed_filter(negative),boolean.False,value);
+  r=raw(proof_symm(r),signed_filter(negative),boolean.False,value);
   Theorem inverse=proof_symm(zero);
   return theory_scratch_return(mark,sub1(r,inverse,refl(value),inverse));
 }
-void sat_signed_begin(void) {
+void signed_begin(void) {
   memset(operators,0,sizeof(operators)); roots=NULL;
   memset(joins,0,sizeof(joins)); memset(units,0,sizeof(units)); memset(splits,0,sizeof(splits));
   memset(blocks,0,sizeof(blocks)); memset(weakens,0,sizeof(weakens)); memset(finishes,0,sizeof(finishes));
   refutation=identity_law=0;
   memset(identities,0,sizeof(identities)); memset(identity_masks,0,sizeof(identity_masks));
 }
-void sat_signed_prepare(void) {
+void signed_prepare(void) {
   ScratchMark mark=theory_scratch_mark(); symbols();
   for (unsigned i=0;i<4;++i) {
     schema(joins+i,"signed SAT false join",i,2,join_derive);
@@ -371,10 +396,11 @@ void sat_signed_prepare(void) {
   identity_law=theory_retain(proof_recipe_template(&id));
   theory_scratch_reset(mark);
 }
-void sat_signed_end(void) {
+void signed_end(void) {
   for (unsigned i=0;i<4;++i) { theory_release(joins[i]); for (unsigned j=0;j<2;++j) { theory_release(units[i][j]); theory_release(splits[i][j]); } }
   for (unsigned i=0;i<2;++i) { theory_release(blocks[i]); theory_release(finishes[i]); for (unsigned j=0;j<2;++j) theory_release(weakens[i][j]); }
   theory_release(refutation);
   theory_release(identity_law); theory_release(identities[0]); theory_release(identities[1]);
   if (roots) theory_roots_end(roots);
+  signed_begin(); /* Released handles must not survive into another SAT session. */
 }

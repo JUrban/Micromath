@@ -1,12 +1,12 @@
 #define _POSIX_C_SOURCE 200809L
 #include "lrat.h"
 #include "equality.h"
-#include "proving-signed.h"
+#include "prover/logic/signed.h"
 #include "prover/core/record.h"
 #include "prover/core/cache.h"
 #include "text.h"
 
-typedef struct { Symbol symbol; Theorem definition; size_t left,right,index; bool negative; unsigned signs; SatOrCache cache; } Node;
+typedef struct { Symbol symbol; Theorem definition; size_t left,right,index; bool negative; unsigned signs; SignedPacking cache; } Node;
 typedef struct Clause {
   uint64_t id; Symbol symbol; Theorem absorption,truth,conversion;
   Numbers literals; Node *nodes; size_t used,root;
@@ -95,7 +95,7 @@ static size_t import_tree(Clause *c,Symbol loaded,bool root,size_t *position,The
   size_t b=import_tree(c,h.y,false,position,NULL);
   Node na=c->nodes[a],nb=c->nodes[b];unsigned signs=na.negative+2*nb.negative;
   if (conversion) *conversion=0;
-  Theorem body=sat_signed_import(signs,d,na.symbol,nb.symbol);
+  Theorem body=signed_import(signs,d,na.symbol,nb.symbol);
   return node(c,loaded,body,a,b,SIZE_MAX,false,signs);
 }
 static size_t build_tree(Clause *c,size_t first,size_t count) {
@@ -107,7 +107,7 @@ static size_t build_tree(Clause *c,size_t first,size_t count) {
   size_t left=count/2+count%2;
   size_t a=build_tree(c,first,left),b=build_tree(c,first+left,count-left);
   Node na=c->nodes[a],nb=c->nodes[b];unsigned signs=na.negative+2*nb.negative;
-  Theorem d=proof_app(sat_signed_operator(signs),na.symbol,nb.symbol);Symbol result=get_thm(d)->out;
+  Theorem d=proof_app(signed_operator(signs),na.symbol,nb.symbol);Symbol result=get_thm(d)->out;
   return node(c,result,d,a,b,SIZE_MAX,false,signs);
 }
 static void build_clause(Clause *c,Numbers list,Symbol loaded) {
@@ -129,11 +129,11 @@ static bool known(int64_t lit) {
   size_t k=key(lit); return epoch[k]==round_id || global[k];
 }
 static Theorem known_fact(int64_t lit) {
-  if (lit==0) return sat_signed_false(environment);
+  if (lit==0) return signed_false(environment);
   size_t k=key(lit);
   if (epoch[k]!=round_id) {
     theory_require(global[k]!=0,"missing unit propagation premise");
-    local[k]=sat_signed_weaken(global[k],environment_app); epoch[k]=round_id;
+    local[k]=signed_weaken(global[k],environment_app); epoch[k]=round_id;
     theory_require(get_thm(local[k])->out==environment,"global literal weakening mask");
   }
   return local[k];
@@ -146,14 +146,14 @@ static void assumptions(Clause *c,size_t i,Theorem fact) {
       if (!constant_literal(lit)) { size_t k=key(lit); if (epoch[k]!=round_id) { local[k]=fact; epoch[k]=round_id; } }
     }
   } else {
-    Theorem children[2]; sat_signed_split(n->signs,n->definition,fact,&n->cache,children);
+    Theorem children[2]; signed_split(n->signs,n->definition,fact,&n->cache,children);
     assumptions(c,n->left,children[0]); assumptions(c,n->right,children[1]);
   }
 }
 static Theorem collapse(Clause *c,size_t i,Symbol mask) {
   ScratchMark mark=theory_scratch_mark(); Node *n=c->nodes+i; Theorem result;
   if (n->left==SIZE_MAX) {
-    if (n->index==SIZE_MAX || c->literals.v[n->index]==0) result=sat_signed_false(mask);
+    if (n->index==SIZE_MAX || c->literals.v[n->index]==0) result=signed_false(mask);
     else {
       size_t k=key(c->literals.v[n->index]);
       theory_require(lift_epoch[k]==hint_id,"prepared signed leaf fact"); result=lifted[k];
@@ -161,7 +161,7 @@ static Theorem collapse(Clause *c,size_t i,Symbol mask) {
   } else {
     Theorem left=collapse(c,n->left,mask),right=collapse(c,n->right,mask);
     uint64_t start=record_proof_input_steps();
-    result=sat_signed_join(n->signs,n->definition,left,right,&n->cache);
+    result=signed_join(n->signs,n->definition,left,right,&n->cache);
     join_steps+=record_proof_input_steps()-start; ++join_count;
   }
   return theory_scratch_return(mark,result);
@@ -172,16 +172,16 @@ static Theorem descend_unit(Clause *c,size_t i,size_t target,Theorem premise) {
   bool right=target>n->left;
   size_t selected=right ? n->right : n->left,sibling=right ? n->left : n->right;
   Theorem known=collapse(c,sibling,environment);
-  Theorem result=sat_signed_unit(n->signs,n->definition,known,premise,right,&n->cache);
+  Theorem result=signed_unit(n->signs,n->definition,known,premise,right,&n->cache);
   if (selected!=target) result=descend_unit(c,selected,target,result);
   return theory_scratch_return(mark,result);
 }
 static Theorem contradiction(Theorem truth,Theorem falsity,bool negative) {
-  return sat_signed_refute(negative ? falsity : truth,negative ? truth : falsity);
+  return signed_refute(negative ? falsity : truth,negative ? truth : falsity);
 }
 static Theorem clause_premise(Clause *c) {
-  if (c->truth) return sat_signed_truth(environment,c->truth);
-  return sat_signed_weaken(c->absorption,environment_app);
+  if (c->truth) return signed_truth(environment,c->truth);
+  return signed_weaken(c->absorption,environment_app);
 }
 /* Units and all intermediate selected branches stay in their signed
  * absorption form. Only a completed contradiction is an exact False=M. */
@@ -211,22 +211,22 @@ static Theorem propagate(Clause *c,int64_t unit) {
   /* Repeated unknown occurrences can straddle both branches. Falsify the
    * unit once, weaken the other facts, and close that additional assumption. */
   Symbol atom=atom_value(unit);
-  Theorem mask=proof_app(sat_signed_filter(unit>0),environment,atom);
+  Theorem mask=proof_app(signed_filter(unit>0),environment,atom);
   Symbol extended=get_thm(mask)->out;
   for (size_t i=0;i<c->literals.n;++i) {
     int64_t lit=c->literals.v[i]; if (!lit) continue;
     size_t k=key(lit); if (lift_epoch[k]==hint_id) continue;
-    lifted[k]=lit==unit ? sat_signed_block(mask) : sat_signed_weaken(known_fact(lit),mask);
+    lifted[k]=lit==unit ? signed_block(mask) : signed_weaken(known_fact(lit),mask);
     lift_epoch[k]=hint_id;
   }
-  Theorem false_clause=collapse(c,c->root,extended),true_clause=sat_signed_weaken(premise,mask);
+  Theorem false_clause=collapse(c,c->root,extended),true_clause=signed_weaken(premise,mask);
   Theorem zero=contradiction(true_clause,false_clause,c->nodes[c->root].negative);
   zero=sat_false_unfold(zero,mask);
-  return theory_scratch_return(mark,sat_signed_finish(environment,atom,unit<0,zero));
+  return theory_scratch_return(mark,signed_finish(environment,atom,unit<0,zero));
 }
 static Theorem opposites(int64_t lit) {
   size_t v=key(lit)/2;
-  return sat_signed_refute(known_fact(-((int64_t)v+1)),known_fact((int64_t)v+1));
+  return signed_refute(known_fact(-((int64_t)v+1)),known_fact((int64_t)v+1));
 }
 static void learn_global(Clause *c) {
   for (size_t i=0;i<c->literals.n;++i) if (c->literals.v[i]==INT64_MIN) return;
@@ -241,7 +241,7 @@ static void learn_global(Clause *c) {
       environment=cnf; environment_app=0;
       global[k]=theory_retain(clause_premise(c));
     }
-    if (global[k^1]) cnf_false=theory_keep(sat_signed_refute(global[k|1],global[k&~(size_t)1]));
+    if (global[k^1]) cnf_false=theory_keep(signed_refute(global[k|1],global[k&~(size_t)1]));
   }
 }
 /* If the first effective hint directly proves the proposed unit from global
@@ -276,15 +276,15 @@ static void rup_body(Reader *r, Clause *c, Numbers hints) {
   theory_require(++round_id!=0,"RUP generation overflow");
   bool singleton=c->literals.n==1, empty=c->literals.n==0;
   bool direct=singleton && !cnf_false && direct_binary_unit(c,hints);
-  Theorem env_app=(empty || direct) ? 0 : proof_app(sat_signed_filter(!c->nodes[c->root].negative),cnf,c->symbol);
+  Theorem env_app=(empty || direct) ? 0 : proof_app(signed_filter(!c->nodes[c->root].negative),cnf,c->symbol);
   environment_app=env_app;
   environment=(empty || direct) ? cnf : get_thm(env_app)->out;
   Theorem contradiction=0,direct_result=0;
   if (cnf_false && empty) contradiction=cnf_false;
   else if (cnf_false) {
-    direct_result=sat_signed_exfalso(cnf_false,c->symbol,c->nodes[c->root].negative);
+    direct_result=signed_exfalso(cnf_false,c->symbol,c->nodes[c->root].negative);
   } else if (!direct) {
-    if (!empty) assumptions(c,c->root,sat_signed_block(env_app));
+    if (!empty) assumptions(c,c->root,signed_block(env_app));
     for (size_t i=0;i<c->literals.n && !contradiction;++i)
       if (known(-c->literals.v[i])) contradiction=opposites(c->literals.v[i]);
   }
@@ -329,7 +329,7 @@ static void rup_body(Reader *r, Clause *c, Numbers hints) {
   if (direct_result) learned=direct_result;
   else {
     Theorem zero=sat_false_unfold(contradiction,env_app);
-    learned=sat_signed_finish(cnf,c->symbol,c->nodes[c->root].negative,zero);
+    learned=signed_finish(cnf,c->symbol,c->nodes[c->root].negative,zero);
   }
   if (singleton) {
     size_t k=key(-c->literals.v[0]);
@@ -338,7 +338,7 @@ static void rup_body(Reader *r, Clause *c, Numbers hints) {
   }
   c->absorption=theory_retain(learned);
   ThmBody h=*get_thm(c->absorption);
-  theory_require(h.out==cnf && h.f==sat_signed_filter(c->nodes[c->root].negative) && h.x==cnf && h.y==c->symbol,"learned signed clause absorption");
+  theory_require(h.out==cnf && h.f==signed_filter(c->nodes[c->root].negative) && h.x==cnf && h.y==c->symbol,"learned signed clause absorption");
   learn_global(c);
   theory_scratch_reset(mark);
 }
@@ -383,14 +383,14 @@ void sat_lrat_add(uint64_t id,const int64_t *lits,size_t count,Symbol symbol,The
     theory_require(h.out==boolean.True && h.f==symbol && h.x==X && h.y==Y,"global clause theorem");
     Theorem converted=c->conversion ? proof_trans(premise,c->conversion) : premise;
     if (c->nodes[c->root].negative) {
-      Theorem absorption=sat_signed_truth(cnf,converted);
+      Theorem absorption=signed_truth(cnf,converted);
       Theorem negation=sat_not(c->symbol);
-      c->absorption=theory_retain(sat_signed_negative_unit(absorption,negation));
+      c->absorption=theory_retain(signed_negative_unit(absorption,negation));
     } else c->truth=theory_retain(converted);
   } else {
     theory_require(h.out==cnf && h.f==boolean.And && h.x==cnf && h.y==symbol,"initial clause absorption");
     Theorem converted=c->conversion ? proof_rewrite_arguments(premise,proof_refl(cnf),c->conversion) : premise;
-    if (c->nodes[c->root].negative) converted=sat_signed_negative_unit(converted,sat_not(c->symbol));
+    if (c->nodes[c->root].negative) converted=signed_negative_unit(converted,sat_not(c->symbol));
     c->absorption=theory_retain(converted);
   }
   c->conversion=0;
@@ -399,7 +399,7 @@ void sat_lrat_add(uint64_t id,const int64_t *lits,size_t count,Symbol symbol,The
 static void release_clause(Clause *c) {
   theory_release(c->absorption); c->absorption=0;
   theory_release(c->truth); c->truth=0;
-  for (size_t i=0;c->nodes && i<c->used;++i) { sat_or_cache_release(&c->nodes[i].cache); theory_release(c->nodes[i].definition); }
+  for (size_t i=0;c->nodes && i<c->used;++i) { signed_packing_release(&c->nodes[i].cache); theory_release(c->nodes[i].definition); }
   free(c->literals.v); c->literals=(Numbers){0}; free(c->nodes); c->nodes=NULL;
 }
 
@@ -564,7 +564,7 @@ void sat_lrat_end(void) {
   theory_roots_end(variable_roots); theory_roots_end(cnf_roots);
   free(table); table=NULL; table_size=table_used=0;
   free(global); global=NULL; free(local); free(epoch); free(lift_epoch); free(lifted);
-  sat_signed_end();
+  signed_end();
   cnf_false=round_id=hint_id=0;
   additions=deletions=rup_steps=unused_additions=0;
   declared_inputs=plan_attempted=dependencies_planned=false;initial_count=0;planned_file=NULL;

@@ -1,6 +1,6 @@
 #ifndef SAT_EQUALITY_H
 #define SAT_EQUALITY_H
-#include "prover/logic/bool.h"
+#include "prover/logic/signed.h"
 
 /* All results are raw kernel equalities. False facts use False=And(mask,x).
  * Prepare once inside recording. Per-step routines return scratch handles. */
@@ -8,18 +8,14 @@ void sat_equality_prepare(void);
 Theorem sat_not(Symbol x);                 /* normalized(x's complement)=Not(x,x) */
 Theorem sat_and(Symbol a, Symbol b);        /* normalized product=And(a,b) */
 Theorem sat_false_or(Theorem clause, Theorem left, Theorem right);
-typedef struct { Symbol pair; Theorem first,second,truth; } SatOrCache;
-void sat_packed_arguments(Symbol first,Symbol second,Symbol third,SatOrCache *cache,
-                          Theorem *a,Theorem *b,Theorem *m);
-void sat_or_cache_release(SatOrCache *cache);
 /* Lazily retain the two reusable projection certificates for this OR node.
  * First use normally costs 14 calls; subsequent uses cost 9. */
-Theorem sat_false_or_cached(Theorem clause, Theorem left, Theorem right, SatOrCache *cache);
+Theorem sat_false_or_cached(Theorem clause, Theorem left, Theorem right, SignedPacking *cache);
 /* A binary clause plus one false literal directly yields the other unit.
  * premise is mask=And(mask,clause), or the globally true clause. */
-Theorem sat_unit_binary(Theorem clause,Theorem known,Theorem premise,bool right,SatOrCache *cache);
+Theorem sat_unit_binary(Theorem clause,Theorem known,Theorem premise,bool right,SignedPacking *cache);
 /* Terminal binary hint: consume both false literals and the clause premise. */
-Theorem sat_conflict_binary(Theorem clause,Theorem left,Theorem right,Theorem premise,SatOrCache *cache);
+Theorem sat_conflict_binary(Theorem clause,Theorem left,Theorem right,Theorem premise,SignedPacking *cache);
 /* Degenerate binary unit (A || A), with no other literal to falsify. */
 Theorem sat_unit_duplicate(Theorem clause,Symbol mask,Theorem premise);
 Theorem sat_false_split(Theorem clause, Theorem parent, bool right);

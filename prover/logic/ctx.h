@@ -19,6 +19,11 @@ Theorem ctx_associative(Symbol a, Symbol b, Symbol c);
 Theorem ctx_let_ite(Symbol c, Symbol a, Symbol b, Symbol body);
 /* let(ite(c,a,b),body) = ite(c,let(a,body),let(b,body)).
  * This instantiates the single axiom used to derive ite congruences. */
+/* keep below is the explicit pair(bvar0,ctxLift(env)), with no pair eta. */
+Theorem ctx_let_context(Symbol a, Symbol body, Symbol env);
+/* let(a,body) ** env = let(a ** env, body ** keep(env)). */
+Theorem ctx_lift_context(Symbol body, Symbol env);
+/* ctxLift(body) ** keep(env) = ctxLift(body ** env). */
 Theorem ctx_false(Symbol env);                 /* False * env = False */
 Theorem ctx_true(Symbol env);                  /* True * env = True */
 Theorem ctx_transport(Theorem truth, Symbol env);

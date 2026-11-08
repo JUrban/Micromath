@@ -29,7 +29,7 @@ int main(void) {
   expect(sat_false_weaken(blocked,a),boolean.False,boolean.And,repeated,a);
   Theorem clause=proof_app(boolean.Or,a,b), joined=sat_false_or(clause,fa,fb);
   expect(joined,boolean.False,boolean.And,mask,get_thm(clause)->out);
-  SatOrCache cache={0};
+  SignedPacking cache={0};
   sat_false_or_cached(clause,fa,fb,&cache);
   uint64_t start=record_proof_input_steps();
   expect(sat_false_or_cached(clause,fa,fb,&cache),boolean.False,boolean.And,mask,get_thm(clause)->out);
@@ -55,7 +55,7 @@ int main(void) {
     Theorem absorption=proof_equation(proof_instantiate3(boolean.associative,ca,ds,ds));
     absorption=proof_trans(absorption,proof_congruence(boolean.And,proof_refl(ca),bool_and_idempotent(ds)));
     absorption=proof_as_application(proof_symm(absorption),boolean.And,m,ds);
-    SatOrCache binary_cache={0};
+    SignedPacking binary_cache={0};
     expect(sat_unit_binary(d,known,absorption,side,&binary_cache),boolean.False,boolean.And,m,negative ? b : nb);
     start=record_proof_input_steps();
     expect(sat_unit_binary(d,known,absorption,side,&binary_cache),boolean.False,boolean.And,m,negative ? b : nb);
@@ -67,7 +67,7 @@ int main(void) {
     Theorem d=proof_app(boolean.Or,a,na),truth=proof_symm(bool_or_complement(a));
     Symbol m=side ? ca : get_thm(sat_and(c,a))->out;
     Theorem known=sat_block(c,a,side);
-    SatOrCache global_cache={0};
+    SignedPacking global_cache={0};
     sat_unit_binary(d,known,truth,side,&global_cache);
     start=record_proof_input_steps();
     expect(sat_unit_binary(d,known,truth,side,&global_cache),boolean.False,boolean.And,m,side ? a : na);
@@ -96,7 +96,7 @@ int main(void) {
     Theorem identity=sat_and(m,boolean.True);
     Theorem absorption=proof_rewrite_arguments(identity,proof_refl(m),truth);
     for (unsigned global=0;global<2;++global) {
-      SatOrCache terminal_cache={0};
+      SignedPacking terminal_cache={0};
       Theorem premise=global ? truth : absorption;
       expect(sat_conflict_binary(d,left,right,premise,&terminal_cache),boolean.False,m,X,Y);
       start=record_proof_input_steps();

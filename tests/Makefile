@@ -315,11 +315,11 @@ check-determinism: $(PROGRAMS)
 
 # Every signed leaf polarity is derived from Boolean axioms and replayed.
 build/tests/sat/test-signed: $(BOOLEAN) build/proof-stream.o build/prover/core/export.o \
-    build/prover/core/record.o build/sat/equality.o build/sat/proving-signed.o build/tests/sat/test-signed.o
+    build/prover/core/record.o build/sat/equality.o build/tests/sat/test-signed.o
 	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
 
 build/tests/sat/test-lrat-plan: $(BOOLEAN) build/proof-stream.o build/prover/core/export.o \
-    build/prover/core/record.o build/sat/equality.o build/sat/proving-signed.o build/sat/lrat.o build/tests/sat/test-lrat-plan.o
+    build/prover/core/record.o build/sat/equality.o build/sat/lrat.o build/tests/sat/test-lrat-plan.o
 	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
 
 build/tests/test-lemma-store: $(BOOLEAN) build/proof-stream.o build/prover/core/export.o \
@@ -454,9 +454,44 @@ check-lia: build-axioms print-dump smt/build-lia-challenge smt/prove-lia build/t
 	python3 tests/smt/test-lia.py
 check: check-lia
 
+.PHONY: check-tptp
+check-tptp: build-axioms print-dump tptp/build-challenge
+	python3 tptp/test-encoding.py
+check: check-tptp
+
+build/tests/tptp/check-preprocess: build/kernel.o build/snapshot.o build/theorem-dump.o build/proof-stream.o build/tptp/test-replay.o
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
+
+.PHONY: check-tptp-preprocess
+check-tptp-preprocess: build-axioms tptp/build-challenge tptp/preprocess build/tests/tptp/check-preprocess
+	python3 tptp/test-preprocess.py
+check: check-tptp-preprocess
+
 build/tests/test-boolean-prover: $(BOOLEAN) build/proof-stream.o build/prover/core/export.o build/prover/core/record.o build/tests/test-boolean-prover.o
 	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
 .PHONY: check-boolean-prover
 check-boolean-prover: build/tests/test-boolean-prover
 	./build/tests/test-boolean-prover
 check: check-boolean-prover
+
+.PHONY: check-tptp-ir
+check-tptp-ir: build-axioms tptp/build-challenge tptp/prove-ir check-solution build/tests/test-term-layout build/tests/test-model-substitution
+	python3 tptp/test-ir.py
+	./build/tests/test-term-layout
+	./build/tests/test-model-substitution
+	python3 tptp/test-definitions.py
+	python3 tptp/test-motives.py
+	python3 tptp/test-proof-forms.py
+	python3 tptp/test-avatar.py
+	python3 tptp/test-avatar.py --extra-assumptions
+	python3 tptp/test-extra-model.py
+check: check-tptp-ir
+
+build/tests/test-term-layout: build/tests/tptp/test-term-layout.o build/tptp/term-layout.o build/tptp/ir.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
+
+build/tests/test-model-substitution: $(COMMON) build/tptp/model-substitution.o build/tptp/split-guards.o \
+    build/proof-stream.o build/prover/core/export.o build/prover/core/record.o \
+    build/tests/tptp/test-model-substitution.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@

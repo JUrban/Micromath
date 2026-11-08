@@ -77,6 +77,11 @@ int main(void) {
   Symbol a = theory_opaque("A"), b = theory_opaque("B"), c = theory_opaque("C");
   Symbol env = theory_opaque("environment");
   ScratchMark mark = theory_scratch_mark();
+  Symbol keep = term(boolean.Pair, context.Bvar0, ctx_lift(env));
+  equality(ctx_let_context(a, b, env), ctx_comp(ctx_let(a, b), env),
+           ctx_let(ctx_comp(a, env), ctx_comp(b, keep)));
+  equality(ctx_lift_context(a, env), ctx_comp(ctx_lift(a), keep),
+           ctx_lift(ctx_comp(a, env)));
   equality(ctx_left_identity(a), ctx_comp(context.Id, a), a);
   equality(ctx_right_identity(a), ctx_comp(a, context.Id), a);
   equality(ctx_associative(a, b, c), ctx_comp(ctx_comp(a, b), c),

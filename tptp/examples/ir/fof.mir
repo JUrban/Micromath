@@ -1,0 +1,16 @@
+micromath_ir(1).
+signature(a,[],[],'$i').
+signature(p,[],['$i'],'$o').
+signature(q,[],['$i'],'$o').
+ir_step(f1,formula(!([:('$BOUND'(0),'$i')],=>(p('$BOUND'(0)),q('$BOUND'(0))))),input(axiom,a)).
+ir_step(f6,clause([:('$VAR'(0),'$i')],[q('$VAR'(0)),~(p('$VAR'(0)))]),proof(lam('$VAR'(0),'$i',lam(h(0),~(q('$VAR'(0))),lam(h(1),~(~(p('$VAR'(0)))),let(h(2),!([:('$BOUND'(0),'$i')],=>(p('$BOUND'(0)),q('$BOUND'(0)))),app(f1,[],[]),let(h(3),=>(p('$VAR'(0)),q('$VAR'(0))),app(h(2),['$VAR'(0)],[]),app('$imp',[],[h(3),lam(h(4),'$inferred',app(h(1),[],[lam(h(5),'$inferred',app(h(4),[],[h(5)]))])),lam(h(6),'$inferred',app(h(0),[],[h(6)]))])))))))).
+ir_step(f7,clause([:('$VAR'(0),'$i')],[~(p('$VAR'(0))),q('$VAR'(0))]),proof(lam('$VAR'(0),'$i',lam(h(0),~(~(p('$VAR'(0)))),lam(h(1),~(q('$VAR'(0))),app(f6,['$VAR'(0)],[h(1),h(0)])))))).
+ir_step(f2,clause([],[p(a)]),input(axiom,b)).
+ir_step(f8,clause([],[p(a)]),proof(lam(h(0),~(p(a)),app(f2,[],[h(0)])))).
+ir_step(f10,clause([],[q(a)]),proof(lam(h(0),~(q(a)),app(f8,[],[lam(h(1),p(a),app(f7,[a],[lam(h(2),~(p(a)),app(h(2),[],[h(1)])),h(0)]))])))).
+ir_step(f4,formula(~(q(a))),negated_conjecture(f3)).
+ir_step(f5,clause([],[~(q(a))]),proof(lam(h(0),~(~(q(a))),app(h(0),[],[app(f4,[],[])])))).
+ir_step(f9,clause([],[~(q(a))]),proof(lam(h(0),~(~(q(a))),app(f5,[],[h(0)])))).
+ir_step(f11,clause([],[]),proof(app(f10,[],[lam(h(0),q(a),app(f9,[],[lam(h(1),~(q(a)),app(h(1),[],[h(0)]))]))]))).
+ir_step(f3,formula(q(a)),conjecture(goal,f4,f11)).
+end(f11).

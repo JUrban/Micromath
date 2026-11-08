@@ -159,8 +159,8 @@ For repeated use, acquire a `BooleanLemma` with `boolean_lemma_acquire` or
 `boolean_equation_acquire`, then call `boolean_lemma_apply` with new symbols in
 the original atom order. Applying a retained handle skips shape traversal and
 search. Release it with `boolean_lemma_release`; instances have scratch lifetime.
-This supports SAT setup lemmas, SMT gate clauses and small theory-building
-steps through the same Boolean-only interface.
+This supports SAT setup lemmas, SMT gate clauses, TPTP guard identities and
+small theory-building steps through the same Boolean-only interface.
 
 To save the prepared library and proved theorem for later development:
 

@@ -1,0 +1,61 @@
+% Running in auto input_syntax mode. Trying TPTP
+% WARNING: newcnf only useful with (non-cnf) formulas
+% Refutation found. Thanks to Tanya!
+% SZS status Unsatisfiable for avatar
+% SZS output start Proof for avatar
+fof(f1,axiom,(
+  p(a) | q(b)),
+  file('/mini-logic/tptp/examples/local/avatar.p','a')).
+fof(f2,axiom,(
+  ~p(a) | q(b)),
+  file('/mini-logic/tptp/examples/local/avatar.p','b')).
+fof(f3,axiom,(
+  p(a) | ~q(b)),
+  file('/mini-logic/tptp/examples/local/avatar.p','c')).
+fof(f4,axiom,(
+  ~p(a) | ~q(b)),
+  file('/mini-logic/tptp/examples/local/avatar.p','d')).
+fof(f6,definition,(
+  spl0_1 <=> q(b)),
+  introduced(definition,[new_symbols(definition,[spl0_1])],[avatar_definition])).
+fof(f10,definition,(
+  spl0_2 <=> p(a)),
+  introduced(definition,[new_symbols(definition,[spl0_2])],[avatar_definition])).
+fof(f13,plain,(
+  ~spl0_1 | ~spl0_2),
+  inference(avatar_split_clause,[],[f4,f10,f6])).
+fof(f14,plain,(
+  ~spl0_1 | spl0_2),
+  inference(avatar_split_clause,[],[f3,f10,f6])).
+fof(f15,plain,(
+  spl0_1 | ~spl0_2),
+  inference(avatar_split_clause,[],[f2,f10,f6])).
+fof(f16,plain,(
+  spl0_1 | spl0_2),
+  inference(avatar_split_clause,[],[f1,f10,f6])).
+cnf(s1, plain, (~spl0_1 | ~spl0_2), inference(sat_conversion,[],[f13])).
+cnf(s2, plain, (~spl0_1 | spl0_2), inference(sat_conversion,[],[f14])).
+cnf(s3, plain, (spl0_1 | ~spl0_2), inference(sat_conversion,[],[f15])).
+cnf(s4, plain, (spl0_1 | spl0_2), inference(sat_conversion,[],[f16])).
+cnf(s5, plain, (spl0_1), inference(rat,[],[s3,s4])).
+cnf(s6, plain, (spl0_2), inference(rat,[],[s2,s5])).
+cnf(s7, plain, ($false), inference(rat,[],[s1,s6,s5])).
+fof(f17,plain,(
+  $false),
+  inference(avatar_sat_refutation,[],[s7])).
+% SZS output end Proof for avatar
+% ------------------------------
+% Version: Vampire 5.1.1 (Debug build, commit 51a5aff57 on 2026-11-06 11:35:42 +0000)
+% CaDiCaL version: 2.1.3
+% Termination reason: Refutation
+% Time elapsed: 0.001 s
+% Peak memory usage: 18 MB
+% Instructions burned: 3 (million)
+% ------------------------------
+% ----  Runtime statistics ----
+% clauses created: 11
+% ssat_new_components: 2
+% ssat_reused_components: 6
+% ssat_sat_clauses: 4
+% -----------------------------
+% ------------------------------

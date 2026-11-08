@@ -1,0 +1,10 @@
+micromath_ir(1).
+signature(c,[],[],'$i').
+signature(f,[],['$i'],'$i').
+ir_step(f2,clause([],[~($=('$i',f(f(f(c))),c))]),input(axiom,b)).
+ir_step(f3,clause([],[~($=('$i',c,f(f(f(c)))))]),proof(lam(h(0),~(~($=('$i',c,f(f(f(c)))))),app(f2,[],[lam(h(1),~($=('$i',f(f(f(c))),c)),app(h(0),[],[lam(h(2),$=('$i',c,f(f(f(c)))),app(h(1),[],[app('$sym',['$i',c,f(f(f(c)))],[h(2)])]))]))])))).
+ir_step(f1,clause([],[$=('$i',c,f(c))]),input(axiom,a)).
+ir_step(f4,clause([],[~($=('$i',c,f(f(c))))]),proof(lam(h(0),~(~($=('$i',c,f(f(c))))),app(f3,[],[lam(h(1),~($=('$i',c,f(f(f(c))))),app(f1,[],[lam(h(2),$=('$i',c,f(c)),app(h(0),[],[rewrite(:('$VAR'(0),'$i'),~($=('$i',c,f(f('$VAR'(0))))),app('$sym',['$i',c,f(c)],[h(2)]),h(1))]))]))])))).
+ir_step(f5,clause([],[~($=('$i',c,f(c)))]),proof(lam(h(0),~(~($=('$i',c,f(c)))),app(f4,[],[lam(h(1),~($=('$i',c,f(f(c)))),app(f1,[],[lam(h(2),$=('$i',c,f(c)),app(h(0),[],[rewrite(:('$VAR'(0),'$i'),~($=('$i',c,f('$VAR'(0)))),app('$sym',['$i',c,f(c)],[h(2)]),h(1))]))]))])))).
+ir_step(f6,clause([],[]),proof(app(f1,[],[lam(h(0),$=('$i',c,f(c)),app(f5,[],[lam(h(1),~($=('$i',c,f(c))),app(h(1),[],[h(0)]))]))]))).
+end(f6).

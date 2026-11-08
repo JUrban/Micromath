@@ -1,0 +1,9 @@
+micromath_ir(1).
+signature(p,[],['$i'],'$o').
+ir_step(f2,clause([:('$VAR'(0),'$i'),:('$VAR'(1),'$i')],[~(p('$VAR'(1))),~(p('$VAR'(0)))]),input(axiom,b)).
+ir_step(f1,clause([:('$VAR'(0),'$i'),:('$VAR'(1),'$i')],[p('$VAR'(0)),p('$VAR'(1))]),input(axiom,a)).
+ir_step(f5,clause([:('$VAR'(0),'$i'),:('$VAR'(1),'$i')],[~(p('$VAR'(1))),p('$VAR'(0))]),proof(lam('$VAR'(0),'$i',lam('$VAR'(1),'$i',lam(h(0),~(~(p('$VAR'(1)))),lam(h(1),~(p('$VAR'(0))),app(f2,['$VAR'(1),'$VAR'(1)],[h(0),h(0)]))))))).
+ir_step(f6,clause([:('$VAR'(0),'$i')],[~(p('$VAR'(0)))]),proof(lam('$VAR'(0),'$i',lam(h(0),~(~(p('$VAR'(0)))),app(f5,['$VAR'(0),'$VAR'(0)],[h(0),lam(h(1),p('$VAR'(0)),app(f2,['$VAR'(0),'$VAR'(0)],[lam(h(2),~(p('$VAR'(0))),app(h(2),[],[h(1)])),lam(h(3),~(p('$VAR'(0))),app(h(3),[],[h(1)]))]))]))))).
+ir_step(f3,clause([:('$VAR'(0),'$i')],[p('$VAR'(0))]),proof(lam('$VAR'(0),'$i',lam(h(0),~(p('$VAR'(0))),app(f1,['$VAR'(0),'$VAR'(0)],[h(0),h(0)]))))).
+ir_step(f8,clause([],[]),proof(app(f3,['$inhabited'('$i')],[lam(h(0),p('$inhabited'('$i')),app(f6,['$inhabited'('$i')],[lam(h(1),~(p('$inhabited'('$i'))),app(h(1),[],[h(0)]))]))]))).
+end(f8).

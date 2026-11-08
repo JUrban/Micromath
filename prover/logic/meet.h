@@ -9,6 +9,8 @@ Theorem meet_from_truth(Symbol guard,Theorem truth); /* True=B -> A<=B */
 Theorem meet_projection(Symbol a,Symbol b,bool second);
 Theorem meet_chain(Theorem ab,Theorem bc);
 Theorem meet_conjoin(Theorem ab,Theorem ac);
+Theorem meet_apply(Theorem implication,Theorem argument); /* M<=A->B, M<=A -> M<=B */
+Theorem meet_curry(Symbol guard,Symbol assumption,Theorem body); /* (M&A)<=B -> M<=A->B */
 Theorem meet_rewrite(Theorem ab,Theorem equality); /* A<=B, B=C -> A<=C */
 /* Shared balanced-conjunction descent, also used by SAT clause extraction.
  * Given C=And(C,node) and node=And(a,b), derive both C=And(C,a/b), sharing

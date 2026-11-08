@@ -6,7 +6,7 @@
  * Initial literals additionally allow 0=false and INT64_MIN=true, preserving
  * the source tree while DIMACS omits false and represents tautologies by v|!v.
  * LRAT additions accept ordinary nonzero variable literals only.
- * Prepare proving-signed.h's Boolean library inside proof recording before
+ * Prepare prover/logic/signed.h's Boolean library inside proof recording before
  * adding clauses. It is released by sat_lrat_end. */
 void sat_lrat_begin(Symbol cnf,size_t count,const Symbol *variables);
 /* Optional two-phase input: declare all clauses without constructing proofs,
