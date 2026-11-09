@@ -13,6 +13,7 @@ typedef struct {
   size_t count, candidates, selected;
   uint64_t shared_setup;
 } AvatarPlan;
-AvatarPlan avatar_plan(const Ir *);
+/* exact_units enables savings from a model's common-fallback unit discharge. */
+AvatarPlan avatar_plan(const Ir *, bool exact_units);
 void avatar_plan_free(AvatarPlan *);
 #endif

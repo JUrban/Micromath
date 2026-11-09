@@ -263,6 +263,13 @@ PROFILE_PROOF(proof_substitute, (Symbol s, Symbol x, Symbol y), (s,x,y)) {
 
 PROFILE_PROOF(proof_instantiate, (Theorem law, Symbol x, Symbol y), (law,x,y)) {
   if (law && x==X && y==Y) return law;
+  bool sharing=proof_share_active();
+  ProofInstanceKey key;
+  if(sharing) {
+    key=(ProofInstanceKey){.source=*get_thm(law),.x=x,.y=y};
+    Theorem shared=proof_share_instance_get(key);
+    if(shared)return shared;
+  }
   ScratchMark mark=theory_scratch_mark();
   Substitution in;
   in.x=x; in.y=y; in.term_count=in.app_count=0;
@@ -270,6 +277,7 @@ PROFILE_PROOF(proof_instantiate, (Theorem law, Symbol x, Symbol y), (law,x,y)) {
   Theorem u=substitute_in(&in,b.x), v=b.x==b.y ? u : substitute_in(&in,b.y);
   Theorem out=substitute_in(&in,b.out), result=theory_scratch_reserve(1);
   theory_require(rule_substitute1(law,u,v,out,result),"law instantiation");
+  if(sharing)proof_share_instance_save(key,result);
   return theory_scratch_return(mark,result);
 }
 

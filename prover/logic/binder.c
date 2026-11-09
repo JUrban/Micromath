@@ -111,6 +111,7 @@ Theorem binder_extensionality(BinderPropagation f, Symbol p, Symbol q) {
   /* Keep arbitrary bodies opaque during context normalization. Prove the
    * schema on X,Y, then substitute even when p and q have definitions. */
   Theorem schema = binder_extensionality_schema(f);
-  Theorem result = (p == X && q == Y) ? schema : proof_instantiate(schema, p, q);
+  Theorem result = (p == X && q == Y) ? schema :
+    proof_application_instantiate_facts(schema,p,q,0,NULL);
   return theory_scratch_return(mark, result);
 }

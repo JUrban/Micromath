@@ -213,6 +213,9 @@ bool theorem_metadata_add_property(TheoremMetadata *m, const char *key, uint64_t
   return true;
 }
 
+bool theorem_metadata_name_exists(const TheoremMetadata *m,const char *name) {
+  return name && find(m,NAME,(Key){name,0}).row!=0;
+}
 bool theorem_metadata_symbol(const TheoremMetadata *m, const char *name, Symbol *symbol) {
   if (!name) return false;
   SnapshotRoles roles=m->roles;

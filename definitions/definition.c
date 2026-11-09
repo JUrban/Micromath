@@ -180,8 +180,18 @@ Symbol definition_require(DefinitionState *s, const DefinitionRecipe *r) {
     bool alias=out<=Y || (name && r->name && strcmp(name,r->name));
     if (alias) { out=definition_fresh(s,X,out,out); name=NULL; }
     definitions_require(definition(s,out)!=NO_DEFINITION,"named result needs a definition");
-    if (r->name)
-      definitions_require(name || theorem_metadata_add_name(s->metadata,out,r->name),"display name collision");
+    if (r->name && !name) {
+      /* Imported problems may already use a library's presentation label.
+       * Recipes resolve their operators by stable keys, not these labels. */
+      size_t size=strlen(r->name)+48;
+      char *label=malloc(size);
+      definitions_require(label!=NULL,"definition display name allocation");
+      snprintf(label,size,"%s",r->name);
+      for(size_t suffix=1;theorem_metadata_name_exists(s->metadata,label);++suffix)
+        snprintf(label,size,"%s_%zu",r->name,suffix);
+      definitions_require(theorem_metadata_add_name(s->metadata,out,label),"definition display name");
+      free(label);
+    }
     if (r->infix)
       definitions_require(r->name && theorem_metadata_add_infix(s->metadata,out,r->infix),"definition infix");
     SymbolSyntax syntax;

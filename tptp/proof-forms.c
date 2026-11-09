@@ -17,6 +17,7 @@ typedef struct {
   Scope *allocated;
   Memo **memo;size_t capacity,count;
   const char *step;
+  unsigned depth_limit;
 } Forms;
 static void need(Forms *f,bool ok,const char *why) {
   if(!ok){fprintf(stderr,"Isinglass proof forms %s: %s\n",f->step,why);exit(1);}
@@ -57,17 +58,16 @@ static size_t sub_slot(Substitution *m,IrNode *n) {
   while(m->keys[k] && m->keys[k]!=n)k=(k+1)&(m->capacity-1);
   return k;
 }
-static IrNode *subst_walk(Forms *f,IrNode *n,IrNode **from,IrNode **to,size_t count,
-                          Substitution *memo) {
-  for(size_t i=0;i<count;++i)if(n==from[i])return to[i];
-  if(!n->n)return n;
+static IrNode *subst_walk(Forms *f,IrNode *n,Substitution *memo) {
   size_t k=sub_slot(memo,n);if(memo->keys[k])return memo->values[k];
-  IrNode **as=alloc(n->n,sizeof(*as));bool changed=false;
+  if(!n->n)return n;
+  IrNode *local[8],**as=n->n<=8?local:alloc(n->n,sizeof(*as));bool changed=false;
   for(size_t i=0;i<n->n;++i) {
-    as[i]=subst_walk(f,n->args[i],from,to,count,memo);changed|=as[i]!=n->args[i];
+    as[i]=subst_walk(f,n->args[i],memo);changed|=as[i]!=n->args[i];
   }
-  IrNode *result=changed?node(f,n->name,n->n,as):n;free(as);
+  IrNode *result=changed?node(f,n->name,n->n,as):n;if(as!=local)free(as);
   if(memo->count>=memo->capacity/2) {
+    need(f,memo->capacity<=SIZE_MAX/2,"substitution table capacity");
     Substitution next={.capacity=memo->capacity*2,.count=memo->count};
     next.keys=alloc(next.capacity,sizeof(*next.keys));next.values=alloc(next.capacity,sizeof(*next.values));
     for(size_t i=0;i<memo->capacity;++i)if(memo->keys[i]) {
@@ -78,9 +78,19 @@ static IrNode *subst_walk(Forms *f,IrNode *n,IrNode **from,IrNode **to,size_t co
   k=sub_slot(memo,n);memo->keys[k]=n;memo->values[k]=result;++memo->count;return result;
 }
 static IrNode *subst(Forms *f,IrNode *n,IrNode **from,IrNode **to,size_t count) {
-  if(!count)return n;
-  Substitution memo={.capacity=64};memo.keys=alloc(64,sizeof(*memo.keys));memo.values=alloc(64,sizeof(*memo.values));
-  IrNode *r=subst_walk(f,n,from,to,count,&memo);free(memo.keys);free(memo.values);return r;
+  bool changed=false;
+  for(size_t i=0;i<count;++i)changed|=from[i]!=to[i];
+  if(!changed)return n;
+  Substitution memo={.capacity=64};
+  while(count>=memo.capacity/2) {
+    need(f,memo.capacity<=SIZE_MAX/2,"substitution parameter capacity");memo.capacity*=2;
+  }
+  memo.keys=alloc(memo.capacity,sizeof(*memo.keys));memo.values=alloc(memo.capacity,sizeof(*memo.values));
+  for(size_t i=0;i<count;++i) {
+    size_t k=sub_slot(&memo,from[i]);
+    if(!memo.keys[k]){memo.keys[k]=from[i];memo.values[k]=to[i];++memo.count;}
+  }
+  IrNode *r=subst_walk(f,n,&memo);free(memo.keys);free(memo.values);return r;
 }
 static void binder_list(Forms *f,IrNode *bs) {
   need(f,!strcmp(bs->name,"[]"),"binder list");
@@ -96,7 +106,7 @@ static IrNode *clause_type(Forms *f,IrNode *c) {
   return quant(f,"!",c->args[0],body);
 }
 static IrNode *weak(Forms *f,IrNode *t) {
-  for(unsigned depth=0;depth<512;++depth) {
+  for(unsigned depth=0;depth<f->depth_limit;++depth) {
     if(ir_is(t,"~",1))return two(f,"=>",t->args[0],atom(f,"$false"));
     if(ir_is(t,"!",2)||ir_is(t,"?",2)||ir_is(t,"=>",2))return t;
     IrNode *name=atom(f,t->name),*d=name->id<f->original_count?f->definitions[name->id]:NULL;
@@ -108,13 +118,29 @@ static IrNode *weak(Forms *f,IrNode *t) {
     for(size_t i=0;i<bs->n;++i)from[i]=bs->args[i]->args[0];
     t=subst(f,d->args[2],from,t->args,bs->n);free(from);
   }
-  need(f,false,"type unfolding depth");return NULL;
+  need(f,false,"type unfolding depth (increase --proof-depth)");return NULL;
 }
 static IrNode *instantiate(Forms *f,IrNode *t,IrNode *value) {
   t=weak(f,t);need(f,ir_is(t,"!",2)&&t->args[0]->n,"universal argument type");
   IrNode *bs=t->args[0];binder_list(f,bs);IrNode *v=bs->args[0]->args[0];
   IrNode *rest=node(f,"[]",bs->n-1,bs->args+1);
   return subst(f,quant(f,"!",rest,t->args[1]),&v,&value,1);
+}
+/* Consume a whole binder block in one DAG walk. Repeated single-variable
+ * substitution rescans the entire body and remaining binder list for every
+ * argument, and can also rewrite variables inside an earlier replacement. */
+static IrNode *instantiate_many(Forms *f,IrNode *t,IrNode **values,size_t count) {
+  while(count) {
+    t=weak(f,t);need(f,ir_is(t,"!",2)&&t->args[0]->n,"universal argument type");
+    IrNode *bs=t->args[0];binder_list(f,bs);
+    size_t used=count<bs->n?count:bs->n;
+    IrNode **from=alloc(used,sizeof(*from));
+    for(size_t i=0;i<used;++i)from[i]=bs->args[i]->args[0];
+    IrNode *rest=node(f,"[]",bs->n-used,bs->args+used);
+    t=subst(f,quant(f,"!",rest,t->args[1]),from,values,used);
+    free(from);values+=used;count-=used;
+  }
+  return t;
 }
 static IrNode *application(Forms *f,IrNode *head,IrNode *terms,IrNode *proofs) {
   return three(f,"app",head,terms,proofs);
@@ -151,9 +177,12 @@ static IrNode *expansion_type(Forms *f,IrNode *head,IrNode *type) {
     right=two(f,"=>",one(f,"~",a),two(f,"=>",negative?b:one(f,"~",b),zero));
     return two(f,"=>",left,two(f,"=>",right,zero));
   }
-  if(!strcmp(kind,"imp"))a=one(f,"~",a);
+  /* ~(A => B) supplies A and ~B, not ~~A and ~B. The latter is
+   * classically equivalent but has the wrong type for a continuation that
+   * immediately eliminates a connective or quantifier in A. */
+  if(!strcmp(kind,"imp") && !negative)a=one(f,"~",a);
   bool disj=strcmp(kind,"and")!=0;
-  if(negative){a=one(f,"~",a);b=one(f,"~",b);disj=!disj;}
+  if(negative){if(strcmp(kind,"imp"))a=one(f,"~",a);b=one(f,"~",b);disj=!disj;}
   return disj?two(f,"=>",two(f,"=>",a,zero),two(f,"=>",two(f,"=>",b,zero),zero)):
                two(f,"=>",two(f,"=>",a,two(f,"=>",b,zero)),zero);
 }
@@ -189,7 +218,7 @@ static IrNode *eta_let(Forms *f,IrNode *body,IrNode *h,IrNode *type,IrNode *valu
   IrNode *as[]={h,type,value,body};return node(f,"let",4,as);
 }
 static IrNode *eta(Forms *f,IrNode *p,IrNode *type,unsigned depth) {
-  need(f,depth<512,"eta expansion depth");IrNode *t=weak(f,type);
+  need(f,depth<f->depth_limit,"eta expansion depth (--proof-depth)");IrNode *t=weak(f,type);
   bool object=ir_is(t,"!",2);
   if(!object && !ir_is(t,"=>",2))return p;
   if(ir_is(p,"lam",3))return p;
@@ -228,7 +257,7 @@ static IrNode *typed_application(Forms *f,IrNode *h,IrNode *ts,IrNode **args,
   return application(f,h,ts,node(f,"[]",count-start,args+start));
 }
 static Result norm_uncached(Forms *f,IrNode *n,IrNode *expected,Scope *scope,unsigned depth) {
-  need(f,depth<512,"proof form nesting limit");
+  need(f,depth<f->depth_limit,"proof form nesting limit (--proof-depth)");
   if(ir_is(n,"h",1)) {IrNode *t=lookup(scope,n);need(f,t!=NULL,"unbound proof hypothesis");return (Result){n,t};}
   if(ir_is(n,"lam",3)) {
     IrNode *v=n->args[0],*a=n->args[1],*type=expected?weak(f,expected):NULL,*want=NULL;
@@ -293,7 +322,7 @@ static Result norm_uncached(Forms *f,IrNode *n,IrNode *expected,Scope *scope,uns
     if(!t && h->id<f->original_count)t=f->steps[h->id];
     need(f,t!=NULL,"unknown or forward proof reference");
     split_application=!t->n && t->id<f->original_count && f->splits[t->id];
-    for(size_t i=0;i<ts->n;++i)t=instantiate(f,t,ts->args[i]);
+    t=instantiate_many(f,t,ts->args,ts->n);
   }
   bool partial_object=h->id<f->original_count && f->clauses[h->id] && ts->n && ir_is(weak(f,t),"!",2);
   IrNode **types=alloc(ps->n+1,sizeof(*types));types[first]=t;
@@ -330,8 +359,91 @@ static Result norm(Forms *f,IrNode *n,IrNode *expected,Scope *scope,unsigned dep
   size_t slot=hash&(f->capacity-1);Memo *m=alloc(1,sizeof(*m));
   *m=(Memo){n,expected,r.proof,r.type,scope,f->memo[slot]};f->memo[slot]=m;++f->count;return r;
 }
-void tptp_proof_forms(Ir *ir) {
-  Forms f={.ir=ir,.original_count=ir->count,.capacity=1024,.step="header"};
+/* Isinglass checks signatures globally: an AVATAR component may mention a
+ * Skolem whose defining step comes later. Hoist only the required definition
+ * steps, preserving the order of all other steps. The replayer still checks
+ * freshness and proves every definition; cyclic definitions are rejected. */
+static void order_definitions(Ir *ir) {
+  typedef struct { size_t *items, count; } Dependencies;
+  size_t original = ir->count, records = ir->record_count;
+  size_t *definitions = alloc(original, sizeof(*definitions));
+  size_t *seen = alloc(original, sizeof(*seen));
+  size_t *used = alloc(records, sizeof(*used));
+  Dependencies *deps = alloc(records, sizeof(*deps));
+  Forms f = {.ir = ir, .step = "definition order"};
+  for (size_t i = 0; i < records; ++i) {
+    IrNode *r = ir->records[i];
+    if (!ir_is(r,"ir_step",3)) continue;
+    IrNode *j = r->args[2];
+    if (ir_is(j,"definition",3) || ir_is(j,"skolem_def",3) || ir_is(j,"split_def",2)) {
+      size_t id = j->args[0]->id;
+      need(&f,!j->args[0]->n && !definitions[id],"duplicate or malformed symbol definition");
+      definitions[id] = i + 1;
+    }
+  }
+  IrNode **work = NULL;
+  size_t capacity = 0;
+  for (size_t i = 0; i < records; ++i) {
+    IrNode *r = ir->records[i];
+    if (!ir_is(r,"ir_step",3)) continue;
+    IrNode *j = r->args[2], *roots[2] = {r->args[1], j};
+    bool definition = ir_is(j,"definition",3) || ir_is(j,"skolem_def",3) || ir_is(j,"split_def",2);
+    if (definition) roots[1] = j->args[j->n - 1];
+    for (size_t root = 0; root < 2; ++root) {
+      size_t count = 0;
+      if (!capacity) { capacity = 64; work = alloc(capacity,sizeof(*work)); }
+      work[count++] = roots[root];
+      size_t stamp = 2*i + root + 1;
+      while (count) {
+        IrNode *n = work[--count];
+        if (seen[n->id] == stamp) continue;
+        seen[n->id] = stamp;
+        IrNode *name = ir_node(ir,n->name,0,NULL);
+        size_t index = name->id < original ? definitions[name->id] : 0;
+        if (index && !(root == 0 && index == i+1)) {
+          need(&f,index != i+1,"recursive symbol definition");
+          if (used[index-1] != i+1) {
+            Dependencies *d = deps+i;
+            size_t *items = realloc(d->items,(d->count+1)*sizeof(*items));
+            need(&f,items!=NULL,"definition dependency allocation");
+            d->items = items; d->items[d->count++] = index-1; used[index-1] = i+1;
+          }
+        }
+        if (count + n->n > capacity) {
+          capacity = 2*(count+n->n);
+          IrNode **next = realloc(work,capacity*sizeof(*work));
+          need(&f,next!=NULL,"definition traversal allocation"); work=next;
+        }
+        for (size_t k=0;k<n->n;++k) work[count++]=n->args[k];
+      }
+    }
+  }
+  typedef struct { size_t index, child; } Frame;
+  Frame *stack = alloc(records,sizeof(*stack));
+  unsigned char *state = alloc(records,1);
+  IrNode **ordered = alloc(records,sizeof(*ordered));
+  size_t written = 0;
+  for (size_t i=0;i<records;++i) {
+    if (state[i]==2) continue;
+    size_t count=1;stack[0]=(Frame){i,0};state[i]=1;
+    while(count) {
+      Frame *top=stack+count-1;Dependencies *d=deps+top->index;
+      if(top->child<d->count) {
+        size_t index=d->items[top->child++];
+        need(&f,state[index]!=1,"cyclic symbol definitions");
+        if(state[index]!=2){state[index]=1;stack[count++]=(Frame){index,0};}
+      } else {
+        ordered[written++]=ir->records[top->index];state[top->index]=2;--count;
+      }
+    }
+  }
+  for(size_t i=0;i<records;++i)free(deps[i].items);
+  free(deps);free(definitions);free(seen);free(used);free(work);free(stack);free(state);
+  free(ir->records);ir->records=ordered;
+}
+void tptp_proof_forms(Ir *ir, unsigned depth_limit) {
+  order_definitions(ir);
+  Forms f={.ir=ir,.original_count=ir->count,.capacity=1024,.step="header",.depth_limit=depth_limit};
   f.steps=alloc(ir->count,sizeof(*f.steps));f.definitions=alloc(ir->count,sizeof(*f.definitions));f.splits=alloc(ir->count,sizeof(*f.splits));
   f.memo=alloc(f.capacity,sizeof(*f.memo));f.clauses=alloc(ir->count,sizeof(*f.clauses));
   for(size_t i=0;i<ir->record_count;++i) {

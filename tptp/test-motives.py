@@ -163,7 +163,10 @@ def main():
                     stats['hits'] = int(re.search(r'Rewrite transport: \d+ cached nodes, (\d+) hits', result.stderr)[1])
                     native = re.search(r'Equality rewriting: (\d+) native rewrites', result.stderr)
                     stats['native_rewrites'] = int(native[1]) if native else 0
-                    assert bool(stats['native_rewrites']) == (not local and mode != 'conditional'), result.stderr
+                    # The interpretation is independent of the challenge:
+                    # a conditional unit must not become an exact equality
+                    # by assuming all objects share a fallback outside C.
+                    assert stats['native_rewrites'] == 0, result.stderr
                     if name == 'repeated':
                         assert stats['hits'] >= 7, result.stderr
                     report[key][mode] = stats

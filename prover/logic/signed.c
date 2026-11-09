@@ -5,6 +5,7 @@
 static Symbol operators[3]; /* difference, reverse implication, NAND */
 static TheoryRoots *roots;
 static Theorem joins[4],units[4][2],splits[4][2],blocks[2],weakens[2][2],finishes[2],refutation;
+static Theorem parents[2],chains[2];
 static Theorem identity_law,identities[2];
 static Symbol identity_masks[2];
 static Theorem mask_identity(Symbol mask,bool negative);
@@ -220,6 +221,22 @@ static Theorem weaken_derive(Symbol parameter,Symbol x,Symbol a,Symbol unused) {
   Theorem t=proof_trans(l,same_product(get_thm(l)->f,get_thm(r)->f));
   return raw(proof_trans(t,proof_symm(r)),signed_filter(nm),F(nf,m,a),extra);
 }
+static Theorem parent_derive(Symbol negative,Symbol m,Symbol a,Symbol unused) {
+  (void)unused;Symbol p=F(negative,m,a);
+  Theorem expanded=expand_filter(negative,m,a);
+  Theorem r=congr(expanded,refl(m));
+  r=proof_trans(r,same_product(get_thm(r)->f,get_thm(expanded)->f));
+  return raw(proof_symm(proof_trans(r,proof_symm(expanded))),boolean.And,p,m);
+}
+static Theorem chain_derive(Symbol negative,Symbol pair,Symbol a,Symbol unused) {
+  (void)unused;Symbol n=unary(boolean.P0,pair),m=unary(boolean.P1,pair);
+  Symbol out=A(n,F(negative,m,a));
+  Theorem expanded=congr(refl(n),expand_filter(negative,m,a));
+  Theorem r=expand_filter(negative,out,a);
+  r=proof_trans(r,congr(expanded,refl(L(negative,a))));
+  r=proof_trans(r,same_product(get_thm(r)->f,get_thm(expanded)->f));
+  return raw(proof_symm(proof_trans(r,proof_symm(expanded))),signed_filter(negative),out,a);
+}
 static Theorem finish_derive(Symbol negative,Symbol m,Symbol a,Symbol unused) {
   (void)unused; bool other=!negative; Symbol u=F(other,m,a),lit=L(other,a);
   Theorem r=expand_filter(true,m,u),inner=not_congr(expand_filter(other,m,a));
@@ -305,6 +322,25 @@ Theorem signed_weaken(Theorem fact,Theorem mask) {
   Theorem newmask=sub2(def(out.x),m,e,mask);
   return theory_scratch_return(mark,sub1(def(l.out),newmask,a,r));
 }
+Theorem signed_parent(Theorem mask) {
+  ScratchMark mark=theory_scratch_mark();ThmBody h=*get_thm(mask);
+  bool negative=h.f==signed_filter(true);
+  theory_require(h.f==signed_filter(negative),"signed parent filter");
+  Theorem law=schema(&parents[negative],"signed guard parent",negative,2,parent_derive);
+  Theorem result=sub1(law,mask,proof_app(X,h.x,h.y),mask);
+  return theory_scratch_return(mark,result);
+}
+Theorem signed_chain(Theorem inclusion,Theorem fact) {
+  ScratchMark mark=theory_scratch_mark();ThmBody h=*get_thm(fact),p=*get_thm(inclusion);
+  bool negative=h.f==signed_filter(true);
+  theory_require(p.out==p.x && p.f==boolean.And && p.y==h.out && h.out==h.x &&
+                 h.f==signed_filter(negative),"signed guard inclusion");
+  Theorem law=schema(&chains[negative],"signed guard transport",negative,2,chain_derive);
+  ThmBody outer=*get_thm(def(get_thm(law)->out));
+  Theorem n,m,a;signed_packed_arguments(p.x,p.y,h.y,NULL,&n,&m,&a);
+  Theorem inner=sub2(def(outer.y),m,a,fact),out=sub2(def(get_thm(law)->out),n,inner,inclusion);
+  return theory_scratch_return(mark,sub1(law,out,a,out));
+}
 static Theorem identity_derive(Symbol m,Symbol unused,Symbol unused2) {
   (void)unused; (void)unused2;
   Theorem r=expand_filter(true,m,boolean.False),nf=eq(theory_node(boolean.True).definition);
@@ -373,6 +409,7 @@ void signed_begin(void) {
   memset(operators,0,sizeof(operators)); roots=NULL;
   memset(joins,0,sizeof(joins)); memset(units,0,sizeof(units)); memset(splits,0,sizeof(splits));
   memset(blocks,0,sizeof(blocks)); memset(weakens,0,sizeof(weakens)); memset(finishes,0,sizeof(finishes));
+  memset(parents,0,sizeof(parents));memset(chains,0,sizeof(chains));
   refutation=identity_law=0;
   memset(identities,0,sizeof(identities)); memset(identity_masks,0,sizeof(identity_masks));
 }
@@ -397,6 +434,7 @@ void signed_prepare(void) {
   theory_scratch_reset(mark);
 }
 void signed_end(void) {
+  for(unsigned i=0;i<2;++i){theory_release(parents[i]);theory_release(chains[i]);}
   for (unsigned i=0;i<4;++i) { theory_release(joins[i]); for (unsigned j=0;j<2;++j) { theory_release(units[i][j]); theory_release(splits[i][j]); } }
   for (unsigned i=0;i<2;++i) { theory_release(blocks[i]); theory_release(finishes[i]); for (unsigned j=0;j<2;++j) theory_release(weakens[i][j]); }
   theory_release(refutation);

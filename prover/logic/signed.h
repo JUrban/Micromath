@@ -25,6 +25,8 @@ Theorem signed_unit(unsigned signs,Theorem clause,Theorem known,Theorem premise,
 void signed_split(unsigned signs,Theorem clause,Theorem parent,SignedPacking *cache,Theorem children[2]);
 Theorem signed_block(Theorem mask); /* mask=filter(A,B) -> mask=filter(mask,B) */
 Theorem signed_weaken(Theorem fact,Theorem mask);
+Theorem signed_parent(Theorem mask); /* N=filter(M,A) -> N=And(N,M) */
+Theorem signed_chain(Theorem inclusion,Theorem fact); /* N<=M, M=filter(M,A) -> N=filter(N,A) */
 Theorem signed_finish(Symbol mask,Symbol value,bool negative,Theorem zero);
 Theorem signed_refute(Theorem positive,Theorem negative);
 Theorem signed_false(Symbol mask); /* mask=Diff(mask,False) */

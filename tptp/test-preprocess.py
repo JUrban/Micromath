@@ -248,6 +248,14 @@ def main():
         check(source, 'distinct-objects')
         source.write_text('fof(a,axiom,![X]:?[Y]:![Z]: (p(X,Y) | ~p(Z,Y))).\n')
         check(source, 'alternating')
+        # Closures must capture individual leaves of balanced binder tuples,
+        # including unused slots, and distinguish a shadowed variable from
+        # the same name in an enclosing binder. Every retained fact is replayed.
+        source.write_text('fof(shared,axiom,![Z]:r(Z,Z,Z)).\n'
+                          'fof(a,axiom,![A,B,C,D]:(p(A,C)&?[E,F,G]:(q(D,F)|![H,I]:r(A,E,I)))).\n'
+                          'fof(b,axiom,![X]:(p(X,X)&?[X,Y]:(q(X,Y)&![Z]:r(Y,Z,Z)))).\n'
+                          'fof(reuse,axiom,?[W]:(q(W,W)&![Z]:r(Z,Z,Z))).\n')
+        check(source, 'closure-captures')
         source.write_text('cnf(unit,axiom,p(X)).\ncnf(eq,axiom,f(X)=X).\ncnf(prop,axiom,z).\ncnf(binary,axiom,(~p(X)|q(X))).\n')
         d, _, _, _ = check(source, 'cnf-semantics')
         cnf_semantics(d)

@@ -115,8 +115,13 @@ Theorem proof_cache_get(ProofCacheKey key) {
   Entry e=entries[slot];
   if (!e.valid || e.epoch!=theory_metadata_epoch() || !same(e.key,key)) return 0;
   ++stats.hits;
+  /* The bounded cache slot can be overwritten by the next request. A scope
+   * may instead own an immutable copy of the same checked equation. */
+  Theorem shared=proof_share_get(*get_thm(e.theorem));
+  if(shared)return shared;
   Theorem result=theory_scratch_reserve(1);
   copy(e.theorem,result);
+  proof_share_save(result);
   return result;
 }
 void proof_cache_put(ProofCacheKey key, Theorem result, uint64_t started) {
@@ -140,8 +145,49 @@ void proof_cache_put(ProofCacheKey key, Theorem result, uint64_t started) {
 
 typedef struct { ThmBody body; Theorem theorem; } Shared;
 static Shared *shared;
-static size_t shared_capacity,shared_count;
+static size_t shared_capacity,shared_count,shared_limit;
 static bool sharing;
+typedef struct { ProofInstanceKey key; uint64_t epoch; Theorem theorem; } SharedInstance;
+static SharedInstance *instances;
+static size_t instance_capacity,instance_count;
+
+static size_t instance_find(ProofInstanceKey k,size_t capacity) {
+  uint64_t h=k.source.out;
+  uint64_t words[]={k.source.f,k.source.x,k.source.y,k.x,k.y,k.parameter,k.vocabulary,k.flags};
+  for(size_t i=0;i<sizeof(words)/sizeof(*words);++i)h=(h^words[i])*UINT64_C(0x9e3779b97f4a7c15);
+  size_t at=mix(h)&(capacity-1);
+  while(instances[at].theorem) {
+    ProofInstanceKey *p=&instances[at].key;
+    if(!memcmp(&p->source,&k.source,sizeof(k.source)) && p->x==k.x && p->y==k.y &&
+       p->parameter==k.parameter && p->vocabulary==k.vocabulary && p->flags==k.flags)break;
+    at=(at+1)&(capacity-1);
+  }
+  return at;
+}
+Theorem proof_share_instance_get(ProofInstanceKey key) {
+  if(!sharing || !instance_count)return 0;
+  SharedInstance *p=instances+instance_find(key,instance_capacity);
+  return p->epoch==theory_metadata_epoch()?p->theorem:0;
+}
+void proof_share_instance_save(ProofInstanceKey key,Theorem result) {
+  if(!sharing || instance_count>=shared_limit)return;
+  proof_share_save(result);
+  Theorem owned=proof_share_get(*get_thm(result));
+  if(!owned)return;
+  if(instance_count>=instance_capacity/2) {
+    size_t next=instance_capacity?2*instance_capacity:64;
+    theory_require(next>instance_capacity && next<=SIZE_MAX/sizeof(*instances),"shared instances capacity");
+    SharedInstance *old=instances;size_t old_capacity=instance_capacity;
+    instances=calloc(next,sizeof(*instances));
+    theory_require(instances!=NULL,"shared instances allocation");instance_capacity=next;
+    for(size_t i=0;i<old_capacity;++i)if(old[i].theorem)
+      instances[instance_find(old[i].key,instance_capacity)]=old[i];
+    free(old);
+  }
+  SharedInstance *p=instances+instance_find(key,instance_capacity);
+  if(!p->theorem)++instance_count;
+  *p=(SharedInstance){key,theory_metadata_epoch(),owned};
+}
 
 static size_t shared_bucket(ThmBody h,size_t capacity) {
   uint64_t v=h.out*UINT64_C(0x9e3779b97f4a7c15)^h.f;
@@ -155,15 +201,18 @@ static size_t shared_find(ThmBody h) {
   return i;
 }
 void proof_share_begin(void) {
+  proof_share_begin_bounded(SIZE_MAX);
+}
+void proof_share_begin_bounded(size_t limit) {
   theory_require(!sharing,"nested theorem sharing scope");
-  sharing=true;
+  sharing=true; shared_limit=limit;
 }
 bool proof_share_active(void) { return sharing; }
 Theorem proof_share_get(ThmBody h) {
   return sharing && shared_count ? shared[shared_find(h)].theorem : 0;
 }
 void proof_share_save(Theorem result) {
-  if (!sharing || theory_is_reserved(result)) return;
+  if (!sharing || shared_count>=shared_limit || theory_is_reserved(result)) return;
   ThmBody h=*get_thm(result);
   if (proof_share_get(h)) return;
   theory_require(theory_cache_adopt(result),"shared scratch result");
@@ -184,5 +233,6 @@ void proof_share_end(void) {
   theory_require(sharing,"theorem sharing scope end");
   for (size_t i=0;i<shared_capacity;++i) if (shared[i].theorem)
     theory_cache_release(shared[i].theorem);
-  free(shared); shared=NULL; shared_capacity=shared_count=0; sharing=false;
+  free(shared); shared=NULL; shared_capacity=shared_count=shared_limit=0; sharing=false;
+  free(instances);instances=NULL;instance_capacity=instance_count=0;
 }

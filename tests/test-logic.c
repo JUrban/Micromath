@@ -52,6 +52,10 @@ static void rules_at(Symbol p, Symbol q, Symbol r) {
   Theorem mp=meet_projection(p,q,false),mq=meet_projection(p,q,true);
   order(mp,meet,p); order(mq,meet,q);
   order(meet_conjoin(mp,mq),meet,meet);
+  /* A guard premise must not collapse the requested conjunction target. */
+  Theorem identity=meet_conjoin(mp,mq);
+  order(meet_conjoin(identity,mp),meet,term(boolean.And,meet,p));
+  order(meet_conjoin(identity,identity),meet,term(boolean.And,meet,meet));
   order(meet_chain(meet_projection(meet,r,false),mp),outer,p);
   order(meet_from_implication(logic_extract(meet,p)),meet,p);
   order(meet_from_truth(p,proof_symm(bool_implies_refl(q))),p,term(boolean.Impl,q,q));

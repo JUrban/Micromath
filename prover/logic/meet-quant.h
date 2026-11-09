@@ -11,4 +11,7 @@ Theorem meet_all_eliminate(Theorem known, Symbol witness);
 Theorem meet_all_intro(Symbol quantified, Theorem at_counterexample);
 Theorem meet_exists_intro(Symbol quantified, Symbol witness,
                           Theorem at_witness);
+/* A <= B as an unconditional equation between predicate bodies implies
+ * all(A) <= all(B), or exists(A) <= exists(B). Bodies stay opaque. */
+Theorem meet_quantifier_mono(Theorem order, bool exists);
 #endif

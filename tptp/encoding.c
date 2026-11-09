@@ -12,7 +12,7 @@ typedef struct {
   bool predicate, distinct;
   Symbol symbol;
 } Declaration;
-typedef struct { const char *name; Symbol value; unsigned depth; } Binding;
+typedef struct { const char *name; Symbol value; size_t depth; } Binding;
 typedef struct {
   TheoremMetadata *metadata;
   DefinitionState *definitions;
@@ -20,7 +20,7 @@ typedef struct {
   size_t declaration_count, *index, index_capacity;
   const TpStatement *statement;
   Binding *bindings;
-  size_t binding_count;
+  size_t binding_count, binding_capacity;
   Symbol And, Or, Not, Impl, Eq, Round, Pair, P0, P1, Let, Lift, Comp, Tail, Head;
   Symbol True, False, AllImpl, ExistsAnd, Exists, Keep, Iff, Xor, inU;
   bool need_iff, need_xor;
@@ -68,48 +68,92 @@ static bool bound(Encoder *e, const char *name) {
   for (size_t i=e->binding_count;i--;) if (!strcmp(e->bindings[i].name,name)) return true;
   return false;
 }
-static void bind(Encoder *e, const char *name, Symbol value, unsigned depth) {
-  e->bindings=tptp_resize(e->bindings,e->binding_count+1,sizeof(*e->bindings));
+static void bind(Encoder *e, const char *name, Symbol value, size_t depth) {
+  e->bindings=tptp_reserve(e->bindings,e->binding_count+1,&e->binding_capacity,sizeof(*e->bindings));
   e->bindings[e->binding_count++]=(Binding){name,value,depth};
 }
-static void scan(Encoder *e, TpNode *n, bool formula) {
-  if (n->kind==TP_VAR) {
-    if (formula) error(e,n,"a variable cannot be a FOF formula");
-    if (!bound(e,n->name)) {
-      tptp_error(e->statement->path,n->line,"unbound FOF variable '%s'",n->name);
+typedef struct {
+  TpNode *node;
+  size_t next, saved;
+  bool formula;
+} ScanFrame;
+static void scan(Encoder *e, TpNode *root, bool formula) {
+  size_t count=0, capacity=0;
+  ScanFrame *stack=NULL;
+#define PUSH_SCAN(n,f) do { \
+  stack=tptp_reserve(stack,count+1,&capacity,sizeof(*stack)); \
+  stack[count++]=(ScanFrame){.node=(n),.formula=(f),.saved=e->binding_count}; \
+} while (0)
+  PUSH_SCAN(root,formula);
+  while (count) {
+    ScanFrame *f=stack+count-1; TpNode *n=f->node;
+    if (!f->next) {
+      if (n->kind==TP_VAR) {
+        if (f->formula) error(e,n,"a variable cannot be a FOF formula");
+        if (!bound(e,n->name)) tptp_error(e->statement->path,n->line,"unbound FOF variable '%s'",n->name);
+      } else if (n->kind==TP_APP) {
+        if (f->formula && n->distinct) error(e,n,"a distinct object cannot be a predicate");
+        n->declaration=declaration(e,n,f->formula);
+      } else {
+        if (!f->formula) error(e,n,"expected an object term, not a formula");
+        if (n->kind==TP_IFF) e->need_iff=true;
+        if (n->kind==TP_XOR) e->need_xor=true;
+        for (size_t i=0;i<n->variable_count;++i) bind(e,n->variables[i],0,0);
+      }
     }
-    return;
+    if (f->next<n->count) {
+      TpNode *child=n->args[f->next++];
+      bool child_formula=n->kind!=TP_APP && n->kind!=TP_EQ;
+      PUSH_SCAN(child,child_formula);
+    } else { e->binding_count=f->saved; --count; }
   }
-  if (n->kind==TP_APP) {
-    if (formula && n->distinct) error(e,n,"a distinct object cannot be a predicate");
-    n->declaration=declaration(e,n,formula);
-    for (size_t i=0;i<n->count;++i) scan(e,n->args[i],false);
-    return;
+#undef PUSH_SCAN
+  free(stack);
+}
+/* Preorder iteration preserves the first-occurrence order of CNF variables. */
+typedef struct { TpNode *node; size_t next; } WalkFrame;
+static TpNode *walk_next(WalkFrame *stack, size_t *count) {
+  while (*count) {
+    WalkFrame *f=stack+*count-1;
+    if (f->next<f->node->count) return f->node->args[f->next++];
+    --*count;
   }
-  if (!formula) error(e,n,"expected an object term, not a formula");
-  if (n->kind==TP_IFF) e->need_iff=true;
-  if (n->kind==TP_XOR) e->need_xor=true;
-  size_t saved=e->binding_count;
-  for (size_t i=0;i<n->variable_count;++i) bind(e,n->variables[i],0,0);
-  for (size_t i=0;i<n->count;++i) scan(e,n->args[i],n->kind!=TP_EQ);
-  e->binding_count=saved;
+  return NULL;
 }
 static void cnf_variables(TpNode *n, TpNode *quantifier) {
-  if (n->kind==TP_VAR) {
-    for (size_t i=0;i<quantifier->variable_count;++i)
-      if (!strcmp(n->name,quantifier->variables[i])) return;
-    quantifier->variables=tptp_resize(quantifier->variables,quantifier->variable_count+1,sizeof(char *));
-    quantifier->variables[quantifier->variable_count++]=tptp_copy(n->name);
+  WalkFrame *stack=NULL; size_t count=0, capacity=0;
+  while (n) {
+    if (n->kind==TP_VAR) {
+      size_t i=0;
+      while (i<quantifier->variable_count && strcmp(n->name,quantifier->variables[i])) ++i;
+      if (i==quantifier->variable_count) {
+        quantifier->variables=tptp_resize(quantifier->variables,i+1,sizeof(char *));
+        quantifier->variables[quantifier->variable_count++]=tptp_copy(n->name);
+      }
+    }
+    if (n->count) {
+      stack=tptp_reserve(stack,count+1,&capacity,sizeof(*stack));
+      stack[count++]=(WalkFrame){.node=n};
+    }
+    n=walk_next(stack,&count);
   }
-  for (size_t i=0;i<n->count;++i) cnf_variables(n->args[i],quantifier);
+  free(stack);
 }
 static bool cnf_clause(TpNode *n) {
-  if (n->kind==TP_OR) {
-    for (size_t i=0;i<n->count;++i) if (!cnf_clause(n->args[i])) return false;
-    return true;
+  WalkFrame *stack=NULL; size_t count=0, capacity=0; bool valid=true;
+  while (n) {
+    if (n->kind==TP_OR) {
+      stack=tptp_reserve(stack,count+1,&capacity,sizeof(*stack));
+      stack[count++]=(WalkFrame){.node=n};
+    } else {
+      if (n->kind==TP_NOT) n=n->args[0];
+      if (n->kind!=TP_APP && n->kind!=TP_EQ && n->kind!=TP_TRUE && n->kind!=TP_FALSE) {
+        valid=false; break;
+      }
+    }
+    n=walk_next(stack,&count);
   }
-  if (n->kind==TP_NOT) n=n->args[0];
-  return n->kind==TP_APP || n->kind==TP_EQ || n->kind==TP_TRUE || n->kind==TP_FALSE;
+  free(stack); return valid;
 }
 static bool role(const char *s) {
   static const char *roles[]={"axiom","hypothesis","definition","assumption","lemma","theorem",
@@ -119,10 +163,23 @@ static bool role(const char *s) {
 }
 static void prepare(Encoder *e, TpProblem *problem) {
   bool conjecture=false;
+  size_t name_capacity=16;
+  while(problem->count>name_capacity/2) {
+    require(name_capacity<=SIZE_MAX/2,"statement name index capacity");
+    name_capacity*=2;
+  }
+  TpStatement **names=tptp_alloc(name_capacity,sizeof(*names));
   for (size_t i=0;i<problem->count;++i) {
     TpStatement *s=problem->statements+i; e->statement=s;
-    for (size_t j=0;j<i;++j) if (!strcmp(s->name,problem->statements[j].name))
-      tptp_error(s->path,s->line,"duplicate formula name '%s'",s->name);
+    size_t slot=hash(s->name)&(name_capacity-1);
+    while(names[slot]) {
+      if(!strcmp(s->name,names[slot]->name)) {
+        s->occurrence=names[slot]->occurrence+1;
+        break;
+      }
+      slot=(slot+1)&(name_capacity-1);
+    }
+    names[slot]=s;
     if (!role(s->role)) tptp_error(s->path,s->line,"unsupported input role '%s'",s->role);
     if (!strcmp(s->role,"conjecture")) {
       if (conjecture) tptp_error(s->path,s->line,"multiple conjectures are unsupported; expected at most one");
@@ -139,6 +196,7 @@ static void prepare(Encoder *e, TpProblem *problem) {
     }
     scan(e,s->formula,true);
   }
+  free(names);
 }
 /* Finish library loading before any interpretation-specific projections or
  * declarations. Keep is always needed by the nonempty-domain premise. */
@@ -164,7 +222,7 @@ static void projections(Encoder *e, Symbol root, Symbol *leaves, size_t n) {
 /* Each formula binder adds one tuple head. Constants drop these heads.
  * Function bodies drop the same heads BELOW their own application argument:
  * Y ** ctxKeep(tail^depth). Using ctxLift(Y) here would drop that argument. */
-static void environment(Encoder *e, unsigned depth) {
+static void environment(Encoder *e, size_t depth) {
   if (depth<e->environments) return;
   size_t n=(size_t)depth+1;
   e->ys=tptp_resize(e->ys,n,sizeof(Symbol));
@@ -178,7 +236,7 @@ static void environment(Encoder *e, unsigned depth) {
 }
 /* Guards need function data even when a formula has no constants. Build
  * lifted constant data separately, only as deep as an actual constant use. */
-static Symbol constant_data(Encoder *e, unsigned depth) {
+static Symbol constant_data(Encoder *e, size_t depth) {
   if (!depth) return X;
   if (depth>=e->constant_environments) {
     size_t n=(size_t)depth+1;
@@ -189,64 +247,94 @@ static Symbol constant_data(Encoder *e, unsigned depth) {
   }
   return e->xs[depth];
 }
-static Symbol application(Encoder *e, Symbol f, Symbol argument, unsigned depth) {
+static Symbol application(Encoder *e, Symbol f, Symbol argument, size_t depth) {
   environment(e,depth); return term(e,f,argument,e->ys[depth]);
 }
-static Symbol guard(Encoder *e, const Symbol *xs, size_t n, unsigned depth) {
+static Symbol guard(Encoder *e, const Symbol *xs, size_t n, size_t depth) {
   Symbol *items=tptp_alloc(n,sizeof(Symbol));
   for (size_t i=0;i<n;++i) items[i]=application(e,e->inU,xs[i],depth);
   Symbol result=balanced(e,e->And,items,n,e->True); free(items); return result;
 }
-static Symbol encode(Encoder *, TpNode *, unsigned);
-static Symbol quantifier(Encoder *e, TpNode *n, unsigned depth) {
-  TpKind kind=n->kind; size_t count=0, saved=e->binding_count; TpNode *body=n;
-  while (body->kind==kind) { count+=body->variable_count; body=body->args[0]; }
-  Symbol *values=tptp_alloc(count,sizeof(Symbol)); projections(e,e->Head,values,count);
-  size_t at=0;
-  for (TpNode *q=n;q!=body;q=q->args[0])
-    for (size_t i=0;i<q->variable_count;++i) { bind(e,q->variables[i],values[at++],depth+1); }
-  Symbol domain=guard(e,values,count,depth+1);
-  Symbol formula=encode(e,body,depth+1); e->binding_count=saved; free(values);
-  if (kind==TP_EXISTS && formula==e->True) return unary(e,e->Exists,domain);
-  return term(e,kind==TP_ALL ? e->AllImpl : e->ExistsAnd,domain,formula);
-}
-static Symbol encode(Encoder *e, TpNode *n, unsigned depth) {
-  if (n->kind==TP_VAR) {
-    for (size_t i=e->binding_count;i--;) if (!strcmp(e->bindings[i].name,n->name)) {
-      Symbol value=e->bindings[i].value;
-      for (unsigned j=e->bindings[i].depth;j<depth;++j) value=unary(e,e->Lift,value);
-      return value;
-    }
-    error(e,n,"unbound variable during encoding");
-  }
-  if (n->kind==TP_TRUE) return e->True;
-  if (n->kind==TP_FALSE) return e->False;
-  if (n->kind==TP_ALL || n->kind==TP_EXISTS) return quantifier(e,n,depth);
-  Symbol *args=tptp_alloc(n->count,sizeof(Symbol));
-  for (size_t i=0;i<n->count;++i) args[i]=encode(e,n->args[i],depth);
-  Symbol result=0;
-  switch (n->kind) {
-    case TP_APP: {
-      Declaration *d=e->declarations+n->declaration;
-      if (!n->count) {
-        Symbol data=constant_data(e,depth); result=unary(e,d->symbol,data);
+typedef struct {
+  TpNode *node;
+  size_t depth, next, saved;
+  Symbol *args, domain;
+  bool entered;
+} EncodeFrame;
+static Symbol encode(Encoder *e, TpNode *root, size_t depth) {
+  EncodeFrame *stack=NULL; size_t count=0, capacity=0; Symbol result=0;
+#define PUSH_ENCODE(n,d) do { \
+  stack=tptp_reserve(stack,count+1,&capacity,sizeof(*stack)); \
+  stack[count++]=(EncodeFrame){.node=(n),.depth=(d)}; \
+} while (0)
+  PUSH_ENCODE(root,depth);
+  while (count) {
+    EncodeFrame *f=stack+count-1; TpNode *n=f->node; depth=f->depth;
+    bool quantifier=n->kind==TP_ALL || n->kind==TP_EXISTS;
+    if (!f->entered) {
+      f->entered=true;
+      if (n->kind==TP_VAR) {
+        size_t i=e->binding_count;
+        while (i && strcmp(e->bindings[i-1].name,n->name)) --i;
+        if (!i) error(e,n,"unbound variable during encoding");
+        result=e->bindings[i-1].value;
+        for (size_t j=e->bindings[i-1].depth;j<depth;++j) result=unary(e,e->Lift,result);
+        --count; continue;
       }
-      else {
-        Symbol tuple=balanced(e,e->Pair,args,n->count,0);
-        result=application(e,d->symbol,tuple,depth);
+      if (n->kind==TP_TRUE || n->kind==TP_FALSE) {
+        result=n->kind==TP_TRUE ? e->True : e->False; --count; continue;
       }
-      break;
+      if (quantifier) {
+        /* Adjacent same-kind binders still share one balanced tuple head. */
+        size_t variables=0; TpNode *body=n; f->saved=e->binding_count;
+        while (body->kind==n->kind) {
+          require(body->variable_count<=SIZE_MAX-variables,"TPTP binder count");
+          variables+=body->variable_count; body=body->args[0];
+        }
+        Symbol *values=tptp_alloc(variables,sizeof(Symbol));
+        projections(e,e->Head,values,variables);
+        size_t at=0;
+        require(depth<SIZE_MAX,"TPTP binder depth");
+        for (TpNode *q=n;q!=body;q=q->args[0])
+          for (size_t i=0;i<q->variable_count;++i) bind(e,q->variables[i],values[at++],depth+1);
+        f->domain=guard(e,values,variables,depth+1); free(values);
+        PUSH_ENCODE(body,depth+1); continue;
+      }
+      f->args=tptp_alloc(n->count,sizeof(Symbol));
+    } else if (quantifier) {
+      e->binding_count=f->saved;
+      result=n->kind==TP_EXISTS && result==e->True ? unary(e,e->Exists,f->domain) :
+        term(e,n->kind==TP_ALL ? e->AllImpl : e->ExistsAnd,f->domain,result);
+      --count; continue;
+    } else if (f->next) f->args[f->next-1]=result;
+    if (f->next<n->count) {
+      TpNode *child=n->args[f->next++]; PUSH_ENCODE(child,depth); continue;
     }
-    case TP_EQ: result=term(e,e->Eq,args[0],args[1]); break;
-    case TP_NOT: result=unary(e,e->Not,args[0]); break;
-    case TP_AND: case TP_OR:
-      result=balanced(e,n->kind==TP_AND ? e->And : e->Or,args,n->count,n->kind==TP_AND ? e->True : e->False); break;
-    case TP_IMPL: result=term(e,e->Impl,args[0],args[1]); break;
-    case TP_IFF: result=term(e,e->Iff,args[0],args[1]); break;
-    case TP_XOR: result=term(e,e->Xor,args[0],args[1]); break;
-    default: error(e,n,"invalid formula node");
+    Symbol *args=f->args;
+    switch (n->kind) {
+      case TP_APP: {
+        Declaration *d=e->declarations+n->declaration;
+        if (!n->count) {
+          Symbol data=constant_data(e,depth); result=unary(e,d->symbol,data);
+        } else {
+          Symbol tuple=balanced(e,e->Pair,args,n->count,0);
+          result=application(e,d->symbol,tuple,depth);
+        }
+        break;
+      }
+      case TP_EQ: result=term(e,e->Eq,args[0],args[1]); break;
+      case TP_NOT: result=unary(e,e->Not,args[0]); break;
+      case TP_AND: case TP_OR:
+        result=balanced(e,n->kind==TP_AND ? e->And : e->Or,args,n->count,n->kind==TP_AND ? e->True : e->False); break;
+      case TP_IMPL: result=term(e,e->Impl,args[0],args[1]); break;
+      case TP_IFF: result=term(e,e->Iff,args[0],args[1]); break;
+      case TP_XOR: result=term(e,e->Xor,args[0],args[1]); break;
+      default: error(e,n,"invalid formula node");
+    }
+    free(args); --count;
   }
-  free(args); return result;
+#undef PUSH_ENCODE
+  free(stack); return result;
 }
 
 /* Presentation names are never used to resolve source symbols. Stable keys
@@ -265,14 +353,13 @@ static bool available(Encoder *e, const char *s) {
   if ((s[0]=='s' || s[0]=='b') && isdigit((unsigned char)s[1])) return false;
   if ((s[0]=='X' || s[0]=='Y') && (s[1]=='0' || s[1]=='1')) return false;
   if (!strncmp(s,"bvar0_",6)) return false;
-  for (size_t i=0;i<e->metadata->name_count;++i) if (!strcmp(s,e->metadata->names[i].name)) return false;
-  return true;
+  return !theorem_metadata_name_exists(e->metadata,s);
 }
 static void label(Encoder *e, Symbol s, const char *stable, const char *name, unsigned arity, unsigned binds, bool internal) {
   char *fallback=NULL;
   if (!internal && !available(e,name)) {
     char *encoded=tptp_copy(stable);
-    for (char *p=encoded;*p;++p) if (*p=='.') *p='_';
+    for (char *p=encoded;*p;++p) if (!isalnum((unsigned char)*p) && *p!='_') *p='_';
     size_t len=strlen(encoded)+48;
     fallback=tptp_alloc(len,1); snprintf(fallback,len,"%s",encoded);
     for (size_t i=1;!available(e,fallback);++i) snprintf(fallback,len,"%s_%zu",encoded,i);
@@ -383,6 +470,11 @@ void tptp_encode(TpProblem *problem, TheoremMetadata *metadata) {
   for (size_t i=0;i<problem->count;++i) {
     TpStatement *s=problem->statements+i; e.statement=s;
     Symbol body=encode(&e,s->formula,0),value; char *stable=key("tptp.formula.",s->name);
+    if(s->occurrence) {
+      size_t length=strlen(stable);
+      stable=tptp_resize(stable,length+32,1);
+      snprintf(stable+length,32,"/%zu",s->occurrence);
+    }
     if (!strcmp(s->role,"conjecture")) {
       value=goal=named(&e,body,stable,"conjecture",true);
       require(theorem_metadata_add_symbol_id(metadata,"tptp.conjecture",goal),"TPTP conjecture identifier");
@@ -391,7 +483,9 @@ void tptp_encode(TpProblem *problem, TheoremMetadata *metadata) {
       items=tptp_resize(items,premise_count+1,sizeof(Symbol)); items[premise_count++]=value;
     }
     if(s->cnf) {
-      char *cnf=key("tptp.cnf.",s->name);
+      size_t length=strlen(stable)+1;
+      char *cnf=tptp_alloc(length,1);
+      snprintf(cnf,length,"tptp.cnf.%s",stable+13);
       require(theorem_metadata_add_symbol_id(metadata,cnf,value),"TPTP CNF statement identifier");free(cnf);
     }
     free(stable);

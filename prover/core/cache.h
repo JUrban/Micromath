@@ -6,7 +6,8 @@
  * eviction reuses them and end releases them. End also releases the scratch
  * scope, including its returned scratch proofs; use results before ending.
  * Disabled until begin. Hits copy the stored theorem into caller scratch,
- * so later eviction cannot invalidate a returned result. */
+ * or reuse an immutable copy owned by an active sharing scope, so later
+ * eviction cannot invalidate a returned result. */
 enum { PROOF_CACHE_SUBSTITUTE, PROOF_CACHE_CONTEXT, PROOF_CACHE_EVALUATE, PROOF_CACHE_EQUAL, PROOF_CACHE_EXTRACT_MEET, PROOF_CACHE_ITE_GUARD, PROOF_CACHE_PROPOSITION, PROOF_CACHE_BOOLEAN_SCHEMA };
 typedef struct { unsigned operation; Symbol a,b,c; } ProofCacheKey;
 typedef struct { uint64_t requests,hits,stores; size_t occupied,capacity; } ProofCacheStats;
@@ -34,9 +35,32 @@ void proof_cache_put(ProofCacheKey key, Theorem result, uint64_t started);
  * are never owned by this cache. No eviction, no retained derivation history.
  * May coexist with the copying cache above; sharing scopes may not nest. */
 void proof_share_begin(void);
+/* As above, but retain at most limit results and limit instantiation keys.
+ * A full scope keeps serving
+ * existing entries and leaves new results in scratch; no borrowed slot is
+ * evicted or overwritten. Zero disables admission within the scope. */
+void proof_share_begin_bounded(size_t limit);
 void proof_share_end(void);
 bool proof_share_active(void);
 Theorem proof_share_get(ThmBody equation);
 void proof_share_save(Theorem result);
+/* Skip an entire repeated instantiation. Key the source by its statement,
+ * never by a mutable theorem slot. Vocabulary/flags distinguish normal-form
+ * conventions; metadata changes also invalidate lookup. Entries borrow only
+ * immutable results owned by the current sharing scope. */
+typedef struct {
+  ThmBody source;
+  Symbol x,y,parameter;
+  uint64_t vocabulary;
+  unsigned flags;
+} ProofInstanceKey;
+enum {
+  PROOF_INSTANCE_TEMPLATE=1u,
+  PROOF_INSTANCE_EQUATION=2u,
+  PROOF_INSTANCE_FIXED_OPERATOR=4u,
+  PROOF_INSTANCE_IMPORTED_VOCABULARY=8u
+};
+Theorem proof_share_instance_get(ProofInstanceKey key);
+void proof_share_instance_save(ProofInstanceKey key,Theorem result);
 
 #endif

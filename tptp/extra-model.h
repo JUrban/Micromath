@@ -32,7 +32,8 @@ Theorem extra_model_parameter(ExtraModel *, Symbol current, Symbol baseline);
 Theorem extra_model_round(ExtraModel *, Symbol);
 Theorem extra_model_normal(ExtraModel *, Symbol);
 void extra_model_end(ExtraModel *);
-/* A=and(A,eq(x,y)) with A the model condition -> exact x=y. Otherwise zero. */
+/* A=and(A,eq(x,y)) with A the model condition -> exact x=y, only if both
+ * objects have a proved common fallback outside A. Otherwise zero. */
 Theorem extra_model_exact(ExtraModel *, Theorem);
 typedef struct {
   uint64_t units, hits, preparation, applications;

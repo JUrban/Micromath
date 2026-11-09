@@ -66,8 +66,12 @@ tptp/preprocess: $(COMMON) build/tptp/preprocess.o build/tptp/guard-elimination.
     build/proof-stream.o build/prover/core/export.o build/prover/core/record.o
 	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
 
-tptp/prove-ir: build/tptp/proof-forms.o $(COMMON) build/tptp/preprocess.o build/tptp/guard-elimination.o build/tptp/ir.o build/tptp/term-layout.o build/tptp/split-guards.o build/tptp/extra-model.o build/tptp/model-substitution.o build/tptp/avatar-plan.o build/tptp/prove-ir.o \
+TPTP_REPLAY = build/tptp/replay.o build/tptp/replay-terms.o build/tptp/replay-formulas.o build/tptp/replay-clauses.o build/tptp/replay-eval.o build/tptp/replay-equality.o build/tptp/replay-records.o build/tptp/replay-callbacks.o
+
+TPTP_ENGINE = build/tptp/formula-order.o build/tptp/proof-forms.o $(COMMON) build/tptp/preprocess.o build/tptp/guard-elimination.o build/tptp/ir.o build/tptp/term-layout.o build/tptp/split-guards.o build/tptp/extra-model.o build/tptp/model-substitution.o build/tptp/avatar-plan.o $(TPTP_REPLAY) \
     build/proof-stream.o build/prover/core/export.o build/prover/core/record.o
+
+tptp/prove-ir: $(TPTP_ENGINE) build/tptp/prove-ir.o
 	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
 
 smt/build-lra-challenge: build/kernel.o build/theorem-dump.o build/snapshot.o $(DEFINITIONS) build/smt/lra-encoding.o build/smt/build-lra-challenge.o

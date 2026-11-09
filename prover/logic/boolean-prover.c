@@ -60,9 +60,14 @@ typedef struct {
   BooleanNode *nodes;size_t *positions;
   Symbol *parameters;Theorem decomposition[3];
 } BooleanSearch;
+static unsigned boolean_depth_limit = 512;
+void boolean_set_depth_limit(unsigned depth) {
+  theory_require(depth != 0, "positive Boolean depth limit required");
+  boolean_depth_limit = depth;
+}
 static bool boolean_work(BooleanSearch *s,unsigned depth) {
   if (s->status!=BOOLEAN_PROVED) return false;
-  if (!s->left || depth>512) { s->status=BOOLEAN_BUDGET_EXCEEDED;return false; }
+  if (!s->left || depth>boolean_depth_limit) { s->status=BOOLEAN_BUDGET_EXCEEDED;return false; }
   --s->left;++s->work;return true;
 }
 static bool boolean_connective(Symbol s,ThmBody *h) {
@@ -305,8 +310,204 @@ BooleanStatus boolean_prove(Symbol formula,size_t count,const Symbol *atoms,size
   } else theory_scratch_reset(mark);
   return status;
 }
+/* Association is a semilattice proof, not a truth-table search. Descend once
+ * through each tree, then reconstruct the other tree from the resulting leaf
+ * inequalities. This is linear in the traversed occurrences, even when one
+ * tree is balanced and the other is a long spine. The two small schemas are
+ * shared across problems; their arguments (including whole subtrees) stay
+ * opaque during instantiation. */
+static Theorem association_left(Symbol op,Symbol root,Symbol a,Symbol b) {
+  Symbol node=term(op,a,b),d=term(op,root,node),atoms[]={root,a,b};
+  return proof_as_application(boolean_equation(d,term(op,d,a),3,atoms),op,d,a);
+}
+static Theorem association_right(Symbol op,Symbol root,Symbol a,Symbol b) {
+  Symbol node=term(op,a,b),d=term(op,root,node),atoms[]={root,a,b};
+  return proof_as_application(boolean_equation(d,term(op,d,b),3,atoms),op,d,b);
+}
+static Theorem association_conjoin(Symbol op,Symbol root,Symbol a,Symbol b) {
+  Theorem law=op==boolean.And ? proof_equation(proof_instantiate3(boolean.associative,root,a,b)) :
+    bool_or_associative(root,a,b);
+  return proof_as_application(law,op,root,term(op,a,b));
+}
+static bool association_binary(Symbol s,Symbol op,ThmBody *h) {
+  return boolean_connective(s,h) && h->f==op;
+}
+typedef struct { Symbol *items;size_t count,capacity; } AssociationLeaves;
+static bool association_leaves(Symbol s,Symbol op,AssociationLeaves *leaves,size_t *work,unsigned depth) {
+  if (!*work || depth>boolean_depth_limit) return false;
+  --*work;
+  ThmBody h;
+  if (association_binary(s,op,&h))
+    return association_leaves(h.x,op,leaves,work,depth+1) &&
+           association_leaves(h.y,op,leaves,work,depth+1);
+  if (leaves->count==leaves->capacity) {
+    size_t n=leaves->capacity ? leaves->capacity*2 : 16;
+    theory_require(n>leaves->capacity && n<=SIZE_MAX/sizeof(Symbol),"association leaves capacity");
+    leaves->items=realloc(leaves->items,n*sizeof(Symbol));
+    theory_require(leaves->items!=NULL,"association leaves allocation");leaves->capacity=n;
+  }
+  leaves->items[leaves->count++]=s;return true;
+}
+static void association_descend(Symbol s,Symbol op,Theorem parent,Theorem *leaves,size_t *at) {
+  ThmBody h;
+  if (!association_binary(s,op,&h)) { leaves[(*at)++]=parent;return; }
+  ProofRecipe left={.name="Boolean association descent left.v1",.arity=3,.parameter=op,.derive_for=association_left};
+  ProofRecipe right={.name="Boolean association descent right.v1",.arity=3,.parameter=op,.derive_for=association_right};
+  Symbol args[]={get_thm(parent)->out,h.x,h.y};
+  Theorem definition=theory_node(s).definition,facts[]={parent,definition};
+  /* Bare And/Or are applications to X,Y, without a definition of that call. */
+  size_t count=s==op ? 1 : 2;
+  Theorem a=proof_recipe_apply_facts(&left,args,count,facts);
+  Theorem b=proof_recipe_apply_facts(&right,args,count,facts);
+  association_descend(h.x,op,a,leaves,at);association_descend(h.y,op,b,leaves,at);
+}
+static Theorem association_build(Symbol s,Symbol op,const Theorem *leaves,size_t *at) {
+  ThmBody h;
+  if (!association_binary(s,op,&h)) return leaves[(*at)++];
+  Theorem a=association_build(h.x,op,leaves,at),b=association_build(h.y,op,leaves,at);
+  Symbol args[]={get_thm(a)->out,h.x,h.y};Theorem facts[]={a,b};
+  ProofRecipe recipe={.name="Boolean association combine.v1",.arity=3,.parameter=op,.derive_for=association_conjoin};
+  Theorem result=proof_recipe_apply_facts(&recipe,args,2,facts);
+  if (get_thm(result)->y!=s)
+    result=proof_rewrite_arguments(result,proof_refl(args[0]),proof_equation_symm(theory_node(s).definition));
+  return result;
+}
+/* A change of leaves does not require two semilattice derivations when the
+ * surrounding association already agrees. Check the shape without emitting
+ * proof, then lift the checked leaf equalities by ordinary congruence. */
+static bool association_same_shape(Symbol a,Symbol b,Symbol op,size_t *work,unsigned depth) {
+  if(a==b)return true;
+  if(!*work || depth>boolean_depth_limit)return false;
+  --*work;
+  ThmBody x,y;bool left=association_binary(a,op,&x),right=association_binary(b,op,&y);
+  if(left!=right)return false;
+  return !left || (association_same_shape(x.x,y.x,op,work,depth+1) &&
+                   association_same_shape(x.y,y.y,op,work,depth+1));
+}
+static Theorem association_congruence(Symbol a,Symbol b,Symbol op,const Theorem *equalities,size_t *at) {
+  ThmBody x,y;
+  if(!association_binary(a,op,&x))return equalities[(*at)++];
+  theory_require(association_binary(b,op,&y),"matching association shape");
+  Theorem first=association_congruence(x.x,y.x,op,equalities,at);
+  Theorem second=association_congruence(x.y,y.y,op,equalities,at);
+  Theorem result=proof_congruence(op,first,second);
+  if(get_thm(result)->out!=a)result=proof_trans(proof_equation(theory_node(a).definition),result);
+  if(get_thm(result)->f!=b)result=proof_trans(result,proof_equation_symm(theory_node(b).definition));
+  return result;
+}
+static Theorem association_direction(Symbol a,Symbol b,Symbol op,size_t count,const Theorem *equalities,bool reverse) {
+  Theorem *leaves=calloc(count,sizeof(*leaves));theory_require(leaves!=NULL,"association proof leaves");
+  Theorem initial=proof_symm(op==boolean.And?bool_and_idempotent(a):bool_or_idempotent(a));
+  initial=proof_as_application(initial,op,a,a);
+  size_t at=0;association_descend(a,op,initial,leaves,&at);
+  theory_require(at==count,"association source leaves");
+  for (size_t i=0;i<count;++i) {
+    Theorem same=reverse?proof_symm(equalities[i]):equalities[i];
+    leaves[i]=proof_rewrite_arguments(leaves[i],proof_refl(a),same);
+  }
+  at=0;Theorem result=association_build(b,op,leaves,&at);free(leaves);
+  theory_require(at==count,"association target leaves");return result;
+}
+/* Small rotations need only associativity, not two complete semilattice
+ * descents. Limit this path to four leaves: large trees retain the linear
+ * descent algorithm rather than repeated spine reconstruction. */
+static Theorem association_small_spine(Symbol s,Symbol op) {
+  ThmBody h;
+  if(!association_binary(s,op,&h))return proof_refl(s);
+  Theorem a=association_small_spine(h.x,op),b=association_small_spine(h.y,op);
+  Theorem t=proof_congruence(op,a,b);
+  if(get_thm(t)->out!=s)t=proof_trans(proof_equation(theory_node(s).definition),t);
+  ThmBody left;
+  if(association_binary(get_thm(a)->f,op,&left)) {
+    Theorem rotation=op==boolean.And?
+      proof_equation(proof_instantiate3(boolean.associative,left.x,left.y,get_thm(b)->f)):
+      bool_or_associative(left.x,left.y,get_thm(b)->f);
+    t=proof_trans(t,rotation);
+    Theorem tail=association_small_spine(term(op,left.y,get_thm(b)->f),op);
+    t=proof_trans(t,proof_congruence(op,proof_refl(left.x),tail));
+  }
+  return t;
+}
+static Theorem association_match(Symbol a,Symbol b,size_t *work,unsigned depth,BooleanMap *memo,
+                                 BooleanCompare compare,void *data) {
+  if (a==b) return proof_refl(a);
+  if (!*work || depth>boolean_depth_limit) return 0;
+  --*work;
+  BooleanEntry *entry=boolean_entry(memo,a,b,false);if(entry)return entry->proof;
+  ThmBody x,y;
+  ScratchMark mark=theory_scratch_mark();Theorem result=0;
+  if (!boolean_connective(a,&x) || !boolean_connective(b,&y) || x.f!=y.f) {
+    if(compare)result=compare(a,b,data);
+    if(result) {
+      ThmBody expected={a,b,X,Y};
+      theory_require(!memcmp(get_thm(result),&expected,sizeof(expected)),"association leaf equality");
+    }
+  } else if ((x.f==boolean.And || x.f==boolean.Or) && x.x!=y.x && x.y!=y.y) {
+    AssociationLeaves left={0},right={0};Theorem *equalities=NULL;
+    bool ok=association_leaves(a,x.f,&left,work,depth) && association_leaves(b,x.f,&right,work,depth);
+    if (ok && left.count==right.count) {
+      equalities=calloc(left.count,sizeof(*equalities));theory_require(equalities!=NULL,"association equalities");
+      for (size_t i=0;i<left.count && ok;++i) {
+        equalities[i]=association_match(left.items[i],right.items[i],work,depth+1,memo,compare,data);
+        ok=equalities[i]!=0;
+      }
+      if (ok && association_same_shape(a,b,x.f,work,depth)) {
+        size_t at=0;
+        result=association_congruence(a,b,x.f,equalities,&at);
+        theory_require(at==left.count,"association congruence leaves");
+      } else if (ok) {
+        if(left.count<=4) {
+          Theorem first=association_small_spine(a,x.f),second=association_small_spine(b,x.f);
+          size_t at=0;
+          Theorem middle=association_congruence(get_thm(first)->f,get_thm(second)->f,x.f,equalities,&at);
+          theory_require(at==left.count,"small association leaves");
+          result=proof_trans(first,proof_trans(middle,proof_symm(second)));
+        } else {
+          Theorem forward=association_direction(a,b,x.f,left.count,equalities,false);
+          Theorem reverse=association_direction(b,a,x.f,left.count,equalities,true);
+          Theorem commute=x.f==boolean.And ? proof_equation(proof_instantiate(boolean.commutative,a,b)) : bool_or_commutative(a,b);
+          result=proof_trans(proof_equation(forward),proof_trans(commute,proof_equation_symm(reverse)));
+        }
+      }
+    }
+    free(equalities);free(left.items);free(right.items);
+  } else {
+    Theorem first=association_match(x.x,y.x,work,depth+1,memo,compare,data);
+    Theorem second=first ? (x.x==x.y && y.x==y.y ? first : association_match(x.y,y.y,work,depth+1,memo,compare,data)) : 0;
+    if (second) {
+      result=proof_congruence(x.f,first,second);
+      if(get_thm(result)->out!=a)result=proof_trans(proof_equation(theory_node(a).definition),result);
+      if(get_thm(result)->f!=b)result=proof_trans(result,proof_equation_symm(theory_node(b).definition));
+    }
+  }
+  if(!result){theory_scratch_reset(mark);return 0;}
+  boolean_entry(memo,a,b,true)->proof=boolean_own(result);
+  return theory_scratch_return(mark,result);
+}
+Theorem boolean_associative_equal_with(Symbol a,Symbol b,size_t budget,BooleanCompare compare,void *data) {
+  ScratchMark mark=theory_scratch_mark();BooleanMap memo={0};
+  Theorem result=association_match(a,b,&budget,0,&memo,compare,data);
+  /* Return an owned scratch copy before releasing memoized theorem handles. */
+  if(result) {
+    ThmBody h=*get_thm(result);Theorem copy=theory_scratch_reserve(1);
+    theory_require(rule_substitute1(result,proof_refl(h.x),proof_refl(h.y),proof_refl(h.out),copy),"association result lifetime");
+    result=copy;
+  }
+  boolean_map_end(&memo);
+  if(!result){theory_scratch_reset(mark);return 0;}
+  return theory_scratch_return(mark,result);
+}
+Theorem boolean_associative_equal(Symbol a,Symbol b,size_t budget) {
+  return boolean_associative_equal_with(a,b,budget,NULL,NULL);
+}
+
+static size_t default_budget = BOOLEAN_DEFAULT_BUDGET;
+void boolean_set_default_budget(size_t budget) {
+  theory_require(budget != 0, "positive Boolean budget required");
+  default_budget = budget;
+}
 Theorem boolean_tautology(Symbol formula,size_t count,const Symbol *atoms) {
-  Theorem result=0;BooleanStatus status=boolean_prove(formula,count,atoms,BOOLEAN_DEFAULT_BUDGET,&result);
+  Theorem result=0;BooleanStatus status=boolean_prove(formula,count,atoms,default_budget,&result);
   theory_require(status!=BOOLEAN_BUDGET_EXCEEDED,"Boolean proof budget exceeded");
   theory_require(status!=BOOLEAN_UNSUPPORTED,"unsupported Boolean expression or missing atom");
   theory_require(status==BOOLEAN_PROVED,"abstract Boolean schema is not a tautology");return result;
@@ -344,7 +545,7 @@ BooleanStatus boolean_equal(Symbol a,Symbol b,size_t count,const Symbol *atoms,s
   boolean_lemma_release(lemma);*out=theory_scratch_return(mark,proof);return status;
 }
 Theorem boolean_equation(Symbol a,Symbol b,size_t count,const Symbol *atoms) {
-  Theorem out;BooleanStatus status=boolean_equal(a,b,count,atoms,BOOLEAN_DEFAULT_BUDGET,&out);
+  Theorem out;BooleanStatus status=boolean_equal(a,b,count,atoms,default_budget,&out);
   theory_require(status!=BOOLEAN_BUDGET_EXCEEDED,"Boolean equality budget exceeded");
   theory_require(status!=BOOLEAN_UNSUPPORTED,"unsupported Boolean equality or missing atom");
   theory_require(status==BOOLEAN_PROVED,"abstract Boolean expressions are not equal");return out;

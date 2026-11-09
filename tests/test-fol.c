@@ -132,6 +132,14 @@ static void lazy_comparison(Symbol f, Symbol a, Symbol b) {
   FolFold scope;
   fol_fold_begin(&scope,definition);
   equation(fol_evaluate(a,body),ite_round(ctx_let(a,body)),ite_round(term(definition,a,b)));
+  /* Grow the scoped index and restore shadowed operators across removals.
+   * This also exercises cache invalidation when the outer fold survives. */
+  FolFold nested_scopes[96];
+  for(size_t i=0;i<96;++i)fol_fold_begin(nested_scopes+i,definition);
+  for(size_t i=96;i--;) {
+    fol_fold_end(nested_scopes+i);
+    equation(fol_evaluate(a,body),ite_round(ctx_let(a,body)),ite_round(term(definition,a,b)));
+  }
   fol_fold_end(&scope);
   /* The folded and ordinary representations still compare exactly. */
   matched=fol_match(ite_round(term(definition,a,b)),ite_round(term(boolean.And,a,unary(boolean.Not,b))));
@@ -143,6 +151,26 @@ static void lazy_comparison(Symbol f, Symbol a, Symbol b) {
   Symbol bound_call=term(binder,ctx_lift(a),f),env=ctx_extend(b);
   fol_fold_binder_begin(&scope,binder,2);
   equation(fol_value(b,bound_call),ctx_let(b,bound_call),term(binder,a,quant_rebase(f,env)));
+  fol_fold_end(&scope);
+  /* Function data is weakened past a formula binder, then rebased when
+   * that formula is instantiated. Cancel the two only inside the operator
+   * that consumes the data under an actual argument binder. */
+  Symbol function=ctx_let(X,Y);
+  Symbol weakened=ctx_comp(f,ctx_keep(context.Tail));
+  body=term(function,ctx_lift(a),weakened);
+  fol_fold_function_data_begin(&scope,function);
+  equation(fol_value(b,body),ctx_let(b,body),term(function,a,f));
+  fol_fold_end(&scope);
+  /* Cancellation follows from binder transport, including a definition
+   * whose function data is consumed by choice rather than directly by let. */
+  Symbol choice_body=term(binder,ctx_lift(a),weakened);
+  fol_fold_function_data_begin(&scope,binder);
+  equation(fol_value(b,choice_body),ctx_let(b,choice_body),term(binder,a,f));
+  fol_fold_end(&scope);
+  /* Ordinary binder folding retains its documented rebased normal form. */
+  fol_fold_binder_begin(&scope,function,2);
+  equation(fol_value(b,body),ctx_let(b,body),
+           term(function,a,quant_rebase(weakened,ctx_extend(b))));
   fol_fold_end(&scope);
   /* The alias predates registration of a proved diagonal law. Comparing
    * it later must bridge the alias before unfolding the canonical call. */
@@ -207,6 +235,22 @@ static void opaque_predicates(Symbol p, Symbol a, Symbol b) {
   theory_scratch_reset(mark);
 }
 
+static void supplied_values(Symbol a,Symbol b) {
+  ScratchMark mark=theory_scratch_mark();
+  Symbol tuple=term(boolean.Pair,unary(boolean.P0,context.Bvar0),unary(boolean.P1,context.Bvar0));
+  Symbol body=eq_value(tuple,ctx_lift(b));
+  Theorem value=fol_compose(tuple,ctx_extend(a));
+  ThmBody saved=*get_thm(value);
+  Theorem facts[]={value,value}; /* Duplicate supplied equations are harmless. */
+  Symbol expected=get_thm(fol_evaluate(a,body))->f;
+  equation(fol_evaluate_using(a,body,2,facts),ite_round(ctx_let(a,body)),expected);
+  /* Facts for another environment cannot rewrite this witness's tuple. */
+  expected=get_thm(fol_evaluate(b,body))->f;
+  equation(fol_evaluate_using(b,body,2,facts),ite_round(ctx_let(b,body)),expected);
+  theory_require(!memcmp(get_thm(value),&saved,sizeof(saved)),"evaluation preserves supplied theorem");
+  theory_scratch_reset(mark);
+}
+
 /* Raw imported definitions may retain f(X,X) after f has been proved unary.
  * Exercise both the lazy comparison and the stack normalizer with that alias. */
 static void unary_aliases(Symbol a,Symbol b) {
@@ -256,6 +300,7 @@ int main(int argc, char **argv) {
     return 0;
   }
   unary_aliases(a,b);
+  supplied_values(a,b);
   opaque_predicates(p,a,b);
   object_substitution(p,a,b);
   lazy_comparison(p,a,b);
@@ -267,6 +312,7 @@ int main(int argc, char **argv) {
   binder_equalities(X);
   size_t reserved = theory_reserved_count(), symbols = theory_symbol_count();
   for (unsigned i = 0; i < 3; ++i) {
+    supplied_values(a,b);
     simultaneous_universals(a,b);
     nested(p, a, b);
     binder_equalities(a);

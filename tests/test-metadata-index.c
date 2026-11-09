@@ -16,12 +16,14 @@ static void verify(const TheoremMetadata *m, size_t n) {
     check(theorem_metadata_symbol_id(m,key,&value) && value==X,"symbol zero lookup");
     check(theorem_metadata_theorem_id(m,key,&value) && value==1,"theorem lookup");
     check(theorem_metadata_symbol(m,key,&value) && value==i+2,"display lookup");
+    check(theorem_metadata_name_exists(m,key),"display collision lookup");
     const char *name=theorem_metadata_name(m,i+2);
     check(name && !strcmp(name,key),"name by symbol");
     check(theorem_metadata_property(m,key,&value) && value==i,"property lookup");
     check(theorem_metadata_syntax(m,i+2,&syntax) && syntax.arity==2 && !syntax.bind_mask,"syntax lookup");
   }
   check(!theorem_metadata_symbol_id(m,"absent",&value) &&
+        !theorem_metadata_name_exists(m,"absent") &&
         !theorem_metadata_theorem_id(m,"absent",&value) &&
         !theorem_metadata_symbol(m,"absent",&value) &&
         !theorem_metadata_property(m,"absent",&value) &&
@@ -92,6 +94,7 @@ int main(int argc, char **argv) {
   check(theorem_metadata_index(&m) && theorem_metadata_symbol(&m,"same",&value),"indexed view");
   m.name_count=3;
   check(!theorem_metadata_symbol(&m,"same",&value) && !theorem_metadata_symbol(&m,"true",&value),"ambiguous and reserved names");
+  check(theorem_metadata_name_exists(&m,"same") && theorem_metadata_name_exists(&m,"true"),"ambiguous names still collide");
   m.roles.truth=2;
   check(theorem_metadata_symbol(&m,"true",&value) && value==2,"role precedence");
   theorem_metadata_unindex(&m); /* Borrowed arrays must not be freed. */

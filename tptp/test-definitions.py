@@ -177,6 +177,35 @@ def add_definition(source, signature, definition, before='ir_step(f4,'):
     return source[:pos] + definition + '\n' + source[pos:]
 
 
+def continuation_alignment(count):
+    # The same continuation conversion around an increasingly large predicate.
+    # Its quantified atoms have distinct context representations, so searching
+    # for a propositional identity before aligning them wastes most of the proof.
+    source = ['cnf(a,axiom,p(a)).', 'cnf(b,axiom,~p(a)).',
+              'fof(r,axiom,(r1(a,a)|~r1(a,a))).']
+    source += [f'fof(p{i},axiom,(p{i}(a)|~p{i}(a))).' for i in range(count)]
+    lines = ['micromath_ir(1).', "signature(a,[],[],'$i').",
+             "signature(p,[],['$i'],'$o').", "signature(r1,[],['$i','$i'],'$o')."]
+    lines += [f"signature(p{i},[],['$i'],'$o')." for i in range(count)]
+    lines += [f"signature({s},[],['$i'],'$o')." for s in ('sP60', 'sP121')]
+    def body(x):
+        z = "'$BOUND'(0)"
+        leaves = [f"'|'(?([:({z},'$i')],&(r1({x},{z}),p{i}({z}))),p{i}({x}))"
+                  for i in range(count)]
+        result = leaves[-1]
+        for leaf in reversed(leaves[:-1]):
+            result = f'&({leaf},{result})'
+        return result
+    v, b = "'$VAR'(0)", "'$BOUND'(1)"
+    lines += [f"ir_step(sP60_def,formula(!([:({b},'$i')],<=>(sP60({b}),{body(b)}))),definition(sP60,[:({v},'$i')],{body(v)})).",
+              (ROOT / 'tests/tptp/definition-continuation.mir.inc').read_text(),
+              "ir_step(a,clause([],[p(a)]),input(axiom,a)).",
+              "ir_step(b,clause([],[~(p(a))]),input(axiom,b)).",
+              "ir_step(finish,clause([],[]),proof(app(b,[],[app(a,[],[])]))).",
+              'end(finish).']
+    return '\n'.join(source)+'\n', '\n'.join(lines)+'\n'
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--report', type=Path)
@@ -199,11 +228,11 @@ def main():
             source.write_text(text)
             run('./tptp/build-challenge', d / 'axioms.umd', source, d / f'{name}.umd')
 
-        def replay(name, text, challenge, ok=True):
+        def replay(name, text, challenge, ok=True, raw=False):
             ir, proof = d / f'{name}.mir', d / f'{name}.ump'
             ir.write_text(text)
             started = time.monotonic()
-            result = run(args.prover, d / f'{challenge}.umd', ir, proof, '--costs', ok=ok)
+            result = run(args.prover, d / f'{challenge}.umd', ir, proof, '--costs', *(['--raw'] if raw else []), ok=ok)
             elapsed = time.monotonic() - started
             if not ok:
                 assert result.stderr.strip()
@@ -253,6 +282,16 @@ def main():
             "ir_step(qq_def,formula(!([:('$BOUND'(0),'$i')],<=>(qq('$BOUND'(0)),qf('$BOUND'(0))))),definition(qq,[:('$VAR'(7),'$i')],qf('$VAR'(7)))).")
         nested = '\n'.join(line.replace('qf(a)', 'qq(a)') if 'proof(' in line else line for line in nested.splitlines()) + '\n'
         replay('nested', nested, 'resolution')
+        # Isinglass signatures are global: definitions may follow their first
+        # use, including a definition which depends on another later one.
+        lines = nested.splitlines()
+        definitions = [line for line in lines if '),definition(' in line]
+        rest = [line for line in lines if line not in definitions]
+        rest[-1:-1] = list(reversed(definitions))
+        replay('forward-definitions', '\n'.join(rest)+'\n', 'resolution')
+        cycle = nested.replace("definition(qf,[:('$VAR'(7),'$i')],q(f('$VAR'(7))))",
+                               "definition(qf,[:('$VAR'(7),'$i')],qq('$VAR'(7)))")
+        replay('definition-cycle', cycle, 'resolution', ok=False)
         constant = add_definition(base, "signature(always,[],['$i','$i'],'$o').",
             "ir_step(always_def,formula(!([:('$BOUND'(0),'$i'),:('$BOUND'(1),'$i')],<=>(always('$BOUND'(0),'$BOUND'(1)),'$true'))),definition(always,[:('$VAR'(7),'$i'),:('$VAR'(8),'$i')],'$true')).\nir_step(use,formula(always(a,f(a))),proof(app('$trivial',[],[]))).")
         replay('all-unused', constant, 'resolution')
@@ -275,6 +314,28 @@ def main():
         replay('boolean-dag-64', boolean_stress(64), 'stress')
         assert report['boolean-dag-64']['replay'] < 4 * report['boolean-dag-16']['replay']
 
+        alignment_previous = 0
+        for count in (8, 16, 32, 64):
+            problem, text = continuation_alignment(count)
+            name = f'continuation-alignment-{count}'
+            source = d / f'{name}.p'
+            source.write_text(problem)
+            run('./tptp/build-challenge', d / 'axioms.umd', source, d / f'{name}.umd')
+            # Keep and independently check every executed instruction, including
+            # this conversion: the final contradiction does not use its result.
+            log = replay(name, text, name, raw=True)
+            steps = int(re.search(r'f556_D: (\d+) kernel steps', log)[1])
+            assert steps < 10000 * count + 50000, (count, steps)
+            assert not alignment_previous or steps < 3 * alignment_previous
+            alignment_previous = steps
+
+        _, text = continuation_alignment(8)
+        clause = "'|'(~(r1('$BOUND'(1),'$BOUND'(0))),sP60('$BOUND'(0)))"
+        wrong = "'|'(~(r1('$BOUND'(1),'$BOUND'(0))),~(sP60('$BOUND'(0))))"
+        invalid = text.replace(clause, wrong, 1)
+        assert invalid != text
+        replay('wrong-continuation-alignment', invalid, 'continuation-alignment-8', ok=False)
+
         source = FIXTURES['predicate']
         definition = next(line for line in source.splitlines() if line.startswith('ir_step(qf_def,'))
         mutations = [
@@ -290,7 +351,7 @@ def main():
             replay(name, source.replace(definition, replacement), 'resolution', ok=False)
         replay('duplicate-definition', source.replace(definition, definition + '\n' + definition.replace('ir_step(qf_def,', 'ir_step(again,'), 1), 'resolution', ok=False)
         replay('wrong-instance', source.replace('qf(a)', 'qf(f(a))'), 'resolution', ok=False)
-        # Reject an alias before its definition, even in an unused argument.
+        # Merely renaming an input literal without a proof is still rejected.
         replay('forward', source.replace('q(f(a))', 'qf(a)', 1), 'resolution', ok=False)
         unused = FIXTURES['unused']
         replay('duplicate-parameter', unused.replace("definition(qf,[:('$VAR'(7),'$i'),:('$VAR'(8),'$i')]", "definition(qf,[:('$VAR'(8),'$i'),:('$VAR'(8),'$i')]"), 'resolution', ok=False)
@@ -298,7 +359,7 @@ def main():
         replay('forward-body', future.replace("q(f('$VAR'(7)))", "later('$VAR'(7))"), 'resolution', ok=False)
         replay('unused-undefined-argument', unused.replace('qf(f(a),a)', 'qf(missing(a),a)'), 'resolution', ok=False)
         replay('unused-ill-sorted-argument', unused.replace('qf(f(a),a)', 'qf(p(a),a)'), 'resolution', ok=False)
-        print('13 invalid definition proofs rejected')
+        print('14 invalid definition proofs rejected')
     if args.report:
         args.report.write_text(json.dumps(report, indent=2) + '\n')
 

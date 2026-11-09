@@ -75,7 +75,7 @@ static bool dependent(Scan *s, IrNode *n, IrNode *v, unsigned depth) {
     return s->dependent[n->id];
   s->term_seen[n->id] = s->term_stamp;
   if (depth > 512)
-    return false; /* The translator enforces its own nesting limit. */
+    return false; /* Bound this cost estimate; replay has its own limits. */
   bool yes = false;
   for (size_t i = 0; i < n->n; ++i)
     yes |= dependent(s, n->args[i], v, depth + 1);
@@ -137,7 +137,7 @@ static uint64_t source_work(IrNode *n, const bool *objects, bool *seen,
     count = add(count, source_work(n->args[i], objects, seen, depth + 1));
   return count;
 }
-AvatarPlan avatar_plan(const Ir *ir) {
+AvatarPlan avatar_plan(const Ir *ir, bool exact_units) {
   AvatarPlan plan = {.count = ir->record_count};
   plan.records = array(plan.count, sizeof(*plan.records));
   Scan s = {.ir = ir};
@@ -220,8 +220,8 @@ AvatarPlan avatar_plan(const Ir *ir) {
         /* Approximate measured conditional/native transport difference.
          * Count shared transport DAGs once, not the size of every occurrence.
          */
-        s.cost->saving = add(times(22, s.cost->operations),
-                             times(16, s.cost->rewrites - s.cost->transports));
+        s.cost->saving = exact_units?add(times(22, s.cost->operations),
+                             times(16, s.cost->rewrites - s.cost->transports)):0;
         s.cost->boundary = add(
             300, add(times(40, s.cost->imports), times(60, s.cost->literals)));
         if (s.cost->saving > s.cost->boundary) {

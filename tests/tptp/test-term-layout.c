@@ -32,6 +32,22 @@ static void positions(Symbol root, Symbol *out, size_t n) {
     out[i] = n == 1 ? X : 1000 + i;
 }
 int main(void) {
+  /* IR depth measures proof syntax, not mathematical clause width. Parsing
+   * long lambda/application spines must not consume the C call stack. */
+  FILE *deep = tmpfile();
+  assert(deep);
+  for (size_t i = 0; i < 100000; ++i) fputs("f(", deep);
+  fputs("a", deep);
+  for (size_t i = 0; i < 100000; ++i) fputc(')', deep);
+  fputs(".\n", deep); rewind(deep);
+  Ir parsed = ir_read(deep, "deep IR");
+  assert(parsed.record_count == 1);
+  IrNode *cursor = parsed.records[0];
+  for (size_t i = 0; i < 100000; ++i) {
+    assert(ir_is(cursor, "f", 1)); cursor = cursor->args[0];
+  }
+  assert(ir_is(cursor, "a", 0));
+  ir_free(&parsed); fclose(deep);
   IrNode *v = one("$VAR", node("0", 0, NULL));
   IrNode *a = one("$VAR", node("7", 0, NULL));
   IrNode *b = one("$VAR", node("8", 0, NULL));

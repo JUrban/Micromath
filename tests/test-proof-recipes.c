@@ -107,6 +107,10 @@ static void supplied_facts(Symbol a,Symbol b) {
   static const ProofRecipe canonical={.name="fact identity",.arity=2,.equation=true,.derive=facts_identity};
   static const ProofRecipe raw={.name="fact projection",.arity=2,.derive=facts_projection};
   static const ProofRecipe many={.name="fact many",.arity=2,.equation=true,.derive_many=facts_many};
+  /* Warm the fact-free instance too: sharing must still honor the caller's
+   * alternative output when facts are supplied below. */
+  proof_recipe_apply(&canonical,a,b,Y);
+  proof_recipe_apply(&raw,a,b,Y);
   same(proof_recipe_apply_facts(&canonical,args,1,&fact),(ThmBody){reversed,reversed,X,Y});
   same(proof_recipe_apply_facts(&raw,args,1,&fact),(ThmBody){reversed,boolean.And,reversed,a});
   same(proof_recipe_apply_facts(&many,args,1,&fact),(ThmBody){reversed,reversed,X,Y});
@@ -154,6 +158,7 @@ static void paired_applications(Symbol a,Symbol b){
  static const ProofRecipe commute={"test prior raw result",.arity=2,.derive=prior_commutation};
  static const ProofRecipe projection={"test consume prior raw result",.arity=2,.derive=facts_projection};
  Theorem chained[]={proof_recipe_template(&commute),proof_recipe_template(&projection)};
+ proof_share_begin_bounded(1024);
  for(size_t i=0;i<4;++i){
   ScratchMark mark=theory_scratch_mark();Theorem out[2];
   Symbol p=aa[i],q=bb[i],reversed=term(boolean.And,q,p);
@@ -164,7 +169,154 @@ static void paired_applications(Symbol a,Symbol b){
   same(out[1],(ThmBody){reversed,boolean.And,reversed,p});
   theory_scratch_reset(mark);
  }
+ proof_share_end();
  proof_recipes_end();theory_scratch_reset(frame);
+}
+static void shared_templates(Symbol a,Symbol b) {
+  ScratchMark frame=theory_scratch_mark();
+  proof_recipes_begin_boolean(16);
+  Symbol f=term(boolean.Or,Y,X);
+  Theorem source=proof_refl(f);
+  proof_share_begin_bounded(4096);
+  supplied_facts(a,b);
+  supplied_facts(X,Y);
+  ScratchMark mark=theory_scratch_mark();
+  Theorem result=proof_template_instantiate(source,a,b);
+  Symbol expanded=term(boolean.Or,b,a);
+  same(result,(ThmBody){expanded,expanded,X,Y});
+  theory_scratch_reset(mark);
+  uint64_t before=record_proof_input_steps();
+  theory_require(proof_template_instantiate(source,a,b)==result &&
+                 record_proof_input_steps()==before,"whole recipe instance reused without steps");
+  proof_recipes_add_constructor(f);
+  Symbol folded=term(f,a,b);
+  theory_require(folded!=expanded,"constructor test uses distinct normal forms");
+  same(proof_template_instantiate(source,a,b),(ThmBody){folded,folded,X,Y});
+  proof_share_end();proof_recipes_end();theory_scratch_reset(frame);
+}
+static void fixed_templates(Symbol a,Symbol b) {
+  ScratchMark frame=theory_scratch_mark();
+  proof_recipes_begin_boolean(16);
+  proof_cache_begin(8);
+  ProofFixedY *scope=NULL;
+  Symbol ground=large(Y),values[]={a,b,X,Y,ground,term(boolean.Pair,a,b)};
+  Theorem lemma=proof_app(boolean.And,ground,X);
+  for(size_t i=0;i<sizeof(values)/sizeof(*values);++i) {
+    ScratchMark mark=theory_scratch_mark();
+    Symbol x=values[i];
+    ThmBody expected=*get_thm(proof_application_instantiate_facts(lemma,x,Y,0,NULL));
+    same(proof_application_fixed_y(&scope,lemma,x,0,NULL),expected);
+    theory_scratch_reset(mark);
+  }
+  uint64_t start=record_proof_input_steps();
+  proof_application_instantiate_facts(lemma,a,Y,0,NULL);
+  uint64_t ordinary=record_proof_input_steps()-start;
+  start=record_proof_input_steps();
+  proof_application_fixed_y(&scope,lemma,a,0,NULL);
+  theory_require(record_proof_input_steps()-start<ordinary,"fixed model avoids repeated subtree expansion");
+  /* Changing the other half of a tuple must not reconstruct this large
+   * parameter-dependent subtree. Alternate the reused half to distinguish
+   * actual half-instance reuse from a last-result shortcut. */
+  Symbol half=large(unary(boolean.P0,X));
+  lemma=proof_app(boolean.Pair,half,unary(boolean.P1,X));
+  for(unsigned i=0;i<12;++i) {
+    ScratchMark mark=theory_scratch_mark();
+    Symbol x=term(boolean.Pair,i%2?a:b,term(boolean.Pair,a,theory_opaque("changing half")));
+    same(proof_application_fixed_y(&scope,lemma,x,0,NULL),
+         *get_thm(proof_application_instantiate_facts(lemma,x,Y,0,NULL)));
+    theory_scratch_reset(mark);
+  }
+  Symbol changed=term(boolean.Pair,a,term(boolean.Pair,b,b));
+  start=record_proof_input_steps();
+  proof_application_instantiate_facts(lemma,changed,Y,0,NULL);
+  ordinary=record_proof_input_steps()-start;
+  start=record_proof_input_steps();
+  proof_application_fixed_y(&scope,lemma,changed,0,NULL);
+  theory_require(record_proof_input_steps()-start<ordinary,
+                 "tuple-half lemma avoids repeated dependent subtree expansion");
+  /* A new transition template still uses the same parameter subexpression.
+   * Its warmed family must be cheaper than preparing a separate family. */
+  Theorem related=proof_app(boolean.Or,half,unary(boolean.P1,X));
+  ProofFixedY *cold=NULL;
+  start=record_proof_input_steps();
+  ThmBody related_result=*get_thm(proof_application_fixed_y(&cold,related,changed,0,NULL));
+  uint64_t cold_steps=record_proof_input_steps()-start;
+  start=record_proof_input_steps();
+  Theorem warm=proof_application_fixed_y(&scope,related,changed,0,NULL);
+  theory_require(record_proof_input_steps()-start<cold_steps,
+                 "related templates preserve tuple plans and transport certificates");
+  same(warm,related_result);
+  proof_fixed_y_end(cold);
+  /* Grow both half-value and transport tables, then revisit old values.
+   * Table replacement must retain certificates owned by the other table. */
+  for(unsigned i=0;i<12;++i) {
+    ScratchMark mark=theory_scratch_mark();
+    Symbol x=term(boolean.Pair,theory_opaque("new half"),b);
+    same(proof_application_fixed_y(&scope,related,x,0,NULL),
+         *get_thm(proof_application_instantiate_facts(related,x,Y,0,NULL)));
+    same(proof_application_fixed_y(&scope,lemma,changed,0,NULL),
+         *get_thm(proof_application_instantiate_facts(lemma,changed,Y,0,NULL)));
+    theory_scratch_reset(mark);
+  }
+  /* A fact can replace a constructor application inside a warmed half. */
+  Theorem half_fact=proof_as_application(
+      proof_symm(proof_equation(proof_instantiate(boolean.involution,unary(boolean.Not,a),Y))),
+      boolean.Not,a,a);
+  same(proof_application_fixed_y(&scope,lemma,changed,1,&half_fact),
+       *get_thm(proof_application_instantiate_facts(lemma,changed,Y,1,&half_fact)));
+  /* A supplied fact can deliberately change the spelling of a fixed
+   * subtree. Warming the plan first must not hide that fact. */
+  Symbol fixed=term(boolean.And,Y,unary(boolean.Not,Y));
+  lemma=proof_app(boolean.Or,fixed,X);
+  proof_application_fixed_y(&scope,lemma,a,0,NULL);
+  Theorem fact=proof_instantiate(boolean.commutative,unary(boolean.Not,Y),Y);
+  same(proof_application_fixed_y(&scope,lemma,b,1,&fact),
+       *get_thm(proof_application_instantiate_facts(lemma,b,Y,1,&fact)));
+  /* Invalidate a plan when constructor boundaries change. */
+  Symbol f=term(boolean.Or,Y,X);
+  lemma=proof_app(boolean.And,f,X);
+  proof_application_fixed_y(&scope,lemma,a,0,NULL);
+  proof_recipes_add_constructor(f);
+  same(proof_application_fixed_y(&scope,lemma,b,0,NULL),
+       *get_thm(proof_application_instantiate_facts(lemma,b,Y,0,NULL)));
+  /* A caller can supply a projection with an equal, differently spelled
+   * output. It must override the projection warmed by a previous instance. */
+  Symbol packed=term(boolean.Pair,a,b);
+  lemma=proof_app(boolean.And,unary(boolean.P0,X),Y);
+  proof_application_fixed_y(&scope,lemma,X,0,NULL);
+  proof_application_fixed_y(&scope,lemma,packed,0,NULL);
+  Theorem projection=proof_app(boolean.P0,packed,packed),identity=proof_refl(packed);
+  Theorem spelling=bool_and_idempotent(a),alternate=theory_scratch_reserve(1);
+  theory_require(rule_substitute1(projection,identity,identity,spelling,alternate),
+                 "alternative projection spelling");
+  same(proof_application_fixed_y(&scope,lemma,packed,1,&alternate),
+       *get_thm(proof_application_instantiate_facts(lemma,packed,Y,1,&alternate)));
+  proof_fixed_y_end(scope);
+  scope=NULL;
+  same(proof_refl(Y),(ThmBody){Y,Y,X,Y});
+  same(proof_app(boolean.P0,X,X),(ThmBody){boolean.P0,boolean.P0,X,X});
+  same(bool_and_false(boolean.False),
+       (ThmBody){term(boolean.And,boolean.False,boolean.False),boolean.False,X,Y});
+  /* Force both application and substitution tables to grow; supplied facts
+   * retain their order even when several have the same application key. */
+  Theorem facts[258];Symbol wide=X,wide_value=a;
+  for(size_t i=0;i<256;++i) {
+    Symbol value=theory_opaque("instance argument");
+    facts[i]=proof_app(boolean.And,value,b);
+    wide=term(boolean.Pair,wide,unary(boolean.Not,wide));
+    wide_value=term(boolean.Pair,wide_value,unary(boolean.Not,wide_value));
+  }
+  facts[256]=proof_instantiate(boolean.commutative,b,a);
+  facts[257]=proof_app(boolean.And,a,b);
+  lemma=proof_app(boolean.And,X,Y);
+  same(proof_application_instantiate_facts(lemma,a,b,258,facts),
+       (ThmBody){term(boolean.And,b,a),boolean.And,a,b});
+  same(proof_application_fixed_y(&scope,lemma,a,258,facts),
+       *get_thm(proof_application_instantiate_facts(lemma,a,Y,258,facts)));
+  proof_fixed_y_end(scope);
+  same(proof_template_substitute(wide,a,Y),
+       (ThmBody){wide_value,wide,a,Y});
+  proof_cache_end();proof_recipes_end();theory_scratch_reset(frame);
 }
 static void template_access(void) {
   static const ProofRecipe identity={.name="formal identity",.arity=2,.equation=true,.derive=facts_identity};
@@ -244,6 +396,8 @@ int main(int argc, char **argv) {
   theory_require(record_proof_begin_raw(trace),"recipe recording");
   template_access();
   paired_applications(a,b);
+  shared_templates(a,b);
+  fixed_templates(a,b);
   parameter_transport(b,a);
   enum { kinds=49, cases=8 };
   ThmBody expected[kinds][cases];
@@ -338,6 +492,15 @@ int main(int argc, char **argv) {
       supplied_facts(values[j],values[j]);
     }
     supplied_facts(X,Y);
+    /* An anonymous operator can itself be one of the packed selectors used
+     * by a recipe. It must remain fixed while the recipe arguments change. */
+    ScratchMark selector_mark = theory_scratch_mark();
+    Symbol selector = unary(boolean.P0, Y);
+    Symbol left = term(selector, ite(a,b,X), ite(a,boolean.P1,Y));
+    Symbol right = ite(a,term(selector,b,boolean.P1),term(selector,X,Y));
+    same(ite_congruence(selector,a,b,X,boolean.P1,Y),
+         (ThmBody){left,right,X,Y});
+    theory_scratch_reset(selector_mark);
     if (mode) proof_recipes_end();
   }
   /* Library templates outlive a full ordinary recipe cache and its scope. */

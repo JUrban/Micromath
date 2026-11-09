@@ -48,6 +48,10 @@ Theorem meet_chain(Theorem ab,Theorem bc) {
 Theorem meet_conjoin(Theorem ab,Theorem ac) {
   ThmBody p=order(ab),q=order(ac);
   theory_require(p.x==q.x,"conjoined order proofs need the same guard");
+  /* When B is the guard itself, the supplied A=And(A,C) premise would
+   * normalize the requested target B&C to A inside the recipe. Preserve
+   * that target explicitly instead of returning A<=A. */
+  if(p.y==p.x)return meet_rewrite(ab,proof_equation(ac));
   static const ProofRecipe recipe={.name="meet conjunction with premises",.arity=3,.derive=conjoin_law};
   Symbol args[]={p.x,p.y,q.y}; Theorem facts[]={ab,ac};
   return proof_recipe_apply_facts(&recipe,args,2,facts);
@@ -132,8 +136,8 @@ MeetDescent meet_prepare_descent(void) {
   static const ProofRecipe left={"SAT conjunction descent left",.arity=2,.derive=descend_left};
   static const ProofRecipe right={"SAT conjunction descent right",.arity=2,.derive=descend_right};
   MeetDescent d;
-  d.left=proof_recipe_apply(&left,X,Y,Y);
-  d.right=proof_recipe_apply(&right,X,Y,Y);
+  d.left=proof_recipe_template(&left);
+  d.right=proof_recipe_template(&right);
   ThmBody l=*get_thm(d.left),r=*get_thm(d.right);
   theory_require(l.out==r.out && l.x==l.out && r.x==r.out &&
     l.f==boolean.And && r.f==boolean.And && l.y==boolean.P1 && r.y==Y,

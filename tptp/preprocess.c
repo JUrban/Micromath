@@ -3,6 +3,8 @@
 #include "prover/core/definition-state.h"
 #include "prover/core/recipes.h"
 #include "prover/core/record.h"
+#include "prover/core/export.h"
+#include "prover/core/profile.h"
 #include "prover/core/load-axioms.h"
 #include "prover/logic/quant.h"
 #include "prover/logic/meet.h"
@@ -17,6 +19,8 @@ typedef struct {
   Symbol guard, condition, inU, conjecture, projection;
   Theorem idempotent;
   bool extra;
+  const TptpPreprocessOptions *options;
+  unsigned char *premise_tree;
 } Preprocess;
 static Symbol symbol(Preprocess *p,const char *key) {
   Symbol s; theory_require(theorem_metadata_symbol_id(p->metadata,key,&s),key); return s;
@@ -28,10 +32,7 @@ static Symbol name_symbol(Preprocess *p,Symbol s,const char *key,const char *dis
   char *label=malloc(size); theory_require(label!=NULL,"preprocessing name allocation");
   snprintf(label,size,"%s",display);
   for (size_t suffix=1;;++suffix) {
-    bool used=false;
-    for (size_t i=0;i<p->metadata->name_count;++i)
-      used|=!strcmp(p->metadata->names[i].name,label);
-    if (!used) break;
+    if (!theorem_metadata_name_exists(p->metadata,label)) break;
     snprintf(label,size,"%s_%zu",display,suffix);
   }
   theory_require(theorem_metadata_add_symbol_id(p->metadata,key,s) &&
@@ -48,16 +49,42 @@ static void fact(Preprocess *p,const char *key,Theorem t) {
   theory_require(theorem_metadata_add_theorem_id(p->metadata,key,t),"preprocessing theorem metadata");
 }
 static void extract(Preprocess *p,const MeetDescent *descent,Symbol node,size_t count,Theorem parent) {
+  if(p->premise_tree && !p->premise_tree[node])return;
   if (count==1) {
     char key[96]; snprintf(key,sizeof(key),"tptp.proof.premise/%" PRIu64,node); fact(p,key,parent); return;
   }
   ScratchMark mark=theory_scratch_mark();
   Theorem definition=theory_node(node).definition; ThmBody h=*get_thm(definition);
   theory_require(h.f==boolean.And,"balanced premise conjunction");
-  Theorem both=meet_descend_both(descent,parent,definition);
   size_t left=(count+1)/2;
-  extract(p,descent,h.x,left,both); extract(p,descent,h.y,count-left,both+1);
+  bool a=!p->premise_tree || p->premise_tree[h.x],b=!p->premise_tree || p->premise_tree[h.y];
+  if(a && b) {
+    Theorem both=meet_descend_both(descent,parent,definition);
+    extract(p,descent,h.x,left,both);extract(p,descent,h.y,count-left,both+1);
+  } else {
+    Theorem child=meet_descend_one(descent,parent,definition,b);
+    extract(p,descent,b?h.y:h.x,b?count-left:left,child);
+  }
   theory_scratch_reset(mark);
+}
+/* Visit the balanced challenge once without deriving discarded branches. */
+static bool select_premises(Preprocess *p,Symbol node,size_t count) {
+  bool needed;
+  if(count==1)needed=tptp_preprocess_needed(p->options,node);
+  else {
+    ThmBody h=*get_thm(theory_node(node).definition);
+    theory_require(h.f==boolean.And,"balanced premise conjunction");
+    size_t left=(count+1)/2;
+    bool a=select_premises(p,h.x,left),b=select_premises(p,h.y,count-left);
+    needed=a || b;
+  }
+  p->premise_tree[node]=needed;return needed;
+}
+static Theorem premise_guard(Theorem fact,Theorem guard) {
+  Symbol statement=get_thm(fact)->y;
+  Theorem t=proof_trans(guard,proof_equation(fact));
+  t=proof_trans(t,proof_congruence(boolean.And,proof_symm(guard),proof_refl(statement)));
+  return proof_as_application(t,boolean.And,get_thm(guard)->out,statement);
 }
 static void initial_facts(Preprocess *p) {
   ScratchMark mark=theory_scratch_mark();
@@ -65,7 +92,7 @@ static void initial_facts(Preprocess *p) {
   ThmBody h=*get_thm(theory_node(challenge).definition);
   Theorem negated=proof_congruence(boolean.Not,proof_equation(theory_node(challenge).definition),
                                   proof_equation(theory_node(challenge).definition));
-  Theorem root;
+  Theorem root,not_goal=0;
   if (h.f==boolean.Not) {
     theory_require(h.x==premises && h.y==premises,"refutation challenge shape");
     p->guard=premises;
@@ -80,13 +107,25 @@ static void initial_facts(Preprocess *p) {
     negated=proof_trans(negated,proof_congruence(boolean.Not,definition,definition));
     negated=proof_trans(negated,proof_equation_symm(proof_instantiate(boolean.involution,p->guard,Y)));
     root=meet_projection(premises,negated_goal,false);
-    fact(p,"tptp.proof.negated_conjecture",meet_projection(premises,negated_goal,true));
+    not_goal=meet_projection(premises,negated_goal,true);
   }
-  fact(p,"tptp.proof.negated_challenge",negated);
-  theory_require(theorem_metadata_add_symbol_id(p->metadata,"tptp.refutation_guard",p->guard),"refutation guard metadata");
+  /* Keep the user's negated challenge as the common antecedent. Extract
+   * each needed leaf once; no smaller conjunction is assembled afterwards. */
+  root=premise_guard(root,negated);
+  if(not_goal)not_goal=premise_guard(not_goal,negated);
+  p->guard=unary(boolean.Not,challenge);
+  fact(p,"tptp.proof.negated_challenge",proof_refl(p->guard));
   uint64_t count; theory_require(theorem_metadata_property(p->metadata,"tptp.premise_count",&count) && count,"premise count");
+  if(p->options->needed) {
+    p->premise_tree=calloc(theory_symbol_count(),1);
+    theory_require(p->premise_tree!=NULL,"selected premise tree");
+    select_premises(p,premises,(size_t)count);
+  }
   MeetDescent descent=meet_prepare_descent();
   extract(p,&descent,premises,(size_t)count,root);
+  free(p->premise_tree);p->premise_tree=NULL;
+  if(not_goal)fact(p,"tptp.proof.negated_conjecture",not_goal);
+  theory_require(theorem_metadata_add_symbol_id(p->metadata,"tptp.refutation_guard",p->guard),"refutation guard metadata");
   theory_scratch_reset(mark);
 }
 
@@ -143,7 +182,10 @@ static Theorem retract_idempotent(Symbol g,Symbol predicate,Symbol w,Symbol a) {
 
 static void projection(Preprocess *p) {
   Symbol functions=unary(boolean.P1,Y);
-  Symbol gate=p->condition;
+  /* Replay uses C only as a proof antecedent. The retraction itself needs
+   * no challenge-dependent gate; existence of a domain witness is consumed
+   * separately when proving its range under C. */
+  Symbol gate=p->options->replay_only?boolean.True:p->condition;
   Symbol predicate=term(p->inU,context.Bvar0,ctx_comp(functions,ctx_keep(context.Tail)));
   Symbol witness=quant_choice(predicate);
   Symbol body=retract(gate,predicate,witness,X);
@@ -178,6 +220,8 @@ static void packed_data(Preprocess *p) {
   if(p->extra) condition_body=term(boolean.And,condition_body,ite_round(extra));
   p->condition=name_symbol(p,condition_body,"tptp.assumption","assumption",2);
   proof_recipes_add_constructor(p->guard);
+
+  if(p->options->replay_only)return;
 
   /* Also expose the assumptions using Y as their sole data argument. This is
    * kernel substitution, not an assumption about the projected model. */
@@ -257,6 +301,7 @@ static void projected_symbols(Preprocess *p) {
     theory_require(end!=arity_text && *end=='.' && n<=SIZE_MAX,"TPTP declaration arity");
     size_t arity=(size_t)n;
     Symbol original=p->metadata->symbol_ids[i].value;
+    if(!tptp_preprocess_needed(p->options,original))continue;
     const char *display=theorem_metadata_name(p->metadata,original);
     theory_require(display!=NULL,"TPTP declaration name");
     size_t size=strlen(key)+40, label_size=strlen(display)+12;
@@ -267,7 +312,11 @@ static void projected_symbols(Preprocess *p) {
     Symbol body,tuple=0;
     if (arity) {
       tuple=projected_tuple(p,X,arity);
-      body=ite(gate,term(original,tuple,functions),boolean.True);
+      Symbol value=term(original,tuple,functions);
+      /* Explicit output projection gives an unconditional output law by
+       * idempotence, without a shared fallback outside the challenge. */
+      body=p->options->replay_only?(predicate?value:term(p->projection,value,Y)):
+        ite(gate,value,boolean.True);
     } else {
       /* Nullary symbols take D in their sole argument, unlike f2(A,D). */
       Symbol d0=unary(boolean.P0,p->extra?unary(boolean.P0,X):X);
@@ -276,8 +325,8 @@ static void projected_symbols(Preprocess *p) {
         /* Substitute the model into C's template. A raw C(X,X) call
          * incorrectly presents the packed model as ordinary pointwise data
          * when deriving the nullary predicate's context law. */
-        Symbol g=get_thm(proof_template_substitute(p->condition,X,X))->out;
-        body=ite(g,value,boolean.True);
+        Symbol g=p->options->replay_only?boolean.True:get_thm(proof_template_substitute(p->condition,X,X))->out;
+        body=p->options->replay_only?value:ite(g,value,boolean.True);
       } else body=term(p->projection,value,X);
     }
     Symbol projected=name(p,body,stable,label,arity ? 2 : 1);
@@ -289,11 +338,13 @@ static void projected_symbols(Preprocess *p) {
          * substitution opens it; fold this one application back. */
         Theorem inner=proof_symm(proof_expand(p->projection,tuple,Y));
         Theorem value=proof_congruence(original,inner,proof_refl(functions));
-        t=proof_trans(t,ite_rewrite(proof_refl(gate),value,proof_refl(boolean.True)));
+        t=proof_trans(t,p->options->replay_only?(predicate?value:proof_congruence(p->projection,value,proof_refl(Y))):
+          ite_rewrite(proof_refl(gate),value,proof_refl(boolean.True)));
       }
       Theorem args=tuple_idempotent(p,X,arity);
       Theorem value=proof_congruence(original,args,proof_refl(functions));
-      t=proof_trans(t,ite_rewrite(proof_refl(gate),value,proof_refl(boolean.True)));
+      t=proof_trans(t,p->options->replay_only?(predicate?value:proof_congruence(p->projection,value,proof_refl(Y))):
+        ite_rewrite(proof_refl(gate),value,proof_refl(boolean.True)));
       t=proof_trans(t,proof_equation_symm(theory_node(projected).definition));
       snprintf(law_key,size+24,"tptp.proof.projected_input/%s",stable+15);
       fact(p,law_key,t); theory_scratch_reset(mark);
@@ -308,7 +359,7 @@ static void projected_symbols(Preprocess *p) {
 }
 
 static TptpPreprocessStats *costs;
-static unsigned cost_stack[512],cost_depth;
+static unsigned cost_stack[512],export_stack[512],cost_depth;
 static uint64_t cost_last;
 static void recipe_cost(const ProofRecipe *r,bool entering) {
   uint64_t now=record_proof_input_steps();
@@ -319,22 +370,30 @@ static void recipe_cost(const ProofRecipe *r,bool entering) {
   cost_last=now;
   if(entering) {
     theory_require(cost_depth<sizeof(cost_stack)/sizeof(*cost_stack),"lemma profiling depth");
-    cost_stack[cost_depth++]=r->parameter && !prover_foundation_symbol(r->parameter);
-  } else {theory_require(cost_depth!=0,"lemma profiling balance");--cost_depth;}
+    cost_stack[cost_depth]=r->parameter && !prover_foundation_symbol(r->parameter);
+    export_stack[cost_depth]=proof_export_profile_scope(cost_stack[cost_depth]?6:5);
+    ++cost_depth;
+  } else {theory_require(cost_depth!=0,"lemma profiling balance");proof_export_profile_scope(export_stack[--cost_depth]);}
 }
-void tptp_preprocess(TheoremMetadata *metadata,TptpPreprocessStats *stats) {
+void tptp_preprocess(TheoremMetadata *metadata,const TptpPreprocessOptions *options,TptpPreprocessStats *stats) {
+  unsigned previous_tag=proof_export_profile_scope(1);
   costs=stats;cost_depth=0;cost_last=record_proof_input_steps();
   proof_recipes_observe_builds(recipe_cost);
   uint64_t start=record_proof_input_steps();
-  Preprocess p={.metadata=metadata,.definitions=prover_definitions_begin(metadata),.extra=stats->extra_assumptions};
+  Preprocess p={.metadata=metadata,.definitions=prover_definitions_begin(metadata),.extra=options->extra_assumptions,.options=options};
   uint64_t version; theory_require(theorem_metadata_property(metadata,"tptp.encoding_version",&version) && version==2,"TPTP encoding version 2");
   Symbol previous; theory_require(!theorem_metadata_symbol_id(metadata,"tptp.toU",&previous),"TPTP preprocessing already present");
   p.inU=symbol(&p,"tptp.inU");
+  proof_profile_enter("tptp initial premises");
   initial_facts(&p); packed_data(&p);
+  proof_profile_leave();
+  proof_profile_enter("tptp projected symbols");
   fact(&p,"tptp.proof.assumption_independent_X",diagonal_arguments(p.condition,true));
   projection(&p); projected_symbols(&p);
+  proof_profile_leave();
   definitions_end(p.definitions);
   stats->model=record_proof_input_steps()-start-stats->library-stats->symbols;
-  tptp_eliminate_guards(metadata,stats);
+  tptp_eliminate_guards(metadata,options,stats);
   proof_recipes_observe_builds(NULL);costs=NULL;
+  proof_export_profile_scope(previous_tag);
 }

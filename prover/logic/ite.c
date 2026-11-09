@@ -130,6 +130,13 @@ PROFILE_PROOF(ite_congruence, (Symbol f, Symbol c, Symbol a, Symbol b, Symbol d,
    * its law is proved from let, never admitted as an extra congruence axiom. */
   if (f==X || f==Y || theory_node(f).constant)
     return ite_congruence_derive(f,c,a,b,d,e);
+  /* An anonymous operation can itself be a formal tuple selector, e.g.
+   * P0(Y). Preserving it as the recipe's fixed operator also preserves an
+   * identical selector in the packed arguments, so their instantiation no
+   * longer has the requested endpoints. Derive these calls directly; named
+   * constructors keep the shared recipe path. */
+  if (!proof_template_constructor(f))
+    return ite_congruence_derive(f,c,a,b,d,e);
   bool diagonal=theory_node(f).unary || (a==d && b==e);
   const ProofRecipe recipe={.name=diagonal ? "schema unary ite congruence" : "schema binary ite congruence",
     .arity=3,.equation=true,.parameter=f,
@@ -167,7 +174,7 @@ PROFILE_PROOF(ite_interchange, (Symbol c, Symbol d, Symbol a, Symbol b, Symbol u
   return theory_scratch_return(mark, proof_symm(right));
 }
 
-PROFILE_PROOF(ite_round_condition, (Symbol c, Symbol a, Symbol b), (c, a, b)) {
+static Theorem round_condition_derive(Symbol c,Symbol a,Symbol b) {
   ScratchMark mark = theory_scratch_mark();
   Symbol branches = term(boolean.Pair, a, b);
   /* I(round(c),a,b) = I(c,I(True,a,b),I(False,a,b)), using only
@@ -178,6 +185,12 @@ PROFILE_PROOF(ite_round_condition, (Symbol c, Symbol a, Symbol b), (c, a, b)) {
                                        branches, branches));
   Theorem simplify = ite_rewrite(proof_refl(c), ite_true(a, b), ite_false(a, b));
   return theory_scratch_return(mark, proof_trans(left, simplify));
+}
+
+PROFILE_PROOF(ite_round_condition, (Symbol c, Symbol a, Symbol b), (c, a, b)) {
+  static const ProofRecipe recipe={.name="ite rounded condition.v1",.arity=3,
+    .equation=true,.derive=round_condition_derive};
+  return proof_recipe_apply(&recipe,c,a,b);
 }
 
 PROFILE_PROOF(ite_round_idempotent, (Symbol c), (c)) {

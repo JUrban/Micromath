@@ -27,9 +27,9 @@ typedef struct { uint64_t applications, builds; } ProofRecipeStats;
  * applied, not unfolded, even if they themselves have definitions. Other
  * template expressions are unfolded, including preexisting axiom subterms.
  * Registered constants stop substitution regardless of their symbol ID.
- * Each instance also shares up to 128 recursive application proofs, borrowing
- * them only until that instance ends. A full application table simply stops
- * storing new entries; it never adds theorem copies or permanent reservations.
+ * Each instance shares recursive applications and substitutions in indexed
+ * tables, borrowing their proofs only until that instance ends. These tables
+ * grow with the distinct work; they add no theorem copies or reservations.
  * The scope allocates a slot only when a shared lemma is built. End invalidates all
  * its scratch results. When disabled or full, reuse a saved template if
  * available, otherwise use the original derivation. */
@@ -84,6 +84,24 @@ Theorem proof_template_instantiate_facts(Theorem lemma,Symbol x,Symbol y,
  * consuming existing application certificates for substituted subterms. */
 Theorem proof_application_instantiate_facts(Theorem lemma,Symbol x,Symbol y,
                                            size_t fact_count,const Theorem *facts);
+/* Repeated instantiation with the model argument Y fixed. Prepare invariance
+ * lemmas for subterms independent of X, rather than substituting their full
+ * definitions on every call, and reuse tuple projection certificates within
+ * this scope. Regions depending on only one half of X get a checked
+ * factorization lemma and instances indexed by that half; changes to the
+ * other half do not repeat their derivation. Also reuse the checked transport
+ * of an invariant or half-instance to each full tuple. Tables live only as
+ * long as the caller's scope and grow with the distinct instances used.
+ * Supplied facts remain authoritative: any invariant or factored region
+ * exposing one of their operators uses ordinary substitution. The caller owns
+ * this scope for a family of related templates (such as successive prefix
+ * specializations). Changing the template preserves subexpression plans;
+ * constructor or metadata changes invalidate them. End the scope when its
+ * family is no longer needed. No general proof cache is involved. */
+typedef struct ProofFixedY ProofFixedY;
+Theorem proof_application_fixed_y(ProofFixedY **scope,Theorem lemma,Symbol x,
+                                 size_t fact_count,const Theorem *facts);
+void proof_fixed_y_end(ProofFixedY *scope);
 /* Instantiate related raw templates with ONE shared parameter substitution.
  * Common subterms, supplied facts and projections are evaluated only once.
  * Later templates also consume earlier results as exact application facts. */

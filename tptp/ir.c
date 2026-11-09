@@ -41,7 +41,7 @@ static void space(Reader *r) {
   while (isspace(r->c))
     next(r);
 }
-static uint64_t hash(const char *s, IrNode **a, size_t n) {
+static uint64_t hash(const char *s, IrNode *const *a, size_t n) {
   uint64_t h = 14695981039346656037ull;
   while (*s)
     h = (h ^ (unsigned char)*s++) * 1099511628211ull;
@@ -49,7 +49,7 @@ static uint64_t hash(const char *s, IrNode **a, size_t n) {
     h = (h ^ a[i]->id) * 1099511628211ull;
   return h ^ n;
 }
-static IrNode *intern_owned(Ir *d, char *name, IrNode **a, size_t n) {
+static IrNode *intern(Ir *d,const char *name,IrNode *const *a,size_t n,bool owned) {
   if (!d->table_size || d->count >= d->table_size / 2) {
     size_t k = d->table_size ? d->table_size * 2 : 1024;
     IrNode **t = alloc(k, sizeof(*t));
@@ -66,12 +66,18 @@ static IrNode *intern_owned(Ir *d, char *name, IrNode **a, size_t n) {
   size_t j = hash(name, a, n) & (d->table_size - 1);
   for (IrNode *p = d->table[j]; p; p = p->next)
     if (p->n == n && !strcmp(p->name, name) && (!n || !memcmp(p->args, a, n * sizeof(*a)))) {
-      free(name);
-      free(a);
+      if(owned){free((char *)name);free((IrNode **)a);}
       return p;
     }
   IrNode *p = alloc(1, sizeof(*p));
-  *p = (IrNode){name, n, d->count, a, d->table[j]};
+  char *text;
+  IrNode **children;
+  if(owned){text=(char *)name;children=(IrNode **)a;}
+  else {
+    text=alloc(strlen(name)+1,1);strcpy(text,name);
+    children=alloc(n,sizeof(*children));if(n)memcpy(children,a,n*sizeof(*children));
+  }
+  *p = (IrNode){text, n, d->count, children, d->table[j]};
   d->table[j] = p;
   if (d->count == d->capacity) {
     d->capacity = d->capacity ? d->capacity * 2 : 1024;
@@ -80,11 +86,11 @@ static IrNode *intern_owned(Ir *d, char *name, IrNode **a, size_t n) {
   d->nodes[d->count++] = p;
   return p;
 }
+static IrNode *intern_owned(Ir *d,char *name,IrNode **a,size_t n) {
+  return intern(d,name,a,n,true);
+}
 IrNode *ir_node(Ir *ir, const char *name, size_t count, IrNode *const *args) {
-  char *copy=alloc(strlen(name)+1,1);strcpy(copy,name);
-  IrNode **children=alloc(count,sizeof(*children));
-  if(count)memcpy(children,args,count*sizeof(*children));
-  return intern_owned(ir,copy,children,count);
+  return intern(ir,name,args,count,false);
 }
 static char *atom(Reader *r) {
   size_t n = 0, cap = 32;
@@ -132,36 +138,49 @@ static char *atom(Reader *r) {
   s[n] = 0;
   return s;
 }
-static IrNode *read_node(Reader *r, unsigned depth) {
-  if (depth > 512)
-    error(r, "nesting limit exceeded");
-  space(r);
-  bool list = r->c == '[';
-  char *name = list ? strdup("[]") : atom(r);
-  space(r);
-  IrNode **a = NULL;
-  size_t n = 0, cap = 0;
-  if (list || r->c == '(') {
-    int end = list ? ']' : ')';
-    next(r);
+static IrNode *read_node(Reader *r) {
+  /* Canonical proof terms have long lambda/application spines even for
+   * shallow clauses. Keep unfinished nodes on the heap rather than making
+   * clause width depend on the C stack or a fixed syntax-depth bound. */
+  typedef struct { char *name; IrNode **args; size_t count, capacity; int end; } Frame;
+  Frame *stack = NULL;
+  size_t count = 0, capacity = 0;
+  for (;;) {
     space(r);
-    if (r->c != end)
-      for (;;) {
-        if (n == cap) {
-          cap = cap ? cap * 2 : 4;
-          a = resize(a, cap, sizeof(*a));
+    bool list = r->c == '[';
+    char *name = list ? strdup("[]") : atom(r);
+    space(r);
+    if (list || r->c == '(') {
+      int end = list ? ']' : ')';
+      next(r);
+      space(r);
+      if (r->c != end) {
+        if (count == capacity) {
+          capacity = capacity ? capacity * 2 : 32;
+          stack = resize(stack, capacity, sizeof(*stack));
         }
-        a[n++] = read_node(r, depth + 1);
-        space(r);
-        if (r->c != ',')
-          break;
-        next(r);
+        stack[count++] = (Frame){.name = name, .end = end};
+        continue;
       }
-    if (r->c != end)
-      error(r, "expected closing delimiter");
-    next(r);
+      next(r);
+    }
+    IrNode *value = intern_owned(&r->out, name, NULL, 0);
+    for (;;) {
+      if (!count) { free(stack); return value; }
+      Frame *frame = stack + count - 1;
+      if (frame->count == frame->capacity) {
+        frame->capacity = frame->capacity ? frame->capacity * 2 : 4;
+        frame->args = resize(frame->args, frame->capacity, sizeof(*frame->args));
+      }
+      frame->args[frame->count++] = value;
+      space(r);
+      if (r->c == ',') { next(r); break; }
+      if (r->c != frame->end) error(r, "expected closing delimiter");
+      next(r);
+      value = intern_owned(&r->out, frame->name, frame->args, frame->count);
+      --count;
+    }
   }
-  return intern_owned(&r->out, name, a, n);
 }
 Ir ir_read(FILE *f, const char *path) {
   Reader r = {.f = f, .path = path, .line = 1, .c = fgetc(f)};
@@ -170,7 +189,7 @@ Ir ir_read(FILE *f, const char *path) {
     space(&r);
     if (r.c == EOF)
       break;
-    IrNode *n = read_node(&r, 0);
+    IrNode *n = read_node(&r);
     space(&r);
     if (r.c != '.')
       error(&r, "expected record terminator");

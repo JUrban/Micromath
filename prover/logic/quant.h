@@ -19,6 +19,14 @@ Theorem quant_choice_equal_body(Symbol first, Symbol second);
 /* all(eq(P,Q)) -> eq(choice(P),choice(Q)); derived from context propagation. */
 Theorem quant_choice_extensional(Symbol first, Symbol second);
 /* True = Impl(all(iff(first,second)),eq(choice(first),choice(second))) */
+/* Pointwise equality lifts through a quantifier, with no pair-eta axiom. */
+Theorem quant_all_equal_body(Symbol first, Symbol second);
+Theorem quant_exists_equal_body(Symbol first, Symbol second);
+/* round(let(w,eq(a,b))) = eq(let(w,a),let(w,b)), arbitrary object bodies. */
+Theorem quant_evaluate_object_equality(Symbol witness,Symbol first,Symbol second);
+/* round(let(w,eq(round(P),round(Q)))) =
+ * eq(round(let(w,P)),round(let(w,Q))). No Boolean-valuedness assumption. */
+Theorem quant_evaluate_equality(Symbol witness, Symbol first, Symbol second);
 
 /* choice(P) * E = choice(rebase(P,E)); no inverse for E is needed. */
 Theorem quant_choice_context(Symbol predicate, Symbol env);
@@ -48,6 +56,9 @@ Theorem quant_all_counterexample(Symbol predicate);
 /* all(F) = round(let(choice(not(F)),F)) */
 Theorem quant_all_eliminate(Symbol value, Symbol predicate);
 /* True = Impl(all(F),round(let(value,F))) */
+Theorem quant_all_implies_eliminate(Symbol value,Symbol selector,Symbol predicate);
+/* True = Impl(allImpl(S,P),Impl(round(let(value,S)),round(let(value,P)))).
+ * No evaluation of S or P: a shared domain proof can discharge the selector. */
 Theorem quant_all_proposition(Symbol predicate);
 /* all(F) = round(all(F)) */
 Theorem quant_exists_singleton(Symbol value, Symbol predicate);

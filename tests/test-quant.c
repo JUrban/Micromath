@@ -7,6 +7,8 @@
 #include "prover/logic/quant.h"
 #include "prover/logic/eq.h"
 #include "prover/logic/guarded.h"
+#include "prover/logic/fol.h"
+#include "prover/core/cache.h"
 
 static unsigned checks;
 
@@ -29,13 +31,26 @@ static void laws_at(Symbol witness, Symbol f, Symbol g) {
   ScratchMark mark = theory_scratch_mark();
   expect(quant_exists_intro(witness, f), boolean.True, boolean.Impl,
          ite_round(ctx_let(witness, f)), quant_exists(f));
+  exact(quant_evaluate_object_equality(witness,f,g),
+        ite_round(ctx_let(witness,eq_value(f,g))),eq_value(ctx_let(witness,f),ctx_let(witness,g)));
+  exact(quant_rebase_at(witness,f,g),ctx_let(witness,quant_rebase(f,g)),
+        ctx_comp(f,term(boolean.Pair,witness,g)));
+  exact(quant_evaluate_equality(witness,f,g),
+        ite_round(ctx_let(witness,eq_value(ite_round(f),ite_round(g)))),
+        eq_value(ite_round(ctx_let(witness,f)),ite_round(ctx_let(witness,g))));
   exact(quant_exists_witness(f), quant_exists(f), ite_round(ctx_let(quant_choice(f), f)));
   exact(quant_all_definition(f), quant_all(f), unary(boolean.Not, quant_exists(unary(boolean.Not, f))));
   expect(quant_choice_extensional(f, g), boolean.True, boolean.Impl,
          quant_all(term(prover_iff(), f, g)), eq_value(quant_choice(f), quant_choice(g)));
+  expect(quant_all_equal_body(f,g),boolean.True,boolean.Impl,
+         quant_all(eq_value(f,g)),eq_value(quant_all(f),quant_all(g)));
+  expect(quant_exists_equal_body(f,g),boolean.True,boolean.Impl,
+         quant_all(eq_value(f,g)),eq_value(quant_exists(f),quant_exists(g)));
   exact(quant_exists_proposition(f), quant_exists(f), ite_round(quant_exists(f)));
   exact(quant_all_counterexample(f), quant_all(f), ite_round(ctx_let(quant_choice(unary(boolean.Not, f)), f)));
   expect(quant_all_eliminate(witness, f), boolean.True, boolean.Impl, quant_all(f), ite_round(ctx_let(witness, f)));
+  expect(quant_all_implies_eliminate(witness,f,g),boolean.True,boolean.Impl,
+         quant_all_implies(f,g),term(boolean.Impl,ite_round(ctx_let(witness,f)),ite_round(ctx_let(witness,g))));
   exact(quant_all_proposition(f), quant_all(f), ite_round(quant_all(f)));
   exact(quant_exists_singleton(witness, f), quant_exists_and(eq_value(context.Bvar0, ctx_lift(witness)), f),
         ite_round(ctx_let(witness, f)));
@@ -148,6 +163,49 @@ static void binder_context_counterexample(void) {
   theory_scratch_reset(mark);
 }
 
+/* Equal on extended pair environments, without assuming arbitrary objects
+ * satisfy pair eta. Alternation forces repeated quantified comparison. */
+static uint64_t quantified_comparison(Symbol p,unsigned depth) {
+  ScratchMark mark=theory_scratch_mark();
+  Symbol atom=ctx_comp(p,context.Id),eta_atom=ctx_comp(p,term(boolean.Pair,context.Bvar0,context.Tail));
+  Symbol a=boolean.True,b=boolean.True;
+  for(unsigned i=0;i<depth;++i) {
+    a=term(boolean.And,atom,a);b=term(boolean.And,eta_atom,b);
+    a=i%2?quant_exists(a):quant_all(a);
+    b=i%2?quant_exists(b):quant_all(b);
+  }
+  uint64_t start=record_proof_input_steps();
+  exact(fol_equal(a,b),a,b);
+  uint64_t steps=record_proof_input_steps()-start;
+  printf("Quantified comparison depth %u: %llu steps\n",depth,(unsigned long long)steps);
+  theory_scratch_reset(mark);
+  return steps;
+}
+
+static Theorem decline_comparison(Symbol a,Symbol b,void *data) {
+  (void)a;(void)b;++*(unsigned *)data;return 0;
+}
+static void failed_comparison(Symbol f,Symbol g) {
+  ScratchMark mark=theory_scratch_mark();unsigned calls=0;
+  theory_require(!fol_equal_quantified(quant_all(f),quant_all(g),decline_comparison,&calls)
+    && calls==1 && theory_scratch_mark()==mark,"failed quantifier comparison releases scratch");
+  FolMatchOptions options={.work_limit=512,.binders=true};
+  theory_require(!fol_match_with(quant_exists(f),quant_exists(g),&options),
+                 "unequal quantified atoms rejected");
+  theory_scratch_reset(mark);
+}
+
+static uint64_t small_schema_cost(Symbol witness,Symbol first,Symbol second) {
+  ScratchMark mark=theory_scratch_mark();uint64_t start=record_proof_input_steps();
+  quant_all_counterexample(first);
+  quant_all_proposition(first);
+  quant_exists_proposition(second);
+  quant_all_eliminate(witness,first);
+  quant_rebase_at(witness,first,second);
+  uint64_t result=record_proof_input_steps()-start;
+  theory_scratch_reset(mark);return result;
+}
+
 int main(void) {
   theory_require(init(), "kernel initialization");
   axioms_init();
@@ -187,9 +245,27 @@ int main(void) {
                  "quantifier proofs retain no intermediate theorems");
   theory_require(theory_scratch_mark() == 0,
                  "quantifier scratch released");
+  uint64_t direct_schemas=small_schema_cost(a,f,g);
   proof_recipes_begin_standard(256, true);
   laws_at(a, f, g);
   laws_at(boolean.False, eq_value(context.Bvar0, ctx_lift(a)), unary(boolean.Not, context.Bvar0));
+  failed_comparison(f,g);
+  small_schema_cost(a,f,g); /* Warm the five reusable proofs. */
+  ProofRecipeStats before_schemas=proof_recipes_stats();
+  uint64_t shared_schemas=small_schema_cost(a,f,g);
+  theory_require(shared_schemas<direct_schemas/2 && proof_recipes_stats().builds==before_schemas.builds,
+                 "quantifier schemas avoid rebuilding witness derivations");
+  printf("Quantifier schemas: %llu -> %llu warm steps\n",
+         (unsigned long long)direct_schemas,(unsigned long long)shared_schemas);
+  quantified_comparison(f,4);
+  proof_cache_begin(8192);
+  uint64_t previous=0;
+  for(unsigned depth=4;depth<=256;depth*=2) {
+    uint64_t steps=quantified_comparison(f,depth);
+    theory_require(!previous || steps<3*previous,"quantifier comparison scaling");
+    previous=steps;
+  }
+  proof_cache_end();
   ThmBody final = *get_thm(proof_equation(quant_choice_extensional(X, Y)));
   theory_require(record_proof_end(), "finish quantifier proof recording");
   proof_recipes_end();

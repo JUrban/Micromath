@@ -20,6 +20,7 @@ struct TpNode {
 typedef struct {
   char *name, *role, *path;
   size_t line;
+  size_t occurrence; /* Repeated input labels retain distinct premises. */
   bool cnf;
   TpNode *formula;
 } TpStatement;
@@ -30,6 +31,8 @@ TpProblem tptp_read(FILE *, const char *path, const char *include_root);
 void tptp_free(TpProblem *);
 void *tptp_alloc(size_t count, size_t size);
 void *tptp_resize(void *, size_t count, size_t size);
+/* Geometric growth for explicit traversal stacks. */
+void *tptp_reserve(void *, size_t count, size_t *capacity, size_t size);
 char *tptp_copy(const char *);
 _Noreturn void tptp_error(const char *path, size_t line, const char *format, ...);
 #endif

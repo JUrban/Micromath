@@ -11,12 +11,18 @@ from pathlib import Path
 import struct
 import subprocess
 import tempfile
+import resource
 
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def run(*args, ok=True, data=None):
-    p = subprocess.run([str(a) for a in args], cwd=ROOT, input=data, capture_output=True)
+def run(*args, ok=True, data=None, small_stack=False):
+    def limit_stack():
+        _, hard = resource.getrlimit(resource.RLIMIT_STACK)
+        resource.setrlimit(resource.RLIMIT_STACK, (512 * 1024, hard))
+
+    p = subprocess.run([str(a) for a in args], cwd=ROOT, input=data, capture_output=True,
+                       preexec_fn=limit_stack if small_stack else None, timeout=120)
     if ok:
         assert p.returncode == 0, (args, p.stderr.decode())
     else:
@@ -141,10 +147,10 @@ def main():
         foundation = Dump(axioms)
         assert not any(key.startswith("set.") for key in foundation.ids)
 
-        def build(text, name="case", ok=True):
+        def build(text, name="case", ok=True, deep=False):
             source, output = work / (name + ".p"), work / (name + ".umd")
             source.write_text(text)
-            p = run("./tptp/build-challenge", axioms, source, output, ok=ok)
+            p = run("./tptp/build-challenge", axioms, source, output, ok=ok, small_stack=deep)
             if not ok:
                 assert not output.exists()
                 return p.stderr.decode()
@@ -168,7 +174,7 @@ def main():
             for key, value in d.ids.items():
                 if not key.startswith("tptp."):
                     assert value < first_problem, (name, key)
-            for preset in ("--math", "--smt"):
+            for preset in (() if deep else ("--math", "--smt")):
                 printed = run("./print-dump", preset, output)
                 assert b"omitting unused definition" not in printed.stderr, (name, printed.stderr.decode())
             return d
@@ -286,7 +292,12 @@ fof(truth,axiom,($true & ~$false)).
         assert "numeric" in build("fof(a,axiom,p(17)).", "numeric", False)
         assert "unsupported" in build("fof(a,axiom,$less(a,b)).", "interpreted", False)
         assert "parenthesize" in build("fof(a,axiom,p & q | r).", "precedence", False)
-        assert "duplicate" in build("fof(a,axiom,p). fof(a,axiom,q).", "duplicate", False)
+        repeated = build("fof(a,axiom,p). fof(a,axiom,q).", "duplicate")
+        assert repeated.properties["tptp.formula_count"] == 2
+        assert repeated.ids["tptp.formula.61"] != repeated.ids["tptp.formula.61/1"]
+        shadowed = build("fof(a,axiom,![X,Y,X]:p(X,Y)).", "repeated-binder")
+        distinct = build("fof(a,axiom,![Y,X]:p(X,Y)).", "distinct-binders")
+        assert shadowed.definitions == distinct.definitions
         assert "multiple conjectures" in build("fof(a,conjecture,p). fof(b,conjecture,q).", "multiple", False)
         assert "not found" in build("include('selected.p',[missing]).", "selection", False)
         assert "cyclic" in build("include('cycle.p').", "cycle", False)
@@ -298,6 +309,74 @@ fof(truth,axiom,($true & ~$false)).
         for name, key in (("ctxKeep", "context.Keep"), ("iff", "bool.Iff"), ("xor", "bool.Xor")):
             assert library_names.names[name] == library_names.ids[key]
         assert "bool.Iff" not in ordinary.ids and "bool.Xor" not in ordinary.ids
+
+        # Source nesting is independent of the process stack. Inspect the
+        # definitions iteratively too; pretty-printing is a separate consumer.
+        depth = 100_000
+        shallow = build("fof(a,axiom,p).", "shallow")
+        wrapped = build("fof(a,axiom," + "(" * depth + "p" + ")" * depth + ").",
+                        "deep-parentheses", deep=True)
+        assert wrapped.definitions == shallow.definitions
+        annotated = build("fof(a,axiom,p," + "[f(" * depth + "x" + ")]" * depth + ").",
+                          "deep-annotation", deep=True)
+        assert annotated.definitions == shallow.definitions
+
+        def body(d):
+            return d.definitions[d.ids["tptp.formula.61"]][1]
+
+        negated = build("fof(a,axiom," + "~" * depth + "p).", "deep-not", deep=True)
+        current = body(negated)
+        for _ in range(depth):
+            op, left, right = negated.definitions[current]
+            assert op == negated.ids["bool.Not"] and left == right
+            current = left
+        assert negated.definitions[current] == (negated.ids["tptp.predicate.0.70"], 0, 0)
+
+        nested = "f(" * depth + "X" + ")" * depth
+        terms = build("cnf(a,axiom,p(" + nested + ")).", "deep-term", deep=True)
+        op, _, pred = terms.definitions[body(terms)]
+        assert op == terms.ids["quant.AllImpl"]  # CNF free-variable closure.
+        op, current, _ = terms.definitions[pred]
+        assert op == terms.ids["tptp.predicate.1.70"]
+        for _ in range(depth):
+            op, current, _ = terms.definitions[current]
+            assert op == terms.ids["tptp.function.1.66"]
+        assert current == terms.ids["context.Bvar0"]
+
+        clause = "(p|" * depth + "q" + ")" * depth
+        disjoined = build("cnf(a,axiom," + clause + ").", "deep-clause", deep=True)
+        current = body(disjoined)
+        for _ in range(depth):
+            op, left, current = disjoined.definitions[current]
+            assert op == disjoined.ids["bool.Or"]
+            assert disjoined.definitions[left] == (disjoined.ids["tptp.predicate.0.70"], 0, 0)
+        assert disjoined.definitions[current] == (disjoined.ids["tptp.predicate.0.71"], 0, 0)
+
+        binders = 10_000
+        prefix = "![X]:?[X]:" * (binders // 2)
+        quantified = build("fof(a,axiom," + prefix + "p(X)).", "deep-quantifiers", deep=True)
+        current = body(quantified)
+        for i in range(binders):
+            op, _, current = quantified.definitions[current]
+            assert op == quantified.ids["quant.AllImpl" if i % 2 == 0 else "quant.ExistsAnd"]
+        op, arg, _ = quantified.definitions[current]
+        assert op == quantified.ids["tptp.predicate.1.70"] and arg == quantified.ids["context.Bvar0"]
+        # Same-kind binders are still packed into one balanced tuple binder.
+        packed = build("fof(a,axiom," + "![X]:" * binders + "p(X)).", "deep-packed", deep=True)
+        op, _, pred = packed.definitions[body(packed)]
+        assert op == packed.ids["quant.AllImpl"]
+        assert packed.definitions[pred][0] == packed.ids["tptp.predicate.1.70"]
+
+        # Include selection must also free a discarded deep tree without recursion.
+        (work / "deep-selected.p").write_text("fof(drop,axiom,p(" + nested + ")). fof(a,axiom,p).")
+        selected = build("include('deep-selected.p',[a]).", "deep-selection", deep=True)
+        assert selected.definitions == shallow.definitions
+        assert "expected ')'" in build("fof(a,axiom," + "(" * depth + "p).", "deep-missing-close", False, True)
+        assert "mismatched annotation" in build("fof(a,axiom,p," + "[" * depth + "x)).", "deep-bad-annotation", False, True)
+        assert "unterminated annotation" in build("fof(a,axiom,p," + "[" * depth + "x", "deep-open-annotation", False, True)
+        assert "unbound FOF" in build("fof(a,axiom,p(" + nested + ")).", "deep-free", False, True)
+        assert "expected an object term" in build("fof(a,axiom,p(" + "f(" * depth + "$true" + ")" * depth + ")).", "deep-bad-term", False, True)
+        assert "disjunction" in build("cnf(a,axiom," + "(p|" * depth + "(p&q)" + ")" * depth + ").", "deep-not-cnf", False, True)
 
         # Loaded definitions are reused; encoding is deterministic, supports
         # pipes, and diagnoses an insufficient foundation without writing output.
@@ -311,7 +390,7 @@ fof(truth,axiom,($true & ~$false)).
         run("./build-axioms", "--fragment", "equality", equality)
         assert b"quant.AllImpl" in run("./tptp/build-challenge", equality, source, work / "fail.umd", ok=False).stderr
         assert not (work / "fail.umd").exists()
-    print("TPTP encoding: corpus, definition-only construction, finite semantics, includes, and rejection tests passed")
+    print("TPTP encoding: corpus, definition-only construction, finite semantics, includes, deep input, and rejection tests passed")
 
 
 if __name__ == "__main__":

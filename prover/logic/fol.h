@@ -9,7 +9,12 @@
  * laws recursively. These laws are retained in the lemma store independently
  * of the bounded recipe cache and remain usable after the scope ends.
  * The scope and operator must outlive evaluations within it. */
-typedef struct FolFold { Symbol operation; Theorem definition; struct FolFold *previous; unsigned binders; } FolFold;
+typedef struct FolFold {
+  Symbol operation; Theorem definition;
+  struct FolFold *previous, *previous_operation;
+  unsigned binders;
+  bool function_data;
+} FolFold;
 /* Prove and remember f(X,Y)=f(X,X), using its definition. */
 Theorem fol_prove_unary(Symbol operation);
 void fol_fold_begin(FolFold *, Symbol operation);
@@ -21,6 +26,11 @@ void fol_fold_binder_begin(FolFold *, Symbol operation, unsigned binders);
  * rebases its two projections separately. This is prover-side syntax only:
  * the corresponding transport equation is still derived from the definition. */
 void fol_fold_model_begin(FolFold *, Symbol operation, bool second);
+/* The second argument holds function bodies, used only under an actual
+ * argument binder. In addition to binder transport, derive a cancellation
+ * law for weakening that data then supplying a witness. This stronger law
+ * is checked from the definition; it is not valid for arbitrary binders. */
+void fol_fold_function_data_begin(FolFold *, Symbol operation);
 void fol_fold_end(FolFold *);
 /* Prove the registered transport shape, including at the identity environment. */
 Theorem fol_fold_context(Symbol operation,Symbol first,Symbol second,Symbol environment);
@@ -30,6 +40,11 @@ Theorem fol_fold_context(Symbol operation,Symbol first,Symbol second,Symbol envi
  * pair is onto, or unrestricted context propagation for quantifiers. */
 Theorem fol_evaluate(Symbol witness, Symbol body);
 /* round(let(witness,body)) = evaluated proposition */
+/* Evaluate using caller-supplied, already proved object conversions
+ * (formula ** environment) = value. They are exact kernel equations, not
+ * assumptions, and remain owned by the caller. Only this evaluation uses
+ * them; nested transport-lemma derivations get their own evaluation scope. */
+Theorem fol_evaluate_using(Symbol witness,Symbol body,size_t count,const Theorem *values);
 Theorem fol_value(Symbol witness, Symbol body);
 /* let(witness,body) = evaluated object, without Boolean rounding. */
 Theorem fol_compose(Symbol formula, Symbol environment);
@@ -82,9 +97,22 @@ Theorem fol_match_with(Symbol first, Symbol second, const FolMatchOptions *);
  * A failed attempt may emit valid unused proof steps, but no assumptions.
  * A successful result is the exact kernel equality first = second(X,Y). */
 Theorem fol_equal(Symbol first, Symbol second);
-/* Try lazy matching with 32768 visits for this expected equality. On failure,
- * retain the older normalization and
- * quantified witness comparison for propositionally equivalent predicates.
+/* First try a planned exact equality of the bodies and lift by congruence.
+ * Otherwise compare at ONE common counterexample to pointwise equality of
+ * their rounded bodies, then lift with a shared lemma.
+ * The callback compares the two evaluated bodies and must prove exact
+ * equality or return zero. It may implement
+ * a bounded search or additional Boolean reasoning; data is passed through.
+ * Returns zero on callback failure, releasing scratch. No pair eta is assumed. */
+typedef Theorem (*FolCompare)(Symbol first,Symbol second,void *data);
+Theorem fol_equal_quantified(Symbol first,Symbol second,FolCompare compare,void *data);
+/* Set the fallback search budget used for expected equalities. */
+void fol_equal_set_budget(unsigned visits);
+/* Plan a bounded congruence/context alignment before deriving its equations.
+ * Plan nodes and checked results share a per-attempt relation DAG; failed
+ * branches create syntax definitions but no speculative equality derivation.
+ * The planner's recursion guard only declines this shortcut. The extended
+ * binder-aware fallback remains available for other comparisons.
  * Unlike fol_match, incompatible expressions are fatal errors. */
 
 #endif

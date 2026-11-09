@@ -58,6 +58,38 @@ def cases():
                 p=let('h(90)',type_,p,app('h(90)',ps[supplied+1:]))
             yield f'{rule}-{supplied}',fixture(premises,p,signatures=sig)
     yield 'negative-reference',fixture([('yes','p','p'),('no','~p',neg('p'))],app('no',[app('yes')]),signatures=sig[:1])
+    # Infer the nested continuation type: nimp supplies A, not ~~A.
+    pq="'&'(p,q)"
+    branch=lam('h(0)',"'$inferred'",lam('h(1)',"'$inferred'",
+        app("'$and'",['h(0)',lam('h(2)','p',lam('h(3)','q',app('no',['h(2)'])))])))
+    yield 'nimp-compound-continuation',fixture(
+        [('source','~((p & q) => q)',neg(implies(pq,'q'))),('no','~p',neg('p'))],
+        app("'$nimp'",[app('source'),branch]),signatures=sig)
+    # The challenge groups n-ary conjunctions in a balanced tree; an input
+    # proof can use the right-associated binary presentation instead.
+    qs=[all_(f"{name}('$BOUND'(0))") for name in ('q','r','s','t')]
+    grouped=f"'&'({qs[0]},'&'({qs[1]},'&'({qs[2]},{qs[3]})))"
+    signs=["signature(p,[],[],'$o')."]+[f"signature({name},[],['$i'],'$o')." for name in ('q','r','s','t')]
+    yield 'balanced-quantified-input',fixture(
+        [('shape','(![X]:q(X)) & (![X]:r(X)) & (![X]:s(X)) & (![X]:t(X))',grouped),
+         ('yes','p','p'),('no','~p',neg('p'))],app('no',[app('yes')]),signatures=signs)
+    # Use the aligned input in the refutation. Each quantified leaf needs a
+    # checked comparison, while the balanced challenge and IR spine differ.
+    for width in (8,32,128):
+        leaves=[all_(f"p{i}('$BOUND'(0))") for i in range(width)]
+        tail=leaves[-1]
+        for leaf in reversed(leaves[1:-1]): tail=f"'&'({leaf},{tail})"
+        grouped=f"'&'({leaves[0]},{tail})"
+        wide_signs=["signature(a,[],[],'$i')."]+[f"signature(p{i},[],['$i'],'$o')." for i in range(width)]
+        source=' & '.join(f'(![X]:p{i}(X))' for i in range(width))
+        proof=app("'$and'",[app('shape'),lam('h(0)',leaves[0],lam('h(1)',tail,
+                  app('no',[app('h(0)',terms=['a'])])))])
+        yield f'association-scaling-{width}',fixture(
+            [('shape',source,grouped),('no','~p0(a)',neg('p0(a)'))],proof,signatures=wide_signs)
+    q,r=ex("q('$BOUND'(0))"),ex("r('$BOUND'(0))")
+    yield 'quantified-xor-input',fixture(
+        [('shape','(?[X]:q(X)) <~> (?[Y]:r(Y))',neg(f"'<=>'({q},{r})")),
+         ('yes','p','p'),('no','~p',neg('p'))],app('no',[app('yes')]),signatures=signs[:3])
     yield 'negative-tail',fixture([('f','p => ~q',implies('p',neg('q'))),('yes','p','p'),('qyes','q','q')],app('f',[app('yes'),app('qyes')]),signatures=sig)
     isigs=["signature(a,[],[],'$i').","signature(p,[],['$i'],'$o')."]
     x="'$BOUND'(0)";px=f'p({x})'
@@ -131,6 +163,19 @@ def cases():
         f"ir_step(part,formula({residual}),proof({app('source',terms=['a'])})).\n"
         f"ir_step(done,clause([],[]),proof({app('part',[app('no')],['a'])})).\nend(done).\n")
     yield 'partial-clause-objects',(problem,ir)
+    # Source clause binders and the caller's object variables may have the
+    # same IDs. Substitution must be simultaneous: x->y,y->x swaps them,
+    # rather than rewriting the inserted y a second time.
+    problem=('cnf(source,axiom,r(X,Y)).\nfof(no,axiom,![X,Y]:~r(X,Y)).\n'
+             'cnf(names,axiom,r(a,b)|~r(a,b)).\n')
+    swapped=app('source',[lam('h(0)',"'$inferred'",app('no',['h(0)'],[y,x]))],[y,x])
+    copy=lam(x,"'$i'",lam(y,"'$i'",swapped))
+    ir=("micromath_ir(1).\nsignature(a,[],[],'$i').\nsignature(b,[],[],'$i').\nsignature(r,[],['$i','$i'],'$o').\n"
+        f"ir_step(source,clause([:({x},'$i'),:({y},'$i')],[r({x},{y})]),input(axiom,source)).\n"
+        "ir_step(no,formula(!([:('$BOUND'(1),'$i'),:('$BOUND'(0),'$i')],~(r('$BOUND'(1),'$BOUND'(0))))),input(axiom,no)).\n"
+        f"ir_step(copy,clause([:({x},'$i'),:({y},'$i')],[]),proof({copy})).\n"
+        f"ir_step(done,clause([],[]),proof({app('copy',terms=['b','a'])})).\nend(done).\n")
+    yield 'simultaneous-clause-arguments',(problem,ir)
     # Nullary predicates beneath quantifiers used to request the wrong
     # context law for the packed model guard.
     v="'$BOUND'(0)";e=eq(f'f({v})',f'g({v})')
@@ -182,10 +227,17 @@ def main():
                 run('swipl','-q','-s',d/'upstream.pl','--',options.isinglass.resolve(),d/'proof.mir')
             run('./tptp/build-challenge',d/'axioms.umd',d/'input.p',d/'challenge.umd')
             for mode,flags in [('clause',['--avatar=clause']),('guard',['--avatar=guard'])]:
-                r=run(options.prover,d/'challenge.umd',d/'proof.mir',d/'proof.ump',*flags)
+                scaling=name.startswith('association-scaling-')
+                r=run(options.prover,d/'challenge.umd',d/'proof.mir',d/'proof.ump',*flags,
+                      *(['--raw','--costs'] if scaling else []))
                 assert run('./check-solution',d/'challenge.umd',d/'proof.ump').stdout.strip()=='challenge proven'
                 report[name+'/'+mode]={k:int(v) for k,v in re.findall(r'(Preparation|Replay|Certificate): (\d+)',r.stderr)}
+                if scaling:
+                    report[name+'/'+mode]['alignment']=int(re.search(r'  shape: (\d+) kernel steps',r.stderr)[1])
             print(name,report[name+'/clause'],flush=True)
+        for mode in ('clause','guard'):
+            alignment=[report[f'association-scaling-{n}/{mode}']['alignment'] for n in (8,32,128)]
+            assert all(b<6*a for a,b in zip(alignment,alignment[1:])),alignment
         problem,ir=dict(cases())['negative-reference']
         (d/'input.p').write_text(problem)
         run('./tptp/build-challenge',d/'axioms.umd',d/'input.p',d/'challenge.umd')

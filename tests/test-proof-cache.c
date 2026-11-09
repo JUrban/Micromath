@@ -164,6 +164,52 @@ static void identity_cache(Symbol a,Symbol b,Symbol f) {
   theory_require(theory_reserved_count()==reserved,"identity cache cleanup");
 }
 
+static void bounded_sharing(Symbol a,Symbol b,Symbol f) {
+  size_t reserved=theory_reserved_count();
+  proof_share_begin_bounded(2);
+  Theorem first=proof_refl(a),second=proof_refl(b);
+  theory_require(theory_reserved_count()==reserved+2,"bounded sharing fills two slots");
+  for(unsigned i=0;i<3;++i) {
+    ScratchMark mark=theory_scratch_mark();
+    uint64_t before=record_proof_input_steps();
+    theory_require(proof_refl(a)==first && proof_refl(b)==second &&
+                   record_proof_input_steps()==before,"full sharing scope preserves existing entries");
+    Theorem overflow=proof_refl(f);
+    same_body(overflow,(ThmBody){f,f,X,Y});
+    theory_require(!theory_is_reserved(overflow) && record_proof_input_steps()==before+1,
+                   "full sharing scope leaves new proofs in scratch");
+    theory_scratch_reset(mark);
+    theory_require(theory_reserved_count()==reserved+2,"sharing limit bounds retained results");
+  }
+  theory_retain(first);proof_share_end();
+  same_body(first,(ThmBody){a,a,X,Y});theory_release(first);
+  theory_require(theory_reserved_count()==reserved,"bounded sharing releases its ownership");
+  proof_share_begin_bounded(0);
+  ScratchMark mark=theory_scratch_mark();
+  theory_require(!theory_is_reserved(proof_refl(a)),"zero sharing capacity admits nothing");
+  theory_scratch_reset(mark);proof_share_end();
+  theory_require(theory_reserved_count()==reserved,"zero sharing scope cleanup");
+}
+
+static void shared_cache_hits(Symbol a,Symbol b) {
+  size_t reserved=theory_reserved_count();
+  proof_cache_begin(1);
+  ProofCacheKey first={PROOF_CACHE_BOOLEAN_SCHEMA,a,X,Y},second={PROOF_CACHE_BOOLEAN_SCHEMA,b,X,Y};
+  proof_cache_put(first,proof_refl(a),proof_cache_stats().requests);
+  proof_share_begin_bounded(8);
+  ScratchMark mark=theory_scratch_mark();
+  Theorem saved=proof_cache_get(first);
+  theory_scratch_reset(mark);
+  uint64_t before=record_proof_input_steps();
+  theory_require(proof_cache_get(first)==saved && record_proof_input_steps()==before,
+                 "sharing eliminates repeated cache-hit copies");
+  proof_cache_put(second,proof_refl(b),proof_cache_stats().requests);
+  same_body(saved,(ThmBody){a,a,X,Y});
+  theory_retain(saved);proof_share_end();proof_cache_end();
+  same_body(saved,(ThmBody){a,a,X,Y});theory_release(saved);
+  theory_require(theory_reserved_count()==reserved,"shared cache result survives eviction and scope teardown");
+}
+
 static void selective_invalidation(Symbol a) {
   size_t reserved=theory_reserved_count();
   proof_cache_begin(64);
@@ -182,6 +228,112 @@ static void selective_invalidation(Symbol a) {
   theory_require(theory_reserved_count()==reserved,"selective invalidation cleanup");
 }
 
+static void shared_instances(Symbol a,Symbol b) {
+  ScratchMark frame=theory_scratch_mark();
+  Theorem source=theory_retain(theory_reserve(1));
+  proof_share_begin_bounded(128);
+  for(unsigned i=0;i<2;++i) {
+    /* Reuse the same mutable source slot for different statements. The
+     * second specialization must not hit the first statement's key. */
+    theory_require(rule_refl(i?b:a,source),"mutable instantiation source");
+    ThmBody expected=*get_thm(reference_instantiate(source,b,a));
+    ScratchMark mark=theory_scratch_mark();
+    Theorem result=proof_instantiate(source,b,a);
+    same_body(result,expected);
+    theory_scratch_reset(mark);
+    uint64_t before=record_proof_input_steps();
+    theory_require(proof_instantiate(source,b,a)==result &&
+                   record_proof_input_steps()==before,"whole instantiation survives scratch reset without steps");
+    ProofInstanceKey key={.source=*get_thm(source),.x=b,.y=a};
+    theory_require(proof_share_instance_get(key)==result,"whole instantiation recorded");
+    theory_unary(boolean.Not,theory_node(boolean.Not).unary);
+    theory_require(!proof_share_instance_get(key),"metadata invalidates instance normal form");
+    same_body(proof_instantiate(source,b,a),expected);
+  }
+  proof_share_end();theory_release(source);theory_scratch_reset(frame);
+}
+
+static void environment_substitutions(Symbol a,Symbol b) {
+  theory_require(!proof_cache_active() && !proof_share_active(),"environment memo needs no general cache");
+  Symbol body=context.Bvar0,env=ctx_extend(a);
+  for(unsigned i=0;i<12;++i){body=ctx_lift(body);env=term(boolean.Pair,b,env);}
+  Symbol source=ctx_comp(body,env),alternate=ctx_comp(context.Id,a);
+  Symbol left=term(boolean.Pair,source,source),right=term(boolean.Pair,a,alternate);
+  ScratchMark frame=theory_scratch_mark();
+  /* Different right-hand sides prevent ordinary equality-pair reuse.
+   * Both comparisons must still evaluate the same environment substitution. */
+  same_body(fol_match(source,a),(ThmBody){source,a,X,Y});
+  same_body(fol_match(source,alternate),(ThmBody){source,alternate,X,Y});
+  same_body(fol_match(left,right),(ThmBody){left,right,X,Y});
+  theory_scratch_reset(frame);
+  size_t reserved=theory_reserved_count();
+  uint64_t before=record_proof_input_steps();
+  fol_match(source,a);fol_match(source,alternate);
+  uint64_t separate=record_proof_input_steps()-before;
+  theory_scratch_reset(frame);
+  before=record_proof_input_steps();
+  Theorem together=fol_match(left,right);
+  same_body(together,(ThmBody){left,right,X,Y});
+  uint64_t shared=record_proof_input_steps()-before;
+  theory_require(shared<separate,"environment substitution DAG shares work across different comparisons");
+  theory_scratch_reset(frame);
+  /* The final result can itself be a memo entry. It must outlive the local
+   * memo without keeping all intermediate reductions alive. */
+  same_body(fol_match(alternate,a),(ThmBody){alternate,a,X,Y});
+  theory_scratch_reset(frame);
+  theory_require(theory_reserved_count()==reserved,"environment comparison releases all memo ownership");
+  FolMatchOptions protected={.work_limit=10000,.boundaries=&body,.boundary_count=1};
+  theory_require(!fol_match_with(source,a,&protected),"environment memo respects fresh unfolding boundaries");
+  protected.boundary_count=0;protected.work_limit=1;
+  theory_require(!fol_match_with(source,a,&protected),"environment memo respects a fresh work budget");
+  theory_require(theory_scratch_mark()==frame,"failed environment comparisons release scratch");
+  printf("Environment substitution sharing: %llu -> %llu steps without general caches.\n",
+         (unsigned long long)separate,(unsigned long long)shared);
+}
+
+/* The input is a DAG: each layer uses the previous body twice through
+ * distinct parents. Repeated evaluation must scale with distinct nodes. */
+static void evaluation_dags(Symbol witness) {
+  ScratchMark aliases=theory_scratch_mark();
+  Symbol alias=get_thm(theory_define(context.Lift,X,X))->out;
+  same_body(fol_compose(alias,ctx_extend(witness)),(ThmBody){ctx_comp(alias,ctx_extend(witness)),X,X,Y});
+  same_body(fol_value(witness,alias),(ThmBody){ctx_let(witness,alias),X,X,Y});
+  same_body(fol_evaluate(witness,alias),(ThmBody){ite_round(ctx_let(witness,alias)),ite_round(X),X,Y});
+  theory_scratch_reset(aliases);
+  theory_require(!proof_cache_active() && !proof_share_active(),"evaluation DAG needs no general cache");
+  uint64_t previous[2]={0};
+  for(unsigned rounded=0;rounded<2;++rounded)for(unsigned depth=3;depth<=9;depth+=3) {
+    ScratchMark mark=theory_scratch_mark();
+    Symbol body=rounded?eq_value(context.Bvar0,context.Bvar0):context.Bvar0;
+    Symbol value=rounded?eq_value(witness,witness):witness;
+    Symbol left=rounded?eq_value(context.Bvar0,context.Tail):context.Bvar0;
+    Symbol right=rounded?eq_value(context.Tail,context.Bvar0):context.Tail;
+    Symbol actual_left=rounded?eq_value(witness,context.Id):witness;
+    Symbol actual_right=rounded?eq_value(context.Id,witness):context.Id;
+    Symbol outer=rounded?boolean.And:boolean.Pair,inner=rounded?boolean.Or:boolean.Pair;
+    for(unsigned i=0;i<depth;++i) {
+      body=term(outer,term(inner,body,left),term(inner,right,body));
+      value=term(outer,term(inner,value,actual_left),term(inner,actual_right,value));
+    }
+    Symbol source=ctx_let(witness,body);
+    if(rounded)source=ite_round(source);
+    Theorem (*evaluate)(Symbol,Symbol)=rounded?fol_evaluate:fol_value;
+    same_body(evaluate(witness,body),(ThmBody){source,value,X,Y});
+    theory_scratch_reset(mark);
+    size_t reserved=theory_reserved_count();
+    uint64_t start=record_proof_input_steps();
+    Theorem result=evaluate(witness,body);
+    uint64_t steps=record_proof_input_steps()-start;
+    same_body(result,(ThmBody){source,value,X,Y});
+    theory_require(!previous[rounded] || steps<3*previous[rounded],"evaluation scales with DAG size");
+    previous[rounded]=steps;
+    theory_scratch_reset(mark);
+    theory_require(theory_reserved_count()==reserved,"evaluation releases all local memo reservations");
+    printf("Evaluation DAG %s depth %u: %llu steps without general caches.\n",
+           rounded?"rounded":"object",depth,(unsigned long long)steps);
+  }
+}
+
 int main(void) {
   theory_require(init(), "kernel initialization");
   axioms_init();
@@ -196,6 +348,11 @@ int main(void) {
 
   local_substitution(f,a,b);
   shared_derivation(a,b,heads,sizeof(heads)/sizeof(*heads));
+  bounded_sharing(a,b,f);
+  shared_cache_hits(a,b);
+  shared_instances(a,b);
+  environment_substitutions(a,b);
+  evaluation_dags(a);
   /* Constructing a symbol must agree with the proof-producing API without
    * generating any proof steps once the definition exists. */
   for (size_t i=0;i<sizeof(heads)/sizeof(*heads);++i)

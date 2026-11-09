@@ -148,12 +148,12 @@ def main():
                     compare(f'{"avatar" if avatar else "plain"}-d{depth}-n{count}',*case(depth,count,avatar))
             if options.stress:
                 for count in [3,9,33]: compare(f'distinct-d{depth}-n{count}',*case(depth,count,distinct=True))
-        # Fixed and extra models both use exact equalities for global units.
-        # The conditional mode remains a reference for this optimization.
+        # With guard-independent functions, even model-global units remain
+        # conditional. The old common-fallback discharge is inapplicable.
         for depth in depths:
             for n in counts:
                 fixed=report[f'plain-d{depth}-n{n}']['fixed']
-                assert fixed['detail']['rewrites']==n
+                assert fixed['detail']['rewrites']==0
         # Rewrites never enter or leave an interpretation. Increasing their
         # count must leave the number of AVATAR specializations unchanged.
         for depth in depths:
@@ -162,11 +162,10 @@ def main():
             for n in counts:
                 detail=report[f'plain-d{depth}-n{n}']['extra']
                 assert detail['boundaries']['entries']==0
-                assert detail['detail']['rewrites']==n
-                assert report[f'avatar-d{depth}-n{n}']['extra']['detail']['rewrites']==n
-        # Distinct components share parameter-body analysis and evaluation
-        # equations. The opaque bridge has bounded cost per component,
-        # independent of the number of nested function applications.
+                assert detail['detail']['rewrites']==0
+                assert report[f'avatar-d{depth}-n{n}']['extra']['detail']['rewrites']==0
+        # Distinct components share model-agreement lemmas. No abstraction
+        # of the challenge through an extra-parameter binder is necessary.
         for count in (2,12):
             problem,ir=case(1,1,True)
             signatures=[];definitions=[]
@@ -180,16 +179,17 @@ def main():
             pos=ir.index('ir_step(component,')
             ir=ir[:pos]+'\n'.join(definitions)+'\n'+ir[pos:]
             compare(f'agreement-reuse-{count}',problem,ir)
-        short=report['agreement-reuse-2']['extra']['parameter']
-        long=report['agreement-reuse-12']['extra']['parameter']
-        assert long['bodies']==short['bodies']+10, (short,long)
+        for count in (2,12):
+            assert report[f'agreement-reuse-{count}']['extra']['parameter']['bodies']==0
+        short=report['agreement-reuse-2']['extra']['agreement']
+        long=report['agreement-reuse-12']['extra']['agreement']
+        assert long['lemmas']==short['lemmas'], (short,long)
         assert long['hits']>short['hits']>0, (short,long)
-        assert long['bridges']-short['bridges']==10*144, (short,long)
         compare('varied-transports',*varied_case())
-        assert report['varied-transports']['auto']['plan']['guard']==1
-        assert report['varied-transports']['auto']['problem_steps']<report['varied-transports']['fixed']['problem_steps']
-        # One expensive equality conflict and one cheap conflict in either
-        # order: automatic replay must keep both interpretations separate.
+        assert report['varied-transports']['auto']['plan']['guard']==0
+        assert report['varied-transports']['auto']['problem_steps']==report['varied-transports']['fixed']['problem_steps']
+        # Neither expensive nor cheap conflicts gain exact unit discharge
+        # from the extra slot. Check scheduling in both dependency orders.
         for cold_first in [True,False]:
             problem,ir=varied_case()
             e=eq('a','b')
@@ -205,9 +205,9 @@ def main():
             name='mixed-cold-first' if cold_first else 'mixed-guard-first'
             compare(name,problem,ir)
             automatic=report[name]['auto']
-            assert automatic['plan']['guard']==1,automatic
+            assert automatic['plan']['guard']==0,automatic
             routes={c['name']:c['mode'] for c in automatic['conflicts']}
-            assert routes['conflict']=='guard' and routes['cold_conflict']=='clause',routes
+            assert routes['conflict']=='clause' and routes['cold_conflict']=='clause',routes
         if options.fixtures:
             examples=runpy.run_path(str(ROOT/'tptp/test-ir.py'))['EXAMPLES']+runpy.run_path(str(ROOT/'tptp/test-avatar.py'))['FIXTURES']
             for name,source_path in examples:

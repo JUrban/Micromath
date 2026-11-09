@@ -27,8 +27,9 @@ int main(int argc,char **argv) {
   proof_cache_begin(4096); proof_recipes_begin_standard(512+16*(size_t)declarations,true);
   setup=record_proof_input_steps();
   if(getenv("MICROMATH_PROFILE"))proof_profile_begin();
-  TptpPreprocessStats costs={.individual_costs=argc==5};
-  tptp_preprocess(&metadata,&costs);
+  TptpPreprocessOptions options={.individual_costs=argc==5};
+  TptpPreprocessStats costs={0};
+  tptp_preprocess(&metadata,&options,&costs);
   proof_recipes_end(); proof_cache_end(); theory_scratch_reset(frame);
   theory_require(record_proof_end() && !fclose(proof),"finish preprocessing proof");
   FILE *out=cli_fopen(argv[2],"wb"); if (!out) return 1;

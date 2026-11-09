@@ -60,6 +60,8 @@ bool theorem_metadata_syntax(const TheoremMetadata *, Symbol, SymbolSyntax *);
 /* Semantic names resolve exclusively through the role record. Other names
  * require exactly one matching display name. */
 bool theorem_metadata_symbol(const TheoremMetadata *metadata, const char *name, Symbol *symbol);
+/* Display-name collision check, including names with ambiguous bindings. */
+bool theorem_metadata_name_exists(const TheoremMetadata *,const char *name);
 bool theorem_metadata_add_name(TheoremMetadata *metadata, Symbol symbol, const char *name);
 
 /* Reserved names cannot be installed as ordinary display names. */

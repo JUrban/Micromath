@@ -78,9 +78,10 @@ ExtraModel *extra_model_begin(Symbol c, Symbol data, ExtraExpand expand,
   extra_model_gate(m, logic_assume(c));
   return m;
 }
-/* value=ite(C,value,true). Follow only the outer operator definition; object
+/* Try value=ite(C,value,true). Follow only the outer operator definition; object
  * arguments and arbitrary function bodies stay folded. Cache both generic
- * operator laws and their instances. */
+ * operator laws and their instances. Guard-independent interpretations need
+ * not have this common fallback; return zero and retain conditional rewriting. */
 static Theorem pad(ExtraModel *m, Symbol value) {
   Theorem t = find(m->pads, value, 0);
   if (t)
@@ -90,14 +91,16 @@ static Theorem pad(ExtraModel *m, Symbol value) {
     t = proof_symm(ite_diagonal(c, value));
   else {
     TheoryNode node = theory_node(value);
-    theory_require(node.definition != 0, "projected object needs a definition");
+    if(!node.definition)return 0;
     ThmBody h = *get_thm(node.definition);
     if (h.f == conditional.Ite) {
       ThmBody branches = *get_thm(theory_node(h.y).definition);
-      theory_require(branches.f == boolean.Pair && branches.y == boolean.True,
-                     "projected object fallback");
+      if(branches.f != boolean.Pair || branches.y != boolean.True)return 0;
+      if(h.x!=c && (h.x==boolean.True || h.x==boolean.False))return 0;
+      Theorem gate=fol_match(h.x,c);
+      if(!gate)return 0;
       Theorem d = proof_equation(node.definition);
-      d = proof_trans(d, ite_rewrite(m->match(h.x, c), proof_refl(branches.x),
+      d = proof_trans(d, ite_rewrite(gate, proof_refl(branches.x),
                                      proof_refl(boolean.True)));
       t = proof_trans(d, proof_symm(ite_same_then(c, branches.x, boolean.True,
                                                   boolean.True)));
@@ -105,7 +108,8 @@ static Theorem pad(ExtraModel *m, Symbol value) {
                                      proof_refl(boolean.True)));
     } else if (h.f == X || h.f == Y) {
       Theorem d = proof_equation(node.definition);
-      t = proof_trans(d, pad(m, get_thm(d)->f));
+      t=pad(m,get_thm(d)->f);if(!t)return 0;
+      t = proof_trans(d, t);
       t = proof_trans(t, ite_rewrite(proof_refl(c), proof_symm(d),
                                      proof_refl(boolean.True)));
     } else {
@@ -115,12 +119,14 @@ static Theorem pad(ExtraModel *m, Symbol value) {
           theory_node(h.f).unary ? unary(h.f, m->data) : term(h.f, X, m->data);
       if (value != generic && h.y == m->data) {
         Theorem law = pad(m, generic);
+        if(!law)return 0;
         t = proof_template_instantiate(law, h.x, Y);
       } else {
         Theorem d = m->expand(h.f, h.x, h.y);
         theory_require(get_thm(d)->f != value,
                        "projected object fallback progresses");
-        t = proof_trans(d, pad(m, get_thm(d)->f));
+        t=pad(m,get_thm(d)->f);if(!t)return 0;
+        t = proof_trans(d, t);
         t = proof_trans(t, ite_rewrite(proof_refl(c), proof_symm(d),
                                        proof_refl(boolean.True)));
       }
@@ -153,8 +159,9 @@ Theorem extra_model_exact(ExtraModel *m, Theorem known) {
     return save(m->units, e.x, e.y, proof_symm(t));
   }
   uint64_t start = record_proof_input_steps();
-  Theorem a = pad(m, e.x), b = pad(m, e.y);
+  Theorem a = pad(m, e.x), b = a?pad(m, e.y):0;
   m->stats.preparation += record_proof_input_steps() - start;
+  if(!b)return 0;
   start = record_proof_input_steps();
   Theorem selected = eq_conditional_select_meet(known);
   t = proof_symm(ite_same_then(m->condition, e.x, e.y, boolean.True));
@@ -254,76 +261,133 @@ static Theorem rounded(ExtraModel *m, Symbol value) {
 /* Reduce context plumbing before comparing interpretations. In particular,
  * normalize projections AFTER reducing a context extension; comparing whole
  * environments instead would incorrectly demand pair eta. */
-static Theorem normal(ExtraModel *m, Symbol value, unsigned depth) {
-  theory_require(depth < 512, "model context normalization depth");
-  Theorem cached = find(m->normal, value, 0);
-  if (cached)
-    return cached;
-  TheoryNode node = theory_node(value);
-  Theorem t = proof_refl(value);
-  if (node.definition && value > Y && !node.constant) {
-    ThmBody h = *get_thm(node.definition);
-    Theorem update=model_update_application(h.f,h.x,h.y);
-    if(update) {
-      Theorem t=proof_equation_symm(update);
-      return save(m->normal,value,0,proof_trans(t,normal(m,get_thm(t)->f,depth+1)));
-    }
-    if (h.f == context.Comp || h.f == context.Let) {
-      if(h.f==context.Comp) {
-        if(h.y==context.Id)return save(m->normal,value,0,proof_trans(ctx_right_identity(h.x),normal(m,h.x,depth+1)));
-        TheoryNode left=theory_node(h.x);
-        if(left.definition) {
-          ThmBody a=*get_thm(left.definition);
-          if(a.f==context.Comp || a.f==context.Lift) {
-            Symbol body=a.x,map=a.f==context.Lift?context.Tail:a.y;
-            Theorem t=a.f==context.Lift?proof_congruence(context.Comp,proof_expand(context.Lift,a.x,a.y),proof_refl(h.y)):proof_refl(value);
-            t=proof_trans(t,ctx_associative(body,map,h.y));
-            return save(m->normal,value,0,proof_trans(t,normal(m,get_thm(t)->f,depth+1)));
-          }
-        }
-        Theorem env=normal(m,h.y,depth+1);
-        if(get_thm(env)->f!=h.y) {
-          Theorem t=proof_congruence(context.Comp,proof_refl(h.x),env);
-          return save(m->normal,value,0,proof_trans(t,normal(m,get_thm(t)->f,depth+1)));
-        }
-        Theorem body=normal(m,h.x,depth+1);
-        if(get_thm(body)->f!=h.x) {
-          Theorem t=proof_congruence(context.Comp,body,proof_refl(h.y));
-          return save(m->normal,value,0,proof_trans(t,normal(m,get_thm(t)->f,depth+1)));
-        }
-      }
-      Theorem d =
-          h.f == context.Comp ? fol_compose(h.x, h.y) : fol_value(h.x, h.y);
-      if (get_thm(d)->f != value)
-        t = proof_trans(d, normal(m, get_thm(d)->f, depth + 1));
-      else if (h.f == context.Comp) {
-        Theorem map = normal(m, h.y, depth + 1);
-        if (get_thm(map)->f != h.y) {
-          t = proof_congruence(context.Comp, proof_refl(h.x), map);
-          t = proof_trans(t, fol_compose(h.x, get_thm(map)->f));
-          if (get_thm(t)->f != value)
-            t = proof_trans(t, normal(m, get_thm(t)->f, depth + 1));
-        }
-      }
-    } else if (h.f == context.Lift || prover_library_matches(h.f, LIB_KEEP)) {
-      Theorem d = m->expand(h.f, h.x, h.y);
-      t = proof_trans(d, normal(m, get_thm(d)->f, depth + 1));
-    } else if (h.f == X || h.f == Y) {
-      Theorem d = proof_equation(node.definition);
-      t = proof_trans(d, normal(m, get_thm(d)->f, depth + 1));
-    } else {
-      Theorem a = normal(m, h.x, depth + 1),
-              b = h.x == h.y ? a : normal(m, h.y, depth + 1);
-      t = proof_trans(proof_equation(node.definition),
-                      proof_congruence(h.f, a, b));
-      if (h.f == boolean.P0 || h.f == boolean.P1) {
-        Theorem app=model_update_application(h.f,get_thm(a)->f,get_thm(b)->f);
-        if(!app)app=proof_app(h.f,get_thm(a)->f,get_thm(b)->f);
-        t=proof_trans(t,proof_equation_symm(app));
-      }
-    }
+typedef struct {
+  Symbol value;
+  ThmBody h;
+  Theorem definition, prefix, first;
+  enum { NORMAL_START, NORMAL_TRANS, NORMAL_ENV, NORMAL_BODY,
+         NORMAL_FIRST, NORMAL_SECOND } state;
+} NormalFrame;
+static void normal_push(NormalFrame **frames, size_t *count, size_t *capacity,
+                        Symbol value) {
+  if (*count == *capacity) {
+    size_t next = *capacity ? 2 * *capacity : 64;
+    theory_require(next > *capacity && next <= SIZE_MAX / sizeof(**frames),
+                   "model normalization stack capacity");
+    NormalFrame *grown = realloc(*frames, next * sizeof(**frames));
+    theory_require(grown != NULL, "model normalization stack allocation");
+    *frames = grown; *capacity = next;
   }
-  return save(m->normal, value, 0, t);
+  (*frames)[(*count)++] = (NormalFrame){.value = value};
+}
+static Theorem normal(ExtraModel *m, Symbol value) {
+  /* Context reassociation can take more steps than the input formula's depth.
+   * Keep pending compositions on the heap instead of imposing a 512-frame
+   * C recursion limit. Each completed subproblem keeps its existing memo. */
+  NormalFrame *frames = NULL;
+  size_t count = 0, capacity = 0;
+  Theorem result = 0;
+  normal_push(&frames, &count, &capacity, value);
+#define NORMAL_DESCEND(child, continuation) do { \
+  Symbol next = (child); f->state = (continuation); \
+  normal_push(&frames, &count, &capacity, next); goto next_frame; \
+} while (0)
+  while (count) {
+    NormalFrame *f = frames + count - 1;
+    ThmBody h = f->h;
+    switch (f->state) {
+    case NORMAL_START: {
+      result = find(m->normal, f->value, 0);
+      if (result) { --count; goto next_frame; }
+      TheoryNode node = theory_node(f->value);
+      f->prefix = proof_refl(f->value);
+      if (!node.definition || f->value <= Y || node.constant) goto complete;
+      f->definition = node.definition;
+      f->h = h = *get_thm(node.definition);
+      Theorem update = model_update_application(h.f, h.x, h.y);
+      if (update) {
+        f->prefix = proof_equation_symm(update);
+        NORMAL_DESCEND(get_thm(f->prefix)->f, NORMAL_TRANS);
+      }
+      if (h.f == context.Comp || h.f == context.Let) {
+        if (h.f == context.Comp) {
+          if (h.y == context.Id) {
+            f->prefix = ctx_right_identity(h.x);
+            NORMAL_DESCEND(h.x, NORMAL_TRANS);
+          }
+          TheoryNode left = theory_node(h.x);
+          if (left.definition) {
+            ThmBody a = *get_thm(left.definition);
+            if (a.f == context.Comp || a.f == context.Lift) {
+              Symbol map = a.f == context.Lift ? context.Tail : a.y;
+              Theorem t = a.f == context.Lift ?
+                  proof_congruence(context.Comp, proof_expand(context.Lift, a.x, a.y),
+                                   proof_refl(h.y)) : proof_refl(f->value);
+              f->prefix = proof_trans(t, ctx_associative(a.x, map, h.y));
+              NORMAL_DESCEND(get_thm(f->prefix)->f, NORMAL_TRANS);
+            }
+          }
+          NORMAL_DESCEND(h.y, NORMAL_ENV);
+        }
+        goto compose;
+      }
+      if (h.f == context.Lift || prover_library_matches(h.f, LIB_KEEP)) {
+        f->prefix = m->expand(h.f, h.x, h.y);
+        NORMAL_DESCEND(get_thm(f->prefix)->f, NORMAL_TRANS);
+      }
+      if (h.f == X || h.f == Y) {
+        f->prefix = proof_equation(node.definition);
+        NORMAL_DESCEND(get_thm(f->prefix)->f, NORMAL_TRANS);
+      }
+      NORMAL_DESCEND(h.x, NORMAL_FIRST);
+    }
+    case NORMAL_TRANS:
+      f->prefix = proof_trans(f->prefix, result);
+      goto complete;
+    case NORMAL_ENV:
+      if (get_thm(result)->f != h.y) {
+        f->prefix = proof_congruence(context.Comp, proof_refl(h.x), result);
+        NORMAL_DESCEND(get_thm(f->prefix)->f, NORMAL_TRANS);
+      }
+      NORMAL_DESCEND(h.x, NORMAL_BODY);
+    case NORMAL_BODY:
+      if (get_thm(result)->f != h.x) {
+        f->prefix = proof_congruence(context.Comp, result, proof_refl(h.y));
+        NORMAL_DESCEND(get_thm(f->prefix)->f, NORMAL_TRANS);
+      }
+      goto compose;
+    case NORMAL_FIRST:
+      f->first = result;
+      if (h.x != h.y) NORMAL_DESCEND(h.y, NORMAL_SECOND);
+      /* Equal arguments share their normalization proof. */
+      /* fall through */
+    case NORMAL_SECOND:
+      f->prefix = proof_trans(proof_equation(f->definition),
+                             proof_congruence(h.f, f->first, result));
+      if (h.f == boolean.P0 || h.f == boolean.P1) {
+        Symbol a = get_thm(f->first)->f, b = get_thm(result)->f;
+        Theorem app = model_update_application(h.f, a, b);
+        if (!app) app = proof_app(h.f, a, b);
+        f->prefix = proof_trans(f->prefix, proof_equation_symm(app));
+      }
+      goto complete;
+    }
+  compose: {
+      Theorem t = h.f == context.Comp ? fol_compose(h.x, h.y) : fol_value(h.x, h.y);
+      if (get_thm(t)->f != f->value) {
+        f->prefix = t;
+        NORMAL_DESCEND(get_thm(t)->f, NORMAL_TRANS);
+      }
+      /* A Comp environment has already normalized to itself in NORMAL_ENV. */
+    }
+  complete:
+    result = save(m->normal, f->value, 0, f->prefix);
+    --count;
+  next_frame:;
+  }
+#undef NORMAL_DESCEND
+  free(frames);
+  return result;
 }
 /* round(g) -> eq(ite(g,a,b),a), independent of the problem/model. */
 static Theorem select_law(Symbol g, Symbol a, Symbol b) {
@@ -353,7 +417,7 @@ static Theorem selected(ExtraModel *m, ThmBody h, Symbol *result) {
       m->context_gates = NULL;
       prepare();
     }
-    normalized = normal(m, h.x, 0);
+    normalized = normal(m, h.x);
   }
   for (Entry *p = m->gates; p; p = p->next) {
     if (p->a != get_thm(normalized)->f)
@@ -474,7 +538,7 @@ static Theorem compare(ExtraModel *m, Symbol a, Symbol b, unsigned depth) {
     if (x.f == boolean.P0 || x.f == boolean.P1 || x.f == context.Comp ||
         x.f == context.Let || y.f == boolean.P0 || y.f == boolean.P1 ||
         y.f == context.Comp || y.f == context.Let) {
-      Theorem na = normal(m, a, 0), nb = normal(m, b, 0);
+      Theorem na = normal(m, a), nb = normal(m, b);
       if (get_thm(na)->f != a || get_thm(nb)->f != b) {
         t = refold(compare(m, get_thm(na)->f, get_thm(nb)->f, depth + 1), na,
                    nb);
@@ -568,7 +632,7 @@ static Theorem compare(ExtraModel *m, Symbol a, Symbol b, unsigned depth) {
       t = refold(compare(m, get_thm(left)->f, get_thm(right)->f, depth + 1),
                  left, right);
     } else {
-      Theorem na = normal(m, a, 0), nb = normal(m, b, 0);
+      Theorem na = normal(m, a), nb = normal(m, b);
       if (get_thm(na)->f != a || get_thm(nb)->f != b) {
         t = refold(compare(m, get_thm(na)->f, get_thm(nb)->f, depth + 1), na,
                    nb);
@@ -623,7 +687,7 @@ Theorem extra_model_compare(ExtraModel *m, Symbol a, Symbol b) {
 
 Theorem extra_model_round(ExtraModel *m, Symbol a) { return rounded(m, a); }
 
-Theorem extra_model_normal(ExtraModel *m, Symbol a) { return normal(m, a, 0); }
+Theorem extra_model_normal(ExtraModel *m, Symbol a) { return normal(m, a); }
 
 /* Exact matching for the body invariance equation. Visit changed branches
  * first, so lifting an unchanged source assumption never unfolds it. */
@@ -653,7 +717,7 @@ static Theorem parameter_equal(ExtraModel *m, Symbol a, Symbol b,
       }
     }
   }
-  Theorem na = normal(m, a, 0), nb = normal(m, b, 0);
+  Theorem na = normal(m, a), nb = normal(m, b);
   Theorem same = fol_match(get_thm(na)->f, get_thm(nb)->f);
   return same ? save(m->parameter_equalities, a, b,
                      proof_trans(na, proof_trans(same, proof_symm(nb))))
@@ -682,7 +746,7 @@ static Symbol parameter_round(void) {
   return ite_round(unary(boolean.P1, unary(boolean.P0, Y)));
 }
 static Theorem parameter_maps_equal(ExtraModel *m, Symbol a, Symbol b) {
-  Theorem x = normal(m, a, 0), y = normal(m, b, 0);
+  Theorem x = normal(m, a), y = normal(m, b);
   Theorem same = fol_match(get_thm(x)->f, get_thm(y)->f);
   theory_require(same != 0, "parameter context maps");
   return proof_trans(x, proof_trans(same, proof_symm(y)));
@@ -754,7 +818,7 @@ static ParameterBody parameter_body_impl(ExtraModel *m, Symbol value,
   Symbol tail = context.Id;
   for (unsigned i = 0; i < depth; ++i)
     tail = ctx_comp(context.Tail, tail);
-  Symbol needle = get_thm(normal(m, ctx_comp(r, tail), 0))->f;
+  Symbol needle = get_thm(normal(m, ctx_comp(r, tail)))->f;
   if (value == needle || value == ctx_comp(r, tail) || (!depth && value == r)) {
     Symbol body = ctx_bvar(depth);
     Theorem t = proof ? parameter_maps_equal(m, ctx_comp(body, map),
@@ -770,7 +834,7 @@ static ParameterBody parameter_body_impl(ExtraModel *m, Symbol value,
     h = *get_thm(theory_node(value).definition);
   if (h.f == conditional.Ite &&
       h.y == term(boolean.Pair, boolean.True, boolean.False)) {
-    Theorem normalized = normal(m, value, 0);
+    Theorem normalized = normal(m, value);
     if (get_thm(normalized)->f == needle) {
       Symbol body = ctx_bvar(depth);
       Theorem t = proof ? parameter_maps_equal(m, ctx_comp(body, map),
@@ -797,7 +861,7 @@ static ParameterBody parameter_body_impl(ExtraModel *m, Symbol value,
   if (h.f == context.Comp || h.f == context.Lift ||
       prover_library_matches(h.f, LIB_KEEP) || h.f == boolean.P0 ||
       h.f == boolean.P1) {
-    Theorem reduction = normal(m, value, 0);
+    Theorem reduction = normal(m, value);
     Symbol reduced = get_thm(reduction)->f;
     if (reduced != value) {
       ParameterBody body = parameter_body(m, reduced, depth, fuel + 1, proof);

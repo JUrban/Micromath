@@ -18,6 +18,18 @@ int main(void) {
   FILE *snapshot=tmpfile(),*proof=tmpfile();
   theory_require(snapshot && proof && dump_theorems(snapshot) && record_proof_begin_raw(proof),"signed test recording");
   proof_recipes_begin_boolean(128); sat_equality_prepare(); signed_begin();
+  for(unsigned nf=0;nf<2;++nf)for(unsigned nm=0;nm<2;++nm) {
+    Theorem first=mask(c,a,nf),fact=signed_block(first);
+    Symbol m=get_thm(first)->out;
+    Theorem second=mask(m,b,nm),inclusion=signed_parent(second);
+    expect(inclusion,get_thm(second)->out,m,false);
+    expect(signed_chain(inclusion,fact),get_thm(second)->out,a,nf);
+    /* Coincident atoms and guards still have to retain the exact claim. */
+    Theorem third=mask(get_thm(second)->out,a,!nf);
+    Theorem chain=meet_chain(signed_parent(third),inclusion);
+    expect(signed_chain(chain,fact),get_thm(third)->out,a,nf);
+    expect(signed_chain(signed_parent(second),signed_parent(first)),get_thm(second)->out,c,false);
+  }
   /* Conjunction descent uses unrounded atoms and fresh argument pairs.
    * Unlike repeated SAT propagation, these counts include pair setup. */
   MeetDescent descent=meet_prepare_descent();

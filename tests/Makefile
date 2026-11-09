@@ -475,21 +475,38 @@ check-boolean-prover: build/tests/test-boolean-prover
 	./build/tests/test-boolean-prover
 check: check-boolean-prover
 
+build/tests/test-replay-options: $(TPTP_ENGINE) build/tests/tptp/test-replay-options.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
+
 .PHONY: check-tptp-ir
-check-tptp-ir: build-axioms tptp/build-challenge tptp/prove-ir check-solution build/tests/test-term-layout build/tests/test-model-substitution
+check-tptp-ir: build/tests/test-replay-options build-axioms tptp/build-challenge tptp/prove-ir check-solution build/tests/test-term-layout build/tests/test-model-substitution build/tests/test-formula-order build/tests/test-fol-planning
+	python3 tptp/test-replay-options.py
 	python3 tptp/test-ir.py
+	python3 tptp/test-clause-path.py
 	./build/tests/test-term-layout
 	./build/tests/test-model-substitution
+	./build/tests/test-formula-order
+	./build/tests/test-fol-planning
 	python3 tptp/test-definitions.py
 	python3 tptp/test-motives.py
 	python3 tptp/test-proof-forms.py
 	python3 tptp/test-avatar.py
 	python3 tptp/test-avatar.py --extra-assumptions
+	python3 tptp/test-avatar-propagation.py
+	python3 tptp/test-replay-lemmas.py
 	python3 tptp/test-extra-model.py
 check: check-tptp-ir
 
 build/tests/test-term-layout: build/tests/tptp/test-term-layout.o build/tptp/term-layout.o build/tptp/ir.o
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
+
+build/tests/test-formula-order: $(COMMON) build/tptp/formula-order.o build/tests/tptp/test-formula-order.o \
+    build/proof-stream.o build/prover/core/export.o build/prover/core/record.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
+
+build/tests/test-fol-planning: $(COMMON) build/tests/test-fol-planning.o \
+    build/proof-stream.o build/prover/core/export.o build/prover/core/record.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
 
 # Unary-filter reconstruction, checked with the independent unchanged kernel.
 .PHONY: check-sat-filters
@@ -504,7 +521,7 @@ check-sat-filters: sat/prove-lrat sat/build-challenge build-axioms check-solutio
 	python3 tests/sat/test-filter-input.py
 	python3 tests/sat/test-filter-policy.py
 
-build/tests/test-model-substitution: $(COMMON) build/tptp/model-substitution.o build/tptp/split-guards.o \
+build/tests/test-model-substitution: $(COMMON) build/tptp/model-substitution.o build/tptp/split-guards.o build/tptp/extra-model.o \
     build/proof-stream.o build/prover/core/export.o build/prover/core/record.o \
     build/tests/tptp/test-model-substitution.o
 	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@

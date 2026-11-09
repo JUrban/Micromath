@@ -51,6 +51,33 @@ RECIPE2_AS(quant_choice_equal_body, false) {
   BinderPropagation choice={quantifiers.Choice,quantifiers.choice_context};
   return binder_extensionality(choice,a,b);
 }
+RECIPE2_AS(quant_all_equal_body, false) {
+  return binder_extensionality((BinderPropagation){quantifiers.All,quant_all_context(X,Y)},a,b);
+}
+RECIPE2_AS(quant_exists_equal_body, false) {
+  return binder_extensionality((BinderPropagation){quantifiers.Exists,quant_exists_context(X,Y)},a,b);
+}
+static Theorem let_round(Symbol w,Symbol body) {
+  Theorem result=proof_expand(context.Let,w,ite_round(body));
+  result=proof_trans(result,quant_round_compose(body,ctx_extend(w)));
+  return proof_trans(result,ite_rewrite(proof_symm(proof_expand(context.Let,w,body)),
+                                      proof_refl(boolean.True),proof_refl(boolean.False)));
+}
+RECIPE3(quant_evaluate_object_equality) {
+  ScratchMark mark=theory_scratch_mark();
+  Theorem result=ctx_let_congruence(equality_axioms.Eq,a,b,c);
+  result=ite_rewrite(result,proof_refl(boolean.True),proof_refl(boolean.False));
+  result=proof_trans(result,proof_symm(eq_proposition(ctx_let(a,b),ctx_let(a,c))));
+  return theory_scratch_return(mark,result);
+}
+RECIPE3(quant_evaluate_equality) {
+  ScratchMark mark=theory_scratch_mark();
+  Theorem result=ctx_let_congruence(equality_axioms.Eq,a,ite_round(b),ite_round(c));
+  result=proof_trans(result,proof_congruence(equality_axioms.Eq,let_round(a,b),let_round(a,c)));
+  result=ite_rewrite(result,proof_refl(boolean.True),proof_refl(boolean.False));
+  result=proof_trans(result,proof_symm(eq_proposition(ite_round(ctx_let(a,b)),ite_round(ctx_let(a,c)))));
+  return theory_scratch_return(mark,result);
+}
 RECIPE2_AS(quant_choice_extensional, false) {
   ScratchMark mark = theory_scratch_mark();
   Symbol first = ite_round(a), second = ite_round(b);
@@ -135,7 +162,17 @@ PROFILE_PROOF(quant_all_definition, (Symbol predicate), (predicate)) {
   return theory_scratch_return(mark, proof_expand(quantifiers.All, predicate, predicate));
 }
 
-PROFILE_PROOF(quant_exists_proposition, (Symbol predicate), (predicate)) {
+/* These facts concern an arbitrary predicate, so retain the checked
+ * schematic proof instead of rebuilding its witness/rounding derivation at
+ * every use. p0(X) avoids the named round(X) alias in formal templates, as
+ * in quant_*_round above; the other two packed arguments are unused. */
+static Theorem quant_exists_proposition_derive(Symbol predicate,Symbol unused,Symbol also_unused);
+Theorem quant_exists_proposition(Symbol predicate) {
+  static const ProofRecipe recipe={.name="quant_exists_proposition.v1",.arity=3,.equation=true,.derive=quant_exists_proposition_derive};
+  return proof_recipe_apply(&recipe,predicate,Y,Y);
+}
+static Theorem quant_exists_proposition_derive(Symbol predicate,Symbol unused,Symbol also_unused) {
+  (void)unused;(void)also_unused;
   ScratchMark mark = theory_scratch_mark();
   Symbol witness = ctx_let(quant_choice(predicate), predicate);
   Theorem definition = quant_exists_witness(predicate);
@@ -144,7 +181,13 @@ PROFILE_PROOF(quant_exists_proposition, (Symbol predicate), (predicate)) {
   return theory_scratch_return(mark, proof_trans(result, folded));
 }
 
-PROFILE_PROOF(quant_all_counterexample, (Symbol predicate), (predicate)) {
+static Theorem quant_all_counterexample_derive(Symbol predicate,Symbol unused,Symbol also_unused);
+Theorem quant_all_counterexample(Symbol predicate) {
+  static const ProofRecipe recipe={.name="quant_all_counterexample.v1",.arity=3,.equation=true,.derive=quant_all_counterexample_derive};
+  return proof_recipe_apply(&recipe,predicate,Y,Y);
+}
+static Theorem quant_all_counterexample_derive(Symbol predicate,Symbol unused,Symbol also_unused) {
+  (void)unused;(void)also_unused;
   ScratchMark mark = theory_scratch_mark();
   Symbol negated = unary(boolean.Not, predicate), chosen = quant_choice(negated);
   Symbol value = ctx_let(chosen, predicate);
@@ -157,7 +200,8 @@ PROFILE_PROOF(quant_all_counterexample, (Symbol predicate), (predicate)) {
   return theory_scratch_return(mark, proof_trans(result, involution));
 }
 
-PROFILE_PROOF(quant_all_eliminate, (Symbol value, Symbol predicate), (value, predicate)) {
+RECIPE2_AS(quant_all_eliminate,false) {
+  Symbol value=a,predicate=b;
   ScratchMark mark = theory_scratch_mark();
   Symbol negated = unary(boolean.Not, predicate);
   Symbol p = ite_round(ctx_let(value, predicate)), q = quant_exists(negated);
@@ -177,7 +221,25 @@ PROFILE_PROOF(quant_all_eliminate, (Symbol value, Symbol predicate), (value, pre
   return theory_scratch_return(mark, proof_as_application(result, boolean.Impl, quant_all(predicate), p));
 }
 
-PROFILE_PROOF(quant_all_proposition, (Symbol predicate), (predicate)) {
+/* Eliminate a restricted universal without traversing either its selector
+ * or its body. Their evaluations can be supplied and shared separately. */
+RECIPE3_AS(quant_all_implies_eliminate, false) {
+  ScratchMark mark=theory_scratch_mark();
+  Theorem result=quant_all_eliminate(a,term(boolean.Impl,b,c));
+  result=logic_change_guard(result,proof_symm(quant_all_implies_definition(b,c)));
+  Theorem evaluated=ctx_let_congruence(boolean.Impl,a,b,c);
+  evaluated=ite_rewrite(evaluated,proof_refl(boolean.True),proof_refl(boolean.False));
+  evaluated=proof_trans(evaluated,ite_round_boolean(boolean.Impl,ctx_let(a,b),ctx_let(a,c)));
+  return theory_scratch_return(mark,logic_rewrite(result,evaluated));
+}
+
+static Theorem quant_all_proposition_derive(Symbol predicate,Symbol unused,Symbol also_unused);
+Theorem quant_all_proposition(Symbol predicate) {
+  static const ProofRecipe recipe={.name="quant_all_proposition.v1",.arity=3,.equation=true,.derive=quant_all_proposition_derive};
+  return proof_recipe_apply(&recipe,predicate,Y,Y);
+}
+static Theorem quant_all_proposition_derive(Symbol predicate,Symbol unused,Symbol also_unused) {
+  (void)unused;(void)also_unused;
   ScratchMark mark = theory_scratch_mark();
   Theorem counterexample = quant_all_counterexample(predicate);
   Symbol value = ctx_let(quant_choice(unary(boolean.Not, predicate)), predicate);
@@ -292,7 +354,8 @@ static Theorem let_compose(Symbol witness, Symbol predicate, Symbol env) {
     proof_trans(result, proof_congruence(context.Comp, proof_refl(predicate), extension)));
 }
 
-PROFILE_PROOF(quant_rebase_at, (Symbol witness, Symbol predicate, Symbol env), (witness, predicate, env)) {
+RECIPE3(quant_rebase_at) {
+  Symbol witness=a,predicate=b,env=c;
   ScratchMark mark = theory_scratch_mark();
   Symbol under_binder = term(boolean.Pair, context.Bvar0, ctx_lift(env));
   Theorem result = proof_expand(context.Let, witness, quant_rebase(predicate, env));
@@ -495,4 +558,3 @@ RECIPE2(quant_all_context) {
   result = proof_trans(result, proof_symm(quant_all_definition(quant_rebase(p, env))));
   return theory_scratch_return(mark, result);
 }
-

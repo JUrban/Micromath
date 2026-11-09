@@ -21,6 +21,15 @@ void *tptp_resize(void *old, size_t count, size_t size) {
 void *tptp_alloc(size_t count, size_t size) {
   void *p=tptp_resize(NULL,count,size); memset(p,0,(count ? count : 1)*size); return p;
 }
+void *tptp_reserve(void *old, size_t count, size_t *capacity, size_t size) {
+  if (count<=*capacity) return old;
+  size_t n=*capacity ? *capacity : 32;
+  while (n<count) {
+    if (n>SIZE_MAX/2) { n=count; break; }
+    n*=2;
+  }
+  old=tptp_resize(old,n,size); *capacity=n; return old;
+}
 char *tptp_copy(const char *s) { char *p=tptp_alloc(strlen(s)+1,1); strcpy(p,s); return p; }
 
 enum { END=256, WORD, VARIABLE, QUOTED, OBJECT, NUMBER, IMPL, REVIMPL, IFF, XOR, NEQ, NAND, NOR };
@@ -115,76 +124,123 @@ static TpNode *binary(TpKind kind, TpNode *a, TpNode *b) {
   TpNode *n=node(kind,a->line); argument(n,a); argument(n,b); return n;
 }
 static TpNode *negate(TpNode *a) { TpNode *n=node(TP_NOT,a->line); argument(n,a); return n; }
-static void depth_check(Reader *r, unsigned depth) {
-  if (depth>256) tptp_error(r->path,r->token_line,"syntax nesting exceeds 256");
-}
-static TpNode *term(Reader *r, unsigned depth) {
-  depth_check(r,depth);
-  if (r->token!=VARIABLE && r->token!=WORD && r->token!=QUOTED && r->token!=OBJECT)
-    tptp_error(r->path,r->token_line,"expected an uninterpreted term (numeric terms are unsupported)");
-  TpNode *n=node(r->token==VARIABLE ? TP_VAR : TP_APP,r->token_line);
-  n->distinct=r->token==OBJECT; n->name=tptp_copy(r->word);
-  bool builtin=r->token==WORD && r->word[0]=='$';
-  if (builtin) {
-    if (!strcmp(n->name,"$true")) n->kind=TP_TRUE;
-    else if (!strcmp(n->name,"$false")) n->kind=TP_FALSE;
-    else tptp_error(r->path,r->token_line,"unsupported defined/system symbol '%s'",n->name);
-  }
-  next(r);
-  if (r->token=='(') {
-    if (n->kind!=TP_APP || n->distinct) tptp_error(r->path,r->token_line,"invalid function head");
-    next(r);
-    argument(n,term(r,depth+1));
-    while (r->token==',') { next(r); argument(n,term(r,depth+1)); }
-    expect(r,')',"')'");
-  }
-  return n;
-}
-static TpNode *formula(Reader *, unsigned);
-static TpNode *unit(Reader *r, unsigned depth) {
-  depth_check(r,depth);
-  if (r->token=='(') { next(r); TpNode *n=formula(r,depth+1); expect(r,')',"')'"); return n; }
-  if (r->token=='~') { next(r); return negate(unit(r,depth+1)); }
-  if (r->token=='!' || r->token=='?') {
-    TpNode *n=node(r->token=='!' ? TP_ALL : TP_EXISTS,r->token_line);
-    next(r); expect(r,'[',"'['");
-    for (;;) {
-      if (r->token!=VARIABLE) tptp_error(r->path,r->token_line,"expected a bound variable");
-      for (size_t i=0;i<n->variable_count;++i)
-        if (!strcmp(n->variables[i],r->word)) tptp_error(r->path,r->token_line,"duplicate variable in quantifier list");
-      n->variables=tptp_resize(n->variables,n->variable_count+1,sizeof(*n->variables));
-      n->variables[n->variable_count++]=tptp_copy(r->word); next(r);
-      if (r->token!=',') break;
-      next(r);
-    }
-    expect(r,']',"']'"); expect(r,':',"':'"); argument(n,unit(r,depth+1)); return n;
-  }
-  TpNode *a=term(r,depth+1);
-  if (r->token=='=' || r->token==NEQ) {
-    bool neg=r->token==NEQ; next(r); TpNode *b=term(r,depth+1);
-    a=binary(TP_EQ,a,b); if (neg) a=negate(a);
-  }
-  return a;
-}
+/* The grammar uses a heap continuation stack: nesting in the source must
+ * never become nesting on the C stack. Each completed child returns in value. */
 static bool connective(int t) {
   return t=='&' || t=='|' || t==IMPL || t==REVIMPL || t==IFF || t==XOR || t==NAND || t==NOR;
 }
-static TpNode *formula(Reader *r, unsigned depth) {
-  TpNode *a=unit(r,depth);
-  int op=r->token;
-  if (!connective(op)) return a;
-  next(r); TpNode *b=unit(r,depth);
-  TpKind kind=op=='&' || op==NAND ? TP_AND : op=='|' || op==NOR ? TP_OR :
-    op==IFF ? TP_IFF : op==XOR ? TP_XOR : TP_IMPL;
-  TpNode *n=op==REVIMPL ? binary(kind,b,a) : binary(kind,a,b);
-  if (op=='&' || op=='|') while (r->token==op) { next(r); argument(n,unit(r,depth)); }
-  if (connective(r->token)) tptp_error(r->path,r->token_line,"parenthesize mixed or non-associative connectives");
-  return op==NAND || op==NOR ? negate(n) : n;
+typedef enum {
+  PARSE_FORMULA, PARSE_UNIT, PARSE_TERM, TERM_ARGS, UNIT_PAREN, UNIT_NOT,
+  UNIT_QUANTIFIER, UNIT_LEFT, UNIT_RIGHT, FORMULA_LEFT, FORMULA_RIGHT
+} ParseState;
+typedef struct { ParseState state; TpNode *node; int op; } ParseFrame;
+static TpNode *formula(Reader *r) {
+  ParseFrame *stack=NULL; size_t count=0, capacity=0;
+  TpNode *value=NULL;
+#define PUSH(s) do { \
+  stack=tptp_reserve(stack,count+1,&capacity,sizeof(*stack)); \
+  stack[count++]=(ParseFrame){.state=(s)}; \
+} while (0)
+  PUSH(PARSE_FORMULA);
+  while (count) {
+    ParseFrame *f=stack+count-1;
+    switch (f->state) {
+      case PARSE_TERM: {
+        if (r->token!=VARIABLE && r->token!=WORD && r->token!=QUOTED && r->token!=OBJECT)
+          tptp_error(r->path,r->token_line,"expected an uninterpreted term (numeric terms are unsupported)");
+        TpNode *n=node(r->token==VARIABLE ? TP_VAR : TP_APP,r->token_line);
+        n->distinct=r->token==OBJECT; n->name=tptp_copy(r->word);
+        if (r->token==WORD && r->word[0]=='$') {
+          if (!strcmp(n->name,"$true")) n->kind=TP_TRUE;
+          else if (!strcmp(n->name,"$false")) n->kind=TP_FALSE;
+          else tptp_error(r->path,r->token_line,"unsupported defined/system symbol '%s'",n->name);
+        }
+        next(r);
+        if (r->token=='(') {
+          if (n->kind!=TP_APP || n->distinct) tptp_error(r->path,r->token_line,"invalid function head");
+          next(r); f->node=n; f->state=TERM_ARGS; PUSH(PARSE_TERM);
+        } else { value=n; --count; }
+        break;
+      }
+      case TERM_ARGS:
+        argument(f->node,value);
+        if (r->token==',') { next(r); PUSH(PARSE_TERM); }
+        else { expect(r,')',"')'"); value=f->node; --count; }
+        break;
+      case PARSE_UNIT:
+        if (r->token=='(') { next(r); f->state=UNIT_PAREN; PUSH(PARSE_FORMULA); }
+        else if (r->token=='~') { next(r); f->state=UNIT_NOT; PUSH(PARSE_UNIT); }
+        else if (r->token=='!' || r->token=='?') {
+          TpNode *n=node(r->token=='!' ? TP_ALL : TP_EXISTS,r->token_line);
+          next(r); expect(r,'[',"'['");
+          for (;;) {
+            if (r->token!=VARIABLE) tptp_error(r->path,r->token_line,"expected a bound variable");
+            /* Repeated names shadow earlier entries in the binder list.
+             * Keep the last occurrence in binder order, as Vampire does. */
+            for (size_t i=0;i<n->variable_count;++i)
+              if (!strcmp(n->variables[i],r->word)) {
+                free(n->variables[i]);
+                memmove(n->variables+i,n->variables+i+1,
+                        (n->variable_count-i-1)*sizeof(*n->variables));
+                --n->variable_count; break;
+              }
+            n->variables=tptp_resize(n->variables,n->variable_count+1,sizeof(*n->variables));
+            n->variables[n->variable_count++]=tptp_copy(r->word); next(r);
+            if (r->token!=',') break;
+            next(r);
+          }
+          expect(r,']',"']'"); expect(r,':',"':'");
+          f->node=n; f->state=UNIT_QUANTIFIER; PUSH(PARSE_UNIT);
+        } else { f->state=UNIT_LEFT; PUSH(PARSE_TERM); }
+        break;
+      case UNIT_PAREN: expect(r,')',"')'"); --count; break;
+      case UNIT_NOT: value=negate(value); --count; break;
+      case UNIT_QUANTIFIER: argument(f->node,value); value=f->node; --count; break;
+      case UNIT_LEFT:
+        if (r->token=='=' || r->token==NEQ) {
+          f->node=value; f->op=r->token; next(r); f->state=UNIT_RIGHT; PUSH(PARSE_TERM);
+        } else --count;
+        break;
+      case UNIT_RIGHT:
+        value=binary(TP_EQ,f->node,value);
+        if (f->op==NEQ) value=negate(value);
+        --count; break;
+      case PARSE_FORMULA: f->state=FORMULA_LEFT; PUSH(PARSE_UNIT); break;
+      case FORMULA_LEFT: {
+        int op=r->token;
+        if (!connective(op)) { --count; break; }
+        TpKind kind=op=='&' || op==NAND ? TP_AND : op=='|' || op==NOR ? TP_OR :
+          op==IFF ? TP_IFF : op==XOR ? TP_XOR : TP_IMPL;
+        f->node=node(kind,value->line); argument(f->node,value);
+        f->op=op; f->state=FORMULA_RIGHT; next(r); PUSH(PARSE_UNIT); break;
+      }
+      case FORMULA_RIGHT:
+        argument(f->node,value);
+        if ((f->op=='&' || f->op=='|') && r->token==f->op) { next(r); PUSH(PARSE_UNIT); break; }
+        if (connective(r->token)) tptp_error(r->path,r->token_line,"parenthesize mixed or non-associative connectives");
+        if (f->op==REVIMPL) {
+          f->node->args[1]=f->node->args[0]; f->node->args[0]=value;
+          f->node->line=value->line;
+        }
+        value=f->node;
+        if (f->op==NAND || f->op==NOR) value=negate(value);
+        --count; break;
+    }
+  }
+#undef PUSH
+  free(stack); return value;
 }
 static void free_node(TpNode *n) {
-  for (size_t i=0;i<n->count;++i) free_node(n->args[i]);
-  for (size_t i=0;i<n->variable_count;++i) free(n->variables[i]);
-  free(n->args); free(n->variables); free(n->name); free(n);
+  TpNode **stack=NULL; size_t count=0, capacity=0;
+  stack=tptp_reserve(stack,1,&capacity,sizeof(*stack)); stack[count++]=n;
+  while (count) {
+    n=stack[--count];
+    stack=tptp_reserve(stack,count+n->count,&capacity,sizeof(*stack));
+    for (size_t i=0;i<n->count;++i) stack[count++]=n->args[i];
+    for (size_t i=0;i<n->variable_count;++i) free(n->variables[i]);
+    free(n->args); free(n->variables); free(n->name); free(n);
+  }
+  free(stack);
 }
 static void free_statement(TpStatement *s) { free_node(s->formula); free(s->name); free(s->role); free(s->path); }
 void tptp_free(TpProblem *p) {
@@ -197,18 +253,19 @@ static void append(TpProblem *p, TpStatement s) {
 /* Source/useful-info annotations have no force in an input challenge. Skip
  * them structurally, retaining the formula's role and rejecting bad brackets. */
 static void annotations(Reader *r) {
-  int stack[256]; size_t depth=0;
+  int *stack=NULL; size_t depth=0, capacity=0;
   while (r->token!=')' || depth) {
     int t=r->token;
     if (t==END) tptp_error(r->path,r->token_line,"unterminated annotation");
     if (t=='(' || t=='[') {
-      if (depth==256) tptp_error(r->path,r->token_line,"annotation nesting exceeds 256");
+      stack=tptp_reserve(stack,depth+1,&capacity,sizeof(*stack));
       stack[depth++]=t=='(' ? ')' : ']';
     } else if (t==')' || t==']') {
       if (!depth || stack[--depth]!=t) tptp_error(r->path,r->token_line,"mismatched annotation brackets");
     }
     next(r);
   }
+  free(stack);
 }
 static char *join(const char *dir, const char *file) {
   size_t n=strlen(dir)+strlen(file)+2;
@@ -266,7 +323,7 @@ static void read_file(TpProblem *p, FILE *file, const char *path, const char *ro
     next(&r); expect(&r,'(',"'('");
     TpStatement s={.cnf=cnf,.line=line,.path=tptp_copy(path)};
     s.name=name(&r); expect(&r,',',"','"); s.role=name(&r); expect(&r,',',"','");
-    s.formula=formula(&r,0);
+    s.formula=formula(&r);
     if (r.token==',') { next(&r); annotations(&r); }
     expect(&r,')',"')'"); expect(&r,'.',"'.'"); append(p,s);
   }

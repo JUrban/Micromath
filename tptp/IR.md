@@ -23,10 +23,91 @@ accept comments. The signature has no type parameters; its arguments have sort
 stable TPTP metadata. New uninterpreted or Skolem symbols cannot silently become
 assumptions. A final `end(Name).` names the final refutation, a clause with no binders and
 no literals. A conjecture wrapper may follow that clause; its source, negated
-conjecture, and refutation links are checked. The wrapper supplies no new fact. The reader accepts atoms, compounds and proper lists,
-with a nesting limit of 512. Quoted atoms accept literal UTF-8 and escaped
+conjecture, and refutation links are checked. The wrapper supplies no new fact.
+The reader accepts atoms, compounds and proper lists, using a heap stack
+rather than a fixed syntax-depth limit. Quoted atoms accept literal UTF-8 and escaped
 quotes, backslashes, newline, carriage return and tab; other escapes are
 rejected rather than guessed.
+
+## Implementation boundaries
+
+`prove-ir.c` parses command-line options and calls `tptp_replay` from `replay.h`.
+The run owns a `Replay` context defined in the private `replay-internal.h`;
+ordinary stateful helpers receive it explicitly. Options are copied into that
+context, so automatic AVATAR planning cannot change the caller's options.
+The CLI represents AVATAR selection with one enum, including the legacy
+passive/baseline modes, instead of independently setting interacting flags.
+
+`replay.c` manages four phases: `replay_plan` plans dependencies and allocates
+indices after proof-form elaboration; `replay_prepare` proves selected input
+facts and registers folding laws; `replay_records` interprets records and
+proves the final challenge; `replay_release` releases translator-owned state
+after certificate recording closes. Model, folding and recipe scopes close
+before recording ends. Final cleanup checks that binding, assumption, model
+substitution and recipe-observer scopes are balanced.
+
+`replay-callbacks.c` isolates the ambient context needed by existing prover
+callbacks. It binds one context for a run, rejects nested runs, and clears the
+binding on normal completion and recoverable file-open errors. It owns no
+proofs or caches. The underlying kernel, axiom loader and prover libraries
+still require a fresh process for a new challenge: this is not a concurrent
+or reusable kernel-session API. Invalid proofs retain the prover's fatal
+diagnostic behavior; file-open errors return a nonzero status.
+
+| Component | Responsibility |
+|---|---|
+| `ir.c`, `proof-forms.c` | Read and elaborate syntax; no kernel assumptions |
+| `preprocess.c`, `guard-elimination.c` | Derive demanded source facts from the original challenge and transport them into the projected model |
+| `prove-ir.c`, `replay.h` | CLI and run options |
+| `replay.c`, `replay-callbacks.c` | Run lifetime, preparation selection, diagnostics, statistics and callback compatibility |
+| `replay-terms.c` | Declarations, variable bindings, term compilation and definition layouts |
+| `replay-formulas.c` | Model normalization and checked formula conversions |
+| `replay-clauses.c` | Signed facts, assumption scopes, clause trees, quantified input facts and dependency lifetimes |
+| `replay-eval.c` | Proof-term evaluation, unit propagation, AVATAR branches and clause manipulation |
+| `replay-equality.c` | Operator congruence and rewriting motives under binders |
+| `replay-records.c` | Signature/definition/Skolem records, annotation checking and final refutation |
+| `formula-order.c`, `model-substitution.c`, `split-guards.c` | Prove structural formula relations, model substitutions and assumption inclusions |
+| `prover/logic/*` | Construct the checked Boolean, equality and quantifier lemmas used by translation |
+
+The main representation contracts are:
+
+- Exact conversions return kernel equations `left = right(X,Y)`. A syntax
+  match only proposes a conversion; a checked theorem must justify it.
+- Replay facts use the signed meet judgements below. Guarded implications
+  used during preparation are explicitly converted at the replay boundary.
+- Definition lookup retrieves an existing equation. Preparation's
+  `instantiate_definition` additionally substitutes new outer arguments
+  through the definition; it is not a constant-cost lookup.
+- `replay_formula_unfold_head` exposes one definition/context layer while retaining
+  declared operators and logical heads. `replay_formula_expose` repeats only that
+  operation; `replay_formula_head` also performs negation and quantifier conversions.
+  Keeping those policies distinct preserves the Boolean atom vocabulary.
+
+Preprocessing takes read-only `TptpPreprocessOptions`; its selection arrays
+are borrowed only during preparation. `TptpPreprocessStats` contains result
+counters and carries no pointers into the temporary selection state.
+
+Proof ownership follows scope. Ordinary conversion results have scratch
+lifetime. Prepared domain facts and variable-tuple equations are retained in
+separate preparation-owned tables; they share storage and release code, not
+lookup policy or mathematical meaning. A table lookup returns a borrowed
+theorem. Its entry address must not survive another lookup because growth can
+move entries. Stored replay clauses are released after their last consumer;
+folding scopes are closed in reverse registration order. Library and imported
+facts retain their own ownership rules.
+
+Evaluate changes by correctness, coverage, design clarity and efficiency.
+Certificate byte identity is not relevant. Independently check certificates
+and compare coverage, generated and exported step counts, and representative
+generation/checking timings. Prefer a simpler derivation when it preserves
+coverage and efficiency.
+
+The saved-corpus runner `replay-campaign.py` freezes the binaries used by each
+run. `make check` additionally exercises invalid inputs, forced AVATAR modes,
+bounded/disabled sharing, and optimized exports. Do not replace those tests
+with success-only corpus replay.
+
+## Proof judgements
 
 A conclusion `clause(Binders,Literals)` denotes a disjunction. Isinglass's
 proof type is its continuation form `!L0 -> !L1 -> ... -> false`; the

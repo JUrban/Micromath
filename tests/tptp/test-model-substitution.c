@@ -1,6 +1,8 @@
 #include "prover/core/recipes.h"
 #include "prover/core/record.h"
 #include "prover/core/setup.h"
+#include "prover/logic/fol.h"
+#include "tptp/extra-model.h"
 #include "tptp/model-substitution.h"
 #include "tptp/split-guards.h"
 #include <stdio.h>
@@ -112,6 +114,18 @@ int main(void) {
                  "closed-variable independence shared across model scopes");
   split_guards_end(child);
   split_guards_end(guards);
+  /* Normalizing a context spine must not inherit a C recursion cap. */
+  ExtraModel *model = extra_model_begin(boolean.True, Y, proof_expand, fol_equal, NULL);
+  Symbol nested = a;
+  for (size_t i = 0; i < 1280; ++i)
+    nested = ctx_comp(nested, context.Id);
+  Theorem normalized = extra_model_normal(model, nested);
+  same(normalized, (ThmBody){nested, a, X, Y});
+  before = record_proof_input_steps();
+  theory_require(extra_model_normal(model, nested) == normalized &&
+                     record_proof_input_steps() == before,
+                 "deep context normalization reuses its checked result");
+  extra_model_end(model);
   model_substitution_end(s);
   model_update_end();
   theory_scratch_reset(mark);

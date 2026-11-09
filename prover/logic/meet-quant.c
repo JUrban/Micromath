@@ -2,6 +2,29 @@
 #include "prover/core/recipes.h"
 #include "prover/logic/fol.h"
 
+Theorem meet_quantifier_mono(Theorem order, bool exists) {
+  ScratchMark mark=theory_scratch_mark();
+  ThmBody h=*get_thm(order);
+  theory_require(h.out==h.x && h.f==boolean.And,"quantifier body order");
+  Symbol a=h.x,b=h.y;
+  Theorem equation=proof_equation(order),result;
+  if(!exists) {
+    result=proof_trans(proof_diagonal_congruence(quantifiers.All,equation),quant_all_and(a,b));
+    result=proof_as_application(result,boolean.And,quant_all(a),quant_all(b));
+  } else {
+    Symbol w=quant_choice(a),left=ite_round(ctx_let(w,a)),right=ite_round(ctx_let(w,b));
+    result=proof_congruence(context.Let,proof_refl(w),equation);
+    result=proof_trans(result,ctx_let_congruence(boolean.And,w,a,b));
+    result=ite_rewrite(result,proof_refl(boolean.True),proof_refl(boolean.False));
+    result=proof_trans(result,ite_round_boolean(boolean.And,ctx_let(w,a),ctx_let(w,b)));
+    result=bool_implies_intro(left,right,proof_symm(result));
+    result=proof_rewrite_arguments(result,proof_symm(quant_exists_witness(a)),proof_refl(right));
+    result=bool_implication_transitive(result,quant_exists_intro(w,b));
+    result=meet_from_implication(result);
+  }
+  return theory_scratch_return(mark,result);
+}
+
 static Theorem elimination_law(Symbol witness, Symbol body, Symbol unused) {
   (void)unused;
   return meet_from_implication(quant_all_eliminate(witness, body));

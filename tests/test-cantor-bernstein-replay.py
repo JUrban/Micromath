@@ -11,7 +11,7 @@ with tempfile.TemporaryDirectory(prefix="mini-logic-cb-replay-") as directory:
                                 ("axioms.umd", "challenge.umd", "solution.ump"))
     subprocess.run(["./build-axioms", axioms], check=True)
     subprocess.run(["./definitions/build-cantor-bernstein-challenge", axioms, challenge], check=True)
-    sampled_step = 69948
+    sampled_step = 30000
     result = subprocess.run(["./prover/prove-cantor-bernstein", challenge, proof,
                              f"--profile-step={sampled_step}"], capture_output=True, check=True)
     print("\n".join(line for line in result.stderr.decode().splitlines()
