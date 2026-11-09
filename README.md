@@ -13,6 +13,7 @@ Why is it cool:
 * Kernel operations in constant time: user have full control to optimize the proofs
 * Can do mathematics, for example the proof of Cantor-Bernstein theorem checks below 10ms.
 * Flexible theory strength: simple switch in the axiom generator chooses the number of universes to match the theoretical strength of Peano, ZFC, or stronger systems.
+* Rewriting by a globaly true equality (e.g. commutativity of AND) inside a huge term is a constant time operation, even under binder.
 * Merges defined constants with their bodies, at the same time doesn't distinguish definitional / proven equality
 * Clear optimization task for AI's: minimize the number of proof steps.
 
