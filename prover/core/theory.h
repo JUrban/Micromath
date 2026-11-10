@@ -56,7 +56,9 @@ bool theory_cache_adopt(Theorem result);
 void theory_cache_release(Theorem result);
 /* Definition collection is opt-in, at proof boundaries. Ordinary live
  * theorems root their terms. Also register symbol arrays retained by C code;
- * the array must remain allocated until its root handle is removed. */
+ * the array must remain allocated until its root handle is removed. Collection
+ * releases empty metadata pages without renumbering symbols; querying a
+ * node in a released page returns empty metadata. */
 typedef struct TheoryRoots TheoryRoots;
 TheoryRoots *theory_roots(const Symbol *symbols,size_t count);
 void theory_roots_end(TheoryRoots *roots);

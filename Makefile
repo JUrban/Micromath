@@ -20,6 +20,11 @@ COMMON = $(BOOTSTRAP) build/prover/logic/eq.o build/prover/logic/meet-equality.o
     build/prover/sets/basic.o build/prover/sets/context.o build/prover/logic/guarded.o \
     build/prover/logic/fol.o build/prover/logic/ite-rewrite.o build/prover/sets/graphs.o
 
+# The LRAT engine is compiled as modules; no implementation-file includes.
+SAT_LRAT = build/sat/lrat.o build/sat/lrat-options.o build/sat/lrat-plan.o \
+    build/sat/lrat-signed.o build/sat/filter-algebra.o build/sat/filter-small.o \
+    build/sat/filter-input.o build/sat/filter-replay.o
+
 # Only proof-generating programs intercept kernel calls for recording.
 RECORD_CALLS = new_node_opaque new_node_def rule_proj1 rule_proj2 rule_refl rule_substitute1 rule_substitute2 _set_thm
 RECORD_FLAGS = $(foreach call,$(RECORD_CALLS),-Wl,--wrap=$(call))
@@ -89,13 +94,13 @@ smt/prove-conflicts: $(COMMON) build/smt/primo.o build/smt/congruence.o build/sm
 
 smt/prove-lrat: $(COMMON) build/smt/primo.o build/smt/congruence.o build/smt/abstraction.o \
     build/smt/proving-conflicts.o build/smt/prove-lrat.o build/sat/clauses.o build/sat/proving-clauses.o \
-    build/sat/equality.o build/sat/lrat.o build/theorem-dump.o build/snapshot.o build/proof-stream.o \
+    build/sat/equality.o $(SAT_LRAT) build/theorem-dump.o build/snapshot.o build/proof-stream.o \
     build/prover/core/export.o build/prover/core/record.o build/proof-file.o
 	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
 
 sat/prove-lrat: build/sat/encoding.o $(BOOLEAN) build/theorem-dump.o build/snapshot.o build/proof-stream.o \
     build/prover/core/export.o build/prover/core/record.o build/sat/clauses.o build/sat/prover.o \
-    build/sat/proving-clauses.o build/sat/equality.o build/sat/lrat.o build/sat/prove-lrat.o build/proof-file.o
+    build/sat/proving-clauses.o build/sat/equality.o $(SAT_LRAT) build/sat/prove-lrat.o build/proof-file.o
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
 
@@ -152,9 +157,9 @@ definitions/build-rational-challenge: build/kernel.o build/theorem-dump.o build/
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
 prover/prove-rationals: $(COMMON) $(DEFINITIONS) build/prover/sets/theorems.o build/prover/arithmetic/theorems.o build/prover/rationals/theorems.o build/proof-stream.o build/proof-file.o build/prover/core/export.o build/prover/core/record.o build/prover/core/theory-cli.o build/prover/prove-rationals.o
-	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -lgmp -o $@
 
-smt/prove-lra: $(COMMON) $(DEFINITIONS) build/prover/sets/theorems.o build/prover/arithmetic/theorems.o build/prover/rationals/theorems.o build/smt/lra-encoding.o build/smt/lra-certificate.o build/smt/lra-normalize.o build/smt/linear-normalize.o build/smt/lra-conflicts.o build/smt/lra-boolean.o build/smt/lra-bridges.o build/smt/linear-bridges.o build/smt/prove-lra.o build/sat/clauses.o build/sat/proving-clauses.o build/sat/equality.o build/sat/lrat.o build/proof-stream.o build/prover/core/export.o build/prover/core/record.o build/proof-file.o
+smt/prove-lra: $(COMMON) $(DEFINITIONS) build/prover/sets/theorems.o build/prover/arithmetic/theorems.o build/prover/rationals/theorems.o build/smt/lra-encoding.o build/smt/lra-certificate.o build/smt/lra-normalize.o build/smt/linear-normalize.o build/smt/lra-conflicts.o build/smt/assumptions.o build/smt/lra-boolean.o build/smt/lra-bridges.o build/smt/linear-bridges.o build/smt/prove-lra.o build/sat/clauses.o build/sat/proving-clauses.o build/sat/equality.o $(SAT_LRAT) build/proof-stream.o build/prover/core/export.o build/prover/core/record.o build/proof-file.o
 	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -lgmp -o $@
 
 # The two arithmetic domains share the SMT parser and challenge builder.
@@ -167,5 +172,5 @@ smt/build-lia-challenge: build/kernel.o build/theorem-dump.o build/snapshot.o $(
 build/smt/prove-lia.o: smt/prove-lra.c
 	@mkdir -p $(@D)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -DMICROMATH_LIA -MMD -MP -c $< -o $@
-smt/prove-lia: $(COMMON) $(DEFINITIONS) build/prover/sets/theorems.o build/prover/arithmetic/theorems.o build/smt/lra-encoding.o build/smt/lia-certificate.o build/smt/lia-normalize.o build/smt/linear-normalize.o build/smt/lia-conflicts.o build/smt/lra-boolean.o build/smt/linear-bridges.o build/smt/prove-lia.o build/sat/clauses.o build/sat/proving-clauses.o build/sat/equality.o build/sat/lrat.o build/proof-stream.o build/prover/core/export.o build/prover/core/record.o build/proof-file.o
+smt/prove-lia: $(COMMON) $(DEFINITIONS) build/prover/sets/theorems.o build/prover/arithmetic/theorems.o build/smt/lra-encoding.o build/smt/lia-certificate.o build/smt/lia-normalize.o build/smt/linear-normalize.o build/smt/lia-conflicts.o build/smt/assumptions.o build/smt/lra-boolean.o build/smt/linear-bridges.o build/smt/prove-lia.o build/sat/clauses.o build/sat/proving-clauses.o build/sat/equality.o $(SAT_LRAT) build/proof-stream.o build/prover/core/export.o build/prover/core/record.o build/proof-file.o
 	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -lgmp -o $@

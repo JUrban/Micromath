@@ -9,7 +9,9 @@ RationalCalculator *lra_normalizer_calculator(LraNormalizer *);
 /* Proved once per source variable or operation result, never assumed from
  * SMT sorts or metadata: toRat(expression)=expression. */
 Theorem lra_rational_identity(LraNormalizer *,Symbol);
-/* Collect a balanced linear sum by moving each variable to the root and
- * combining its coefficients. Expected to be constant at a conflict's end. */
+/* Combine like terms while retaining nonzero variable coefficients. */
+Theorem lra_polynomial_expression(LraNormalizer *,Symbol expression);
+/* Collect a linear sum, requiring that every variable cancels. */
+Theorem lra_linear_constant_expression(LraNormalizer *,Symbol expression);
 Theorem lra_linear_constant(LraNormalizer *,Symbol expression,RationalNumber *);
 #endif

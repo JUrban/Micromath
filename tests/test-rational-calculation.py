@@ -2,6 +2,7 @@
 from fractions import Fraction
 from pathlib import Path
 import re
+import random
 import subprocess
 import tempfile
 
@@ -15,9 +16,8 @@ def run(*args):
 
 
 def normalized(n,d):
-    if n==0: return 0,1
-    if n==d: return 1,1
-    return n,d
+    value=Fraction(n,d)
+    return value.numerator,value.denominator
 
 
 def result(op,a,d,b,e):
@@ -40,7 +40,12 @@ with tempfile.TemporaryDirectory(prefix='rational-calculation-') as tmp:
     run('./build-axioms','--fragment','finitary',base)
     inputs=[(0,1,0,1),(1,1,-2,1),(1,2,1,2),(-1,2,1,2),(2,3,3,2),(3,5,-7,2),
             (2,3,-1,5),(0,3,5,2),(1,1,3,5),(3,5,1,1),(-3,4,-5,2),
-            (1,2,-3,5),(3,5,0,1),(2,3,2,3),(1,1,1,1),(3,5,2,2)]
+            (1,2,-3,5),(3,5,0,1),(2,3,2,3),(1,1,1,1),(3,5,2,2),
+            (14,15,9,22),(-14,15,9,22),(2,6,5,15),(7,12,11,18),
+            (1000000000000000000002,1000000000000000000000,5,6)]
+    rng=random.Random(4091)
+    inputs += [(rng.randrange(-1000,1001),rng.randrange(1,100),
+                rng.randrange(-1000,1001),rng.randrange(1,100)) for _ in range(12)]
     for op in ('add','mul','div','neg'):
         cases=root/'cases.txt';challenge=root/'challenge.umd';proof=root/'solution.ump';state=root/'state.umd'
         selected=inputs+[(-2,2,0,1),(-1,1,0,1)] if op=='neg' else inputs

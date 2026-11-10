@@ -162,6 +162,54 @@ Theorem integer_numeral_less(DefinitionState *s,NumeralProver *p,Symbol a,Symbol
   return proof_trans(translated,less_translate_at(a,b,negative));
 }
 
+static Theorem il_less_le_derive(Symbol a,Symbol b,Symbol c) {
+  Symbol target=il_lt(a,c),guard=and(il_lt(a,b),il_le(b,c)),local=and(guard,neg(target));
+  Theorem ca=il_rewrite(logic_extract(local,neg(target)),proof_symm(il_le_open(c,a)));
+  Theorem ba=il_le_chain(logic_extract(local,il_le(b,c)),ca);
+  Theorem denied=il_rewrite(ba,il_le_open(b,a));
+  Theorem impossible=logic_contradiction(logic_extract(local,il_lt(a,b)),denied,boolean.False);
+  Theorem end=il_chain(opened(boolean.Impl,neg(target),boolean.False),bool_or_false(neg(neg(target))));
+  end=il_chain(end,proof_equation_symm(proof_instantiate(boolean.involution,target,Y)));
+  return logic_rewrite(logic_curry(impossible),end);
+}
+static Theorem il_discrete_equal_derive(Symbol a,Symbol b,Symbol unused) {
+  (void)unused;Symbol add=require_integer_add(state),less=require_integer_less(state);
+  Symbol next=term(add,a,boolean.True),guard=il_le(next,b);
+  /* 0<1 translated by a gives a<a+1. Normalize the first argument only;
+   * integer addition and comparison already normalize arbitrary inputs. */
+  Theorem positive=il_chain(arith_law("int-less-zero-one",boolean.False,boolean.True),
+    proof_congruence(less,proof_refl(boolean.False),arithmetic_successor_zero(state)));
+  positive=il_chain(positive,proof_symm(less_translate_at(boolean.False,boolean.True,a)));
+  positive=il_chain(positive,proof_congruence(less,
+    exact_arithmetic("int-add-zero-left",a,a),sum_commute(boolean.True,a)));
+  positive=il_chain(positive,normalized_argument(less,a,next,false));
+  Theorem facts=bool_implications_conjoin(logic_from_truth(guard,positive),logic_assume(guard));
+  Theorem reverse=il_apply(il_less_le_derive(a,next,b),facts);
+  return bool_implies_antisymm(integer_less_discrete(state,a,b),reverse);
+}
+Theorem integer_less_discrete_equal(DefinitionState *s,Symbol a,Symbol b) {
+  arithmetic_prepare(s);
+  static const ProofRecipe r={.name="integer strict discrete equality.v1",.arity=2,.equation=true,.derive=il_discrete_equal_derive};
+  Theorem t=proof_recipe_apply(&r,a,b,Y);
+  /* The template's bare less(X,Y) may specialize via its definition.
+   * Restore the public comparison once, before a caller caches the law. */
+  return il_chain(fol_equal(il_lt(a,b),get_thm(t)->out),t);
+}
+Theorem integer_numeral_product_above(DefinitionState *s,NumeralProver *p,Symbol bound,Symbol a,Symbol b,Symbol lower_b) {
+  arithmetic_prepare(s);ScratchMark mark=theory_scratch_mark();Symbol mul=require_integer_mul(s),le=require_integer_le(s);
+  Theorem order=proof_trans(numeral_prove_leq(p,lower_b,b),proof_symm(il_le_open(lower_b,b)));
+  Theorem facts=bool_implications_conjoin(logic_from_truth(boolean.True,order),logic_from_truth(boolean.True,numeral_prove_natural(p,a)));
+  Theorem scaled=il_apply(integer_le_scale(s,lower_b,b,a),facts);
+  Theorem product=numeral_prove_signed_mul(p,a,lower_b);Symbol lower=get_thm(product)->f;
+  Theorem first=il_chain(exact_arithmetic("int-mul-comm",lower_b,a),product);
+  scaled=il_rewrite(scaled,proof_congruence(le,first,exact_arithmetic("int-mul-comm",b,a)));
+  Theorem strict=logic_from_truth(boolean.True,integer_numeral_less(s,p,bound,lower));
+  const ProofRecipe recipe={.name="integer strict nonstrict chain.v1",.arity=3,.derive=il_less_le_derive};
+  proof_recipe_library_template(&recipe);
+  Theorem result=il_apply(proof_recipe_apply(&recipe,bound,lower,term(mul,a,b)),bool_implications_conjoin(strict,scaled));
+  return theory_scratch_return(mark,logic_close(result));
+}
+
 static Theorem il_add_cancel_derive(Symbol a,Symbol b,Symbol unused) {
   (void)unused;Symbol add=require_integer_add(state),neg=require_integer_neg(state);
   return group_equal(term(add,term(add,a,un(neg,b)),b),un(to_int,a));

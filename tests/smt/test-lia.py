@@ -1,5 +1,6 @@
 """Integer cuts, original-source challenges, saved theory reuse and replay."""
 from pathlib import Path
+import os
 import re
 import shutil
 import subprocess
@@ -14,9 +15,9 @@ if not solver:
     print('LIA end-to-end tests skipped: CaDiCaL is unavailable')
     raise SystemExit(0)
 
-def run(*args, ok=True):
+def run(*args, ok=True, env=None):
     p = subprocess.run([str(a) for a in args], cwd=root, text=True,
-                       stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
     assert (p.returncode == 0) == ok, (args, p.returncode, p.stdout, p.stderr)
     return p.stdout + p.stderr
 
@@ -28,13 +29,13 @@ with tempfile.TemporaryDirectory(prefix='micromath-lia-') as directory:
     base = d/'base.umd'
     run('./build-axioms', '--fragment', 'finitary', base)
     # Prove the universally quantified helper laws, not just numeric examples.
-    for name in ('discrete', 'cut', 'eq', 'add'):
+    for name in ('discrete', 'discrete-eq', 'cut', 'eq', 'add'):
         challenge, proof = d/(name+'.umd'), d/(name+'.ump')
         run('./build/tests/test-lia-laws', base, name, challenge, proof)
         assert 'challenge proven' in run('./check-solution', challenge, proof)
 
     serial = 0
-    def prove(source, cert, theory=base, save=None):
+    def prove(source, cert, theory=base, save=None, env=None, raw=False):
         global serial
         serial += 1
         challenge, proof = d/f'challenge-{serial}.umd', d/f'solution-{serial}.ump'
@@ -45,7 +46,9 @@ with tempfile.TemporaryDirectory(prefix='micromath-lia-') as directory:
         args = ['./smt/prove-lia', challenge, cert, proof, '--cadical', solver]
         if save:
             args += ['--save', save]
-        report = run(*args)
+        if raw:
+            args += ['--raw']
+        report = run(*args, env=env)
         assert 'challenge proven' in run('./check-solution', challenge, proof)
         pieces = [int(n) for n in re.findall(r'^(?:Library preparation|Source conversion|LIA checking|SAT checking): (\d+)', report, re.M)]
         generated = int(re.search(r'/ (\d+) generated steps', report)[1])
@@ -54,6 +57,12 @@ with tempfile.TemporaryDirectory(prefix='micromath-lia-') as directory:
 
     saved = d/'developed.umd'
     challenge, proof, fresh = prove('smt/examples/lia.smt2', 'smt/examples/lia.sexp', save=saved)
+    cache_challenge, cache_proof = d/'cache.umd', d/'cache.ump'
+    cache_env = dict(os.environ, MICROMATH_LIA_NORMALIZATION_CACHE='1')
+    print(run('./build/tests/test-lia-normalize-cache', challenge, cache_challenge, cache_proof, env=cache_env).strip())
+    assert 'challenge proven' in run('./check-solution', cache_challenge, cache_proof)
+    rejected = run('./build/tests/test-lia-normalize-cache', challenge, cache_challenge, cache_proof, 'bad', ok=False, env=cache_env)
+    assert 'integer linear identity residual is zero' in rejected, rejected
     presentation = run('./print-dump', '--math', challenge)
     assert 'ratAdd' not in presentation and 'ratMul' not in presentation
     assert '(3 * (x X Y))' in presentation
@@ -93,6 +102,22 @@ with tempfile.TemporaryDirectory(prefix='micromath-lia-') as directory:
     def conflict(premises, refs, divisor=1):
         return '(conflict-lia (premises '+premises+') (proof (cut bad '+str(divisor)+' '+refs+') (contradiction bad)))'
 
+    # Different guards, the same unconditional arithmetic identity. Every
+    # disjunct needs its own clause, so replay must actually reuse the result.
+    branches, witnesses = [], []
+    for i in range(12):
+        extra = f'(<= y {i})'
+        branches.append(f'(and (<= x 0) (<= 1 x) {extra})')
+        witnesses.append(conflict(f'(a (<= x 0)) (b (<= 1 x)) (unused {extra})', '(a 1) (b 1)'))
+    source, cert = fixture('normalization-reuse', '(declare-const x Int)(declare-const y Int)',
+        '(assert (or '+' '.join(branches)+'))', ' '.join(witnesses))
+    _, _, uncached = prove(source, cert, env=dict(os.environ, MICROMATH_LIA_NORMALIZATION_CACHE='0'), raw=True)
+    _, _, cached = prove(source, cert, env=cache_env, raw=True)
+    assert '12/12 theory conflicts' in cached, cached
+    assert int(re.search(r'LIA normalization cache: (\d+) hits', cached)[1]) >= 11, cached
+    assert int(re.search(r'LIA checking: (\d+)', cached)[1]) < int(re.search(r'LIA checking: (\d+)', uncached)[1])
+    assert exported(cached) < exported(uncached), (cached, uncached)
+
     source, cert = fixture('unused-inputs',
         '(declare-const p Bool)(declare-const q Bool)(declare-const r Bool)(declare-const x Int)',
         '(assert p)(assert (not p))(assert (or q (and q r)))',
@@ -122,6 +147,83 @@ with tempfile.TemporaryDirectory(prefix='micromath-lia-') as directory:
     for args in cases:
         source, cert = fixture(*args)
         prove(source, cert, theory=saved)
+
+    def chain_case(label, atoms, declarations, weights=None, proof_body=None, expected=True):
+        weights = weights or [1]*len(atoms)
+        premises = ' '.join(f'(a{i} {atom})' for i, atom in enumerate(atoms))
+        refs = ' '.join(f'(a{i} {weight})' for i, weight in enumerate(weights))
+        witness = (f'(conflict-lia (premises {premises}) (proof {proof_body}))'
+                   if proof_body else conflict(premises, refs))
+        source, cert = fixture(label, declarations,
+            ' '.join(f'(assert {atom})' for atom in atoms), witness)
+        _, _, report = prove(source, cert, theory=saved)
+        assert ('LIA chains:' in report) == expected, report
+        return source, cert, report
+
+    # A long zero-offset run exercises the variable-arity schema, independently
+    # of the short lengths used by wisa5. Compare the same checked certificate.
+    n = 64
+    declarations = ' '.join(f'(declare-const x{i} Int)' for i in range(n))
+    source, cert, report = chain_case('bulk-transitivity',
+        [f'(<= x{i} x{i+1})' for i in range(n-1)]+[f'(<= x{n-1} 0)', '(<= 1 x0)'], declarations)
+    _, _, original = prove(source, cert, theory=saved, env=dict(os.environ, MICROMATH_LIA_CHAINS='0'))
+    arithmetic = lambda r: int(re.search(r'LIA checking: (\d+)', r)[1])
+    assert arithmetic(report) < arithmetic(original), (report, original)
+    print(f'LIA 64-edge transitivity: {arithmetic(original)} -> {arithmetic(report)} arithmetic steps')
+    declarations = '(declare-const x Int)(declare-const y Int)(declare-const z Int)'
+    # Both signed offsets and general offsets; strict/negated comparisons are
+    # first converted to integer difference bounds by proved equalities.
+    chain_case('shifted-transitivity', ['(<= x (+ y 3))', '(<= y (- z 1))',
+        '(<= z 2)', '(<= 5 x)'], declarations)
+    chain_case('strict-transitivity', ['(< x y)', '(not (<= z y))',
+        '(<= z 2)', '(<= 1 x)'], declarations)
+    chain_case('weighted-transitivity', ['(<= x y)', '(<= y 0)', '(<= 1 x)'],
+        declarations, [4,4,4])
+    chain_case('different-weights', ['(<= x y)', '(<= y 0)', '(<= y 0)', '(<= 1 x)', '(<= 1 x)'],
+        declarations, [2,1,1,1,1], expected=False)
+    # A cycle and a branch remain with the general normalizer.
+    chain_case('cyclic-bounds', ['(< x y)', '(<= y x)'], declarations, expected=False)
+    chain_case('branched-bounds', ['(<= x y)', '(<= x z)', '(<= y 0)',
+        '(<= z 0)', '(<= 1 x)'], declarations, [1,1,1,1,2])
+    chain_case('symbolic-chain-end', ['(<= 3 x)', '(<= x (+ y 3))', '(<= y (- z 1))',
+        '(<= z u)', '(<= z v)', '(<= u 0)', '(<= v 0)', '(<= 0 z)'],
+        declarations+'(declare-const u Int)(declare-const v Int)')
+    # A previously rounded cut may itself be a difference-bound edge.
+    chain_case('cut-transitivity', ['(<= (* 2 x) (* 2 y))', '(<= y z)',
+        '(<= z 0)', '(<= 1 x)'], declarations, proof_body=
+        '(cut edge 2 (a0 1)) (cut bad 1 (edge 1) (a1 1) (a2 1) (a3 1)) (contradiction bad)')
+
+    # Every disjunct needs a different arithmetic certificate. Collection
+    # after an earlier conflict must preserve later witnesses that have not
+    # yet appeared in any theorem, as well as the source/gate clause terms.
+    branches, witnesses = [], []
+    for i in range(8):
+        divisor, weight = 17+2*i, 5+2*i
+        a, b = f'(<= (* {divisor} x{i}) {divisor-1})', f'(<= 1 x{i})'
+        branches.append(f'(and {a} {b})')
+        witnesses.append(f'(conflict-lia (premises (a {a}) (b {b})) '
+                         f'(proof (cut rounded {divisor*weight} (a {weight})) '
+                         '(cut bad 1 (rounded 1) (b 1)) (contradiction bad)))')
+    source, cert = fixture('collection-witnesses',
+        ' '.join(f'(declare-const x{i} Int)' for i in range(8)),
+        '(assert (or '+' '.join(branches)+'))', ' '.join(witnesses))
+    _, _, report = prove(source, cert)
+    assert '8/8 theory conflicts' in report, report
+
+    # A coarse lower divisor proves the same floor without evaluating the
+    # full threshold product. Near the upper boundary it must fall back.
+    divisor=2**1024+2**1020-1
+    for label,bound,shortcut in [('coarse-floor',4*divisor+1,True),
+                                 ('tight-floor',5*divisor-1,False)]:
+        source,cert=fixture(label,'(declare-const x Int)',
+            f'(assert (<= (* {divisor} x) {bound}))(assert (<= 5 x))',
+            f'(conflict-lia (premises (a (<= (* {divisor} x) {bound})) (b (<= 5 x))) '
+            f'(proof (cut rounded {divisor} (a 1)) (cut bad 1 (rounded 1) (b 1)) (contradiction bad)))')
+        _,_,exact=prove(source,cert,env=dict(os.environ,MICROMATH_LIA_ROUNDING='0'))
+        _,_,bounded=prove(source,cert,env=dict(os.environ,MICROMATH_LIA_ROUNDING='auto'))
+        arithmetic=lambda report:int(re.search(r'LIA checking: (\d+)',report)[1])
+        assert arithmetic(bounded)<arithmetic(exact) if shortcut else arithmetic(bounded)==arithmetic(exact)
+        print(f'LIA {label}: {arithmetic(exact)} -> {arithmetic(bounded)} arithmetic steps')
 
     # Balanced many-variable cancellation, repeated small coefficients, and
     # source Boolean gates rather than an already clausal input.

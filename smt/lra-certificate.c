@@ -12,6 +12,13 @@ static void *alloc(size_t n,size_t size) {
   void *p=calloc(n?n:1,size);if (!p) error(0,"out of memory");return p;
 }
 #include "linear-polynomial.inc"
+#include "lra-factor-plan.inc"
+typedef struct { size_t index;bool used;mpz_t denominator; } SumOrder;
+static int compare_sum_order(const void *a,const void *b) {
+  const SumOrder *x=a,*y=b;if (x->used!=y->used) return x->used?-1:1;
+  int cmp=mpz_cmp(x->denominator,y->denominator);
+  return cmp?cmp:x->index<y->index?-1:x->index>y->index;
+}
 static bool weight(const LraExpr *e,mpq_t q) {
   if (numeric(e,q)) return mpz_cmp_ui(mpq_denref(q),1)==0 && mpq_sgn(q)>=0;
   if (!lra_form(e,"/") || e->n!=3) return false;
@@ -33,7 +40,7 @@ static Polynomial premise(const LraExpr *e,LraPremise *out) {
   right=scale(right,minus);mpq_clear(minus);return sum(left,right);
 }
 LraCertificate lra_certificate_read(FILE *in,const char *file) {
-  path=file;LraExpr *root=lra_read(in,file);
+  path=file;LraExpr *root=lra_read_certificate(in,file);
   if (root->n!=1 || !lra_form(root->items[0],"primo-conflicts")) error(1,"expected primo-conflicts");
   const LraExpr *whole=root->items[0],*version=NULL,*logic=NULL,*signature=NULL,*cnf=NULL,*conflicts=NULL;
   for (size_t i=1;i<whole->n;++i) {
@@ -61,14 +68,25 @@ LraCertificate lra_certificate_read(FILE *in,const char *file) {
       mpq_init(weights[j]);if (!weight(item->items[1],weights[j])) error(item->line,"expected nonnegative rational weight with positive denominator");
       mpz_lcm(common,common,mpq_denref(weights[j]));
     }
-    Polynomial combined={0};
+    /* Positive common scaling of a Farkas witness does not change its
+     * contradiction. Select primitive integer weights before proving it. */
+    mpz_t divisor,integer_weight;mpz_inits(divisor,integer_weight,NULL);
+    for (size_t j=0;j<c->count;++j) {
+      mpz_divexact(integer_weight,common,mpq_denref(weights[j]));mpz_mul(integer_weight,integer_weight,mpq_numref(weights[j]));
+      mpz_gcd(divisor,divisor,integer_weight);
+    }
+    Polynomial combined={0};SumOrder *order=alloc(c->count,sizeof(*order));size_t order_count=c->count,nonzero=0;
     for (size_t j=0;j<c->count;++j) {
       LraPremise *p=c->premises+j;mpz_init(p->weight);
       mpz_divexact(p->weight,common,mpq_denref(weights[j]));mpz_mul(p->weight,p->weight,mpq_numref(weights[j]));
-      Polynomial next=premise(e->items[j+1]->items[0],p);mpq_set_z(weights[j],p->weight);combined=sum(combined,scale(next,weights[j]));
+      if (mpz_cmp_ui(divisor,1)>0) mpz_divexact(p->weight,p->weight,divisor);
+      Polynomial next=premise(e->items[j+1]->items[0],p);mpq_set_z(weights[j],p->weight);next=scale(next,weights[j]);
+      mpz_init_set_ui(order[j].denominator,1);order[j].used=mpz_sgn(p->weight)!=0;order[j].index=nonzero;nonzero+=order[j].used;
+      for (size_t k=0;k<next.count;++k) mpz_lcm(order[j].denominator,order[j].denominator,mpq_denref(next.terms[k].coefficient));
+      combined=sum(combined,next);
       c->strict|=p->strict && mpz_sgn(p->weight)>0;mpq_clear(weights[j]);
     }
-    free(weights);mpz_clear(common);
+    free(weights);mpz_clear(common);mpz_clears(divisor,integer_weight,NULL);
     /* A zero-weight premise is unnecessary. Prove the stronger clause without
      * it, so an irrelevant atom cannot obstruct the later SAT refutation. */
     size_t used=0;
@@ -77,6 +95,18 @@ LraCertificate lra_certificate_read(FILE *in,const char *file) {
       else { if (used!=j) c->premises[used]=c->premises[j];++used; }
     }
     c->count=used;
+    factor_plan(c,e);
+    const char *reorder=getenv("MICROMATH_LRA_SUM_ORDER");
+    if (c->count>=4 && (!reorder || strcmp(reorder,"0"))) {
+      qsort(order,order_count,sizeof(*order),compare_sum_order);
+      bool changed=false;for (size_t j=0;j<c->count;++j) changed|=order[j].index!=j;
+      if (changed) {
+        c->sum_order=alloc(c->count,sizeof(*c->sum_order));
+        for (size_t j=0;j<c->count;++j) c->sum_order[j]=order[j].index;
+      }
+    }
+    for (size_t j=0;j<order_count;++j) mpz_clear(order[j].denominator);
+    free(order);
     if (combined.count>1 || (combined.count && combined.terms[0].variable!=SIZE_MAX)) error(e->line,"weighted variables do not cancel");
     if (combined.count) mpq_set(c->constant,combined.terms[0].coefficient);
     poly_free(combined);
@@ -84,10 +114,19 @@ LraCertificate lra_certificate_read(FILE *in,const char *file) {
   }
   lra_expr_free(root);return result;
 }
+void lra_conflict_visit_symbols(const LraConflict *c,SmtSymbolVisitor visit,void *context) {
+  for (size_t i=0;i<c->count;++i) {
+    visit(context,c->premises[i].left);visit(context,c->premises[i].right);
+  }
+}
 void lra_certificate_free(LraCertificate *c) {
   for (size_t i=0;i<c->count;++i) {
     for (size_t j=0;j<c->conflicts[i].count;++j) mpz_clear(c->conflicts[i].premises[j].weight);
-    free(c->conflicts[i].premises);mpq_clear(c->conflicts[i].constant);
+    for (size_t j=0;j<c->conflicts[i].factor_group_count;++j) {
+      LraFactorGroup *g=c->conflicts[i].factor_groups+j;mpz_clear(g->factor);free(g->members);
+    }
+    free(c->conflicts[i].factor_groups);
+    free(c->conflicts[i].sum_order);free(c->conflicts[i].premises);mpq_clear(c->conflicts[i].constant);
   }
   free(c->conflicts);memset(c,0,sizeof(*c));
 }

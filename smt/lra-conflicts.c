@@ -1,4 +1,5 @@
 #include "lra-conflicts.h"
+#include "assumptions.h"
 #include "lra-boolean.h"
 #include "definitions/numerals.h"
 #include "prover/rationals/theorems.h"
@@ -18,10 +19,10 @@ static Theorem apply(Theorem law,Theorem premise) {
   if (get_thm(premise)->y!=get_thm(law)->x) premise=logic_rewrite(premise,fol_equal(get_thm(premise)->y,get_thm(law)->x));
   return bool_implication_transitive(premise,law);
 }
-static Symbol conjunction(const LraConflict *c,size_t lo,size_t hi) {
-  if (hi-lo==1) return lra_literal(c->premises[lo].literal);
-  size_t mid=lo+(hi-lo+1)/2;Symbol a=conjunction(c,lo,mid),b=conjunction(c,mid,hi);return term(boolean.And,a,b);
+static int premise_literal(const void *premises,size_t index) {
+  return ((const LraPremise *)premises)[index].literal;
 }
+
 static Bound weaken(Proof *p,Bound a) {
   if (a.strict) {
     Theorem law=rational_implication(p->s,"rat-less-le",a.value,boolean.False);a.proof=apply(law,a.proof);
@@ -46,7 +47,7 @@ static Bound scale(Proof *p,Bound a,Symbol factor) {
   result=rewrite(result,proof_congruence(compare,left,right));
   return (Bound){term(p->mul,a.value,factor),a.strict,result};
 }
-static Bound premise(Proof *p,const LraPremise *hint) {
+static Bound premise(Proof *p,const LraPremise *hint,mpz_srcptr coefficient,Theorem assumption) {
   Symbol compare=hint->strict?p->less:p->le,literal=lra_literal(hint->literal),target=term(compare,hint->left,hint->right);
   Theorem orientation;
   if (hint->literal>0) orientation=fol_equal(literal,target);
@@ -56,9 +57,9 @@ static Bound premise(Proof *p,const LraPremise *hint) {
     orientation=proof_diagonal_congruence(boolean.Not,inner);
     orientation=chain(orientation,proof_equation_symm(proof_instantiate(boolean.involution,target,Y)));
   }
-  Theorem proof=rewrite(logic_extract(p->guard,literal),orientation);
+  Theorem proof=rewrite(assumption,orientation);
   proof=rewrite(proof,rational_equation(p->s,hint->strict?"rat-less-difference":"rat-le-difference",hint->left,hint->right));
-  char *text=mpz_get_str(NULL,10,hint->weight);theory_require(text!=NULL,"integer Farkas coefficient");
+  char *text=mpz_get_str(NULL,10,coefficient);theory_require(text!=NULL,"integer Farkas coefficient");
   Symbol weight=definition_numeral(p->s,text);free(text);
   return scale(p,(Bound){term(p->sub,hint->left,hint->right),hint->strict,proof},weight);
 }
@@ -75,28 +76,63 @@ static Bound combine(Proof *p,Bound *parts,size_t lo,size_t hi) {
   result=rewrite(result,proof_congruence(a.strict?p->less:p->le,proof_refl(value),sumzero));
   return (Bound){value,a.strict,result};
 }
-static Theorem complement_clause(const LraConflict *c,size_t lo,size_t hi) {
-  if (hi-lo==1) {
-    int lit=c->premises[lo].literal;Symbol value=lra_literal(lit);
-    if (lit>0) return proof_refl(unary(boolean.Not,value));
-    return proof_equation_symm(proof_instantiate(boolean.involution,lra_literal(-lit),Y));
+static Bound factored_sum(Proof *p,LraNormalizer *normal,const LraConflict *c,const Theorem *assumptions) {
+  Bound *groups=calloc(c->factor_group_count,sizeof(*groups));theory_require(groups!=NULL,"factored Farkas groups");
+  mpz_t cofactor;mpz_init(cofactor);
+  for (size_t i=0;i<c->factor_group_count;++i) {
+    const LraFactorGroup *g=c->factor_groups+i;
+    Bound *parts=calloc(g->count,sizeof(*parts));theory_require(parts!=NULL,"factored Farkas pieces");
+    for (size_t j=0;j<g->count;++j) {
+      const LraPremise *h=c->premises+g->members[j];
+      theory_require(mpz_divisible_p(h->weight,g->factor),"planned Farkas factor");mpz_divexact(cofactor,h->weight,g->factor);
+      parts[j]=premise(p,h,cofactor,assumptions[g->members[j]]);
+    }
+    Bound sum=combine(p,parts,0,g->count);free(parts);
+    if (g->count>1) {
+      Theorem collected=lra_polynomial_expression(normal,sum.value);
+      sum.proof=rewrite(sum.proof,proof_congruence(sum.strict?p->less:p->le,collected,proof_refl(boolean.False)));
+      sum.value=get_thm(collected)->f;
+      char *digits=mpz_get_str(NULL,10,g->factor);theory_require(digits!=NULL,"Farkas common factor");
+      Symbol factor=definition_numeral(p->s,digits);free(digits);sum=scale(p,sum,factor);
+      if (getenv("MICROMATH_LRA_FACTORS_TRACE")) gmp_fprintf(stderr,"Factor group line %zu: %zu premises, factor %Zd\n",c->line,g->count,g->factor);
+    }
+    groups[i]=sum;
   }
-  size_t mid=lo+(hi-lo+1)/2;Symbol a=conjunction(c,lo,mid),b=conjunction(c,mid,hi);
-  Theorem t=bool_not_and(a,b),left=complement_clause(c,lo,mid),right=complement_clause(c,mid,hi);
-  return chain(t,proof_congruence(boolean.Or,left,right));
+  mpz_clear(cofactor);Bound result=combine(p,groups,0,c->factor_group_count);free(groups);return result;
 }
 Theorem lra_prove_conflict(DefinitionState *s,LraNormalizer *normal,const LraConflict *c,Symbol *clause) {
   ScratchMark mark=theory_scratch_mark();
-  Proof p={.s=s,.numbers=lra_normalizer_calculator(normal),.guard=conjunction(c,0,c->count)};
+  Proof p={.s=s,.numbers=lra_normalizer_calculator(normal),.guard=smt_conflict_guard(c->premises,c->count,premise_literal)};
   p.le=require_rational_le(s);p.less=require_rational_less(s);p.add=require_rational_add(s);p.mul=require_rational_mul(s);p.sub=require_rational_sub(s);p.pos=require_rational_pos(s);
-  Bound *parts=calloc(c->count,sizeof(*parts));theory_require(parts!=NULL,"Farkas proof pieces");size_t count=0;
-  for (size_t i=0;i<c->count;++i) if (mpz_sgn(c->premises[i].weight)) parts[count++]=premise(&p,c->premises+i);
-  theory_require(count!=0,"nonzero Farkas multiplier");Bound sum=combine(&p,parts,0,count);free(parts);
-  RationalNumber constant;Theorem collected=lra_linear_constant(normal,sum.value,&constant);
+  theory_require(c->count<SIZE_MAX/sizeof(size_t),"conflict assumption count");
+  size_t *prefix=calloc(c->count+1,sizeof(*prefix));theory_require(prefix!=NULL,"conflict assumption selection");
+  for (size_t i=0;i<c->count;++i) prefix[i+1]=prefix[i]+(mpz_sgn(c->premises[i].weight)!=0);
+  Theorem *assumptions=smt_conflict_assumptions(p.guard,c->count,prefix);free(prefix);
+  Bound sum;
+  if (c->factor_group_count) sum=factored_sum(&p,normal,c,assumptions);
+  else {
+    Bound *parts=calloc(c->count,sizeof(*parts));theory_require(parts!=NULL,"Farkas proof pieces");size_t count=0;
+    for (size_t i=0;i<c->count;++i) if (mpz_sgn(c->premises[i].weight)) parts[count++]=premise(&p,c->premises+i,c->premises[i].weight,assumptions[i]);
+    if (c->sum_order) {
+      Bound *ordered=calloc(count,sizeof(*ordered));theory_require(ordered!=NULL,"denominator grouped proof pieces");
+      for (size_t i=0;i<count;++i) ordered[i]=parts[c->sum_order[i]];
+      free(parts);parts=ordered;
+    }
+    theory_require(count!=0,"nonzero Farkas multiplier");sum=combine(&p,parts,0,count);free(parts);
+  }
+  smt_conflict_assumptions_end(assumptions,c->count);
+  RationalNumber constant;Theorem collected=lra_linear_constant_expression(normal,sum.value);
+  Theorem positive=rational_expression_positive(p.numbers,get_thm(collected)->f);
+  if (!positive) {
+    Theorem evaluated=lra_linear_constant(normal,get_thm(collected)->f,&constant);
+    collected=chain(collected,evaluated);
+  }
   sum.proof=rewrite(sum.proof,proof_congruence(sum.strict?p.less:p.le,collected,proof_refl(boolean.False)));
   sum.value=get_thm(collected)->f;
   Theorem denied;
-  if (constant.numerator==boolean.False) {
+  if (positive) {
+    sum=weaken(&p,sum);denied=positive;
+  } else if (constant.numerator==boolean.False) {
     theory_require(sum.strict,"zero contradiction requires strictness");
     denied=rational_truth(s,"rat-less-irreflexive",boolean.False,boolean.False);
   } else {
@@ -108,6 +144,6 @@ Theorem lra_prove_conflict(DefinitionState *s,LraNormalizer *normal,const LraCon
     denied=rational_natural_not_le_zero(p.numbers,constant.numerator);
   }
   Theorem contradiction=logic_refute(sum.proof,logic_from_truth(p.guard,denied));
-  Theorem result=chain(contradiction,complement_clause(c,0,c->count));*clause=get_thm(result)->f;
+  Theorem result=chain(contradiction,smt_conflict_complement(p.guard,c->premises,c->count,premise_literal));*clause=get_thm(result)->f;
   return theory_scratch_return(mark,result);
 }

@@ -19,6 +19,24 @@ static Symbol integer(const mpz_t z) {
   mpz_t n;mpz_init(n);mpz_abs(n,z);char *str=mpz_get_str(NULL,10,n);Symbol v=definition_numeral(state,str);free(str);mpz_clear(n);
   return mpz_sgn(z)<0?definition_unary(state,require_integer_neg(state),v):v;
 }
+bool lia_chains_enabled(void) {
+  const char *mode=getenv("MICROMATH_LIA_CHAINS");return !mode || strcmp(mode,"0");
+}
+static LiaDifference difference(Polynomial p) {
+  if (!lia_chains_enabled()) return (LiaDifference){0};
+  Symbol zero=definition_symbol(state,"bool.False"),left=zero,right=zero;
+  mpz_t offset;mpz_init(offset);bool valid=true;
+  for (size_t i=0;i<p.count && valid;++i) {
+    Monomial *t=p.terms+i;
+    if (t->variable==SIZE_MAX) mpz_neg(offset,mpq_numref(t->coefficient));
+    else if (mpq_cmp_si(t->coefficient,1,1)==0 && left==zero) left=lra_variable(t->variable).s;
+    else if (mpq_cmp_si(t->coefficient,-1,1)==0 && right==zero) right=lra_variable(t->variable).s;
+    else valid=false;
+  }
+  LiaDifference out={0};
+  if (valid && left!=right) out=(LiaDifference){true,left,right,integer(offset)};
+  mpz_clear(offset);return out;
+}
 static Polynomial clone(Polynomial p) {
   Polynomial out={.count=p.count,.terms=alloc(p.count,sizeof(*p.terms))};
   for (size_t i=0;i<p.count;++i) { out.terms[i].variable=p.terms[i].variable;mpq_init(out.terms[i].coefficient);mpq_set(out.terms[i].coefficient,p.terms[i].coefficient); }return out;
@@ -69,6 +87,26 @@ static size_t index_of(const char **names,size_t count,const LraExpr *e,bool fre
 static void natural_literal(const LraExpr *e,mpz_t out,bool nonzero) {
   if (!e->text || e->quoted || e->string || !*e->text || strspn(e->text,"0123456789")!=strlen(e->text) || mpz_set_str(out,e->text,10) || (nonzero && !mpz_sgn(out))) error(e->line,"expected %s integer literal",nonzero?"positive":"nonnegative");
 }
+/* The floor is unchanged if a truncated divisor still supplies an upper
+ * threshold above B. Keep at most four leading bits, making multiplication
+ * mostly shifts. This is only a proof-plan hint; replay proves both bounds. */
+static Symbol round_lower_divisor(const mpz_t bound,const mpz_t divisor,const mpz_t quotient) {
+  const char *mode=getenv("MICROMATH_LIA_ROUNDING");
+  if ((mode && !strcmp(mode,"0")) || mpz_sgn(quotient)<=0 || mpz_cmp_ui(quotient,15)>0 || mpz_sizeinbase(divisor,2)<32) return 0;
+  /* A cold comparison template costs more than the saved multiplication for
+   * short divisors. Force mode 1 is for measurement; automatic use is reserved
+   * for large products with a non-power-of-two small multiplier. */
+  unsigned long multiplier=mpz_get_ui(quotient)+1;
+  if ((!mode || strcmp(mode,"1")) && (mpz_sizeinbase(divisor,2)<1024 || !(multiplier&(multiplier-1)))) return 0;
+  mpz_t lower,threshold;mpz_inits(lower,threshold,NULL);Symbol result=0;size_t bits=mpz_sizeinbase(divisor,2);
+  for (size_t keep=1;keep<=4;++keep) {
+    mpz_fdiv_q_2exp(lower,divisor,bits-keep);mpz_mul_2exp(lower,lower,bits-keep);
+    if (!mpz_cmp(lower,divisor)) continue;
+    mpz_add_ui(threshold,quotient,1);mpz_mul(threshold,threshold,lower);
+    if (mpz_cmp(bound,threshold)<0) { result=integer(lower);break; }
+  }
+  mpz_clears(lower,threshold,NULL);return result;
+}
 static LiaConflict conflict(const LraExpr *e) {
   if (!lra_form(e,"conflict-lia") || e->n!=3 || !lra_form(e->items[1],"premises") || !lra_form(e->items[2],"proof")) error(e->line,"expected conflict-lia with premises and proof");
   const LraExpr *ps=e->items[1],*proof=e->items[2];if (ps->n<2 || proof->n<2) error(e->line,"empty conflict");
@@ -81,6 +119,7 @@ static LiaConflict conflict(const LraExpr *e) {
   for (size_t i=0;i<c.count;++i) {
     const LraExpr *p=ps->items[i+1];if (p->n!=2 || p->text) error(p->line,"expected (name inequality)");
     index_of(names,i,p->items[0],true);names[i]=name(p->items[0]);polys[i]=premise(p->items[1],c.premises+i);
+    c.premises[i].difference=difference(polys[i]);
   }
   bool done=false;mpz_t divisor,k,bound,quotient,threshold;mpz_inits(divisor,k,bound,quotient,threshold,NULL);mpq_t factor;mpq_init(factor);
   for (size_t i=1;i<proof->n;++i) {
@@ -111,9 +150,11 @@ static LiaConflict conflict(const LraExpr *e) {
     }
     cut->expression=expression(combined,0,variables);cut->bound=integer(bound);
     mpz_fdiv_q(quotient,bound,divisor);cut->quotient=integer(quotient);mpz_add_ui(threshold,quotient,1);mpz_mul(threshold,threshold,divisor);cut->threshold=integer(threshold);
+    cut->round_lower_divisor=round_lower_divisor(bound,divisor,quotient);
     // The normalized cut is E - floor(B/d) <= 0.
     if (variables!=combined.count) { mpq_clear(combined.terms[variables].coefficient);combined.count=variables; }
     mpq_set_z(factor,quotient);mpq_neg(factor,factor);polys[used]=sum(combined,single(SIZE_MAX,factor));
+    cut->difference=difference(polys[used]);
     ++c.cut_count;
   }
   if (!done) error(proof->line,"missing final contradiction");
@@ -121,7 +162,7 @@ static LiaConflict conflict(const LraExpr *e) {
   free(polys);free(names);free(name_slots);name_slots=NULL;mpq_clear(factor);mpz_clears(divisor,k,bound,quotient,threshold,NULL);return c;
 }
 LiaCertificate lia_certificate_read(DefinitionState *s,FILE *in,const char *file) {
-  state=s;path=file;LraExpr *root=lra_read(in,file);LiaCertificate result={0};
+  state=s;path=file;LraExpr *root=lra_read_certificate(in,file);LiaCertificate result={0};
   if (root->n!=1) error(1,"expected a single certificate");
   const LraExpr *whole=root->items[0],*conflicts=NULL;
   if (lra_form(whole,"conflict-lia")) { result.count=1;result.conflicts=alloc(1,sizeof(*result.conflicts));result.conflicts[0]=conflict(whole); }
@@ -147,6 +188,23 @@ LiaCertificate lia_certificate_read(DefinitionState *s,FILE *in,const char *file
     for (size_t i=0;i<result.count;++i) result.conflicts[i]=conflict(conflicts->items[i+1]);
   }
   lra_expr_free(root);return result;
+}
+static void difference_symbols(LiaDifference d,SmtSymbolVisitor visit,void *context) {
+  if (d.valid) { visit(context,d.left);visit(context,d.right);visit(context,d.offset); }
+}
+void lia_conflict_visit_symbols(const LiaConflict *c,SmtSymbolVisitor visit,void *context) {
+  for (size_t i=0;i<c->count;++i) {
+    const LiaPremise *p=c->premises+i;
+    visit(context,p->left);visit(context,p->right);
+    difference_symbols(p->difference,visit,context);
+  }
+  for (size_t i=0;i<c->cut_count;++i) {
+    const LiaCut *cut=c->cuts+i;
+    visit(context,cut->divisor);visit(context,cut->expression);visit(context,cut->bound);
+    visit(context,cut->quotient);visit(context,cut->threshold);visit(context,cut->round_lower_divisor);
+    difference_symbols(cut->difference,visit,context);
+    for (size_t j=0;j<cut->count;++j) visit(context,cut->references[j].weight);
+  }
 }
 void lia_certificate_free(LiaCertificate *c) {
   for (size_t i=0;i<c->count;++i) { LiaConflict *p=c->conflicts+i;for (size_t j=0;j<p->cut_count;++j) free(p->cuts[j].references);free(p->cuts);free(p->premises); }

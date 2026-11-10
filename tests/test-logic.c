@@ -60,6 +60,18 @@ static void rules_at(Symbol p, Symbol q, Symbol r) {
   order(meet_from_implication(logic_extract(meet,p)),meet,p);
   order(meet_from_truth(p,proof_symm(bool_implies_refl(q))),p,term(boolean.Impl,q,q));
   order(meet_rewrite(mp,proof_symm(bool_and_idempotent(p))),meet,term(boolean.And,p,p));
+  /* Descend once, retaining meet form internally and returning implications
+   * only at leaves. These opaque atoms have no Boolean-valuedness proofs. */
+  LogicConjunctionSplit split=logic_prepare_conjunction_split(outer);Theorem children[2],leaves[2];
+  Theorem root=proof_as_application(proof_symm(bool_and_idempotent(outer)),boolean.And,outer,outer);
+  logic_conjunction_split(&split,root,3,2,children);
+  order(children[0],outer,meet);arrow(children[1],outer,r);
+  logic_conjunction_split(&split,children[0],3,3,leaves);
+  arrow(leaves[0],outer,p);arrow(leaves[1],outer,q);
+  logic_conjunction_split(&split,children[0],1,0,leaves);
+  order(leaves[0],outer,p);theory_require(!leaves[1],"unselected right conjunction child");
+  logic_conjunction_split(&split,children[0],2,2,leaves);
+  arrow(leaves[1],outer,q);theory_require(!leaves[0],"unselected left conjunction child");
   Symbol impossible=term(boolean.And,p,unary(boolean.Not,p));
   exact(meet_refute(meet_projection(p,unary(boolean.Not,p),false),
     meet_projection(p,unary(boolean.Not,p),true)),boolean.True,unary(boolean.Not,impossible));

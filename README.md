@@ -102,6 +102,8 @@ The build uses GNU make, GCC (or a compatible compiler and linker), and the
 Linux/POSIX C interfaces used by the file tools. `make` builds the command-line programs. `make check` also needs Python 3; `zstd` is optional for
 compressed proofs such as `solution.ump.zst`. Determinism checks compare dump
 builders at `-O0` and `-O2`, using both GCC and Clang when available.
+The SMT arithmetic tools and rational proof calculator also require GMP.
+It plans arithmetic witnesses; the proof kernel does not depend on GMP.
 
 All mathematical axiom fragments are declared in `axioms.c`;
 `axiom-declarations.c` allocates theorem slots and shares definitions by

@@ -1,0 +1,138 @@
+SAT reconstruction: implementation and maintenance notes
+
+Entry points and trust boundary
+-------------------------------
+lrat.h is the replay API. One session is active at a time; the caller owns
+variables and the LRAT stream until sat_lrat_end. The prover/kernel storage
+is also session-scoped, so these routines are not reentrant or thread-safe.
+
+The ordinary lifecycle is begin -> add inputs -> replay -> end. The planned
+input lifecycle is begin -> declare inputs -> plan -> add only needed proofs
+-> replay -> end. Replay plans automatically if the caller has not done so.
+Planning requires an unchanged seekable file; a nonseekable stream uses the
+conservative one-pass path. Clause IDs include unused inputs.
+
+Dependency and goal planning do not establish logical facts. They choose
+which certificates to construct and which output directions to prepare.
+Kernel reconstruction establishes every fact that contributes to the final
+False=cnf(X,Y). Syntax/reference checks also cover unused LRAT additions.
+Global units are conservative dependency roots because replay may use them
+without explicit hints. Do not replace that rule with final-empty-clause
+reachability alone.
+
+Source clause shape and literal order are part of the API contract. An atom
+whose body happens to be OR is still an atom. Initial literal sentinels
+0=false and INT64_MIN=true are not ordinary signed variable indices. Always
+use lrat_constant_literal/lrat_literal_key/lrat_atom rather than open-coding
+abs or negation.
+
+Private implementation map
+--------------------------
+lrat.c                   Stable clause index, public lifecycle, backend dispatch.
+lrat-options.c           Environment parsing and immutable session options.
+lrat-plan.c              Shared LRAT parser, dependency/goal/lifetime planning.
+lrat-signed.c            Source tree import, signed propagation, lift caches.
+filter-algebra.c         Filter composition, embedded-CNF and transport schemas,
+                         assumption layouts, clause directions and algebra cache.
+filter-small.c           Binary/ternary packages, cheap binary schemas and their
+                         cost policy; per-literal caches stay private here.
+filter-input.c           Lazy source conversion, signed/filter bridges, direct
+                         global propagation and the global bridge cache.
+filter-replay.c          Filter propagation, sparse undo contexts, deferred RUP
+                         frame stack, execution DAGs and backend lifecycle.
+
+These are separate compilation units, linked through the SAT_LRAT object list
+in the Makefile. There are no implementation-file includes or include-order
+dependencies. Tiny literal/key and kernel-substitution helpers are inline in
+private headers; ordinary functions are declared only when another module
+needs them. Do not export a private cache merely to let another module free it.
+
+lrat.h remains the only frontend API. lrat-internal.h defines stable Clause
+records and the explicitly named shared LratSession. lrat.c keeps the actual
+index and source roots private; lrat-signed.c owns its lifting caches.
+filter-backend.h is the narrow LRAT/backend interface, including proof-free
+small-clause demand accounting. Neither LRAT nor its planner sees Filter fields.
+filter-internal.h shares the filter representation and FilterSession only among
+the four filter modules. SmallClause packages and FilterProgram execution DAGs
+remain opaque outside their owning module. Their callers use operations rather
+than inspecting theorem slots or reproducing their cleanup.
+
+Shared session objects match the existing single-session kernel API; this is
+not a reentrant prover. Options are immutable during a session. The headers
+make shared mutable state visible, while module-private templates, caches and
+statistics stay static. A state field belongs in a shared object only when a
+second module actually needs it.
+
+Proof representations
+---------------------
+A Filter describes a function s(X,Y) with a kernel-derived form s=p(X)&&Y.
+Its unary certificate says p ignores Y. In the default embedded representation,
+p includes the source CNF as well as the literal. Literal values are first
+lifted through the pair projections so that they depend only on X.
+
+A composite's definition composes its children, left(X,right(X,Y)); its form
+relates that composition to conjunction. Preparation uses both views, keeping
+proved folding/unfolding equalities instead of expanding the whole expression
+for every propagation. A local assignment proves f(X,M)=M for the current
+mask M. A directed clause certificate consumes these assignment equalities.
+Negative plain filters can use diff rather than repeatedly expanding Not.
+These are equalities for arbitrary Boolean values; never assume roundedness
+merely because a symbol came from a SAT variable.
+
+Ownership and state transitions
+-------------------------------
+* Clause records and their IDs remain stable until end; the hash table borrows
+  their pointers. Logical activity is separate from physical lifetime.
+* literals are owned by the clause until release. After declared-input planning,
+  unused input lists can be freed; their IDs/activity remain, and the caller's
+  source representation is untouched.
+* A Filter owns retained theorem slots and references to child/plain filters.
+  filter_hold/filter_drop manage those references. Parent/index links describe a clause's
+  preparation layout; shared algebra does not make those links shareable.
+* Orientations initially own preparation trees. Sealing replaces these with
+  reference-counted FilterPrograms and drops preparation-only certificates.
+  The program-interning table owns no references; it must not keep dead DAGs.
+* A deferred clause owns its hint array and pins each dependency. LRAT deletion
+  sets active=false immediately; pins only postpone releasing certificates.
+  Never accept a deleted hint because its physical record is still allocated.
+* Nested lazy replay uses an explicit frame stack and sparse assignment undo
+  log. Preserve the historical global cutoff: future global units must not
+  justify an earlier deferred inference.
+* Returned scratch theorems need retain/keep before storage across scratch
+  resets. Symbol-only fields need a live definition/proof/root owner across GC.
+  Teardown releases clauses/programs before their shared literal/library owners.
+* sat_lrat_end releases clause records, source roots and signed workspace, then
+  asks the backend to finish. filter_end delegates cache cleanup to input,
+  replay, small-clause and algebra owners, and clears the shared backend state.
+  The LRAT session is cleared last. Initialization does not construct proofs
+  before the caller starts recording. Backends can change between sessions.
+
+Configuration and validation
+----------------------------
+Read options once at begin, not in propagation loops. All Boolean switches use
+0=off, 1=on (other nonzero strings retain the historical enabled behavior).
+All replay code reads that same options object; do not mirror its fields in
+separate globals. It is reset only after session teardown and reporting.
+The SMALL selector is an enum; cost estimates choose strategy, not correctness.
+The public sat_lrat_filters_enabled query reads the requested environment for
+frontends before opening a session. Do not change environment strategy mid-run.
+
+Use check-sat, check-smt and check-sat-filters. For representation changes also
+exercise both polarities, signed/embedded/plain backends, lazy/non-lazy paths,
+nonseekable fallback, aliases, unused/deleted hints, and saved input ownership.
+Compare executed AND exported kernel steps; compact output can hide redundant
+work. Keep raw independent replay and peak RSS measurements for large cases.
+test-lrat-plan also switches backends and small-clause policies within one
+process and independently replays each resulting raw proof. This exercises
+cache teardown/reinitialization, including heavy ternary and light binary
+packages. For module-only refactoring, byte-identical raw/compact proofs are
+a stronger check than equal step counts alone.
+
+Further review targets
+----------------------
+The large Filter/Clause records still mix preparation, execution and optional
+shortcut fields. A later split should follow those lifetimes, with allocations
+only for paths that need them and measured indirection/memory cost. Long passive
+chains are built iteratively, but several tree/program visitors still recurse;
+very-wide-clause stack-depth testing is worthwhile before claiming arbitrary
+C-stack scalability. Do not solve this by imposing a clause-width cutoff.

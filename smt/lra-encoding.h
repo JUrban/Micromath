@@ -14,7 +14,15 @@ typedef struct { Symbol s;int kind,a,b,c;int *inputs;size_t n; } LraBoolean;
 /* AND/OR gates have a packed list of inputs. Clause rule zero is the long
  * gate clause; rules 1..n select its inputs. Other gates use fixed rules. */
 typedef struct { int *literals;size_t n;bool global;Symbol s;size_t gate,rule;Symbol source; } LraClause;
+/* Enumerate live C-side symbol handles without constructing proofs. Visitors
+ * must not mutate the owning data. Duplicates and X/Y are permitted. */
+typedef void (*SmtSymbolVisitor)(void *context,Symbol symbol);
+/* Call after clausification; includes source data even when SAT omits it. */
+void lra_encoding_visit_symbols(SmtSymbolVisitor,void *context);
 LraExpr *lra_read(FILE *,const char *path);
+/* Scan ignored top-level certificate CNF bodies without retaining their AST.
+ * Section headers and all other syntax are retained; lexical checks remain. */
+LraExpr *lra_read_certificate(FILE *,const char *path);
 void lra_expr_free(LraExpr *);
 bool lra_atom(const LraExpr *,const char *);
 bool lra_form(const LraExpr *,const char *);

@@ -333,6 +333,65 @@ PROFILE_PROOF(logic_extract, (Symbol guard, Symbol conjunct), (guard, conjunct))
   return theory_scratch_return(mark,bool_implies_intro(guard,conjunct,extract_meet(guard,conjunct)));
 }
 
+static Theorem conjunction_child(Symbol pair,Symbol g,bool right,bool implication) {
+  Symbol a=unary(boolean.P0,pair),b=unary(boolean.P1,pair);
+  Symbol parent=term(boolean.And,g,term(boolean.And,a,b)),child=right?b:a;
+  Theorem projected=logic_extract(parent,child);
+  if (implication) return projected;
+  return proof_as_application(proof_symm(bool_implies_meet(projected)),boolean.And,parent,child);
+}
+static Theorem conjunction_left_meet(Symbol p,Symbol g,Symbol unused) { (void)unused;return conjunction_child(p,g,false,false); }
+static Theorem conjunction_right_meet(Symbol p,Symbol g,Symbol unused) { (void)unused;return conjunction_child(p,g,true,false); }
+static Theorem conjunction_left_implication(Symbol p,Symbol g,Symbol unused) { (void)unused;return conjunction_child(p,g,false,true); }
+static Theorem conjunction_right_implication(Symbol p,Symbol g,Symbol unused) { (void)unused;return conjunction_child(p,g,true,true); }
+LogicConjunctionSplit logic_prepare_conjunction_split(Symbol guard) {
+  static const ProofRecipe recipes[]={
+    {.name="guarded conjunction left containment.v2",.arity=2,.derive=conjunction_left_meet},
+    {.name="guarded conjunction right containment.v2",.arity=2,.derive=conjunction_right_meet},
+    {.name="guarded conjunction left implication.v2",.arity=2,.derive=conjunction_left_implication},
+    {.name="guarded conjunction right implication.v2",.arity=2,.derive=conjunction_right_implication}};
+  LogicConjunctionSplit rules={.guard=guard,.truth=proof_app(boolean.True,guard,guard)};
+  for (unsigned side=0;side<2;++side) {
+    rules.containment[side]=proof_recipe_template(recipes+side);
+    rules.implication[side]=proof_recipe_template(recipes+side+2);
+  }
+  rules.outer=theory_node(get_thm(rules.containment[0])->out).definition;
+  rules.inner=theory_node(get_thm(rules.outer)->y).definition;
+  return rules;
+}
+static Theorem conjunction_substitute(Theorem law,Theorem a,Theorem b,Theorem out) {
+  Theorem result=theory_scratch_reserve(1);
+  theory_require(rule_substitute2(law,a,b,out,result),"guarded conjunction substitution");return result;
+}
+void logic_conjunction_split(const LogicConjunctionSplit *rules,Theorem containment,
+                             unsigned selected,unsigned implications,Theorem children[2]) {
+  theory_require(selected && !(selected&~3u) && !(implications&~selected),"conjunction split selection");
+  ScratchMark mark=theory_scratch_mark();ThmBody h=*get_thm(containment);
+  theory_require(h.f==boolean.And && h.out==h.x && h.x==rules->guard,"conjunction containment");
+  ThmBody node=application(h.y,boolean.And);
+  Theorem definition=h.y==boolean.And?proof_refl(boolean.And):theory_node(h.y).definition;
+  /* Keep the guard in Y: True=True(G,G) is prepared once per traversal.
+   * The changing pair contains only the two children. */
+  Symbol pair=term(boolean.Pair,node.x,node.y);
+  Theorem x=proof_app(X,pair,h.x),g=proof_app(Y,pair,h.x);
+  Theorem first=pair==boolean.Pair?boolean.pair1:proof_app(boolean.P0,pair,pair);
+  Theorem second=pair==boolean.Pair?boolean.pair2:proof_app(boolean.P1,pair,pair);
+  Theorem a=conjunction_substitute(boolean.p0_unary,x,x,first);
+  Theorem b=conjunction_substitute(boolean.p1_unary,x,x,second);
+  Theorem inner=conjunction_substitute(rules->inner,a,b,definition);
+  Theorem outer=conjunction_substitute(rules->outer,g,inner,containment);
+  Theorem truth=implications?conjunction_substitute(boolean.true_constant+1,g,g,rules->truth):0,results[2];size_t count=0;
+  for (unsigned side=0;side<2;++side) if (selected&(1u<<side)) {
+    bool implication=(implications&(1u<<side))!=0;
+    Theorem law=implication?rules->implication[side]:rules->containment[side];
+    Theorem result=theory_scratch_reserve(1);
+    theory_require(rule_substitute1(law,outer,side?b:a,implication?truth:outer,result),"guarded conjunction child");
+    results[count++]=result;
+  }
+  theory_scratch_return_many(mark,count,results);count=0;
+  for (unsigned side=0;side<2;++side) children[side]=(selected&(1u<<side))?results[count++]:0;
+}
+
 PROFILE_PROOF(logic_weaken, (Symbol guard, Theorem guarded), (guard, guarded)) {
   ScratchMark mark = theory_scratch_mark();
   ThmBody h = guarded_body(guarded);

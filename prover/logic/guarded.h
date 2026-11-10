@@ -31,10 +31,19 @@ Theorem logic_round_result(Theorem equality);          /* a=b, b proposition -> 
 Theorem logic_equivalence(Theorem forward, Theorem backward);
 /* c -> (a -> b), c -> (b -> a) gives c -> eq(a,b).
  * Both endpoints must have provable roundedness. */
-Theorem logic_extract(Symbol guard, Symbol conjunct);
 /* guard->conjunct, where conjunct must occur in guard's conjunction tree.
  * Extraction and weakening keep their internal paths as exact meet
  * equalities, shared within the optional bounded proof-cache scope. */
+Theorem logic_extract(Symbol guard, Symbol conjunct);
+/* Split a checked containment G=And(G,And(a,b)). Select children with bits
+ * 0/1 of selected; unset results are zero. Each selected child is returned as
+ * G=And(G,child), or True=Impl(G,child) when its bit in implications is set.
+ * Related templates share one parameter substitution. No roundedness needed. */
+typedef struct { Symbol guard;Theorem containment[2],implication[2],inner,outer,truth; } LogicConjunctionSplit;
+/* Prepared handles have the lifetime of the recipe/scratch scope. */
+LogicConjunctionSplit logic_prepare_conjunction_split(Symbol guard);
+void logic_conjunction_split(const LogicConjunctionSplit *,Theorem containment,
+                             unsigned selected,unsigned implications,Theorem children[2]);
 Theorem logic_weaken(Symbol guard, Theorem guarded);
 Theorem logic_or_intro(Theorem guarded, Symbol other, bool right);
 Theorem logic_or_cases(Theorem disjunction, Theorem first_case, Theorem second_case);

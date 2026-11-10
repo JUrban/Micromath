@@ -9,6 +9,7 @@
 #define lra_encoding_begin lia_encoding_begin
 #define lra_certificate_read(in,path) lia_certificate_read(state,in,path)
 #define lra_certificate_free lia_certificate_free
+#define lra_conflict_visit_symbols lia_conflict_visit_symbols
 #define lra_normalizer_begin lia_normalizer_begin
 #define lra_normalizer_end lia_normalizer_end
 #define lra_prepare_bridges lia_prepare_bridges
@@ -96,6 +97,28 @@ static void write_cnf(const LraCertificate *certificate) {
   }
   theory_require(!ferror(out) && !fclose(out),"write SAT abstraction");
 }
+/* C-side witness and encoding handles must survive collection even when no
+ * theorem mentions them yet. Take this snapshot after bridges/clausification;
+ * the encoding and certificate are immutable throughout reconstruction. */
+typedef struct { Symbol *symbols;size_t count,capacity;TheoryRoots *roots; } ProofRoots;
+static void proof_root(void *context,Symbol s) {
+  ProofRoots *r=context;
+  if (r->count==r->capacity) {
+    size_t next=r->capacity?r->capacity*2:256;
+    theory_require(next>r->capacity && next<=SIZE_MAX/sizeof(*r->symbols),"SMT root capacity");
+    r->symbols=realloc(r->symbols,next*sizeof(*r->symbols));
+    theory_require(r->symbols!=NULL,"SMT roots allocation");r->capacity=next;
+  }
+  r->symbols[r->count++]=s;
+}
+static ProofRoots proof_roots(const LraCertificate *certificate) {
+  ProofRoots r={0};
+  lra_encoding_visit_symbols(proof_root,&r);
+  for (size_t i=0;i<certificate->count;++i)
+    if (sat_lrat_needed(lra_clause_count()+i+1))
+      lra_conflict_visit_symbols(certificate->conflicts+i,proof_root,&r);
+  r.roots=theory_roots(r.symbols,r.count);return r;
+}
 #ifndef MICROMATH_LIA
 static void prepare_rationals(DefinitionState *s) {
   static const char *names[]={
@@ -175,10 +198,18 @@ int main(int argc,char **argv) {
     if (needed[i]) { used_sources+=!global;used_gates+=global; }
   }
   lra_boolean_proofs_select(needed,lra_clause_count());
+  ProofRoots roots=proof_roots(&certificate);
   uint64_t start=record_proof_input_steps();
+  size_t collected_symbols=theory_symbol_count();
   for (size_t i=0;i<certificate.count;++i) if (sat_lrat_needed(lra_clause_count()+i+1)) {
     ++used_conflicts;
     ScratchMark mark=theory_scratch_mark();conflicts[i]=theory_retain(lra_prove_conflict(state,normal,certificate.conflicts+i,conflict_terms+i));theory_scratch_reset(mark);
+    /* Arithmetic creates many short-lived terms. A larger nursery than SAT
+     * amortizes collection and preserves useful sharing across nearby cuts. */
+    if (used_conflicts==1 || theory_symbol_count()-collected_symbols>=262144) {
+      theory_collect_definitions(false);collected_symbols=theory_symbol_count();
+    }
+    theory_report_slots("smt-conflict",i+1);
   }
   uint64_t lra=record_proof_input_steps()-start;
   start=record_proof_input_steps();
@@ -207,6 +238,8 @@ int main(int argc,char **argv) {
 #ifdef MICROMATH_LIA
   size_t cuts=0;for (size_t i=0;i<certificate.count;++i) if (conflicts[i]) cuts+=certificate.conflicts[i].cut_count;
   fprintf(stderr,"LIA checking: %" PRIu64 " kernel steps (%zu conflicts, %zu cuts)\n",lra,used_conflicts,cuts);
+  if (normal && normal->equalities) fprintf(stderr,"LIA normalization cache: %" PRIu64 " hits, %" PRIu64 " proofs, %" PRIu64 " evictions, %zu/%u entries\n",normal->equality_hits,normal->equality_builds,normal->equality_evictions,normal->equality_count,LIA_EQUALITY_CACHE_CAPACITY);
+  if (normal && normal->chain_paths) fprintf(stderr,"LIA chains: %zu -> %zu bounds, %zu paths, %zu links, %zu bulk joins; %" PRIu64 " conversion / %" PRIu64 " joining steps\n",normal->chain_inputs,normal->chain_outputs,normal->chain_paths,normal->chain_links,normal->chain_bulk,normal->chain_conversion_steps,normal->chain_join_steps);
 #else
   fprintf(stderr,LABEL " checking: %" PRIu64 " kernel steps (%zu conflicts)\n",lra,used_conflicts);
 #endif
@@ -214,6 +247,7 @@ int main(int argc,char **argv) {
   fprintf(stderr,"Proof: %" PRIu64 " exported / %" PRIu64 " generated steps\n",record_proof_steps(),record_proof_input_steps());
   sat_lrat_end();lra_boolean_proofs_end();if (normal) lra_normalizer_end(normal);proof_recipes_end();proof_cache_end();
   for (size_t i=0;i<certificate.count;++i) theory_release(conflicts[i]);
+  theory_roots_end(roots.roots);free(roots.symbols);
   free(needed);free(variables);free(conflicts);free(conflict_terms);lra_certificate_free(&certificate);lra_encoding_end();
   theory_scratch_reset(proof_scope);
   /* Saved theories retain reusable lemmas, not unreferenced SAT work terms. */

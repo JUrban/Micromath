@@ -319,7 +319,7 @@ build/tests/sat/test-signed: $(BOOLEAN) build/proof-stream.o build/prover/core/e
 	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
 
 build/tests/sat/test-lrat-plan: $(BOOLEAN) build/proof-stream.o build/prover/core/export.o \
-    build/prover/core/record.o build/sat/equality.o build/sat/lrat.o build/tests/sat/test-lrat-plan.o
+    build/prover/core/record.o build/sat/equality.o $(SAT_LRAT) build/tests/sat/test-lrat-plan.o
 	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
 
 build/tests/test-lemma-store: $(BOOLEAN) build/proof-stream.o build/prover/core/export.o \
@@ -418,7 +418,7 @@ check-numeral-signed: build/tests/test-numeral-add build-axioms check-solution
 check-arithmetic: check-numeral-signed
 
 build/tests/test-rational-calculation: $(COMMON) $(DEFINITIONS) build/prover/sets/theorems.o build/prover/arithmetic/theorems.o build/prover/rationals/theorems.o build/proof-stream.o build/prover/core/export.o build/prover/core/record.o build/tests/test-rational-calculation.o
-	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -lgmp -o $@
 
 .PHONY: check-rational-calculation
 check-rational-calculation: build/tests/test-rational-calculation build-axioms check-solution
@@ -434,12 +434,20 @@ check-lra-clauses: build-axioms smt/build-lra-challenge build/tests/smt/test-lra
 check: check-lra-clauses
 
 build/tests/smt/test-lra-normalize: $(COMMON) $(DEFINITIONS) build/prover/sets/theorems.o build/prover/arithmetic/theorems.o build/prover/rationals/theorems.o build/smt/lra-encoding.o build/smt/lra-normalize.o build/smt/linear-normalize.o build/tests/smt/test-lra-normalize.o build/proof-stream.o build/prover/core/export.o build/prover/core/record.o
-	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -lgmp -o $@
 
 .PHONY: check-lra
 check-lra: build-axioms smt/build-lra-challenge smt/prove-lra check-solution
 	python3 tests/smt/test-lra.py
 check: check-lra
+
+build/tests/test-certificate-reader: $(COMMON) $(DEFINITIONS) build/smt/lra-encoding.o build/tests/smt/test-certificate-reader.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
+
+.PHONY: check-certificate-reader
+check-certificate-reader: build/tests/test-certificate-reader
+	python3 tests/smt/test-certificate-reader.py
+check-lia check-lra: check-certificate-reader
 
 .PHONY: check-lra-normalize
 check-lra-normalize: build-axioms smt/build-lra-challenge build/tests/smt/test-lra-normalize check-solution
@@ -449,8 +457,11 @@ check-lra: check-lra-normalize
 build/tests/test-lia-laws: $(COMMON) $(DEFINITIONS) build/prover/sets/theorems.o build/prover/arithmetic/theorems.o build/tests/smt/test-lia-laws.o build/proof-stream.o build/prover/core/export.o build/prover/core/record.o
 	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
 
+build/tests/test-lia-normalize-cache: $(COMMON) $(DEFINITIONS) build/prover/sets/theorems.o build/prover/arithmetic/theorems.o build/smt/lra-encoding.o build/smt/lia-normalize.o build/smt/linear-normalize.o build/tests/smt/test-lia-normalize-cache.o build/proof-stream.o build/prover/core/export.o build/prover/core/record.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -lgmp -o $@
+
 .PHONY: check-lia
-check-lia: build-axioms print-dump smt/build-lia-challenge smt/prove-lia build/tests/test-lia-laws check-solution
+check-lia: build-axioms print-dump smt/build-lia-challenge smt/prove-lia build/tests/test-lia-laws build/tests/test-lia-normalize-cache check-solution
 	python3 tests/smt/test-lia.py
 check: check-lia
 

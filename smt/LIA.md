@@ -75,6 +75,13 @@ This avoids buffering the proof for dependency pruning and does not create a
 proof file. Both processes must exit successfully and the checker must print
 `challenge proven`. The prover still retains its live terms, definitions,
 lemmas, and clause data; `--raw` does not bound those structures' memory use.
+During arithmetic reconstruction, unused temporary definitions are collected
+between conflicts, with a batch allowance of 262,144 new symbols to preserve
+sharing across nearby cuts. Source terms and needed certificate witnesses are
+explicit roots until reconstruction finishes. Collection releases empty symbol
+metadata pages and rebuilds the definition index after freeing its old table,
+so neither discarded expression metadata nor two simultaneous indexes need
+accumulate in memory.
 
 ## Conflict witnesses
 
@@ -126,6 +133,24 @@ LRAT dependency planning selects the source clauses, gate clauses and theory
 conflicts that need kernel proofs, as described in [LRA.md](LRA.md). The report
 shows used/total counts. Unused conflicts are still parsed and validated, but
 their kernel derivations are skipped.
+The unused certificate CNF is scanned without retaining its syntax tree,
+as in LRA; the original source challenge and theory witnesses are preserved.
+
+Premise extraction visits the conflict's conjunction tree once. Internal nodes
+keep the checked form `G = G && subtree`; prepared projection lemmas produce
+`G => literal` directly at leaves. Both children share their parameter packing,
+and the constant-truth substitution is prepared once for the whole guard.
+Thus extracting all premises takes linear kernel work, without separately
+walking a path from the root for every literal. One- and two-premise conflicts
+use direct assumption/projection proofs.
+
+Strict integer premises use the prepared equality `a < b = (a + 1 <= b)`.
+Each instantiated comparison equality is retained across conflicts, with the
+public comparison names restored during preparation. It is stored in reverse
+orientation so a guarded premise can be converted by one kernel substitution
+(plus any needed reflexivity steps). These exact equalities share the source
+comparison cache, whose entries live until reconstruction ends; they do not
+add named proof metadata or depend on a particular conflict's assumptions.
 
 GMP computes candidate coefficients and floor quotients. Those computations
 are not trusted: the prover establishes each weighted identity by exact kernel
@@ -133,11 +158,51 @@ equality reasoning, using the same balanced collector as LRA. It adds the
 negation of the requested expression and proves that the residual cancels.
 Directly matching expressions take a shorter path.
 
+Completed unconditional normalization equalities are reused across conflicts
+in a 64-entry least-recently-used cache. Only equalities requiring arithmetic
+normalization are stored; reflexivity and cheap syntactic matches bypass it.
+Retained proofs keep their expression definitions alive across collection,
+and callers receive independent checked copies so eviction cannot invalidate
+an outstanding result. The cache is released when reconstruction ends and
+does not add named proof metadata. `LIA normalization cache` reports hits,
+proofs, evictions and occupancy. Set `MICROMATH_LIA_NORMALIZATION_CACHE=0` to
+disable it for comparison; this entry limit does not restrict expression size.
+
+Before summation, the LIA reconstructor contracts paths of difference bounds
+`a <= b + k` that have the same certificate weight. Each source conversion is
+proved by an exact equality, cached independently of the conflict guard. Paths
+are composed backward from their terminal bound: zero-offset runs use one
+prepared transitivity lemma, and shifted edges use a fused translation and
+transitivity lemma. Numeric terminal bounds stay numerals by adding only the
+offsets. The completed path is scaled once. Branches, cycles, unequal weights,
+and non-difference bounds retain general reconstruction; zero is kept as a
+path endpoint. The final cut identity is still proved exactly.
+
+The planner sorts endpoints within coefficient groups and uses linear space.
+Bulk lemmas are cached by run length, with no fixed path-length limit. The
+conditioned inequalities remain implications under the conflict guard, so no
+conversion to a second conditional representation is needed. The `LIA chains`
+report counts bounds before/after contraction and the kernel cost of conversion
+and joining, including first-use lemma preparation. Set `MICROMATH_LIA_CHAINS=0`
+to disable this preprocessing for comparison.
+
 The reusable integer lemmas establish addition and natural scaling of
 inequalities, discreteness `a < b => a + 1 <= b`, and the rounding rule. For a
 cut, the prover checks a concrete numeral inequality `B < (q+1)*d`. If `E > q`,
 discreteness and monotonicity imply `(q+1)*d <= E*d <= B`, a contradiction.
 There is no division axiom or integer-division definition.
+
+For sufficiently large divisors, the threshold proof can retain a few leading
+binary digits of `d`, obtaining `d0 <= d`. If `B < (q+1)*d0`, it proves this
+cheaper product and transports the inequality by monotonicity, without
+evaluating `(q+1)*d`. The floor witness and the resulting cut are unchanged.
+Both the lower bound and the strict threshold are kernel-checked. Automatic
+selection currently requires at least 1024 divisor bits, `1 <= q <= 15`, and
+a non-power-of-two multiplier `q+1`; otherwise exact evaluation is used.
+Tight thresholds that cannot be separated also use the exact fallback.
+`MICROMATH_LIA_ROUNDING=0` disables the shortcut; `=1` tries it on eligible
+divisors from 32 bits for comparative measurements. Larger proof preparation
+costs make forced use slower on some small examples.
 
 The example exports **269,348 steps / 2,665,879 bytes** from bare finitary
 axioms. Starting from an independently saved `ordered-ring` integer theory

@@ -107,6 +107,7 @@ static Theorem rational_number_inverse_product(RationalCalculator *c,Symbol a,Sy
   Theorem t=proof_symm(rational_exact("rat-inv-mul",a,b));
   return rational_chain(t,proof_diagonal_congruence(inv,rational_number_product(c,a,b)));
 }
+#include "reduction.inc"
 static Theorem rational_number_finish(RationalCalculator *c,RationalNumber *a) {
   Symbol value=rational_number_value(c,*a);
   if (a->numerator==boolean.False) { a->denominator=boolean.True;return proof_refl(value); }
@@ -115,7 +116,10 @@ static Theorem rational_number_finish(RationalCalculator *c,RationalNumber *a) {
     Theorem t=rational_chain(rational_number_expand(c,*a),rational_number_inverse_unit(c,a->denominator));
     *a=(RationalNumber){boolean.True,boolean.True};return t;
   }
-  return proof_refl(value);
+  RationalNumber reduced;Theorem t=rational_reduce_expanded(c,*a,&reduced);
+  if (reduced.numerator==a->numerator && reduced.denominator==a->denominator) return proof_refl(value);
+  t=rational_chain(rational_number_expand(c,*a),t);*a=reduced;
+  return rational_chain(t,proof_symm(rational_number_expand(c,*a)));
 }
 static Theorem rational_calculate_negate_uncached(RationalCalculator *c,RationalNumber a,RationalNumber *out) {
   state=c->definitions;ScratchMark mark=theory_scratch_mark();
@@ -144,6 +148,14 @@ static Theorem rational_calculate_mul_uncached(RationalCalculator *c,RationalNum
   }
   Symbol inv=require_rational_inv(state),ai=un(inv,a.denominator),bi=un(inv,b.denominator);
   Theorem t=proof_congruence(mul,rational_number_expand(c,a),rational_number_expand(c,b));
+  RationalNumber ac,bc;
+  Theorem ar=rational_reduce_expanded(c,(RationalNumber){a.numerator,b.denominator},&ac);
+  Theorem br=rational_reduce_expanded(c,(RationalNumber){b.numerator,a.denominator},&bc);
+  if (ac.numerator!=a.numerator || ac.denominator!=b.denominator || bc.numerator!=b.numerator || bc.denominator!=a.denominator) {
+    t=rational_chain(t,rational_cross_pairs(a.numerator,ai,b.numerator,bi));
+    t=rational_chain(t,proof_congruence(mul,ar,br));
+    a=ac;b=bc;ai=un(inv,a.denominator);bi=un(inv,b.denominator);
+  }
   t=rational_chain(t,rational_product_shuffle(a.numerator,ai,b.numerator,bi));
   Theorem n=rational_number_product(c,a.numerator,b.numerator),d=rational_number_inverse_product(c,a.denominator,b.denominator);
   t=rational_chain(t,proof_congruence(mul,n,d));
@@ -152,7 +164,7 @@ static Theorem rational_calculate_mul_uncached(RationalCalculator *c,RationalNum
   t=rational_chain(t,rational_number_finish(c,out));
   return theory_scratch_return(mark,t);
 }
-static Theorem rational_calculate_add_uncached(RationalCalculator *c,RationalNumber a,RationalNumber b,RationalNumber *out) {
+static Theorem rational_calculate_add_fallback(RationalCalculator *c,RationalNumber a,RationalNumber b,RationalNumber *out) {
   state=c->definitions;ScratchMark mark=theory_scratch_mark();
   Symbol add=require_rational_add(state),mul=require_rational_mul(state);
   if (a.denominator==boolean.True && b.denominator==boolean.True) {
@@ -184,6 +196,49 @@ static Theorem rational_calculate_add_uncached(RationalCalculator *c,RationalNum
   t=rational_chain(t,proof_symm(rational_number_expand(c,*out)));
   t=rational_chain(t,rational_number_finish(c,out));
   return theory_scratch_return(mark,t);
+}
+/* Lift a fraction to an already chosen denominator. Only the exact products
+ * below justify the planner's claimed divisibility and numerator scaling. */
+static Theorem rational_common_denominator(RationalCalculator *c,RationalNumber a,Symbol factor,Symbol denominator,Symbol *numerator) {
+  if (factor==boolean.True) {
+    theory_require(a.denominator==denominator,"common denominator identity");
+    *numerator=a.numerator;return rational_number_expand(c,a);
+  }
+  Theorem np=rational_number_product(c,a.numerator,factor),dp=rational_number_product(c,a.denominator,factor);
+  theory_require(get_thm(dp)->f==denominator,"common denominator multiple");*numerator=get_thm(np)->f;
+  Theorem scaled=rational_factored_ratio(c,a.numerator,a.denominator,factor,np,dp);
+  return rational_chain(rational_number_expand(c,a),proof_symm(scaled));
+}
+static Theorem rational_add_common_build(Symbol a,Symbol b,Symbol inverse) {
+  Symbol add=require_rational_add(state),sum=term(add,a,b);
+  Theorem t=rational_exact("rat-mul-comm",sum,inverse);
+  t=rational_chain(t,rational_exact("rat-distributive",term(boolean.Pair,inverse,a),b));
+  t=rational_chain(t,proof_congruence(add,rational_exact("rat-mul-comm",inverse,a),rational_exact("rat-mul-comm",inverse,b)));
+  return proof_symm(t);
+}
+static Theorem rational_calculate_add_uncached(RationalCalculator *c,RationalNumber a,RationalNumber b,RationalNumber *out) {
+  state=c->definitions;
+  if (a.denominator==boolean.True && b.denominator==boolean.True) return rational_calculate_add_fallback(c,a,b,out);
+  Symbol denominator=a.denominator,af=boolean.True,bf=boolean.True;
+  if (a.denominator!=b.denominator) {
+    mpz_t ad,bd,g;mpz_inits(ad,bd,g,NULL);
+    bool ok=rational_integer_value(a.denominator,ad,0) && rational_integer_value(b.denominator,bd,0);
+    if (ok) {
+      mpz_gcd(g,ad,bd);mpz_divexact(ad,ad,g);bf=rational_integer_symbol(c,ad);
+      mpz_mul(ad,ad,bd);denominator=rational_integer_symbol(c,ad);
+      mpz_divexact(bd,bd,g);af=rational_integer_symbol(c,bd);
+    }
+    mpz_clears(ad,bd,g,NULL);if (!ok) return rational_calculate_add_fallback(c,a,b,out);
+  }
+  ScratchMark mark=theory_scratch_mark();Symbol an,bn,mul=require_rational_mul(state),add=require_rational_add(state),inv=un(require_rational_inv(state),denominator);
+  Theorem at=rational_common_denominator(c,a,af,denominator,&an),bt=rational_common_denominator(c,b,bf,denominator,&bn);
+  Theorem t=proof_congruence(add,at,bt);
+  const ProofRecipe recipe={.name="rational common denominator addition.v1",.arity=3,.equation=true,.derive=rational_add_common_build};
+  proof_recipe_library_template(&recipe);t=rational_chain(t,proof_recipe_apply(&recipe,an,bn,inv));
+  Theorem sum=rational_number_sum(c,an,bn);*out=(RationalNumber){get_thm(sum)->f,denominator};
+  t=rational_chain(t,proof_congruence(mul,sum,proof_refl(inv)));
+  t=rational_chain(t,proof_symm(rational_number_expand(c,*out)));
+  return theory_scratch_return(mark,rational_chain(t,rational_number_finish(c,out)));
 }
 Theorem rational_number_normalized(RationalCalculator *c,RationalNumber a) {
   state=c->definitions;Symbol v=rational_number_value(c,a);
@@ -272,7 +327,7 @@ static Theorem rational_calculation(RationalCalculator *c,unsigned op,RationalNu
   if (c->small_cache[slot].theorem) {
     ++c->stats.hits;*out=c->small_cache[slot].result;return c->small_cache[slot].theorem;
   }
-  char name[120];snprintf(name,sizeof(name),"lemma.rational.small.%u.%d_%d.%d_%d.v1",op,values[0],values[1],values[2],values[3]);
+  char name[120];snprintf(name,sizeof(name),"lemma.rational.small.%u.%d_%d.%d_%d.v2",op,values[0],values[1],values[2],values[3]);
   Theorem t=lemma_find(name,NULL);
   if (t) {
     Symbol f=op==0?require_rational_add(state):op==1?require_rational_mul(state):op==2?require_rational_inv(state):op==4?require_rational_neg(state):require_rational_div(state);

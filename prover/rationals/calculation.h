@@ -19,6 +19,10 @@ void rational_calculator_cache_small(RationalCalculator *,bool enabled);
 RationalCalculationStats rational_calculator_stats(const RationalCalculator *);
 Symbol rational_number_value(RationalCalculator *,RationalNumber);
 /* Exact operation(input values) = output value, all replayed by the kernel.
+ * Addition plans an LCM denominator; multiplication cross-cancels before
+ * evaluating products. Results are reduced by checked factorizations.
+ * For compact numerals exceeding the expansion budget, structural arithmetic
+ * remains available and a result may be an unreduced exact fraction.
  * Numerator arithmetic shares the existing small numeral caches. */
 Theorem rational_calculate_add(RationalCalculator *,RationalNumber,RationalNumber,RationalNumber *out);
 Theorem rational_calculate_negate(RationalCalculator *,RationalNumber,RationalNumber *out);
@@ -32,4 +36,9 @@ Theorem rational_number_times_denominator(RationalCalculator *,RationalNumber); 
 Theorem rational_natural_positive_part(RationalCalculator *,Symbol n);
 Theorem rational_natural_nonzero(RationalCalculator *,Symbol n);
 Theorem rational_natural_not_le_zero(RationalCalculator *,Symbol n);
+/* Untrusted syntax/zero planning; these functions grant no theorem. */
+bool rational_number_read(RationalCalculator *,Symbol,RationalNumber *);
+bool rational_expression_is_zero(RationalCalculator *,Symbol);
+/* Optional checked True = not(expression <= 0), or 0 for the exact path. */
+Theorem rational_expression_positive(RationalCalculator *,Symbol);
 #endif

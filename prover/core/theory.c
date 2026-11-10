@@ -3,8 +3,30 @@
 #include <string.h>
 #include "prover/core/theory.h"
 
-static TheoryNode *nodes;
+/* Symbol numbers never change, but dead metadata pages need not stay resident.
+ * Small pages also keep isolated surviving conflict terms inexpensive. */
+enum { NODE_PAGE_BITS=7, NODE_PAGE_SIZE=1<<NODE_PAGE_BITS };
+static TheoryNode **nodes;
 static size_t capacity, symbol_count = 2;
+static TheoryNode *node_at(Symbol s) {
+  TheoryNode *page=nodes[s>>NODE_PAGE_BITS];
+  return page ? page+(s&(NODE_PAGE_SIZE-1)) : NULL;
+}
+static TheoryNode *node_create(Symbol s) {
+  size_t page=s>>NODE_PAGE_BITS;
+  if (page>=capacity) {
+    size_t next=capacity?capacity*2:16;
+    theory_require(next>capacity && next<=SIZE_MAX/sizeof(*nodes),"node page capacity");
+    nodes=realloc(nodes,next*sizeof(*nodes));
+    theory_require(nodes!=NULL,"node page index allocation");
+    memset(nodes+capacity,0,(next-capacity)*sizeof(*nodes));capacity=next;
+  }
+  if (!nodes[page]) {
+    nodes[page]=calloc(NODE_PAGE_SIZE,sizeof(**nodes));
+    theory_require(nodes[page]!=NULL,"node page allocation");
+  }
+  return node_at(s);
+}
 static uint64_t metadata_epoch;
 enum { SLOT_FREE, SLOT_RESERVED, SLOT_SCRATCH, SLOT_CACHE, SLOT_KEPT_CACHE, SLOT_IMPORTED };
 static unsigned char *slots;
@@ -28,9 +50,9 @@ void theory_report_slots(const char *phase,uint64_t index) {
   if (!enabled) return;
   fprintf(stderr,"SLOTS {\"phase\":\"%s\",\"index\":%llu,\"reserved\":%zu,\"scratch\":%zu,"
           "\"definitions\":%zu,\"peak_live\":%zu,\"peak_scratch\":%zu,\"interval_peak\":%zu,"
-          "\"interval_scratch_peak\":%zu,\"extent\":%zu,\"kernel_capacity\":%llu}\n",
+          "\"interval_scratch_peak\":%zu,\"extent\":%zu,\"symbols\":%zu,\"kernel_capacity\":%llu}\n",
           phase,(unsigned long long)index,reserved_count,scratch_live,node_definitions,
-          live_peak,scratch_peak,interval_peak,interval_scratch_peak,slot_extent,
+          live_peak,scratch_peak,interval_peak,interval_scratch_peak,slot_extent,symbol_count,
           (unsigned long long)get_thm_limit());
   interval_peak=reserved_count+scratch_live;
   interval_scratch_peak=scratch_live;
@@ -46,8 +68,10 @@ static size_t free_heads[FREE_BINS];
 static uint64_t free_bins[2];
 _Static_assert(sizeof(size_t)<=sizeof(uint64_t), "theorem slot index width");
 
-typedef struct { Symbol f, x, y, out; } DefinitionEntry;
-static DefinitionEntry *definitions;
+/* The immutable kernel definition already stores the entire key and result.
+ * Index its stable theorem handle, not a second copy of all four symbols.
+ * Collection rebuilds the table after releasing dead definition slots. */
+static Theorem *definitions;
 static size_t definition_capacity, definition_count;
 
 static uint64_t mix(uint64_t x) {
@@ -63,14 +87,15 @@ static size_t definition_bucket(Symbol f, Symbol x, Symbol y, size_t size) {
 
 static void grow_definitions(void) {
   size_t next = definition_capacity ? definition_capacity * 2 : 128;
-  theory_require(next > definition_capacity && next <= SIZE_MAX / sizeof(DefinitionEntry), "definition index capacity");
-  DefinitionEntry *table = calloc(next, sizeof(*table));
+  theory_require(next > definition_capacity && next <= SIZE_MAX / sizeof(*definitions), "definition index capacity");
+  Theorem *table = calloc(next, sizeof(*table));
   theory_require(table != NULL, "definition index allocation");
   for (size_t i = 0; i < definition_capacity; ++i) {
-    DefinitionEntry entry = definitions[i];
-    if (!entry.out) continue;
-    size_t slot = definition_bucket(entry.f, entry.x, entry.y, next);
-    while (table[slot].out) slot = (slot + 1) & (next - 1);
+    Theorem entry = definitions[i];
+    if (!entry) continue;
+    ThmBody h=*get_thm(entry);
+    size_t slot = definition_bucket(h.f, h.x, h.y, next);
+    while (table[slot]) slot = (slot + 1) & (next - 1);
     table[slot] = entry;
   }
   free(definitions);
@@ -361,48 +386,66 @@ void theory_collect_definitions(bool force) {
       marked[r->symbols[i]]=1;
     }
   /* Definitions only refer backwards: one reverse scan closes all roots. */
-  for (size_t s=symbol_count;s-->2;) if (marked[s] && nodes[s].definition) {
-    ThmBody h=*get_thm(nodes[s].definition);
-    marked[h.f]=marked[h.x]=marked[h.y]=1;
+  size_t page_count=(symbol_count+NODE_PAGE_SIZE-1)>>NODE_PAGE_BITS;
+  for (size_t page=page_count;page--;) if (nodes[page]) {
+    size_t begin=page<<NODE_PAGE_BITS,end=begin+NODE_PAGE_SIZE;
+    if (end>symbol_count) end=symbol_count;
+    for (size_t s=end;s-->begin;) if (marked[s] && node_at(s)->definition) {
+      ThmBody h=*get_thm(node_at(s)->definition);
+      marked[h.f]=marked[h.x]=marked[h.y]=1;
+    }
   }
-  for (size_t s=2;s<symbol_count;++s) if (!marked[s] && nodes[s].definition) {
-    Theorem t=nodes[s].definition;
-    theory_require(!references[t] && slots[t]!=SLOT_IMPORTED,"unrooted definition ownership");
-    nodes[s].definition=0; definition_owner[t]=0;
-    --node_definitions; --reserved_count; release_slots(t,1);
+  for (size_t page=0;page<page_count;++page) if (nodes[page]) {
+    size_t begin=page<<NODE_PAGE_BITS,end=begin+NODE_PAGE_SIZE;
+    if (end>symbol_count) end=symbol_count;
+    bool live=false;
+    for (size_t s=begin;s<end;++s) {
+      TheoryNode *node=node_at(s);
+      if (!marked[s] && node->definition) {
+        Theorem t=node->definition;
+        theory_require(!references[t] && slots[t]!=SLOT_IMPORTED,"unrooted definition ownership");
+        node->definition=0; definition_owner[t]=0;
+        --node_definitions; --reserved_count; release_slots(t,1);
+      }
+      live|=node->definition || node->name || node->constant || node->unary;
+    }
+    if (!live) { free(nodes[page]);nodes[page]=NULL; }
   }
   free(marked);
   /* Rebuild interning without dead bodies. A future request for a discarded
    * body gets a fresh symbol and a genuine kernel definition, never an
    * unchecked restoration of the old theorem. */
-  DefinitionEntry *old=definitions; size_t old_capacity=definition_capacity;
+  /* The surviving node definitions contain the entire index. Release the
+   * old table before allocating its replacement: retaining both can double
+   * a large index's peak memory even when collection does not shrink it. */
+  free(definitions);
   definition_capacity=128;
   while (definition_capacity/2<node_definitions) definition_capacity*=2;
   definitions=calloc(definition_capacity,sizeof(*definitions));
   theory_require(definitions!=NULL,"live definition index allocation");
   definition_count=0;
-  for (size_t i=0;i<old_capacity;++i) {
-    DefinitionEntry e=old[i];
-    if (!e.out || !nodes[e.out].definition) continue;
-    size_t bucket=definition_bucket(e.f,e.x,e.y,definition_capacity);
-    while (definitions[bucket].out) bucket=(bucket+1)&(definition_capacity-1);
-    definitions[bucket]=e; ++definition_count;
+  for (size_t page=0;page<page_count;++page) if (nodes[page]) {
+    size_t begin=page<<NODE_PAGE_BITS,end=begin+NODE_PAGE_SIZE;
+    if (end>symbol_count) end=symbol_count;
+    for (size_t s=begin;s<end;++s) {
+      if (!node_at(s)->definition) continue;
+      ThmBody h=*get_thm(node_at(s)->definition);
+      size_t bucket=definition_bucket(h.f,h.x,h.y,definition_capacity);
+      while (definitions[bucket]) {
+        ThmBody previous=*get_thm(definitions[bucket]);
+        if (previous.f==h.f && previous.x==h.x && previous.y==h.y) break;
+        bucket=(bucket+1)&(definition_capacity-1);
+      }
+      /* Imported/fresh definitions can have duplicate bodies. Preserve the
+       * earliest live representative, just as ordinary interning does. */
+      if (!definitions[bucket]) { definitions[bucket]=node_at(s)->definition; ++definition_count; }
+    }
   }
-  free(old);
 }
 
 static void record_node(Symbol s, const char *name, Theorem definition) {
   theory_require(s == symbol_count, "all new nodes must use the theory API");
-  if (s >= capacity) {
-    size_t next = capacity ? capacity * 2 : 64;
-    theory_require(next > capacity && next <= SIZE_MAX / sizeof(TheoryNode), "node capacity");
-    TheoryNode *p = realloc(nodes, next * sizeof(TheoryNode));
-    theory_require(p != NULL, "node allocation");
-    memset(p + capacity, 0, (next - capacity) * sizeof(TheoryNode));
-    nodes = p;
-    capacity = next;
-  }
-  nodes[s] = (TheoryNode){ .name = name, .definition = definition };
+  *node_create(s)=(TheoryNode){ .name=name, .definition=definition };
   if (definition) definition_owner[definition]=s;
   node_definitions+=definition!=0;
   ++symbol_count;
@@ -489,16 +532,16 @@ void theory_import_node(Symbol symbol, const char *name, Theorem definition) {
                    "imported definition must match the kernel and use earlier symbols");
     if (!definition_capacity || definition_count >= definition_capacity / 2) grow_definitions();
     size_t slot = definition_bucket(h.f, h.x, h.y, definition_capacity);
-    while (definitions[slot].out) {
-      DefinitionEntry entry = definitions[slot];
+    while (definitions[slot]) {
+      ThmBody entry = *get_thm(definitions[slot]);
       /* External builders may give equal bodies distinct named symbols
        * (e.g. repeated SAT clauses). Keep each node's actual definition;
        * ordinary interning continues to choose the first representative. */
       if (entry.f == h.f && entry.x == h.x && entry.y == h.y) break;
       slot = (slot + 1) & (definition_capacity - 1);
     }
-    if (!definitions[slot].out) {
-      definitions[slot] = (DefinitionEntry){ h.f, h.x, h.y, symbol };
+    if (!definitions[slot]) {
+      definitions[slot] = definition;
       ++definition_count;
     }
   }
@@ -524,7 +567,7 @@ void theory_constant(Symbol s, Theorem laws) {
                 theory_is_reserved(laws) && theory_is_reserved(laws + 1) &&
                 body_is(laws, s, s, X, X) &&
                 body_is(laws + 1, s, s, Y, Y), "constant registration");
-  nodes[s].constant = laws;
+  node_create(s)->constant = laws;
   theory_require(++metadata_epoch != 0,"metadata epoch overflow");
 }
 
@@ -532,7 +575,7 @@ void theory_unary(Symbol s, Theorem law) {
   theory_require(s >= 2 && s < symbol_count && theory_is_reserved(law) &&
                 body_is(law, s, s, X, X),
                 "unary registration");
-  nodes[s].unary = law;
+  node_create(s)->unary = law;
   theory_require(++metadata_epoch != 0,"metadata epoch overflow");
 }
 uint64_t theory_metadata_epoch(void) { return metadata_epoch; }
@@ -540,15 +583,16 @@ uint64_t theory_metadata_epoch(void) { return metadata_epoch; }
 TheoryNode theory_node(Symbol s) {
   theory_require(s < symbol_count, "symbol lookup");
   if (s < 2) return (TheoryNode){ .name = s == X ? "X" : "Y" };
-  return nodes[s];
+  TheoryNode *node=node_at(s);
+  return node ? *node : (TheoryNode){0};
 }
 
 Theorem theory_lookup_definition(Symbol f, Symbol x, Symbol y) {
   if (!definition_capacity) return 0;
   size_t slot=definition_bucket(f,x,y,definition_capacity);
-  while (definitions[slot].out) {
-    DefinitionEntry e=definitions[slot];
-    if (e.f==f && e.x==x && e.y==y) return nodes[e.out].definition;
+  while (definitions[slot]) {
+    ThmBody e=*get_thm(definitions[slot]);
+    if (e.f==f && e.x==x && e.y==y) return definitions[slot];
     slot=(slot+1)&(definition_capacity-1);
   }
   return 0;
@@ -568,16 +612,16 @@ Theorem theory_define(Symbol f, Symbol x, Symbol y) {
   }
   if (!definition_capacity || definition_count >= definition_capacity / 2) grow_definitions();
   size_t slot = definition_bucket(f, x, y, definition_capacity);
-  while (definitions[slot].out) {
-    DefinitionEntry entry = definitions[slot];
-    if (entry.f == f && entry.x == x && entry.y == y) return nodes[entry.out].definition;
+  while (definitions[slot]) {
+    ThmBody entry = *get_thm(definitions[slot]);
+    if (entry.f == f && entry.x == x && entry.y == y) return definitions[slot];
     slot = (slot + 1) & (definition_capacity - 1);
   }
   Theorem t = theory_reserve(1);
   Symbol s = new_node_def(f, x, y, t);
   theory_require(s != 0, "definition");
   record_node(s, NULL, t);
-  definitions[slot] = (DefinitionEntry){ f, x, y, s };
+  definitions[slot] = t;
   ++definition_count;
   return t;
 }

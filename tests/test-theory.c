@@ -147,6 +147,37 @@ static void disposable_ownership(Symbol f,Symbol a,Symbol b) {
   theory_release(d); theory_collect_definitions(true);
   theory_require(!theory_node(parent).definition && !theory_node(child).definition,
     "unreachable definitions release their slots");
+
+  /* Rebuilding from node definitions must handle equal bodies, including
+   * the case where collection removes their former representative. */
+  Symbol first=get_thm(theory_define(f,a,b))->out;
+  Theorem duplicate=theory_reserve(1);
+  Symbol second=new_node_def(f,a,b,duplicate);
+  theory_import_node(second,NULL,duplicate);
+  Symbol pair[]={first,second};roots=theory_roots(pair,2);
+  theory_collect_definitions(true);
+  theory_require(get_thm(theory_define(f,a,b))->out==first,
+    "rebuild preserves earliest duplicate representative");
+  pair[0]=second;
+  theory_collect_definitions(true);
+  theory_require(!theory_node(first).definition &&
+    get_thm(theory_define(f,a,b))->out==second,
+    "rebuild indexes surviving duplicate after former representative dies");
+  theory_roots_end(roots);theory_collect_definitions(true);
+}
+static void collected_pages(Symbol f,Symbol a) {
+  for (unsigned pass=0;pass<3;++pass) {
+    Symbol chain[4096],last=a;
+    for (size_t i=0;i<4096;++i) last=chain[i]=get_thm(theory_define(f,a,last))->out;
+    TheoryRoots *roots=theory_roots(&last,1);
+    theory_collect_definitions(true);
+    for (size_t i=0;i<4096;++i)
+      theory_require(theory_node(chain[i]).definition!=0,"root closure crosses metadata pages");
+    theory_roots_end(roots);theory_collect_definitions(true);
+    for (size_t i=0;i<4096;++i)
+      theory_require(!theory_node(chain[i]).definition,"collected page remains readable as empty metadata");
+    theory_require(theory_symbol_count()>last,"collection preserves symbol numbering");
+  }
 }
 int main(void) {
   theory_require(init(), "kernel initialization");
@@ -192,6 +223,7 @@ int main(void) {
   multiple_results(a,b);
   allocator_stress(a);
   disposable_ownership(f,a,b);
+  collected_pages(f,a);
   theory_require(theory_scratch_mark() == 0, "theory scratch released");
   printf("Passed definition-index checks for %u terms and 4096 allocator operations against a slot-ownership model.\n", 3 * count);
   return 0;

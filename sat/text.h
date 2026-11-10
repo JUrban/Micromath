@@ -8,10 +8,10 @@
 #include "prover/core/theory.h"
 
 typedef struct { FILE *f; char *line,*cursor; size_t capacity,number; const char *path; } Reader;
-static void fail(Reader *r, const char *what) {
+static inline void fail(Reader *r, const char *what) {
   fprintf(stderr,"%s:%zu: %s\n",r->path,r->number,what); exit(EXIT_FAILURE);
 }
-static char *word(Reader *r) {
+static inline char *word(Reader *r) {
   for (;;) {
     if (r->cursor) {
       while (isspace((unsigned char)*r->cursor)) ++r->cursor;
@@ -31,7 +31,7 @@ static char *word(Reader *r) {
     if (*r->cursor=='c') r->cursor=NULL;
   }
 }
-static int64_t integer(Reader *r, const char *p) {
+static inline int64_t integer(Reader *r, const char *p) {
   if (!p) fail(r,"unexpected end of input");
   bool minus=*p=='-'; if (minus || *p=='+') ++p;
   if (!*p) fail(r,"expected integer");
@@ -42,7 +42,7 @@ static int64_t integer(Reader *r, const char *p) {
   }
   return minus ? -(int64_t)n : (int64_t)n;
 }
-static void *alloc(size_t n, size_t size) {
+static inline void *alloc(size_t n, size_t size) {
   theory_require(n<=SIZE_MAX/size,"SAT allocation overflow");
   void *p=calloc(n ? n : 1,size); theory_require(p!=NULL,"SAT allocation"); return p;
 }

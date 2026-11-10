@@ -1,5 +1,6 @@
 #include <string.h>
 #include <stdlib.h>
+#include <gmp.h>
 #include "prover/rationals/theorems.h"
 #include "prover/rationals/calculation.h"
 #include "definitions/numerals.h"
@@ -126,6 +127,7 @@ static Theorem rational_ite_case(Symbol operation,Symbol x,Symbol y,bool yes);
 #include "lattice.inc"
 #include "order.inc"
 #include "calculation.inc"
+#include "interval.inc"
 #include "examples.inc"
 static Theorem rational_pair_one(void) {
   Symbol code=require_rational_pair(state),one=boolean.True;

@@ -1,0 +1,104 @@
+SMT reconstruction: implementation and maintenance notes
+
+Architecture and trust
+----------------------
+The EUF path uses primo.[ch] for parsed certificates, congruence.[ch] for
+untrusted explanations, and proving-conflicts.c for kernel reconstruction.
+The LIA/LRA path uses lra-encoding.[ch] for the source challenge/Boolean view,
+separate domain certificate readers for arithmetic planning, and separate
+conflict reconstructors for proofs. Both finish through sat/lrat.h.
+
+GMP calculations, difference-chain recognition, factor grouping, denominator
+ordering and LRAT lookahead propose work. They never admit a theorem. Exact
+kernel equalities, inequalities and Boolean certificates justify their use.
+The certificate's CNF is an ignored untrusted duplicate: scan its syntax,
+but derive the SAT clauses from the source challenge, not that duplicate.
+
+Ownership boundaries
+--------------------
+The frontend chooses the order of phases and which conflicts are needed. It
+must not also know every Symbol field inside those conflicts. After bridges
+and clausification, it builds a stable root snapshot using:
+  lra_encoding_visit_symbols     all source/encoding symbols, including unused
+  lra_conflict_visit_symbols     symbols owned by one rational conflict
+  lia_conflict_visit_symbols     premises, cuts and difference-chain hints
+The data owners maintain these visitors alongside their structure definitions.
+When adding a Symbol field, audit the visitor in the same change. GMP weights,
+literal IDs and indices are not Symbol handles. Visitors neither allocate
+kernel proofs nor register roots; the caller registers the completed array
+and must keep it unchanged until unregistering it.
+
+Needed future witnesses must survive collections after earlier conflicts.
+Only needed conflicts are rooted; all source inputs remain available. Proofs
+and symbol metadata may refer to the same definitions, but a C-side Symbol
+alone does not keep a definition alive. Release roots before freeing the
+array they borrow. Check saved-theory reload as well as immediate replay.
+
+Proof interfaces
+----------------
+assumptions.[ch] constructs the balanced conflict guard, extracts selected
+premises in one traversal, and complements the guard into a SAT clause.
+LIA and LRA supply only a reader of signed premise IDs; the shared code has
+no knowledge of their premise layouts or arithmetic. Complementation traverses
+the existing guard rather than rebuilding subtrees. Source literal polarity
+comes from the reader, never from inspecting an atom's definition.
+The guard shape, prefix-mask convention, retained assumption results and
+release operation are part of the header contract. These Boolean operations
+do not perform arithmetic normalization or assume Boolean-valuedness.
+
+linear-normalize.[ch] implements shared balanced coefficient collection.
+LinearArithmetic supplies ring-specific operations and proved identities.
+Keep zero cancellation exact; nonzero constant arithmetic may remain an
+expression for later sign/interval evaluation. Numeric shortcuts still need
+kernel evidence. The implementation currently gets its variable vocabulary
+from the active SMT encoding and uses static recipe-callback context; it is
+not yet a general reentrant arithmetic normalization API.
+
+lia_equal returns an ordinary scratch equality even on cache hits, with a
+separate retained cache copy. Eviction cannot invalidate an outstanding
+caller result. lia_compare_equal and lia_discrete_equal instead return
+borrowed, retained comparison-cache handles valid until normalizer teardown;
+those entries are not evicted. Keep that distinction explicit in headers.
+Never store a mutable scratch handle in a cache without establishing ownership.
+
+Unconditional arithmetic equalities can be shared across guards. Guarded
+consequences cannot be reused as unconditional facts. Preserve exact expression
+keys, operand order, polarity and normalization convention when extending caches.
+The integer strictness cache stores le(a+1,b)=less(a,b), in the orientation
+consumed by guarded SUB1; reversing it on every use wastes proof steps.
+
+Module boundaries and remaining cleanup
+--------------------------------------
+The polynomial and factor-planning .inc files are private certificate-reader
+helpers. lia-chain.inc is private LIA proof logic. They rely on their including
+module's domain state; they are not public interfaces. Shared independent
+algorithms should have ordinary .c/.h interfaces, as assumption extraction does.
+Do not abstract a handful of similar proof combinators if their alignment or
+ownership semantics differ.
+
+prove-lra.c is compiled twice using domain aliases. This avoids duplicated
+pipelines, but type/function substitution hides the selected domain. A future
+cleanup should use a small typed domain adapter, preserving static dispatch;
+a void-pointer interface or duplicated LIA/LRA main functions would weaken it.
+LiaNormalizer's exposed statistics/cache fields and linear normalization's
+implicit vocabulary are other candidates for narrower interfaces. None of
+these requires changing the proof representation.
+
+Keep the failure path/line diagnostics close to untrusted input validation.
+Keep proof shape and scratch/retain transitions visible in mathematical code;
+short names are useful for local algebra, but cross-module state needs named
+contracts. Session-global encodings and prover state are intentionally not
+thread-safe; concurrent problems require independent processes today.
+
+Validation
+----------
+Use check-lia/check-lra and check-smt. Include source/challenge preservation,
+strict/negated comparisons, sparse premise selection, future witnesses across
+GC, equality-cache eviction, saved theories and rejection of unrelated CNFs.
+For restructuring, compare raw kernel-step counts and independently check
+wisa5, clock7 and lia-oom under their recorded resource limits. Avoid changing
+algebra and ownership simultaneously: identical steps make a storage-only or
+module-boundary change much easier to review.
+
+Related notes: ../sat/INTERNALS, LIA.md, LRA.md, and Proof-notes.md (historical
+performance investigations; use executable tests for current invariants).

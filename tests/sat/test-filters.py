@@ -83,4 +83,21 @@ with tempfile.TemporaryDirectory(prefix='sat-filters-') as directory:
                 phases=next(l for l in log.splitlines() if l.startswith('Filter replay tree '))
                 costs.append(phases)
         print(name+': '+'; '.join(costs), flush=True)
+        if name == 'shared-learned-subtree':
+            # A false diagnostic/strategy switch must be equivalent to leaving
+            # it unset, including for the actual recorded proof and logging.
+            flags = ('LEGACY', 'KEEP_PREPARATION', 'NO_LAZY', 'NO_SMALL',
+                     'AND_NEGATIVE', 'BINARY', 'PROFILE', 'CLAUSE_PROFILE',
+                     'ORIENTATION_PROFILE')
+            clean = {k: v for k, v in os.environ.items()
+                     if not k.startswith('MICROMATH_FILTER_')}
+            clean['MICROMATH_SAT_FILTERS'] = '1'
+            args = ['./sat/prove-lrat', goal, lrat, proof, '--raw']
+            run(args, env=clean)
+            expected = proof.read_bytes()
+            zero = dict(clean, **{'MICROMATH_FILTER_'+k: '0' for k in flags})
+            result = run(args, env=zero)
+            assert b'Filter ' not in result.stderr, result.stderr
+            assert proof.read_bytes() == expected
+            assert run(['./check-solution', goal, proof]).stdout == b'challenge proven\n'
 print('Small LRAT proofs passed independent replay with both backends.')

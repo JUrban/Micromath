@@ -21,6 +21,8 @@ with tempfile.TemporaryDirectory(prefix='micromath-lra-normalize-') as directory
     (d/'variables.smt2').write_text('(set-logic QF_LRA)\n'+''.join(f'(declare-const x{i} Real)\n' for i in range(32))+'(check-sat)\n')
     run('./smt/build-lra-challenge', d/'base.umd', d/'variables.smt2', d/'variables.umd')
     forms = '''
+((+ (+ x0 (/ 1 3)) (+ (- x0) (/ 1 6)) (- (/ 1 2))) 0)
+((+ (+ x0 (/ 1 3)) (+ (- x0) (/ 1 6)) (- (/ 1 2)) 7) 7)
 ((- x0 x0) 0)
 ((+ x0 (* (- 1) x0)) 0)
 ((+ x0 x1 (- x0) (- x1)) 0)

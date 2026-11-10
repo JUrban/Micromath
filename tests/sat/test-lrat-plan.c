@@ -6,6 +6,7 @@
 #include "prover/core/recipes.h"
 #include "prover/core/cache.h"
 #include <assert.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -144,6 +145,82 @@ static void prepared_aliases(bool same_clause) {
   assert(load_theorems(snapshot)&&proof_stream_replay(proof,&checked));
   assert(!memcmp(&result,&checked,sizeof(result)));fclose(snapshot);fclose(proof);
 }
+/* Exercise module-owned caches across backend/representation changes in one
+ * process. Each learned clause is used in every direction, including the
+ * heavy small-clause packages, and each raw proof is independently replayed. */
+static void small_clause_session(size_t width) {
+  Symbol variables[7],clauses[12],tail[12];
+  int64_t rows[12][4]={{0}};
+  size_t sizes[12]={0},count=2+width*width+1,nvars=2*width+1;
+  for(size_t i=0;i<nvars;++i) variables[i]=theory_opaque("session atom");
+  for(size_t j=0;j<width;++j) rows[0][j]=rows[1][j]=(int64_t)j+1;
+  rows[0][width]=(int64_t)width+1;rows[1][width]=-rows[0][width];
+  sizes[0]=sizes[1]=width+1;
+  for(size_t output=0;output<width;++output) {
+    int64_t unit=(int64_t)(width+2+output);size_t at=2+width*output;
+    for(size_t j=0;j<width;++j) if(j!=output) {
+      rows[at][0]=-(int64_t)(j+1);rows[at][1]=unit;sizes[at++]=2;
+    }
+    rows[at][0]=-(int64_t)(output+1);rows[at][1]=unit;sizes[at]=2;
+    rows[count-1][output]=-unit;
+  }
+  sizes[count-1]=width;
+  for(size_t i=0;i<count;++i) {
+    Symbol values[4];
+    for(size_t j=0;j<sizes[i];++j) {
+      int64_t lit=rows[i][j];values[j]=variables[(size_t)(lit<0?-lit:lit)-1];
+      if(lit<0) values[j]=unary(boolean.Not,values[j]);
+    }
+    clauses[i]=values[sizes[i]-1];
+    for(size_t j=sizes[i]-1;j--;) clauses[i]=term(boolean.Or,values[j],clauses[i]);
+  }
+  tail[count-1]=clauses[count-1];
+  for(size_t i=count-1;i--;) tail[i]=term(boolean.And,clauses[i],tail[i+1]);
+  Theorem premises[12],rest=meet_projection(clauses[0],tail[1],true);
+  premises[0]=meet_projection(clauses[0],tail[1],false);
+  for(size_t i=1;i<count-1;++i) {
+    premises[i]=meet_chain(rest,meet_projection(clauses[i],tail[i+1],false));
+    rest=meet_chain(rest,meet_projection(clauses[i],tail[i+1],true));
+  }
+  premises[count-1]=rest;
+  FILE *snapshot=tmpfile(),*proof=tmpfile(),*lrat=tmpfile();assert(snapshot&&proof&&lrat);
+  fprintf(lrat,"%zu ",count+1);
+  for(size_t i=1;i<=width;++i) fprintf(lrat,"%zu ",i);
+  fputs("0 1 2 0\n",lrat);
+  for(size_t output=0;output<width;++output) {
+    fprintf(lrat,"%zu %zu 0 ",count+2+output,width+2+output);
+    for(size_t j=0;j<width-1;++j) fprintf(lrat,"%zu ",3+width*output+j);
+    fprintf(lrat,"%zu %zu 0\n",count+1,2+width*(output+1));
+  }
+  fprintf(lrat,"%zu 0 ",count+width+2);
+  for(size_t i=0;i<width;++i) fprintf(lrat,"%zu ",count+2+i);
+  fprintf(lrat,"%zu 0\n",count);rewind(lrat);
+  assert(dump_theorems(snapshot)&&record_proof_begin_raw(proof));
+  proof_cache_begin(4096);proof_recipes_begin_boolean(128);
+  sat_lrat_begin(tail[0],nvars,variables);
+  for(size_t i=0;i<count;++i) sat_lrat_add(i+1,rows[i],sizes[i],clauses[i],premises[i],false);
+  ThmBody result=*get_thm(sat_lrat_replay(lrat,"repeated sessions"));
+  assert(result.out==boolean.False&&result.f==tail[0]&&result.x==X&&result.y==Y);
+  sat_lrat_end();proof_recipes_end();proof_cache_end();fclose(lrat);
+  assert(record_proof_end());rewind(snapshot);rewind(proof);ThmBody checked;
+  assert(load_theorems(snapshot)&&proof_stream_replay(proof,&checked));
+  assert(!memcmp(&result,&checked,sizeof(result)));fclose(snapshot);fclose(proof);
+}
+
+static void repeated_sessions(void) {
+  assert(!setenv("MICROMATH_FILTER_LEGACY","0",1));
+  assert(!setenv("MICROMATH_FILTER_NO_SMALL","0",1));
+  assert(!setenv("MICROMATH_FILTER_NO_LAZY","1",1));
+  assert(!setenv("MICROMATH_FILTER_KEEP_PREPARATION","0",1));
+  static const char *modes[]={"heavy","generic","heavy","light","heavy"};
+  for(unsigned i=0;i<5;++i) {
+    assert(!setenv("MICROMATH_SAT_FILTERS",i==1?"0":"1",1));
+    assert(!setenv("MICROMATH_FILTER_EMBED_CNF",i==2?"0":"1",1));
+    assert(!setenv("MICROMATH_FILTER_SMALL",modes[i],1));
+    small_clause_session(i==3?2:3);
+  }
+}
+
 int main(void) {
   assert(init());axioms_init_bool();
   for (size_t i=0;i<3;++i) atoms[i]=theory_opaque("atom");
@@ -177,5 +254,6 @@ int main(void) {
     assert(WIFEXITED(status)&&WEXITSTATUS(status)==0);
   }
   aliased_binary();
+  repeated_sessions();
   puts("LRAT input planning: dependencies, units, deletion, nonseekable fallback and rejection checks passed");
 }

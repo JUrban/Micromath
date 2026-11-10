@@ -1,6 +1,7 @@
 #ifndef SAT_LRAT_H
 #define SAT_LRAT_H
 #include "prover/core/theory.h"
+/* Implementation map, proof representations and ownership: sat/INTERNALS. */
 /* One replay session. Caller owns variables; add borrows its premise and
  * retains the certificates it needs. Deletion releases those certificates.
  * Initial literals additionally allow 0=false and INT64_MIN=true, preserving
@@ -9,7 +10,10 @@
  * Prepare prover/logic/signed.h's Boolean library inside proof recording before
  * adding clauses. It is released by sat_lrat_end. */
 /* CNF-carrying filters are the default. MICROMATH_SAT_FILTERS=0 selects the
- * original signed backend; MICROMATH_FILTER_EMBED_CNF=0 selects plain filters.
+ * original signed backend. Boolean environment switches consistently accept
+ * 0=off and 1=on; configuration is captured once by sat_lrat_begin.
+ *
+ * MICROMATH_FILTER_EMBED_CNF=0 selects plain filters.
  * MICROMATH_FILTER_SMALL=auto|generic|light|heavy controls small-clause
  * preparation (default auto); MICROMATH_FILTER_NO_SMALL=1 aliases generic.
  * MICROMATH_FILTER_PROFILE=1 reports its preparation/application costs at end.

@@ -32,6 +32,13 @@ at most one, while the remaining assertions force it to exceed two.
 RUP-only LRAT and deletes its temporary CNF/LRAT files after completion.
 The certificate producer's CNF is ignored: the prover establishes the
 Boolean conversion of the original source itself.
+Both LRA and LIA readers scan this ignored section without allocating its
+syntax tree. Lexical validation and section presence/duplicate checks remain;
+source expressions, declarations and theory witnesses are still retained.
+Boolean selection releases excess vector capacity after removing intermediate
+Boolean nodes that do not need SAT variables. After LRAT planning, the SAT
+backend releases its duplicate literal lists for unused declared clauses;
+the source encoding and challenge definitions remain available.
 
 ## Reusing a developed theory
 
@@ -120,6 +127,11 @@ Legacy challenges with stored SAT encodings remain readable.
 Before `--save`, the prover releases its temporary SAT state and collects
 unreferenced definitions. Reusable lemmas and their dependencies survive;
 unneeded reconstructed clause definitions do not become saved state metadata.
+Arithmetic reconstruction also collects temporary definitions between conflicts,
+after batches of 262,144 new symbols. The source encoding and needed certificate
+terms remain explicitly rooted. Empty symbol metadata pages are released without
+renumbering symbols, and index rebuilding releases the old table before allocating
+its replacement. This also applies to the shared LIA reconstruction driver.
 
 Asserted conjunctions are split and asserted disjunctions become clauses
 without an extra SAT variable. Internal AND/OR chains share one definition;
@@ -190,10 +202,18 @@ prover does not search for additional arithmetic conflicts.
 
 ## Proof construction and measurements
 
-GMP checks the witnesses and chooses integer multipliers by clearing weight
-denominators. These computations grant no logical facts. The Micromath proof
+GMP checks the witnesses and chooses primitive integer multipliers by clearing
+weight denominators and dividing out their common factor. These computations
+grant no logical facts. The Micromath proof
 then scales and adds inequalities using proved rational-order laws. Strictness
 is preserved only with a proved positive multiplier.
+
+LRA and LIA share a linear traversal for extracting conflict assumptions.
+Internal proofs retain `G = G && subtree`, and leaf lemmas directly produce
+`G => literal`. Sibling projections share their substitutions, while the
+constant-truth substitution is reused for the entire guard. LRA skips branches
+whose premises all have zero weight, including when coefficient factoring is
+enabled. Small guards use direct assumption/projection proofs.
 
 Linear terms form balanced trees. The normalizer extracts one variable at a
 time, moves its occurrences toward the root using associativity and exchange,
@@ -207,7 +227,75 @@ bounded cache: at most 256 entries, with input numerator magnitudes below 16
 and denominators from 1 to 15. The cache stores unconditional exact equations,
 can be reused between conflicts, and survives an explicit theory save.
 Integer calculations also use the numeral library's small-number caches.
-Fractions need not be reduced to perform the field calculations.
+The calculator uses least-common denominators for addition, cross-cancels
+before multiplying numerators and denominators, and reduces resulting
+fractions. Every proposed factorization is proved by numeral multiplication;
+proved rational identities perform the cancellation. GMP only plans the
+factors. Expanding a compact numeral is limited to a 65,536-bit planning
+budget; larger representations keep the exact structural calculation path
+and may return an unreduced fraction. Input fractions need not be reduced.
+
+A bounded planner groups weights that have an equal quotient after division
+by a small source factor. Its candidates are integers 1 through 16, small
+source numerators/denominators, and products of two such factors. Groups are
+chosen greedily by shared-factor bit length and the number of premises.
+The search retains at most 48 base factors, 1,024 candidate divisors, 32,768
+quotients and 128 nontrivial groups; these are optimization budgets, not
+limits on accepted conflicts. Unselected premises keep their original weight.
+
+Within each group, the prover first scales the premises by their small
+cofactors and combines like variable terms. Only then does it multiply the
+remaining polynomial by the common factor. Thus variables that cancel inside
+the group never acquire large coefficients. Every scaling and cancellation is
+kernel checked; the decimal certificate weights do not need to be expanded
+as additional proof obligations. Remaining coefficients use exact arithmetic.
+`MICROMATH_LRA_FACTORS=0` disables this optimization;
+`MICROMATH_LRA_FACTORS_TRACE=1` reports the selected groups during proving.
+
+When no shared-factor grouping is selected, conflicts with at least four
+premises group summands by the denominator of their weighted polynomial
+coefficients. `MICROMATH_LRA_SUM_ORDER=0` disables this ordering heuristic.
+Neither optimization changes the SAT clause or its literals.
+
+Constant evaluation is separate from variable collection. Nonzero constant
+subtrees remain arithmetic expressions; a cheap untrusted check can detect
+cancellation as subtrees meet, in which case the prover establishes zero
+exactly and removes the term immediately. Fractions already in coefficient
+syntax are reused directly instead of reconstructing their division proofs.
+
+For sufficiently large constant expressions, the sign prover first tries
+structural positivity of sums and positive scalar products. Otherwise it
+rounds operands and scalar factors outward to dyadic rationals, starting
+with coarse binary bounds and refining before generating any proof. Only
+positive scalar multiplication, addition and sign reversal transport bounds;
+all comparisons and rewrites are checked by the kernel. Variable coefficients
+are never approximated. Bounds use power-of-two denominators; equality at
+zero uses exact arithmetic. Small calculations use the exact path by default
+(currently fewer than five expression nodes, or all numeral sizes below 32
+bits). Unsupported expressions or planning-budget exhaustion also fall back
+to exact calculation. A strict sign has a separating dyadic precision;
+resource limits are an optimization policy, not a mathematical limitation.
+
+`MICROMATH_LRA_DYADIC=0` disables sign shortcuts, while `=1` also tries them
+on small expressions for comparisons. `MICROMATH_LRA_DYADIC_TRACE=1` reports
+structural sign proofs and the selected binary precision parameter. Refining
+an unsuccessful candidate creates no kernel proof steps.
+
+On the handoff's `clock7` example, fraction reduction alone reduced raw proof
+steps from 487,925,046 to 268,138,280. Denominator grouping and primitive
+weights brought this to 244,240,954. Constant separation, direct coefficient
+reuse and binary sign certificates brought the total to 186,734,717 (23.5%
+fewer steps). With the new representation but sign shortcuts disabled the
+comparison run used 220,307,867 steps. Adding common-factor grouping brings
+the full raw proof to **125,383,277 steps**, another 32.9% reduction. Complete
+streams pass independent replay. The enabled/disabled comparison took
+19.56/28.50 seconds and 202/376 MiB peak RSS; timings are observational.
+Without factor grouping, 270 of the 388 used conflicts used dyadic bounds:
+211 at the initial precision setting and 59 after its first refinement. The standalone constant sum from certificate line 551 takes
+358,496 exact arithmetic-phase steps versus 211,096 with binary bounds;
+a positive-summands example takes 130,858 versus 42,171. On a small-fraction
+example the default retains the cheaper exact calculation (32,709 steps,
+versus 41,379 when the dyadic path is forced).
 
 The prover reports generated kernel steps for library preparation, source
 conversion, theory conflicts, and SAT replay, followed by total exported and
@@ -221,5 +309,7 @@ make check-lra check-lra-encoding check-lra-clauses check-rational-calculation
 
 Tests independently replay the exported proofs, exercise saved-theory reuse,
 zero weights, strictness, fractional and negative coefficients, nested `ite`,
-and invalid witnesses. If the local `smt/lra-starter` bundle is present, its
+structural positivity, coarse and finely refined dyadic bounds, exact zero
+boundaries, grouped factors with zero weights and strictness, saved interval
+and grouping lemmas, and invalid witnesses. If the local `smt/lra-starter` bundle is present, its
 12 supplied problems are tested as well.

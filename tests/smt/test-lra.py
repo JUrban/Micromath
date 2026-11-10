@@ -16,8 +16,9 @@ if not solver:
     print('LRA end-to-end tests skipped: CaDiCaL is unavailable')
     raise SystemExit(0)
 
-def run(*args, ok=True):
-    p = subprocess.run([str(a) for a in args], text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+def run(*args, ok=True, environment=None):
+    p = subprocess.run([str(a) for a in args], text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                       env={**os.environ, **(environment or {})})
     assert (p.returncode == 0) == ok, (args, p.returncode, p.stdout, p.stderr)
     return p.stdout + p.stderr
 
@@ -26,7 +27,7 @@ with tempfile.TemporaryDirectory(prefix='micromath-lra-') as directory:
     base = d/'base.umd'
     run('./build-axioms', '--fragment', 'finitary', base)
     serial = 0
-    def prove(source, cert, theory=base, save=None, options=()):
+    def prove(source, cert, theory=base, save=None, options=(), environment=None):
         global serial
         serial += 1
         challenge = d/f'challenge-{serial}.umd'
@@ -35,7 +36,7 @@ with tempfile.TemporaryDirectory(prefix='micromath-lra-') as directory:
         args = ['./smt/prove-lra', challenge, cert, proof, '--cadical', solver, *options]
         if save:
             args += ['--save', save]
-        report = run(*args)
+        report = run(*args, environment=environment)
         assert 'challenge proven' in run('./check-solution', challenge, proof)
         pieces = [int(n) for n in re.findall(r'^(?:Library preparation|Source conversion|LRA checking|SAT checking): (\d+)', report, re.M)]
         generated = int(re.search(r'/ (\d+) generated steps', report)[1])
@@ -158,6 +159,67 @@ with tempfile.TemporaryDirectory(prefix='micromath-lra-') as directory:
     source, cert = fixture('strict-unit', '(declare-const x Real)',
         '(assert (< x x))', '(conflict-lra ((< x x) 1))')
     prove(source, cert, theory=saved)
+
+    # Coarse sign proofs, adaptive dyadic refinement, and exact boundary
+    # cancellation all produce ordinary independently replayed proofs.
+    big = 2**40 + 7
+    calculations = {
+        'positive-sum': (f'(+ (* {big} (/ 1001 999)) (* {big} (/ 1501 1000)))', '<=', 'structural positivity'),
+        'mixed-dyadic': (f'(+ (* {big} (/ 2335 666)) (- (* {big} (/ 1001 1000))) (- (* {big} (/ 1001 1000))))', '<=', 'dyadic precision'),
+        'fraction-scale': (f'(+ (* (/ {big} 999) (/ 1501 1000)) (- (/ {big} 1000)))', '<=', 'dyadic precision'),
+        'negative-scaled': (f'(+ {big} (* (/ {big} 999) (- (/ 1501 1000))))', '<=', 'dyadic precision'),
+        'negative-numerator': (f'(+ (/ (- {big}) 999) (/ {big} 998))', '<=', 'dyadic precision'),
+        'fine-dyadic': (f'(- (/ {big+1} {big}) (/ {big} {big+1}))', '<=', 'dyadic precision 64'),
+        'exact-boundary': ('(+ (/ 1 3) (/ 1 6) (- (/ 1 2)))', '<', None),
+    }
+    for name, (expression, relation, method) in calculations.items():
+        atom = f'({relation} {expression} 0)'
+        source, cert = fixture(name, '', f'(assert {atom})', f'(conflict-lra ({atom} 1))')
+        for mode in ('0', '1'):
+            interval_saved = d/'interval-theory.umd' if name == 'mixed-dyadic' and mode == '1' else None
+            _, _, report = prove(source, cert, theory=saved, options=('--raw',), save=interval_saved,
+                environment={'MICROMATH_LRA_DYADIC': mode, 'MICROMATH_LRA_DYADIC_TRACE': '1'})
+            if mode == '1' and method:
+                assert method in report, (name, report)
+            if mode == '0' or not method:
+                assert 'Constant sign:' not in report, (name, report)
+            if interval_saved:
+                _, _, warm = prove(source, cert, theory=interval_saved, options=('--raw',),
+                    environment={'MICROMATH_LRA_DYADIC': '1'})
+                assert int(re.search(r'/ (\d+) generated steps', warm)[1]) < int(re.search(r'/ (\d+) generated steps', report)[1])
+
+    source, cert = fixture('small-exact-default', '',
+        '(assert (<= (+ (/ 1 3) (/ 1 7) (- (/ 1 5))) 0))',
+        '(conflict-lra ((<= (+ (/ 1 3) (/ 1 7) (- (/ 1 5))) 0) 1))')
+    _, _, report = prove(source, cert, theory=saved,
+        environment={'MICROMATH_LRA_DYADIC': 'auto', 'MICROMATH_LRA_DYADIC_TRACE': '1'})
+    assert 'Constant sign:' not in report, report
+
+    # Group large weights through their small source cofactors. The third
+    # weight is one, so primitive-weight reduction cannot remove their factor.
+    k = 329335332003
+    grouped_saved = d/'grouped-theory.umd'
+    for strict in (False, True):
+        a = f'({"<" if strict else "<="} (+ (* 1001 x) y) 0)'
+        b = '(<= (* (- 1000) x) 0)'
+        c = f'(<= {0 if strict else 1} (* {1000*k} y))'
+        source, cert = fixture('factor-group-'+str(strict),
+            '(declare-const x Real)(declare-const y Real)(declare-const z Real)',
+            f'(assert {a})(assert {b})(assert {c})',
+            f'(conflict-lra ({a} {1000*k}) ((<= z 7) 0) ({b} {1001*k}) ({c} 1))')
+        reports = {}
+        for mode in ('0', '1'):
+            _, _, reports[mode] = prove(source, cert, theory=saved, options=('--raw',),
+                save=grouped_saved if mode == '1' else None,
+                environment={'MICROMATH_LRA_FACTORS': mode, 'MICROMATH_LRA_FACTORS_TRACE': '1'})
+        assert 'Factor group' not in reports['0']
+        assert f'2 premises, factor {k}' in reports['1'], reports['1']
+        exact, grouped = [int(re.search(r'LRA checking: (\d+)', reports[m])[1]) for m in ('0', '1')]
+        assert grouped < exact, (strict, exact, grouped)
+        print(f'LRA factor groups (strict={strict}): {exact} -> {grouped} arithmetic steps')
+        _, _, warm = prove(source, cert, theory=grouped_saved,
+            environment={'MICROMATH_LRA_FACTORS': '1'})
+        assert int(re.search(r'/ (\d+) generated steps', warm)[1]) < int(re.search(r'/ (\d+) generated steps', reports['1'])[1])
 
     # Producer CNF cannot replace the source statement or add axioms.
     source, cert = fixture('unrelated-cnf', '(declare-const p Bool)', '(assert p)', '')

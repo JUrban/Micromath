@@ -1,5 +1,8 @@
 # Proving SMT problems with Micromath
 
+For implementation boundaries, ownership, and maintenance checks, see
+[INTERNALS](INTERNALS) and [SAT internals](../sat/INTERNALS).
+
 Given a `.primo` statement and its theory conflicts, these tools produce one
 Micromath proof that the original statement is unsatisfiable. The supported
 fragment of the tools described below is clausified QF_UF with one uninterpreted object sort, object

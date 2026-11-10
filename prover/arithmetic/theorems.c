@@ -1431,3 +1431,4 @@ Theorem arithmetic_minimum_cases(DefinitionState *definitions,Symbol a,Symbol b)
 
 #include "linear.h"
 #include "linear.inc"
+#include "linear-chain.inc"

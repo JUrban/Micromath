@@ -27,7 +27,9 @@ int main(int argc,char **argv) {
   Theorem result=proof_refl(boolean.True);
   for (size_t i=0;i<forms->n;++i) {
     uint64_t start=record_proof_input_steps();ScratchMark mark=theory_scratch_mark();RationalNumber coefficient;
-    Theorem t=lra_linear_constant(normal,expressions[i],&coefficient);
+    Theorem separated=lra_linear_constant_expression(normal,expressions[i]);
+    Theorem evaluated=lra_linear_constant(normal,get_thm(separated)->f,&coefficient);
+    Theorem t=proof_trans(separated,evaluated);
     if (get_thm(t)->out!=expressions[i] || get_thm(t)->f!=expected[i]) print_thm(t);
     assert(get_thm(t)->out==expressions[i] && get_thm(t)->f==expected[i]);
     result=proof_trans(proof_symm(bool_and_idempotent(boolean.True)),proof_congruence(boolean.And,result,proof_equation(eq_introduce(t))));

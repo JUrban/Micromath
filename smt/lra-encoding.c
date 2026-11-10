@@ -53,12 +53,23 @@ static void append_expr(Expr *e,Expr *a) {
 }
 /* The declaration pass checks lexical structure without allocating assertion
  * trees. The ordinary reader and compilation pass retain their expressions. */
-static Expr *parse(unsigned depth,bool retain) {
+static Expr *parse(unsigned depth,bool retain,bool certificate) {
   if (depth>512) fail(line,"nesting exceeds 512");
   space();size_t at=line;Expr *e=NULL;
   if (retain) { e=calloc(1,sizeof(*e));if (!e) fail(line,"out of memory");e->line=at; }
   if (ch=='(') {
-    take();space();while (ch!=')') { if (ch==EOF) fail(at,"unclosed expression");Expr *a=parse(depth+1,retain);if (retain) append_expr(e,a);space(); }take();return e;
+    take();space();while (ch!=')') {
+      if (ch==EOF) fail(at,"unclosed expression");
+      /* Certificate CNF is an untrusted duplicate of the source statement.
+       * Keep its section header for duplicate/presence checks, but only scan
+       * the ignored body. Quoting, nesting and lexical errors still matter. */
+      bool skip=certificate && retain && depth==1 && e->n==1 &&
+        e->items[0]->text && !e->items[0]->quoted && !e->items[0]->string &&
+        !strcmp(e->items[0]->text,"cnf");
+      Expr *a=parse(depth+1,retain && !skip,certificate);
+      if (retain && !skip) append_expr(e,a);
+      space();
+    }take();return e;
   }
   if (ch==EOF || ch==')') fail(line,"expected expression");
   int delimiter=(ch=='|' || ch=='"') ? ch : 0;
@@ -152,7 +163,7 @@ static void label(Symbol s,const char *wanted) {
     bool used;
     do {
       snprintf(fallback,sizeof(fallback),"%sSymbol%zu",domain,++label_serial);used=name_used(fallback);
-      for (size_t i=0;i<decl_count;++i) if (!strcmp(decls[i].name,fallback)) used=true;
+      if (source_index(fallback)) used=true;
     } while (used);
     name=fallback;
     fprintf(stderr,"%s challenge: display name '%s' renamed to '%s'\n",integers?"LIA":"LRA",wanted,name);
@@ -366,15 +377,15 @@ static void declarations(Expr **commands,size_t n) {
  * allocate trees for the (usually much larger) assertion bodies. */
 static void read_declarations(void) {
   while (ch!=EOF) {
-    if (ch!='(') { parse(0,false);space();continue; }
+    if (ch!='(') { parse(0,false,false);space();continue; }
     Expr command={.line=line};take();space();
     if (ch==')') { take();space();continue; }
-    Expr *head=parse(1,true);bool keep=atom(head,"declare-fun") || atom(head,"declare-const");
+    Expr *head=parse(1,true,false);bool keep=atom(head,"declare-fun") || atom(head,"declare-const");
     append_expr(&command,head);
     while (ch!=')') {
       space();if (ch==EOF) fail(command.line,"unclosed expression");
       if (ch==')') break;
-      Expr *arg=parse(1,keep);if (keep) append_expr(&command,arg);
+      Expr *arg=parse(1,keep,false);if (keep) append_expr(&command,arg);
     }
     take();
     if (keep) { Expr *e=&command;declarations(&e,1); }
@@ -500,6 +511,11 @@ static void select_booleans(Value *assertions,size_t n) {
     size_t id=map[i];booleans[id-1]=v;bool_index[v.s]=(int)id;
   }
   bool_count=kept;
+  /* Selection has already removed the unused Boolean intermediates. Their
+   * old vector capacity can dwarf the actual SAT vocabulary on large CNFs. */
+  if (bool_count<bool_cap/2) {
+    booleans=resize(booleans,bool_count,sizeof(*booleans));bool_cap=bool_count;
+  }
   for (size_t i=0;i<decl_count;++i) if (decls[i].sort==BOOL) decls[i].value.lit=remap(decls[i].value.lit,map);
   for (size_t i=0;i<source_count;++i) for (size_t j=0;j<sources[i].n;++j) sources[i].literals[j]=remap(sources[i].literals[j],map);
   free(map);free(uses);free(needed);free(asserted);uses=NULL;needed=asserted=NULL;
@@ -515,13 +531,16 @@ void lra_encoding_begin(DefinitionState *s,TheoremMetadata *m) {
 void lia_encoding_begin(DefinitionState *s,TheoremMetadata *m) {
   lra_encoding_begin(s,m);integers=true;domain="lia";
 }
-LraExpr *lra_read(FILE *in,const char *path) {
+static LraExpr *read_expressions(FILE *in,const char *path,bool certificate) {
   reader_begin(in,path);space();
   Expr *root=calloc(1,sizeof(*root));if (!root) fail(0,"out of memory");
-  while (ch!=EOF) { Expr *e=parse(0,true);append_expr(root,e);space(); }
+  while (ch!=EOF) { Expr *e=parse(0,true,certificate);append_expr(root,e);space(); }
   return root;
 }
+LraExpr *lra_read(FILE *in,const char *path) { return read_expressions(in,path,false); }
+LraExpr *lra_read_certificate(FILE *in,const char *path) { return read_expressions(in,path,true); }
 void lra_expr_free(LraExpr *e) { if (e) free_expr(e); }
+
 bool lra_atom(const LraExpr *e,const char *s) { return atom(e,s); }
 bool lra_form(const LraExpr *e,const char *s) { return form(e,s); }
 static void prepare_arithmetic(void) {
@@ -560,7 +579,7 @@ void lra_encoding_build(FILE *in,const char *path) {
   reader_begin(stream,path);space();
   Symbol *assertions=NULL;size_t assertion_count=0,assertion_cap=0,visible=0;bool logic=false,checked=false,exited=false;
   while (ch!=EOF) {
-    Expr *e=parse(0,true);if (exited) fail(e->line,"command after exit");
+    Expr *e=parse(0,true,false);if (exited) fail(e->line,"command after exit");
     if (form(e,"set-logic")) { count(e,2);if (logic || visible || assertion_count || !atom(e->items[1],integers?"QF_LIA":"QF_LRA")) fail(e->line,"expected one initial set-logic %s",integers?"QF_LIA":"QF_LRA");logic=true; }
     else if (form(e,"set-info")) { count(e,3); /* annotations do not affect the statement */ }
     else if (form(e,"declare-fun") || form(e,"declare-const")) {
@@ -795,6 +814,14 @@ void lra_write_cnf(FILE *out) {
   for (size_t i=0;i<bool_count;++i) fprintf(out,"c atom %zu symbol %" PRIu64 "\n",i+1,booleans[i].s);
   for (size_t i=0;i<clause_count;++i) { for (size_t j=0;j<clauses[i].n;++j) fprintf(out,"%d ",clauses[i].literals[j]);fputs("0\n",out); }
   if (fflush(out) || ferror(out)) fail(0,"write CNF error");
+}
+void lra_encoding_visit_symbols(SmtSymbolVisitor visit,void *context) {
+  visit(context,lra_assertions());visit(context,lra_challenge());
+  for (size_t i=0;i<lra_variable_count();++i) visit(context,lra_variable(i).s);
+  for (size_t i=0;i<lra_boolean_count();++i) visit(context,lra_boolean(i).s);
+  for (size_t i=0;i<lra_clause_count();++i) {
+    LraClause c=lra_clause(i);visit(context,c.s);visit(context,c.source);
+  }
 }
 void lra_encoding_end(void) {
   for (size_t i=0;i<decl_count;++i) free((char *)decls[i].name);

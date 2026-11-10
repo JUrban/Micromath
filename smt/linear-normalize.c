@@ -6,7 +6,7 @@
 
 typedef struct Node {
   struct Node *left,*right,*allocated;
-  size_t variable,minimum;Symbol value;LinearNumber coefficient;
+  size_t variable,minimum;Symbol value;LinearNumber coefficient;bool deferred;
 } Node;
 typedef struct { Node *node;Theorem equality; } Normal;
 typedef struct { Node *head,*tail;Theorem equality; } Extracted;
@@ -16,6 +16,7 @@ struct LinearNormalizer {
   Symbol *variables;Theorem *identities;size_t count;
   size_t *variable_index,index_capacity;
   Node *allocated;
+  bool defer_constants;
 };
 static LinearNormalizer *active;
 static size_t variable_bucket(Symbol s,size_t mask) {
@@ -42,7 +43,7 @@ static Theorem mulcomm(LinearNormalizer *n,Symbol a,Symbol b) { return equation(
 static Node *allocate(LinearNormalizer *n) {
   Node *p=calloc(1,sizeof(*p));theory_require(p!=NULL,"linear expression node");p->allocated=n->allocated;n->allocated=p;return p;
 }
-static bool zero(Node *a) { return a && !a->left && a->coefficient.numerator==boolean.False; }
+static bool zero(Node *a) { return a && !a->left && !a->deferred && a->coefficient.numerator==boolean.False; }
 static bool one(LinearNumber q) { return q.numerator==boolean.True && q.denominator==boolean.True; }
 static Symbol number(LinearNormalizer *n,LinearNumber q) { return n->arithmetic.value(n->arithmetic.data,q); }
 /* Coefficients remain signed numbers, but term syntax keeps the sign outside
@@ -77,6 +78,9 @@ static Node *leaf(LinearNormalizer *n,size_t v,LinearNumber q) {
   }
   return p;
 }
+static Node *deferred_constant(LinearNormalizer *n,Symbol value) {
+  Node *p=allocate(n);p->variable=p->minimum=SIZE_MAX;p->value=value;p->deferred=true;return p;
+}
 static Node *branch(LinearNormalizer *n,Node *a,Node *b) {
   Node *p=allocate(n);p->left=a;p->right=b;p->minimum=a->minimum<b->minimum?a->minimum:b->minimum;
   p->value=term(n->add,a->value,b->value);return p;
@@ -104,12 +108,21 @@ Theorem linear_identity(LinearNormalizer *n,Symbol value) {
 static Theorem addzero(LinearNormalizer *n,Node *a) {
   return chain(equation(n,"add-zero",a->value,a->value),linear_identity(n,a->value));
 }
+static Normal normalize(LinearNormalizer *,Symbol);
 static Normal join(LinearNormalizer *n,Node *a,Node *b) {
   if (zero(b)) return (Normal){a,addzero(n,a)};
   if (zero(a)) return (Normal){b,chain(comm(n,a->value,b->value),addzero(n,b))};
   if (!a->left && !b->left && a->variable==SIZE_MAX && b->variable==SIZE_MAX) {
     Theorem cancelled=cancel_pair(n,a->value,b->value);
     if (cancelled) return (Normal){leaf(n,SIZE_MAX,(LinearNumber){boolean.False,boolean.True}),cancelled};
+    if (n->defer_constants) {
+      Symbol value=term(n->add,a->value,b->value);
+      if (n->arithmetic.constant_is_zero && n->arithmetic.constant_is_zero(n->arithmetic.data,value)) {
+        n->defer_constants=false;Normal out=normalize(n,value);n->defer_constants=true;
+        theory_require(zero(out.node),"checked constant cancellation");return out;
+      }
+      Node *p=deferred_constant(n,value);return (Normal){p,proof_refl(p->value)};
+    }
     LinearNumber q;Theorem t=n->arithmetic.add_numbers(n->arithmetic.data,a->coefficient,b->coefficient,&q);
     return (Normal){leaf(n,SIZE_MAX,q),t};
   }
@@ -131,6 +144,15 @@ static Theorem leaf_expanded(LinearNormalizer *n,Node *p) {
   return chain(t,proof_congruence(n->mul,coefficient,proof_refl(x)));
 }
 static Normal negate(LinearNormalizer *n,Node *p) {
+  if (n->defer_constants && p->minimum==SIZE_MAX && !zero(p)) {
+    Theorem d=theory_node(p->value).definition;
+    if (d && get_thm(d)->f==n->neg) {
+      Symbol v=get_thm(d)->x;
+      Theorem t=chain(equation(n,"neg-involution",v,v),linear_identity(n,v));
+      return (Normal){deferred_constant(n,v),t};
+    }
+    Node *out=deferred_constant(n,unary(n->neg,p->value));return (Normal){out,proof_refl(out->value)};
+  }
   if (p->left) {
     Theorem t=equation(n,"neg-add",p->left->value,p->right->value);
     Normal a=negate(n,p->left),b=negate(n,p->right);
@@ -163,6 +185,9 @@ static Normal product(LinearNormalizer *n,LinearNumber q,Node *p) {
     t=chain(t,proof_diagonal_congruence(n->neg,multiplied.equality));
     Normal out=negate(n,multiplied.node);out.equality=chain(t,out.equality);return out;
   }
+  if (n->defer_constants && p->minimum==SIZE_MAX && !zero(p)) {
+    Node *out=deferred_constant(n,term(n->mul,factor,p->value));return (Normal){out,proof_refl(out->value)};
+  }
   if (p->left) {
     Theorem t=equation(n,"distributive",term(boolean.Pair,factor,p->left->value),p->right->value);
     Normal a=product(n,q,p->left),b=product(n,q,p->right);
@@ -186,6 +211,23 @@ static Normal product(LinearNormalizer *n,LinearNumber q,Node *p) {
   else { LinearNumber positive;if (magnitude(n,result,&positive)) t=chain(t,proof_symm(leaf_expanded(n,out))); }
   return (Normal){out,t};
 }
+static Normal normalize(LinearNormalizer *,Symbol);
+static Normal exact_scalar(LinearNormalizer *n,Normal a) {
+  if (!a.node->left && !a.node->deferred) return a;
+  bool saved=n->defer_constants;n->defer_constants=false;
+  Normal b=normalize(n,a.node->value);n->defer_constants=saved;
+  b.equality=chain(a.equality,b.equality);return b;
+}
+static bool constant_input(LinearNormalizer *n,Symbol value) {
+  if (variable_index(n,value)!=SIZE_MAX) return false;
+  Theorem t=theory_node(value).definition;if (!t) return true;ThmBody d=*get_thm(t);
+  if (d.f==n->neg || d.f==n->to || (n->inv && d.f==n->inv)) return constant_input(n,d.x);
+  if (d.f==n->add || d.f==n->sub || d.f==n->mul || (n->div && d.f==n->div)) return constant_input(n,d.x) && constant_input(n,d.y);
+  return true;
+}
+static Normal normalize_scalar(LinearNormalizer *n,Symbol value) {
+  bool saved=n->defer_constants;n->defer_constants=false;Normal result=normalize(n,value);n->defer_constants=saved;return result;
+}
 static Normal normalize(LinearNormalizer *n,Symbol value) {
   size_t variable=variable_index(n,value);
   if (variable!=SIZE_MAX) return (Normal){leaf(n,variable,(LinearNumber){boolean.True,boolean.True}),proof_refl(value)};
@@ -195,17 +237,42 @@ static Normal normalize(LinearNormalizer *n,Symbol value) {
     Normal out=join(n,a.node,b.node);out.equality=chain(t,out.equality);return out;
   }
   if (d.f==n->mul) {
-    Normal a=normalize(n,d.x),b=normalize(n,d.y);Theorem t=proof_congruence(n->mul,a.equality,b.equality);Normal out;
-    if (!a.node->left && a.node->variable==SIZE_MAX) out=product(n,a.node->coefficient,b.node);
-    else {
-      theory_require(!b.node->left && b.node->variable==SIZE_MAX,"linear multiplication has a scalar factor");
-      t=chain(t,mulcomm(n,a.node->value,b.node->value));out=product(n,b.node->coefficient,a.node);
-    }
+    Normal a,b,out;
+    if (n->defer_constants) {
+      bool left_scalar=constant_input(n,d.x);
+      if (left_scalar && constant_input(n,d.y)) {
+        a=normalize(n,d.x);b=normalize(n,d.y);
+        Theorem t=proof_congruence(n->mul,a.equality,b.equality);
+        if (!a.node->left && !a.node->deferred) out=product(n,a.node->coefficient,b.node);
+        else if (!b.node->left && !b.node->deferred) {
+          t=chain(t,mulcomm(n,a.node->value,b.node->value));out=product(n,b.node->coefficient,a.node);
+        } else {
+          Node *p=deferred_constant(n,term(n->mul,a.node->value,b.node->value));out=(Normal){p,proof_refl(p->value)};
+        }
+        out.equality=chain(t,out.equality);return out;
+      }
+      /* Evaluate a scalar exactly from its original syntax, avoiding a
+       * deferred fraction followed immediately by a second evaluation. */
+      if (left_scalar) { a=normalize_scalar(n,d.x);b=normalize(n,d.y); }
+      else { a=normalize(n,d.x);b=normalize_scalar(n,d.y); }
+    } else { a=normalize(n,d.x);b=normalize(n,d.y); }
+    bool left_scalar=a.node->minimum==SIZE_MAX;
+    if ((a.node->left || a.node->deferred) && b.node->minimum==SIZE_MAX && !b.node->left && !b.node->deferred) left_scalar=false;
+    if (left_scalar) a=exact_scalar(n,a);
+    else { theory_require(b.node->minimum==SIZE_MAX,"linear multiplication has a scalar factor");b=exact_scalar(n,b); }
+    Theorem t=proof_congruence(n->mul,a.equality,b.equality);
+    if (left_scalar) out=product(n,a.node->coefficient,b.node);
+    else { t=chain(t,mulcomm(n,a.node->value,b.node->value));out=product(n,b.node->coefficient,a.node); }
     out.equality=chain(t,out.equality);return out;
   }
   if (n->div && d.f==n->div) {
-    Normal a=normalize(n,d.x),b=normalize(n,d.y);
-    theory_require(!b.node->left && b.node->variable==SIZE_MAX,"linear division has a scalar denominator");
+    /* A fraction already in coefficient syntax needs no evaluation. Its
+     * numeral/type facts are proved when arithmetic actually uses it. */
+    LinearNumber q;
+    if (n->arithmetic.read_number && n->arithmetic.read_number(n->arithmetic.data,value,&q) && number(n,q)==value)
+      return (Normal){leaf(n,SIZE_MAX,q),proof_refl(value)};
+    Normal a=normalize(n,d.x),b=normalize_scalar(n,d.y);
+    theory_require(b.node->minimum==SIZE_MAX,"linear division has a scalar denominator");b=exact_scalar(n,b);
     LinearNumber inverse;Theorem inverted=n->arithmetic.inverse_number(n->arithmetic.data,b.node->coefficient,&inverse);
     Theorem t=proof_congruence(n->div,a.equality,b.equality);
     t=chain(t,n->arithmetic.open(n->arithmetic.data,n->div,a.node->value,b.node->value));
@@ -314,7 +381,25 @@ static Extracted extract(LinearNormalizer *n,Node *p,size_t variable) {
   if (!tail && zero(head) && variable!=SIZE_MAX) { tail=head;head=NULL; }
   return (Extracted){head,tail,t};
 }
-Theorem linear_constant(LinearNormalizer *n,Symbol expression,LinearNumber *out) {
+/* Collect a group's variables before its common scalar is introduced.
+ * Nonzero coefficients remain monomials; constants stay unevaluated. */
+static Normal collect_polynomial(LinearNormalizer *n,Node *p) {
+  if (p->minimum==SIZE_MAX) return (Normal){p,proof_refl(p->value)};
+  Extracted e=extract(n,p,p->minimum);
+  if (!e.tail) return (Normal){e.head,e.equality};
+  Normal rest=collect_polynomial(n,e.tail);
+  if (!e.head) {rest.equality=chain(e.equality,rest.equality);return rest;}
+  Theorem t=chain(e.equality,proof_congruence(n->add,proof_refl(e.head->value),rest.equality));
+  Normal result=join(n,e.head,rest.node);result.equality=chain(t,result.equality);return result;
+}
+Theorem linear_polynomial_expression(LinearNormalizer *n,Symbol expression) {
+  theory_require(!n->allocated,"one linear normalization at a time");ScratchMark mark=theory_scratch_mark();n->defer_constants=true;
+  Normal input=normalize(n,expression),result=collect_polynomial(n,input.node);
+  Theorem t=chain(input.equality,result.equality);n->defer_constants=false;
+  while (n->allocated) { Node *p=n->allocated;n->allocated=p->allocated;free(p); }
+  return theory_scratch_return(mark,t);
+}
+static Theorem collect_constant(LinearNormalizer *n,Symbol expression,LinearNumber *out) {
   theory_require(!n->allocated,"one linear normalization at a time");ScratchMark mark=theory_scratch_mark();
   Normal result=normalize(n,expression);
   while (result.node->minimum!=SIZE_MAX) {
@@ -322,13 +407,19 @@ Theorem linear_constant(LinearNormalizer *n,Symbol expression,LinearNumber *out)
     theory_require(!e.head,"linear combination must cancel every variable");
     result.equality=chain(result.equality,e.equality);result.node=e.tail;
   }
-  if (result.node->left) {
+  if (!n->defer_constants && result.node->left) {
     Extracted e=extract(n,result.node,SIZE_MAX);theory_require(e.head && !e.tail,"constant collection");
     result.equality=chain(result.equality,e.equality);result.node=e.head;
   }
-  *out=result.node->coefficient;
+  if (out) *out=result.node->coefficient;
   while (n->allocated) { Node *p=n->allocated;n->allocated=p->allocated;free(p); }
   return theory_scratch_return(mark,result.equality);
+}
+Theorem linear_constant(LinearNormalizer *n,Symbol expression,LinearNumber *out) {
+  return collect_constant(n,expression,out);
+}
+Theorem linear_constant_expression(LinearNormalizer *n,Symbol expression) {
+  n->defer_constants=true;Theorem t=collect_constant(n,expression,NULL);n->defer_constants=false;return t;
 }
 LinearNormalizer *linear_normalizer_begin(const LinearArithmetic *a) {
   LinearNormalizer *n=calloc(1,sizeof(*n));theory_require(n!=NULL,"linear normalizer");n->arithmetic=*a;
