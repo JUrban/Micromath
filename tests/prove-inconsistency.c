@@ -25,7 +25,7 @@ int main(int argc,char **argv) {
   theory_require(dump && proof,"inconsistency fixture files");
   theory_require(dump_theorem_snapshot_metadata(dump,&metadata) && !fclose(dump),"inconsistent Boolean snapshot");
   theory_import_begin(assumption+1);
-  for (Symbol s=2;s<=get_last_const();++s) theory_import_node(s,NULL,axioms_definition(s));
+  for (Symbol s=2;s<=get_last_const();++s) theory_import_node(s,NULL,theory_import_theorem(axioms_definition(s)));
   theory_require(record_proof_begin(proof),"record inconsistency proof");
   axioms_prove_bool_metadata();
   Theorem x=collapse(X,assumption),y=collapse(Y,assumption);

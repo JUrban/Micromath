@@ -16,7 +16,7 @@ def read(path):
     last, count = struct.unpack_from('<QQ', data, 8)
     bodies = [struct.unpack_from('<4Q', data, 24+32*i) for i in range(count)]
     offset = 16 + 32*count
-    assert data[:8] == b'MLMETA\0\4'
+    assert data[:8] == b'MiMATH\0\4'
     offset += 8
     roles = struct.unpack_from("<3Q", data, offset)
     offset += 32
@@ -47,6 +47,16 @@ with tempfile.TemporaryDirectory(prefix='mini-logic-fragments-') as directory:
         path = root / (fragment + '.dump')
         run('./build-axioms', '--fragment', fragment, path)
         last, bodies, names = read(path)
+        if fragment in ('finitary', 'universes'):
+            # The declaration uses the bare unary Lift and puts the conjunction
+            # in extensionality's application fields, saving two definitions.
+            assert not any(row[1:] == (names['ctxLift'], 0, 0) for row in bodies)
+            swapped = next(out for out, f, a, b in bodies
+                           if (f, a, b) == (names['subset'], 1, 0))
+            assert (names['eq'], names['and'], names['subset'], swapped) in bodies
+            assert not any(out != names['eq'] and (f, a, b) ==
+                           (names['and'], names['subset'], swapped)
+                           for out, f, a, b in bodies)
         expected_names |= additions
         assert set(names) == expected_names, (fragment, set(names) ^ expected_names)
         assert last > prior_last and bodies[:len(prior_bodies)] == prior_bodies

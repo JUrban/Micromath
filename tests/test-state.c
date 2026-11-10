@@ -42,13 +42,16 @@ int main(int argc, char **argv) {
   FILE *import_trace=tmpfile();
   theory_require(import_trace && record_proof_begin_raw(import_trace),"measure state loading");
   theory_require(in && prover_state_load(in,&m,AXIOMS_BOOL) && !fclose(in),"load state fixture");
-  theory_require(record_proof_input_steps()==0,"state loading performs no proof steps");
+  uint64_t import_steps=record_proof_input_steps();
+  theory_require(import_steps==0 || import_steps==4 || import_steps==8,
+                 "state loading only copies theorem zero when necessary");
   theory_require(record_proof_end() && !fclose(import_trace),"end import measurement");
   Theorem loaded_slots=get_thm_used_space();
   lemma_store_begin(&m,true);
   DefinitionState *defs=prover_definitions_begin(&m);
   FILE *proof=fopen(argv[4],"wb");
   theory_require(proof && record_proof_begin_raw(proof),"record continued development");
+  uint64_t startup_steps=record_proof_input_steps();
   ScratchMark frame=theory_scratch_mark();
   axioms_prove_bool_metadata();
   Theorem early=building ? theory_reserve(1) : 0;
@@ -71,12 +74,12 @@ int main(int argc, char **argv) {
     theory_require(h.out==u && h.f==X && h.x==X && h.y==Y,"alternate qualifying equation");
   } else {
     theory_require(theory_node(u).unary && theory_node(c).constant,"custom normalization restored");
-    theory_require(record_proof_input_steps()==0,"loaded setup and definitions do no proof work");
+    theory_require(record_proof_input_steps()==startup_steps,"loaded setup and definitions do no proof work");
   }
   Symbol reverse=term(boolean.Or,Y,X);
   ThmBody expected={boolean.Or,reverse,X,Y};
   Theorem fact=lemma_require("test.state.or_commutative",expected,derive,NULL);
-  if (!building) theory_require(record_proof_input_steps()==0,"saved named theorem does no proof work");
+  if (!building) theory_require(record_proof_input_steps()==startup_steps,"saved named theorem does no proof work");
   Theorem instance=proof_app(u,boolean.And,boolean.Not);
   theory_require(get_thm(instance)->out==unary(u,boolean.And),"restored unary normalization used");
   instance=proof_app(c,boolean.And,boolean.Not);

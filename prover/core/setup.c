@@ -136,6 +136,6 @@ void axioms_init(void) {
   axioms_declare();
   theory_import_begin(axioms_theorem_limit());
   for (Symbol s = 2, last = get_last_const(); s <= last; ++s)
-    theory_import_node(s, NULL, axioms_definition(s));
+    theory_import_node(s, NULL, theory_import_theorem(axioms_definition(s)));
   axioms_prove_metadata();
 }

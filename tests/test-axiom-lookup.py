@@ -13,7 +13,7 @@ def run(*args, ok=True):
 
 def read(path):
     data = path.read_bytes()
-    assert data[:8] == b'MLMETA\0\4'
+    assert data[:8] == b'MiMATH\0\4'
     last, count = struct.unpack_from('<QQ', data, 8)
     bodies = [struct.unpack_from('<4Q', data, 24+32*i) for i in range(count)]
     offset = 24+32*count
@@ -47,7 +47,7 @@ def write(path, last, bodies, roles, tables):
         for entry in entries:
             extension += (struct.pack('<QBB', *entry) if j == 3 else
                           struct.pack('<QQ', entry[0], len(entry[1])) + entry[1])
-    path.write_bytes(b'MLMETA\0\4' + struct.pack('<QQ', last, len(bodies)) +
+    path.write_bytes(b'MiMATH\0\4' + struct.pack('<QQ', last, len(bodies)) +
                      b''.join(struct.pack('<4Q', *h) for h in bodies) +
                      struct.pack('<4Q', *roles, len(extension)) + extension)
 
@@ -87,6 +87,25 @@ with tempfile.TemporaryDirectory(prefix='axiom-lookup-') as d:
     run('./sat/prove-lrat',goal,'sat/examples/unsat5.lrat',proof)
     assert run('./check-solution',goal,proof).stdout == b'challenge proven\n'
 
+    # The same input accepts an axiom, a definition, or an empty slot at 0.
+    # Exercise both exporters: a relocation must never become a new premise.
+    for zero in ('axiom', 'definition', 'empty'):
+        last, bodies, roles, tables = read(original)
+        if zero == 'definition':
+            t = next(i for i, (out, f, x, y) in enumerate(bodies) if out > max(f, x, y))
+            bodies[0], bodies[t] = bodies[t], bodies[0]
+            tables[5] = [(t if v == 0 else 0 if v == t else v, k) for v, k in tables[5]]
+            tables[5].append((0, f'state.definition.v1/{bodies[0][0]}'.encode()))
+        elif zero == 'empty':
+            bodies.insert(0, (0, 0, 0, 0))
+            tables[5] = [(v + 1, k) for v, k in tables[5]]
+        variant = root / f'zero-{zero}.umd'
+        write(variant, last, bodies, roles, tables)
+        run('./sat/build-challenge', variant, 'sat/examples/unsat5.cnf', goal)
+        for options in ((), ('--raw',)):
+            run('./sat/prove-lrat', goal, 'sat/examples/unsat5.lrat', proof, *options)
+            assert run('./check-solution', goal, proof).stdout == b'challenge proven\n'
+
     # Named library preparation can be resumed without rebuilding templates.
     library=root/'library.umd'
     first=run('./build/tests/test-lemma-store','save',changed,library)
@@ -94,6 +113,23 @@ with tempfile.TemporaryDirectory(prefix='axiom-lookup-') as d:
     assert b'recipe builds 0' in second.stdout
     print(first.stdout.decode().strip())
     print(second.stdout.decode().strip())
+    # Constantness uses two adjacent laws. Relocating the first from slot 0
+    # must preserve both laws, including when resuming saved theory metadata.
+    last, bodies, roles, tables = read(library)
+    assert bodies[0] == (0, 0, 0, 0)
+    bodies.insert(1, (0, 0, 0, 0))
+    tables[5] = [(v + 1 if v else 0, k) for v, k in tables[5]]
+    t, key = next((v, k) for v, k in tables[5] if v > 2 and k.startswith(b'lemma.constant.v1/') and k.endswith(b'/0'))
+    assert t > 1
+    tables[5].append((t, b'state.constant.v1/' + key.split(b'/')[1]))
+    mapping = {0: t, 1: t + 1, t: 0, t + 1: 1}
+    for a, b in ((0, t), (1, t + 1)):
+        bodies[a], bodies[b] = bodies[b], bodies[a]
+    tables[5] = [(mapping.get(v, v), k) for v, k in tables[5]]
+    constant_zero = root / 'constant-zero.umd'
+    write(constant_zero, last, bodies, roles, tables)
+    assert b'recipe builds 0' in run('./build/tests/test-lemma-store', 'load', constant_zero, '-').stdout
+
     for mode in ('disabled','full'):
         print(run('./build/tests/test-lemma-store',mode,library,'-').stdout.decode().strip())
     assert b'recursive named lemma' in run('./build/tests/test-lemma-store','cycle',library,'-',ok=False).stderr

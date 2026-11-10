@@ -83,6 +83,13 @@ uint64_t theory_metadata_epoch(void);
  * Equal definition bodies may have different imported symbols: each keeps
  * its definition, while theory_define uses the first representative. */
 void theory_import_begin(Theorem theorem_limit);
+/* Translate external handles: slot 0 is valid, UINT64_MAX means absent.
+ * An occupied zero slot is copied to a retained nonzero slot by kernel rules. */
+Theorem theory_import_theorem(Theorem theorem);
+/* Reestablish the imported alias when starting a new proof recording. */
+void theory_import_replay(void);
+/* Ignore an appended import alias when sizing the original input prefix. */
+Theorem theory_import_input_limit(Theorem used);
 /* After importing a snapshot, reclaim unnamed all-zero slots. Retain any
  * named dummy facts first. Reused holes acquire ordinary, releasable ownership. */
 void theory_import_reclaim_empty(void);

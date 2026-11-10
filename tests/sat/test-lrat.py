@@ -14,7 +14,7 @@ def run(*args):
 
 
 def instructions(data):
-    assert data[:8] == b'MLPROOF\1'
+    assert data[:8] == b'MiPROOF\1'
     i = 8
     while data[i]:
         op = data[i]

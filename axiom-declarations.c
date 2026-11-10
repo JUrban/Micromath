@@ -6,7 +6,7 @@
 
 /* Slots, stable identifier output, and the initialization guard are tracked.
  * Definition bodies are still read directly from the kernel. */
-static Theorem next_theorem = 1;
+static Theorem next_theorem = 0;
 static bool declared;
 static const AxiomLookup *lookup;
 static AxiomIdentifier *identifiers;
@@ -82,7 +82,7 @@ Symbol axiom_define(Symbol f, Symbol x, Symbol y) {
   if (f == X) return x;
   if (f == Y) return y;
   if (x == X && y == Y) return f;
-  for (Theorem t = 1; t < next_theorem; ++t) {
+  for (Theorem t = 0; t < next_theorem; ++t) {
     ThmBody h = *get_thm(t);
     if (h.out <= last && h.f == f && h.x == x && h.y == y &&
         definition_candidate(h) && definition_find(h.out, next_theorem) == t) return h.out;
@@ -95,7 +95,7 @@ void axiom_assume_at(Symbol out, Symbol f, Symbol x, Symbol y, Theorem t) {
   Symbol last = get_last_const();
   axiom_setup_require(out <= last && f <= last && x <= last && y <= last,
           "axiom symbols");
-  axiom_setup_require(t && t < next_theorem, "axiom destination/count");
+  axiom_setup_require(t < next_theorem, "axiom destination/count");
   const ThmBody *previous = get_thm(t);
   axiom_setup_require(!previous->out && !previous->f && !previous->x && !previous->y,
                       "axiom destination must be empty");
@@ -110,9 +110,7 @@ Theorem axiom_assume(Symbol out, Symbol f, Symbol x, Symbol y) {
 
 Theorem axioms_theorem_limit(void) { return next_theorem; }
 Theorem axioms_definition(Symbol s) {
-  Theorem t = definition_find(s, next_theorem);
-  /* Declaration slots start at 1; the prover uses 0 for opaque symbols. */
-  return t == NO_DEFINITION ? 0 : t;
+  return definition_find(s, next_theorem);
 }
 
 Symbol axiom_define_unary(Symbol f, Symbol x) { return axiom_define(f, x, x); }

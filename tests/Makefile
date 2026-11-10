@@ -541,3 +541,9 @@ build/tests/test-model-substitution: $(COMMON) build/tptp/model-substitution.o b
 .PHONY: check-sat-filters-embedded
 check-sat-filters-embedded:
 	MICROMATH_FILTER_EMBED_CNF=1 $(MAKE) check-sat-filters
+
+.PHONY: check-python-axioms
+check-python-axioms: build-axioms
+	python3 tests/test-python-axioms.py
+
+check: check-python-axioms

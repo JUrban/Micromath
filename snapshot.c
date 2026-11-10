@@ -1,7 +1,7 @@
 #include <string.h>
 #include "snapshot.h"
 
-static const unsigned char header[] = {'M','L','M','E','T','A',0,4};
+static const unsigned char header[] = {'M','i','M','A','T','H',0,4};
 
 bool snapshot_roles_valid(SnapshotRoles r) {
   Symbol ids[] = {r.truth, r.falsity, r.challenge};

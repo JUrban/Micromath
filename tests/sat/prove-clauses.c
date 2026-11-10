@@ -33,9 +33,9 @@ int main(int argc, char **argv) {
   FILE *out = proof_file_open(&proof_file, argv[2], true);
   if (!out) return EXIT_FAILURE;
   theory_require(record_proof_begin_raw(out), "record all preliminary theorems");
-  uint64_t start = record_proof_input_steps();
   axioms_prove_bool_metadata();
-  uint64_t setup = record_proof_input_steps() - start;
+  uint64_t setup = record_proof_input_steps(); /* Includes input-slot relocation. */
+  uint64_t start;
   library_steps=setup;
   proof_recipes_begin_boolean(16);
   proof_recipes_observe_builds(library_build);

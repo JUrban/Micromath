@@ -25,6 +25,7 @@ static bool begin(FILE *out, bool unoptimized) {
   output = out; steps = input_steps = 0; raw = unoptimized;
   theory_recording(true);
   if (!raw) proof_export_begin();
+  theory_import_replay();
   return true;
 }
 bool record_proof_begin(FILE *out) { return begin(out,false); }

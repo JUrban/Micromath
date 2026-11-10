@@ -63,13 +63,14 @@ bool sat_clauses_load(const char *path, SatClauses *s) {
     if (!id || id > s->count || s->clauses[id - 1] || n.symbol <= Y) goto fail;
     s->clauses[id - 1] = n.symbol;
   }
-  for (Theorem t = 1, end = get_thm_used_space(); t < end; ++t) {
+  for (Symbol sidx=0;sidx<=s->last_symbol;++sidx) s->definitions[sidx]=NO_DEFINITION;
+  for (Theorem t = 0, end = get_thm_used_space(); t < end; ++t) {
     ThmBody h = *get_thm(t);
     if (h.out <= s->last_symbol && definition_candidate(h) &&
-        !s->definitions[h.out]) s->definitions[h.out] = t;
+        s->definitions[h.out]==NO_DEFINITION) s->definitions[h.out] = t;
   }
   for (size_t i = 0; i < s->count; ++i)
-    if (!s->clauses[i] || !s->definitions[s->clauses[i]]) goto fail;
+    if (!s->clauses[i] || s->definitions[s->clauses[i]]==NO_DEFINITION) goto fail;
   ThmBody h = *get_thm(s->definitions[challenge]);
   if (h.out != challenge || h.f != negation || h.x != s->cnf || h.y != s->cnf ||
       !tree(s, s->cnf, 0, s->count, truth)) goto fail;

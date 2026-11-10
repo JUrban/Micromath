@@ -74,12 +74,13 @@ int main(void) {
   unsigned char *before_bytes = contents(before, &before_size);
   check(kernel_size == 16 + 8 * 32 && size > kernel_size && !memcmp(bytes + 8, kernel_bytes, kernel_size),
         "unmodified kernel bytes follow the header");
-  check(!memcmp(bytes, "MLMETA\0\4", 8), "mandatory header starts snapshot");
+  check(!memcmp(bytes, "MiMATH\0\4", 8), "mandatory header starts snapshot");
   fclose(snapshot); fclose(kernel); fclose(before);
   free(kernel_bytes);
 
   for (size_t length = 0; length < 8; ++length) rejected_header(bytes, length);
-  rejected_header((const unsigned char *)"MLPROOF\1", 8);
+  rejected_header((const unsigned char *)"MiPROOF\1", 8);
+  rejected_header((const unsigned char *)"MLMETA\0\4", 8);
   rejected_header((const unsigned char *)"p cnf 1 1\n1 0\n", 14);
   bytes[7] = 5;
   rejected_header(bytes, size);
@@ -259,7 +260,7 @@ int main(void) {
     check(init(),"legacy role import");
     truth=new_node_opaque(); falsity=new_node_opaque(); goal=new_node_def(X,truth,Y,1);
     in=temporary();
-    unsigned char header[]={'M','L','M','E','T','A',0,(unsigned char)legacy_version};
+    unsigned char header[]={'M','i','M','A','T','H',0,(unsigned char)legacy_version};
     check(fwrite(header,1,8,in)==8 && dump_theorems(in) && dump_symbol(3,in),"legacy prefix");
     const char *names[]={"true","false","challenge"};
     Symbol ids[]={truth,falsity,goal};

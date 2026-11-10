@@ -7,7 +7,7 @@ typedef struct {
   Symbol last_symbol, cnf, conjunction;
   Symbol *clauses; /* cl1, cl2, ... */
   size_t count;
-  Theorem *definitions;
+  Theorem *definitions; /* UINT64_MAX means absent; external slot 0 is valid. */
 } SatClauses;
 
 /* Load a snapshot and validate the named, balanced conjunction structure.

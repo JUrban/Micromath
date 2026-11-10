@@ -107,7 +107,7 @@ DefinitionState *definitions_begin(TheoremMetadata *m, const DefinitionBackend *
     s->backend=*backend;
   } else {
     Symbol last=get_last_const(); symbols(s,last);
-    Theorem count=get_thm_used_space(); s->next=count ? count : 1;
+    Theorem count=get_thm_used_space(); s->next=count;
     for (Theorem t=0;t<count;++t) {
       ThmBody h=*get_thm(t);
       if (h.out>last || !definition_candidate(h) || s->definitions[h.out]!=NO_DEFINITION) continue;

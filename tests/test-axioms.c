@@ -40,10 +40,12 @@ static void memoization(void) {
   Symbol outside = axiom_opaque();
   limit = axioms_theorem_limit();
   check(_set_thm(outside, g, Y, Y, limit + 10), "theorem outside the declaration prefix");
-  check(axioms_definition(outside) == 0 && axiom_define(g, Y, Y) != outside,
+  check(axioms_definition(outside) == NO_DEFINITION && axiom_define(g, Y, Y) != outside,
         "memoization ignores facts beyond its reserved prefix");
   check(_set_thm(outside, g, X, X, 0) && definition_find(outside, limit) == 0,
         "shared selector recognizes a definition in slot zero");
+  check(axioms_definition(outside)==0 && axiom_define(g,X,X)==outside,
+        "declaration lookup and interning include theorem zero");
   check(definition_find(X, limit) == NO_DEFINITION && definition_find(Y, limit) == NO_DEFINITION,
         "built-in projections never have definitions");
   puts("Definition scanning, first-equation selection, sharing, and prefix bounds checked.");
@@ -59,7 +61,7 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[1], "overwrite-axiom")) t = equality_axioms.reflexive;
     else if (!strcmp(argv[1], "overwrite-definition")) t = axioms_definition(boolean.False);
     else if (!strcmp(argv[1], "overwrite-derived")) {
-      t = boolean.false_constant;
+      t = axiom_reserve(1);
       check(rule_refl(boolean.True, t), "fill reserved slot with a kernel derivation");
     } else { fputs("Unknown test case\n", stderr); return EXIT_FAILURE; }
     /* Must reject all occupied slots without tracking how they were filled. */
@@ -68,14 +70,15 @@ int main(int argc, char **argv) {
   }
   check(boolean.not_unary == 0 && conditional.diagonal == 0 && quantifiers.choice_unary == 0,
         "derived laws are not admitted");
-  expect(boolean.false_constant, 0, 0, 0, 0); /* Reserved for a later proof. */
-  expect(boolean.false_constant + 1, boolean.False, boolean.False, Y, Y);
+  check(boolean.false_constant == 0, "no slot reserved for a derived law");
+  expect(boolean.false_no_x, boolean.False, boolean.False, Y, Y);
+  expect(0, X, boolean.Not, boolean.Not, boolean.Not);
   expect(equality_axioms.reflexive, boolean.True, equality_axioms.Eq, X, X);
   expect(equality_axioms.proposition, equality_axioms.Eq, conditional.RoundBool,
          equality_axioms.Eq, equality_axioms.Eq);
   for (Symbol s = 2; s <= get_last_const(); ++s) {
     Theorem definition = axioms_definition(s);
-    if (!definition) continue;
+    if (definition == NO_DEFINITION) continue;
     ThmBody h = *get_thm(definition);
     check(h.out == s && h.f < s && h.x < s && h.y < s, "fresh conservative definition");
   }

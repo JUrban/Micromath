@@ -42,8 +42,8 @@ with tempfile.TemporaryDirectory(prefix='sat-clause-proofs-') as directory:
             # A valid kernel reflexivity proof is insufficient to establish
             # the batch; the checker must inspect all requested equalities.
             last, slots = struct.unpack_from('<2Q', before, 8)
-            irrelevant = b'MLPROOF\1\5' + number(last) + number(slots + 100) + b'\0'
-            for invalid in (valid[:-1], valid + b'extra', b'MLPROOF\1\xff\0', irrelevant):
+            irrelevant = b'MiPROOF\1\5' + number(last) + number(slots + 100) + b'\0'
+            for invalid in (valid[:-1], valid + b'extra', b'MiPROOF\1\xff\0', irrelevant):
                 proof.write_bytes(invalid)
                 failed = subprocess.run(['./build/tests/sat/check-clauses', str(dump), str(proof)], capture_output=True)
                 assert failed.returncode and not failed.stdout and failed.stderr

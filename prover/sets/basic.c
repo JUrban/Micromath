@@ -88,7 +88,7 @@ PROFILE_PROOF(set_iunion_membership, (Symbol element, Symbol index_set, Symbol b
 
 PROFILE_PROOF(set_extensionality, (Symbol a, Symbol b), (a, b)) {
   ScratchMark mark = theory_scratch_mark();
-  return theory_scratch_return(mark, proof_equation(instance(sets.extensionality, a, b)));
+  return theory_scratch_return(mark, proof_equation_symm(instance(sets.extensionality, a, b)));
 }
 
 PROFILE_PROOF(set_powerset_membership, (Symbol a, Symbol b), (a, b)) {

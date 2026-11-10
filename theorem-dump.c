@@ -186,7 +186,7 @@ bool theorem_metadata_restore_definitions(const TheoremMetadata *m, Theorem *ind
       if (*p<'0' || *p>'9' || s>(UINT64_MAX-(*p-'0'))/10) return false;
       s=10*s+(*p-'0');
     }
-    if (s<=Y || s>=count || !id.value || id.value>=used) return false;
+    if (s<=Y || s>=count || id.value>=used) return false;
     ThmBody h=*get_thm(id.value);
     if (h.out!=s || !definition_candidate(h)) return false;
     index[s]=id.value;

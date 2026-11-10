@@ -3,7 +3,7 @@
 
 #include "symbols.h"
 
-/* v1: header MLPROOF\1, then opcode bytes and unsigned LEB128 operands.
+/* v1: header MiPROOF\1, then opcode bytes and unsigned LEB128 operands.
  * END is mandatory and must be followed by EOF. There is no axiom-admission,
  * state-loading, metadata-changing, or final-theorem-selection command.
  * OPAQUE: expected symbol

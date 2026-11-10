@@ -22,7 +22,7 @@ def op(code, *args):
 
 
 def stream(*steps):
-    return b"MLPROOF\1" + b"".join(steps) + b"\0"
+    return b"MiPROOF\1" + b"".join(steps) + b"\0"
 
 
 def snapshot(body=(4, 0, 2, 1), extra=None, name=None):
@@ -31,12 +31,12 @@ def snapshot(body=(4, 0, 2, 1), extra=None, name=None):
     if name:
         names.append(name)
     extension = u64(len(names)) + b"".join(u64(s) + u64(len(n)) + n for s, n in names) + bytes(40)
-    return (b"MLMETA\0\4" + u64(4) + u64(len(bodies)) + b"".join(struct.pack("<4Q", *b) for b in bodies)
+    return (b"MiMATH\0\4" + u64(4) + u64(len(bodies)) + b"".join(struct.pack("<4Q", *b) for b in bodies)
             + struct.pack("<4Q", 2, 3, 4, len(extension)) + extension)
 
 
 def instructions(data):
-    assert data[:8] == b"MLPROOF\1"
+    assert data[:8] == b"MiPROOF\1"
     pos, result = 8, []
     while data[pos]:
         code = data[pos]

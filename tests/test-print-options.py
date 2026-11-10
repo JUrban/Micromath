@@ -48,7 +48,7 @@ class Dump:
         return s
 
     def bytes(self):
-        return (b'MLMETA\0\3' + u64(self.last) + u64(len(self.bodies))
+        return (b'MiMATH\0\3' + u64(self.last) + u64(len(self.bodies))
                 + b''.join(struct.pack('<4Q', *b) for b in self.bodies)
                 + table(self.names) + table(self.infix) + u64(0)
                 + u64(len(self.syntax)) + b''.join(struct.pack('<QBB', *a) for a in self.syntax))
@@ -448,3 +448,8 @@ for value in ('-1', '10', '1x', '01', ''):
     p = subprocess.run(['./print-dump', '-l', value, '-'], input=d.bytes(), capture_output=True)
     assert p.returncode and not p.stdout
 print('Printer options, syntax metadata, warnings, binders, context erasures and let scopes passed.')
+
+# Kernel mode lists all slots through the last nonempty slot, including slot 0.
+d = Dump()
+d.bodies = [(0, 0, 0, 0), (1, 1, 0, 1), (0, 0, 0, 0), (0, 0, 0, 1)]
+assert d.print('kernel')[0] == 'X = X X X\nY = Y X Y\nX = X X X\nX = X X Y\nlast symbol: s1\n', repr(d.print('kernel')[0])

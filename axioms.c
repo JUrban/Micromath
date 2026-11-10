@@ -10,7 +10,8 @@
  * independently of which programs link this file. */
 /* Keep standalone construction deterministic. Never
  * put allocating calls in sibling arguments: C leaves their order unspecified.
- * Explicit statements below preserve the established dump allocation order.
+ * Complete each left-hand side before constructing its right-hand side.
+ * Within either side, construct subterms left to right, as in the Python demo.
  * A nested chain with only one allocating argument is sequenced inside-out. */
 BoolAxioms boolean;
 IteAxioms conditional;
@@ -53,9 +54,8 @@ void axioms_declare_bool(void) {
   b->pair2 = axiom_named_assume("axiom.bool.pair2", Y, b->P1, b->Pair, b->Pair);
 
   b->False = axiom_named_definition("bool.False", b->And, b->Not, X, false);
-  b->false_constant = axiom_reserve(2);
-  /* First slot is filled by a kernel derivation in setup.c. */
-  b->false_no_x = axiom_named_assume_at("axiom.bool.false_no_x", b->False, b->False, Y, Y, b->false_constant + 1);
+  b->false_constant = 0; /* Derived by the prover, not reserved in the axioms. */
+  b->false_no_x = axiom_named_assume("axiom.bool.false_no_x", b->False, b->False, Y, Y);
 
   b->True = named_unary("bool.True", b->Not, b->False);
 
@@ -67,9 +67,9 @@ void axioms_declare_bool(void) {
   b->commutative = axiom_named_assume("axiom.bool.commutative", b->And, b->And, Y, X);
   b->identity = axiom_named_assume("axiom.bool.identity", X, b->And, X, b->True);
   Symbol xy = axiom_define(b->And, b->P0, b->P1);
-  Symbol yz = axiom_define(b->And, b->P1, Y);
   Symbol xy_z = axiom_define(b->And, xy, Y);
-  b->associative = axiom_named_assume("axiom.bool.associative", xy_z, b->And, b->P0, yz);
+  b->associative = axiom_named_assume("axiom.bool.associative", xy_z, b->And, b->P0,
+                                   axiom_define(b->And, b->P1, Y));
 
   Symbol y_or_z = axiom_define(b->Or, b->P1, Y);
   Symbol x_and_y_or_z = axiom_define(b->And, b->P0, y_or_z);
@@ -82,18 +82,20 @@ void axioms_declare_bool(void) {
 /* Unary schema: f(X) * Y = f(X * Y).
  * Binary schema: X=pair(A,B), Y=Z; f(A,B)*Z = f(A*Z,B*Z). */
 static void axiom_ctx_congruence(const char *key, Symbol f, bool unary) {
-  Symbol value, first, second;
+  Symbol value, first, second, composed;
   if (unary) {
     value = f; /* f(X,X) = f */
+    composed = axiom_define(context.Comp, value, Y);
     first = second = context.Comp; /* X * Y */
   } else {
     value = axiom_define(f, boolean.P0, boolean.P1);
+    composed = axiom_define(context.Comp, value, Y);
     first = axiom_define(context.Comp, boolean.P0, Y);
     second = axiom_define(context.Comp, boolean.P1, Y);
   }
   axiom_setup_require(ctx_congruence_count < sizeof(ctx_congruences) / sizeof(ctx_congruences[0]),
                  "context congruence capacity");
-  Theorem law = axiom_named_assume(key, axiom_define(context.Comp, value, Y), f, first, second);
+  Theorem law = axiom_named_assume(key, composed, f, first, second);
   ctx_congruences[ctx_congruence_count].function = f;
   ctx_congruences[ctx_congruence_count].law = law;
   ++ctx_congruence_count;
@@ -108,9 +110,9 @@ static void context_axioms_init(void) {
 
   context.left_identity = axiom_named_assume("axiom.context.left_identity", X, context.Comp, context.Id, X);
   context.right_identity = axiom_named_assume("axiom.context.right_identity", X, context.Comp, X, context.Id);
-  Symbol ab = axiom_define(context.Comp, boolean.P0, boolean.P1);
-  Symbol bc = axiom_define(context.Comp, boolean.P1, Y);
-  context.associative = axiom_named_assume("axiom.context.associative", axiom_define(context.Comp, ab, Y), context.Comp, boolean.P0, bc);
+  Symbol ab_c = axiom_define(context.Comp, axiom_define(context.Comp, boolean.P0, boolean.P1), Y);
+  context.associative = axiom_named_assume("axiom.context.associative", ab_c, context.Comp, boolean.P0,
+                                        axiom_define(context.Comp, boolean.P1, Y));
 
   Symbol primitives[] = { boolean.Not, boolean.And, boolean.Pair, boolean.P0,
                           boolean.P1 };
@@ -130,21 +132,20 @@ static void context_axioms_init(void) {
 
 static void ite_axioms_init(void) {
   conditional.Ite = axiom_named_opaque("ite.Ite");
-  Symbol p0y = axiom_define_unary(boolean.P0, Y);
-  Symbol p1y = axiom_define_unary(boolean.P1, Y);
 
   /* Raw binary Ite selects projections of its payload. On an actual pair,
    * these are precisely I(true,a,b)=a and I(not(c),a,b)=I(c,b,a).
    * No pair(p0(z),p1(z))=z axiom is needed. */
   conditional.true_branch = axiom_named_assume("axiom.ite.true_branch", boolean.P0, conditional.Ite, boolean.True, X);
-  Symbol swapped = axiom_define(boolean.Pair, p1y, p0y);
-  conditional.swap = axiom_named_assume("axiom.ite.swap", axiom_define(conditional.Ite, boolean.Not, Y), conditional.Ite, X, swapped);
+  Symbol negated = axiom_define(conditional.Ite, boolean.Not, Y);
+  Symbol p1y = axiom_define_unary(boolean.P1, Y);
+  Symbol swapped = axiom_define(boolean.Pair, p1y, axiom_define_unary(boolean.P0, Y));
+  conditional.swap = axiom_named_assume("axiom.ite.swap", negated, conditional.Ite, X, swapped);
 
   /* X=pair(C,D), Y=pair(A,B): I(C and D,A,B)=I(C,I(D,A,B),B). */
   Symbol both = axiom_define(boolean.And, boolean.P0, boolean.P1);
-  Symbol nested = axiom_define(conditional.Ite, boolean.P1, Y);
-  Symbol branches = axiom_define(boolean.Pair, nested, p1y);
   Symbol conjunction = axiom_define(conditional.Ite, both, Y);
+  Symbol branches = axiom_define(boolean.Pair, axiom_define(conditional.Ite, boolean.P1, Y), p1y);
   conditional.and_condition = axiom_named_assume("axiom.ite.and_condition", conjunction, conditional.Ite, boolean.P0, branches);
   conditional.RoundBool = axiom_named_definition("ite.RoundBool", conditional.Ite, X,
                                   axiom_define(boolean.Pair, boolean.True, boolean.False), false);
@@ -153,14 +154,12 @@ static void ite_axioms_init(void) {
 static void context_ite_axiom_init(void) {
   /* X=pair(C,pair(A,B)), Y=body:
    * let(ite(C,A,B),body) = ite(C,let(A,body),let(B,body)). */
-  Symbol a = axiom_define_unary(boolean.P0, boolean.P1);
-  Symbol b = axiom_define_unary(boolean.P1, boolean.P1);
-  Symbol selected = axiom_define(conditional.Ite, boolean.P0, boolean.P1);
-  Symbol let_b = axiom_define(context.Let, b, Y);
-  Symbol let_a = axiom_define(context.Let, a, Y);
-  Symbol branches = axiom_define(boolean.Pair, let_a, let_b);
-  context.let_ite = axiom_named_assume("axiom.context.let_ite", axiom_define(context.Let, selected, Y), conditional.Ite,
-                          boolean.P0, branches);
+  Symbol selected = axiom_define(context.Let,
+    axiom_define(conditional.Ite, boolean.P0, boolean.P1), Y);
+  Symbol let_a = axiom_define(context.Let, axiom_define_unary(boolean.P0, boolean.P1), Y);
+  Symbol let_b = axiom_define(context.Let, axiom_define_unary(boolean.P1, boolean.P1), Y);
+  context.let_ite = axiom_named_assume("axiom.context.let_ite", selected, conditional.Ite,
+                          boolean.P0, axiom_define(boolean.Pair, let_a, let_b));
   /* Deliberately no ite propagation for ctxComp: composition changes the
    * environment at which its left operand (and any condition there) runs. */
 }
@@ -196,10 +195,10 @@ static void quantifier_axioms_init(void) {
 
   /* Choice binds one context component. Rebase the free environment while
    * preserving the bound head: (choice X) ** Y = choice(X ** (bvar0,ctxLift Y)). */
+  Symbol composed = axiom_define(context.Comp, q->Choice, Y);
   Symbol lifted = axiom_define_unary(context.Lift, Y);
   Symbol env = axiom_define(boolean.Pair, context.Bvar0, lifted);
   Symbol body = axiom_define(context.Comp, X, env);
-  Symbol composed = axiom_define(context.Comp, q->Choice, Y);
   q->choice_context = axiom_named_assume("axiom.quant.choice_context", composed, q->Choice, body, body);
   /* Choice observes only the rounded truth values of its predicate. */
   q->choice_round = axiom_named_assume("axiom.quant.choice_round", q->Choice, q->Choice,
@@ -218,27 +217,29 @@ static void set_axioms_init(void) {
   axiom_ctx_congruence("axiom.context.in", s->In, false);
 
   /* Free sets are lifted across the bound element's context. */
-  Symbol lift_x = axiom_define_unary(context.Lift, X);
+  /* Lift ignores Y; reconstruction derives and registers that equality. */
+  Symbol lift_x = context.Lift;
   Symbol lift_y = axiom_define_unary(context.Lift, Y);
   Symbol in_x = axiom_define(s->In, context.Bvar0, lift_x);
   Symbol in_y = axiom_define(s->In, context.Bvar0, lift_y);
   s->Subset = axiom_named_definition("set.Subset", quantifiers.AllImpl, in_x, in_y, false);
-  s->extensionality = axiom_named_assume("axiom.set.extensionality", axiom_define(boolean.And, s->Subset, axiom_define(s->Subset, Y, X)),
-                            equality_axioms.Eq, X, Y);
+  s->extensionality = axiom_named_assume("axiom.set.extensionality", equality_axioms.Eq,
+                            boolean.And, s->Subset, axiom_define(s->Subset, Y, X));
 
   /* Constructors are characterized by membership and extensionality;
    * no context propagation is assumed for them. */
   /* X=pair(A,B), Y=element: membership in the unordered pair {A,B}. */
-  Symbol equal_second = axiom_define(equality_axioms.Eq, Y, boolean.P1);
-  Symbol equal_first = axiom_define(equality_axioms.Eq, Y, boolean.P0);
   Symbol pair_member = axiom_define(s->In, Y, axiom_define(s->Upair, boolean.P0, boolean.P1));
+  Symbol equal_first = axiom_define(equality_axioms.Eq, Y, boolean.P0);
+  Symbol equal_second = axiom_define(equality_axioms.Eq, Y, boolean.P1);
   s->upair_membership = axiom_named_assume("axiom.set.upair_membership", pair_member, boolean.Or, equal_first, equal_second);
 
   /* X=pair(I,F), Y=element. F is already a body in the extended context;
    * the element and I must be lifted, while the bound index is bvar0. */
+  Symbol union_member = axiom_define(s->In, Y, axiom_define(s->Iunion, boolean.P0, boolean.P1));
   Symbol index_member = axiom_define(s->In, context.Bvar0, axiom_define_unary(context.Lift, boolean.P0));
   Symbol result_member = axiom_define(s->In, lift_y, boolean.P1);
-  s->indexed_union = axiom_named_assume("axiom.set.indexed_union", axiom_define(s->In, Y, axiom_define(s->Iunion, boolean.P0, boolean.P1)),
+  s->indexed_union = axiom_named_assume("axiom.set.indexed_union", union_member,
                            quantifiers.ExistsAnd, index_member, result_member);
 
   s->powerset_unary = axiom_named_assume("axiom.set.powerset_unary", s->Powerset, s->Powerset, X, X);
@@ -346,8 +347,8 @@ void axioms_declare_universes(const char *spec) {
   /* Three free values use X=pair(a,b), Y=base. Empty raw universes are
    * allowed outside the chosen base predicate. */
   Symbol universe = unary(u->RawUniv, Y);
-  Symbol second_member = in(boolean.P1, universe);
   Symbol first_member = in(boolean.P0, universe);
+  Symbol second_member = in(boolean.P1, universe);
   Symbol members = both(first_member, second_member);
   u->pair = implies("axiom.universe.pair", members, in(app(boolean.Pair, boolean.P0, boolean.P1), universe));
   u->upair = implies("axiom.universe.upair", members, in(app(sets.Upair, boolean.P0, boolean.P1), universe));
@@ -363,8 +364,8 @@ void axioms_declare_universes(const char *spec) {
   Symbol index = in(context.Bvar0, unary(context.Lift, boolean.P0));
   Symbol range = in(boolean.P1, unary(context.Lift, universe));
   Symbol family = app(quantifiers.AllImpl, index, range);
-  Symbol union_member = in(app(sets.Iunion, boolean.P0, boolean.P1), universe);
   Symbol family_in_universe = both(first_member, family);
+  Symbol union_member = in(app(sets.Iunion, boolean.P0, boolean.P1), universe);
   u->iunion = implies("axiom.universe.iunion", family_in_universe, union_member);
 
   u->nonempty = implies("axiom.universe.nonempty", u->IsUnivBase,

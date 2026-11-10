@@ -14,7 +14,7 @@ def run(*args, ok=True):
 
 def read(path):
     data=path.read_bytes()
-    assert data[:8]==b'MLMETA\0\4'
+    assert data[:8]==b'MiMATH\0\4'
     last,count=struct.unpack_from('<QQ',data,8)
     bodies=[struct.unpack_from('<4Q',data,24+32*i) for i in range(count)]
     offset=24+32*count
@@ -42,7 +42,7 @@ def write(path,last,bodies,roles,tables):
         for row in rows:
             extension+=(struct.pack('<QBB',*row) if j==3 else
                         struct.pack('<QQ',row[0],len(row[1]))+row[1])
-    path.write_bytes(b'MLMETA\0\4'+struct.pack('<QQ',last,len(bodies))+
+    path.write_bytes(b'MiMATH\0\4'+struct.pack('<QQ',last,len(bodies))+
                      b''.join(struct.pack('<4Q',*h) for h in bodies)+
                      struct.pack('<4Q',*roles,len(extension))+extension)
 

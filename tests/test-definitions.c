@@ -43,6 +43,9 @@ int main(int argc, char **argv) {
   if (adapter || cb) prover_load_axioms(&m,AXIOMS_FINITARY);
   DefinitionState *s=adapter || cb ? prover_definitions_begin(&m) : definitions_begin(&m,NULL);
   FILE *trace=tmpfile(); theory_require(trace && record_proof_begin_raw(trace),"record definitions");
+  uint64_t import_steps=record_proof_input_steps();
+  long definition_start=ftell(trace);
+  theory_require(definition_start>=0,"definition trace position");
   if (cb) {
     lemma_store_begin(&m,!cb_load);
     if (!cb_load) { proof_cache_begin(4096); proof_constants_begin(64); proof_recipes_begin_standard(96,true); }
@@ -50,7 +53,7 @@ int main(int argc, char **argv) {
     definition_challenge(s,challenge);
     Theorem t=require_cantor_bernstein_theorem(s,false);
     uint64_t steps=record_proof_input_steps();
-    theory_require(cb_load ? steps==0 : steps>0,"Cantor-Bernstein fetch before proof preparation");
+    theory_require(cb_load ? steps==import_steps : steps>import_steps,"Cantor-Bernstein fetch before proof preparation");
     theory_require(require_cantor_bernstein_theorem(s,true)==t && record_proof_input_steps()==steps,
                    "repeat named theorem does no work");
     if (!cb_load) { proof_recipes_end(); proof_constants_end(); proof_cache_end(); }
@@ -68,7 +71,7 @@ int main(int argc, char **argv) {
     Symbol iff=require_iff(s), intersect=require_intersection(s), keep=require_ctx_keep(s);
     Symbol xor=require_xor(s), select=require_select(s);
     uint64_t steps=record_proof_input_steps();
-    theory_require(loaded ? steps==0 : steps>0,"optional definition fetch/build");
+    theory_require(loaded ? steps==import_steps : steps>import_steps,"optional definition fetch/build");
     theory_require(require_iff(s)==iff && require_intersection(s)==intersect &&
                    require_ctx_keep(s)==keep && require_xor(s)==xor && require_select(s)==select &&
                    record_proof_input_steps()==steps,"repeated optional getters");
@@ -89,7 +92,7 @@ int main(int argc, char **argv) {
   } else if (!strcmp(argv[1],"load")) {
     static const DefinitionRecipe loaded={"test.probe.v1","probe",1,0,unexpected,NULL};
     definition_require(s,&loaded);
-    theory_require(record_proof_input_steps()==0,"loaded definition does no kernel operations");
+    theory_require(record_proof_input_steps()==import_steps,"loaded definition does no kernel operations");
     save(argv[3],&m);
   } else {
     theory_require(theorem_metadata_add_symbol_id(&m,"test.X",X),"projection identifier");
@@ -118,6 +121,7 @@ int main(int argc, char **argv) {
   theory_require(record_proof_end(),"end definition recording");
   if (!cb) {
     rewind(trace); theory_require(proof_stream_header(trace,false),"definition proof header");
+    theory_require(!fseek(trace,definition_start,SEEK_SET),"skip import copy");
     int opcode;
     while ((opcode=fgetc(trace))!=PROOF_END) {
       theory_require(opcode==PROOF_DEFINE,"definition code only uses DEFINE");

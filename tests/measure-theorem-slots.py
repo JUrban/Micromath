@@ -39,7 +39,7 @@ def run(*command, profile=False, codes=(0,)):
 def replay_slots(dump, proof):
     initial, = struct.unpack_from('<Q', dump.read_bytes(), 16)
     data = proof.read_bytes()
-    assert data[:8] == b'MLPROOF\1'
+    assert data[:8] == b'MiPROOF\1'
     i, extent, capacity, steps = 8, initial, max(1000, initial), 0
     while data[i]:
         code = data[i]

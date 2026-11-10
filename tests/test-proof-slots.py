@@ -18,7 +18,7 @@ def instruction(op, *args):
     return bytes([op]) + b''.join(map(number, args))
 
 
-header = b'MLPROOF\1'
+header = b'MiPROOF\1'
 maximum = (1 << 64) - 1
 with tempfile.TemporaryDirectory(prefix='proof-slots-') as directory:
     path = Path(directory)/'input.ump'
@@ -50,7 +50,7 @@ with tempfile.TemporaryDirectory(prefix='proof-slots-') as directory:
     combined = header+b''.join(body for body, _ in cases)+b'\0'
     run(combined, f'{maximum}\n'.encode())
 
-    for bad in (b'', b'MLPROOF\2\0', header, header+b'\xff',
+    for bad in (b'', b'MLPROOF\1\0', b'MiPROOF\2\0', header, header+b'\xff',
                 header+b'\x05\x01', header+b'\x05'+b'\x80'*10,
                 header+b'\x05'+b'\xff'*9+b'\x02',
                 header+b'\0garbage', header+b'\0\0'):

@@ -23,14 +23,14 @@ def op(code, *args):
 
 
 def stream(*steps):
-    return b"MLPROOF\1" + b"".join(steps) + b"\0"
+    return b"MiPROOF\1" + b"".join(steps) + b"\0"
 
 
 def snapshot(body, roles=(2, 3, 4), names=()):
     # Role IDs are independent of the optional display-name table.
     extension = (u64(len(names)) + b"".join(u64(s) + u64(len(n)) + n for s, n in names)
                  + bytes(5 * 8))
-    return (b"MLMETA\0\4" + u64(4) + u64(2) + bytes(32) + struct.pack("<4Q", *body)
+    return (b"MiMATH\0\4" + u64(4) + u64(2) + bytes(32) + struct.pack("<4Q", *body)
             + struct.pack("<4Q", *roles, len(extension)) + extension)
 
 
@@ -76,9 +76,9 @@ with tempfile.TemporaryDirectory(prefix="mini-logic-replay-") as directory:
     check(constant, stream(op(1, 99), *positive))  # Wrong fresh-symbol ID.
     check(constant, stream(op(8, 2, 4, 0, 1, 2)))  # No admission opcode.
     valid = stream(*positive)
-    for malformed in [b"", stream(), b"MLPROOF\2\0", valid[:-1], valid + b"extra",
-                      b"MLPROOF\1\5" + b"\xff" * 10,
-                      b"MLPROOF\1\5" + b"\x80" * 9 + b"\2",
+    for malformed in [b"", stream(), b"MiPROOF\2\0", valid[:-1], valid + b"extra",
+                      b"MiPROOF\1\5" + b"\xff" * 10,
+                      b"MiPROOF\1\5" + b"\x80" * 9 + b"\2",
                       valid[:-1] + b"\xff\0"]:
         check(constant, malformed)
     for length in range(len(valid)):
@@ -104,7 +104,7 @@ with tempfile.TemporaryDirectory(prefix="mini-logic-replay-") as directory:
     check(prefix + u64(2) + b"abc", valid)
     check(prefix + u64(2**64-1) + b"abc", valid)
     # Legacy headers are supported by the general loader, not the checker.
-    check(b"MLMETA\0\3" + constant[8:88] + bytes(32), valid)
+    check(b"MiMATH\0\3" + constant[8:88] + bytes(32), valid)
 
     define_alias = stream(op(2, 5, 4, 0, 1, 2))
     for roles in ((5,3,4),(2,5,4),(2,3,5)):
@@ -165,7 +165,7 @@ with tempfile.TemporaryDirectory(prefix="mini-logic-replay-") as directory:
         last, count = struct.unpack_from("<2Q", data, 8)
         bodies = [struct.unpack_from("<4Q", data, 24 + 32 * i) for i in range(count)]
         offset = 16 + 32 * count
-        assert data[:8] == b"MLMETA\0\4"
+        assert data[:8] == b"MiMATH\0\4"
         offset += 8
         roles = struct.unpack_from("<3Q", data, offset)
         offset += 32

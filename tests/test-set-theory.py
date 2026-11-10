@@ -25,7 +25,7 @@ def run(*args, data=None, ok=True):
 
 
 def kernel(data):
-    assert data[:8]==b'MLMETA\0\4'
+    assert data[:8]==b'MiMATH\0\4'
     last,count=struct.unpack_from('<QQ',data,8)
     return last,[struct.unpack_from('<4Q',data,24+32*i) for i in range(count)]
 

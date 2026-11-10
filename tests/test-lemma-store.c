@@ -47,7 +47,7 @@ static Theorem many_dependencies(void *data) {
   return t;
 }
 /* Two separate processes exercise persistent lookup, not a surviving C cache.
- * Recorded import must execute zero kernel operations. */
+ * Recorded import only copies slot zero when it is explicitly referenced. */
 int main(int argc, char **argv) {
   if (argc!=4) return 1;
   bool saving=!strcmp(argv[1],"save");
@@ -58,7 +58,9 @@ int main(int argc, char **argv) {
   bool universe=!strncmp(argv[1],"universe:",9);
   prover_load_axioms(&metadata,universe ? AXIOMS_FINITARY : AXIOMS_BOOL);
   if (universe) prover_load_universes(argv[1]+9);
-  theory_require(record_proof_input_steps()==0,"axiom lookup performs no kernel operations");
+  uint64_t import_steps=record_proof_input_steps();
+  theory_require(import_steps==0 || import_steps==4 || import_steps==8,
+                 "axiom lookup only relocates theorem zero (or a constant pair)");
   if (universe) {
     theory_require(rule_refl(X,theory_scratch_reserve(1)),"finish zero-operation import test");
     theory_require(record_proof_end() && !fclose(trace),"finish universe test");
@@ -66,7 +68,7 @@ int main(int argc, char **argv) {
   }
   lemma_store_begin(&metadata,saving);
   axioms_prove_bool_metadata();
-  uint64_t preparation=record_proof_input_steps();
+  uint64_t preparation=record_proof_input_steps()-import_steps;
   if (!saving) theory_require(preparation==0,"saved Boolean metadata needs no rederivation");
   if (!strcmp(argv[1],"bad-statement")) {
     ThmBody wrong={boolean.False,boolean.Not,X,X};

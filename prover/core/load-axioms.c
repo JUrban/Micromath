@@ -69,15 +69,24 @@ void prover_load_axioms(TheoremMetadata *m, AxiomFragment fragment) {
   Theorem *defs=calloc(symbol_count,sizeof(*defs));
   const char **names=calloc(symbol_count,sizeof(*names));
   theory_require(foundation && defs && names,"foundation indexes");
-  for (Theorem t=1;t<count;++t) {
+  for (size_t s=0;s<symbol_count;++s) defs[s]=NO_DEFINITION;
+  for (Theorem t=0;t<count;++t) {
     ThmBody h=*get_thm(t);
-    if (h.out<=last && definition_candidate(h) && !defs[h.out]) defs[h.out]=t;
+    if (h.out<=last && definition_candidate(h) && defs[h.out]==NO_DEFINITION) defs[h.out]=t;
   }
   theory_require(theorem_metadata_restore_definitions(m,defs,symbol_count),"saved definition handles");
   for (size_t i=0;i<m->name_count;++i) if (m->names[i].symbol<=last)
     names[m->names[i].symbol]=m->names[i].name;
   theory_import_begin(count);
-  for (Symbol s=2;s<=last;++s) theory_import_node(s,names[s],defs[s]);
+  /* Locate zero first so both members of a constant pair map consistently,
+   * regardless of identifier order. */
+  for (size_t i=0;i<m->theorem_id_count;++i)
+    if (!m->theorem_ids[i].value) { theory_import_theorem(0); break; }
+  /* Metadata stores explicit external handles, including zero. */
+  for (size_t i=0;i<m->theorem_id_count;++i)
+    m->theorem_ids[i].value=theory_import_theorem(m->theorem_ids[i].value);
+  for (Symbol s=2;s<=last;++s)
+    theory_import_node(s,names[s],theory_import_theorem(defs[s]));
   free(defs); free(names);
   for (size_t i=0;i<m->theorem_id_count;++i) if (m->theorem_ids[i].value)
     theory_retain(m->theorem_ids[i].value);

@@ -33,7 +33,7 @@ def run(*args, ok=True, data=None, small_stack=False):
 class Dump:
     def __init__(self, path):
         data = path.read_bytes()
-        assert data[:8] == b"MLMETA\0\4"
+        assert data[:8] == b"MiMATH\0\4"
         at = 8
 
         def numbers(n=1):

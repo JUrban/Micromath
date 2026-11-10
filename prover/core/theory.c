@@ -33,6 +33,8 @@ static unsigned char *slots;
 static size_t *references;
 static Symbol *definition_owner;
 static bool recording;
+static Theorem imported_zero;
+static unsigned imported_zero_width;
 static size_t collected_at;
 struct TheoryRoots { const Symbol *symbols; size_t count; struct TheoryRoots *next; };
 static TheoryRoots *roots;
@@ -451,6 +453,48 @@ static void record_node(Symbol s, const char *name, Theorem definition) {
   ++symbol_count;
 }
 
+Theorem theory_import_input_limit(Theorem used) {
+  return imported_zero && used==imported_zero+imported_zero_width ? imported_zero : used;
+}
+
+void theory_import_replay(void) {
+  if (!imported_zero) return;
+  ScratchMark mark=theory_scratch_mark();
+  Theorem refs=theory_scratch_reserve(3);
+  for (unsigned i=0;i<imported_zero_width;++i) {
+    ThmBody h=*get_thm(i);
+    theory_require(rule_refl(h.x,refs) && rule_refl(h.y,refs+1) &&
+                   rule_refl(h.out,refs+2) &&
+                   rule_substitute1(i,refs,refs+1,refs+2,imported_zero+i),
+                   "copy imported theorem zero");
+  }
+  theory_scratch_reset(mark);
+}
+Theorem theory_import_theorem(Theorem t) {
+  if (t==UINT64_MAX) return 0;
+  if (t) return imported_zero_width==2 && t==1 ? imported_zero+1 : t;
+  if (!imported_zero) {
+    ThmBody h=*get_thm(0), next=*get_thm(1);
+    /* Preserve the adjacency required by saved constant-law pairs. */
+    imported_zero_width=(h.out==h.f && h.x==X && h.y==X &&
+                         next.out==h.out && next.f==h.f && next.x==Y && next.y==Y) ? 2 : 1;
+    imported_zero=theory_reserve(imported_zero_width);
+    if (imported_zero_width==2) theory_retain(1);
+    if (recording) theory_import_replay();
+    else {
+      /* Import aliases, not new premises. Compact export identifies these
+       * bodies with the original slots; raw export replays copies at begin.
+       * Leave no preparatory reflexivities outside the input snapshot. */
+      for (unsigned i=0;i<imported_zero_width;++i) {
+        ThmBody body=*get_thm(i);
+        theory_require(_set_thm(body.out,body.f,body.x,body.y,imported_zero+i),
+                       "import theorem zero");
+      }
+    }
+  }
+  return imported_zero;
+}
+
 void theory_import_begin(Theorem theorem_limit) {
   theory_require(symbol_count == 2 && slot_capacity == 0 && scratch_depth == 0 &&
                  theorem_limit > 1 && theorem_limit - 1 <= SIZE_MAX,
@@ -459,9 +503,8 @@ void theory_import_begin(Theorem theorem_limit) {
   memset(slots+1,SLOT_IMPORTED,(size_t)theorem_limit-1);
 }
 
-/* Snapshot imports can reclaim dummy facts, while direct declaration import
- * still protects reserved placeholders that setup will fill later. Named
- * dummy facts are retained before this pass. No kernel operations occur. */
+/* Imports can reclaim unnamed dummy facts. Named dummy facts are retained
+ * before this pass. No kernel operations occur. */
 void theory_import_reclaim_empty(void) {
   for (size_t t=1;t<slot_extent;) {
     ThmBody h=*get_thm(t);

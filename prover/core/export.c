@@ -1,6 +1,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "prover/core/export.h"
+#include "prover/core/theory.h"
 
 /* Hash-cons proven equations, not theorem slots: the prover may overwrite
  * scratch immediately. Each fact remembers its first derivation. Sources
@@ -101,12 +102,12 @@ void proof_export_begin(void) {
   proof_export_free(); emitted=0;
   profile_enabled=getenv("MICROMATH_EXPORT_PROFILE")!=NULL;profile_category=0;
   memset(profile_counts,0,sizeof(profile_counts));
-  Theorem used=get_thm_used_space();
+  Theorem used=theory_import_input_limit(get_thm_used_space());
   require(used < UINT64_MAX,"initial theorem limit");
-  /* Include a dummy theorem, and keep its slot and the original snapshot
-   * prefix untouched by exported temporaries. */
+  /* Keep the original input prefix untouched by exported temporaries.
+   * Import aliases may be omitted: their bodies already occur in the input. */
   next_slot=used+1;
-  for (Theorem t=0;t<=used;++t) {
+  for (Theorem t=0;t<used;++t) {
     ThmBody h=*get_thm(t);
     Symbol symbols[]={h.out,h.f,h.x,h.y};
     for (unsigned i=0;i<4;++i)
@@ -114,6 +115,10 @@ void proof_export_begin(void) {
     size_t before=fact_count, id=find(h,true);
     if (id==before) facts[id].slot=t; /* op=0 denotes a trusted input. */
   }
+  /* A dummy source is valid even outside the input prefix. Derive it when
+   * needed rather than guessing an empty slot (an import alias may occupy it). */
+  size_t before=fact_count, dummy=find((ThmBody){0},true);
+  if (dummy==before) facts[dummy].op=PROOF_PROJ1;
 }
 size_t proof_export_source(Theorem t) { return find(*get_thm(t),false); }
 void proof_export_preserve(Symbol s) { if (s>protected_symbol) protected_symbol=s; }

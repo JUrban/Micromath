@@ -1,6 +1,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "encoding.h"
+#include "definitions.h"
 
 void sat_encoding_free(SatEncoding *e) {
   for (size_t i = 0; i < e->count; ++i) free(e->clauses[i].literals);
@@ -20,7 +21,7 @@ static bool variable_path(const SatClauses *s, Symbol node, Symbol root,
   }
   while (length) {
     Theorem d = s->definitions[node];
-    if (!d) return false;
+    if (d==NO_DEFINITION) return false;
     ThmBody h = *get_thm(d);
     if (h.f != path[--length] || h.x != h.y) return false;
     node = h.x;
@@ -92,7 +93,7 @@ bool sat_encoding_read(const SatClauses *s, SatEncoding *e, const char **error) 
   for (Symbol node = 0; node < nodes; ++node) {
     if (leaf[node]) { sizes[node] = 1; continue; }
     Theorem d = s->definitions[node];
-    if (!d) continue;
+    if (d==NO_DEFINITION) continue;
     ThmBody h = *get_thm(d);
     if (h.f == negation && h.x == h.y && leaf[h.x] > 0) {
       leaf[node] = -leaf[h.x]; sizes[node] = 1;

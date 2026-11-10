@@ -49,6 +49,7 @@ Theorem axioms_derive_constant(Symbol s, Theorem first, Theorem second) {
 void axioms_prove_bool_metadata(void) {
   ScratchMark mark = theory_scratch_mark();
   BoolAxioms *b = &boolean;
+  b->involution=theory_import_theorem(b->involution);
   Theorem projection = theory_scratch_reserve(1);
   ThmBody not_shape={b->Not,b->Not,X,X};
   b->not_unary=lemma_store_lookup("lemma.bool.not_unary.v1",&not_shape);
@@ -99,6 +100,6 @@ void axioms_init_bool(void) {
   axioms_declare_bool();
   theory_import_begin(axioms_theorem_limit());
   for (Symbol s = 2, last = get_last_const(); s <= last; ++s)
-    theory_import_node(s, NULL, axioms_definition(s));
+    theory_import_node(s, NULL, theory_import_theorem(axioms_definition(s)));
   axioms_prove_bool_metadata();
 }

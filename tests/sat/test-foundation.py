@@ -16,7 +16,7 @@ def read_snapshot(path):
     last, count = struct.unpack_from("<QQ", data, 8)
     bodies = [struct.unpack_from("<4Q", data, 24 + 32*i) for i in range(count)]
     offset = 16 + 32*count
-    assert data[:7] == b"MLMETA\0"
+    assert data[:7] == b"MiMATH\0"
     version = data[7]
     assert version == 4
     offset += 8
@@ -68,7 +68,7 @@ def write_snapshot(path, last, bodies, tables):
     for table in tables[4:6]:
         extension += struct.pack('<Q',len(table))
         extension += b''.join(struct.pack('<QQ',v,len(k))+k for v,k in table)
-    data = b"MLMETA\0\4" + struct.pack("<QQ", last, len(bodies))
+    data = b"MiMATH\0\4" + struct.pack("<QQ", last, len(bodies))
     data += b"".join(struct.pack("<4Q", *b) for b in bodies)
     data += struct.pack("<4Q", *roles, len(extension)) + extension
     path.write_bytes(data)
@@ -173,7 +173,7 @@ with tempfile.TemporaryDirectory(prefix="sat-foundation-") as directory:
     run("./sat/prove-lrat", dump, lrat, proof)
     last, bodies, tables = read_snapshot(dump)
     printed = run("./print-dump", dump, '--named', '--names', 'infix', '--terms', 'expanded').stdout
-    legacy = b"MLMETA\0\1" + struct.pack("<QQ", last, len(bodies))
+    legacy = b"MiMATH\0\1" + struct.pack("<QQ", last, len(bodies))
     legacy += b"".join(struct.pack("<4Q", *h) for h in bodies)
     for table in tables[:2]:
         legacy += struct.pack("<Q", len(table))

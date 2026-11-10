@@ -15,7 +15,7 @@ def snapshot(data):
     last, count = struct.unpack_from('<2Q', data, 8)
     bodies = [struct.unpack_from('<4Q', data, 24 + 32 * i) for i in range(count)]
     offset = 16 + 32 * count
-    assert data[:7] == b'MLMETA\0'
+    assert data[:7] == b'MiMATH\0'
     version = data[7]
     assert version == 4
     offset += 8

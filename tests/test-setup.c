@@ -50,7 +50,7 @@ int main(int argc, char **argv) {
   size_t reserved = theory_reserved_count(), symbols = theory_symbol_count();
   for (Symbol s = 2; s <= get_last_const(); ++s) {
     Theorem definition = axioms_definition(s);
-    if (!definition) continue;
+    if (definition == NO_DEFINITION) continue;
     theory_require(theory_node(s).definition == definition, "definition import preserves identity");
     ThmBody h = *get_thm(definition);
     theory_require(theory_define(h.f, h.x, h.y) == definition, "imported definitions are interned");

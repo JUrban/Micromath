@@ -19,7 +19,7 @@ def run(*args,data=None,ok=True):
 
 class Snapshot:
     def __init__(self,path):
-        data=path.read_bytes();assert data[:8]==b'MLMETA\0\4'
+        data=path.read_bytes();assert data[:8]==b'MiMATH\0\4'
         self.last,count=struct.unpack_from('<QQ',data,8)
         self.bodies=[struct.unpack_from('<4Q',data,24+32*i) for i in range(count)]
         self.defs={}

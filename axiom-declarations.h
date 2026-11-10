@@ -2,7 +2,7 @@
 #define AXIOM_DECLARATIONS_H
 /* Kernel-only declaration helpers used by every fragment in axioms.c.
  * No theory allocator or proving dependencies. */
-#include "symbols.h"
+#include "definitions.h"
 void axiom_declarations_begin(void);
 void axiom_setup_require(bool ok, const char *what);
 Theorem axiom_reserve(size_t count);
@@ -13,9 +13,8 @@ Symbol axiom_define_unary(Symbol f, Symbol x);
 Symbol axiom_fresh_definition(Symbol f, Symbol x, Symbol y);
 void axiom_assume_at(Symbol out, Symbol f, Symbol x, Symbol y, Theorem t);
 Theorem axiom_assume(Symbol out, Symbol f, Symbol x, Symbol y);
-/* Slots [1, axioms_theorem_limit()) belong to the declarations, including
- * slots reserved for later derivations. Recover the first definition in
- * this prefix, or 0 if absent; no separate definition table is retained. */
+/* Slots [0, axioms_theorem_limit()) belong to the declarations. Recover
+ * the first definition in this prefix, or NO_DEFINITION if absent. */
 Theorem axioms_definition(Symbol symbol);
 Theorem axioms_theorem_limit(void);
 /* Stable identifiers are declaration output, not a second assumption store.

@@ -2,7 +2,7 @@
 #include "proof-stream.h"
 
 bool proof_stream_header(FILE *f, bool writing) {
-  const unsigned char magic[] = {'M','L','P','R','O','O','F',1};
+  const unsigned char magic[] = {'M','i','P','R','O','O','F',1};
   if (writing) return fwrite(magic, 1, sizeof(magic), f) == sizeof(magic);
   unsigned char actual[sizeof(magic)];
   return fread(actual, 1, sizeof(actual), f) == sizeof(actual) && !memcmp(actual, magic, sizeof(magic));

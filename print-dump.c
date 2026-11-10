@@ -372,7 +372,7 @@ bool print_dump(FILE *out, const TheoremMetadata *m, const PrintOptions *options
   if (options->numbers && !print_numerals_prepare(&p,m)) goto done;
   failure="output error";
   for (Theorem t=0; t<limit; ++t) {
-    ThmBody h=*get_thm(t); if (!nonzero(h)) continue;
+    ThmBody h=*get_thm(t); if (!kernel && !nonzero(h)) continue;
     Node *n=print_node(&p,h.out);
     if (options->terms >= PRINT_TERMS_EXPANDED && print_expandable(n) && n->definition == t) continue;
     if (!emit_equation(&p,h,t)) goto done;

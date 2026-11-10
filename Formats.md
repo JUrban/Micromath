@@ -29,7 +29,7 @@ The complete layout is:
 
 | Field | Encoding |
 | --- | --- |
-| Header | Eight bytes: `MLMETA`, zero, version |
+| Header | Eight bytes: `MiMATH`, zero, version |
 | `last_const` | Largest allocated symbol ID; at least `1` |
 | Theorem count `n` | Number of serialized theorem slots |
 | Theorems | `n` records, each containing `out`, `f`, `x`, `y` |
@@ -47,7 +47,7 @@ The complete layout is:
 Writers always use version `4`:
 
 ```text
-4d 4c 4d 45 54 41 00 04
+4d 69 4d 41 54 48 00 04
 ```
 
 All six extended-metadata tables have a count, even when empty. Their byte length includes those counts, but excludes the length field itself. It is calculated before writing; no seeking or temporary copy of the metadata is needed. The header is checked before the kernel state is loaded or storage for its theorems is allocated.
@@ -90,7 +90,7 @@ The checker loads the role record and skips exactly the declared number of metad
 
 The last two tables have the same entry layout as numeric properties below: a uint64 value, uint64 key length, and key bytes. Symbol-table values are existing kernel symbol IDs; theorem-table values are existing theorem slot indices. Keys are nonempty, NUL-free, and unique within each table. The two tables have independent namespaces. Display names may change without changing these keys.
 
-The full loader checks ranges and duplicate keys; duplicate detection sorts an index, taking O(n log n) comparisons. A theorem identifier locates a fact already present in the kernel snapshot; it does not prove that fact or certify its derivation. Consumers must check the statement they expect. The axiom builder populates these tables: for example, `bool.And` identifies the conjunction symbol and `axiom.bool.commutative` its commutativity axiom. The prover resolves these keys and checks the corresponding equations through a read-only interpretation of the same declarations. It does not reconstruct a numbered axiom prefix. Display names and theorem slot order can change without changing these keys. Existing dumps without these identifiers must be rebuilt for the updated provers.
+The full loader checks ranges and duplicate keys; duplicate detection sorts an index, taking O(n log n) comparisons. A theorem identifier locates a fact already present in the kernel snapshot; it does not prove that fact or certify its derivation. Consumers must check the statement they expect. Slot 0 is a valid theorem and definition handle; the axiom builder leaves no reserved holes. The prover internally uses 0 for an absent handle, so import relocates a referenced theorem 0 to a nonzero slot. Raw proofs establish this copy with ordinary kernel rules; compact proofs can refer directly to the original input fact. The axiom builder populates these tables: for example, `bool.And` identifies the conjunction symbol and `axiom.bool.commutative` its commutativity axiom. The prover resolves these keys and checks the corresponding equations through a read-only interpretation of the same declarations. It does not reconstruct a numbered axiom prefix. Display names and theorem slot order can change without changing these keys. Existing dumps without these identifiers must be rebuilt for the updated provers.
 
 In memory, loaded metadata and metadata built with the `add_*` APIs have hash
 indexes for identifiers, properties, display names, infix symbols and syntax.
@@ -166,8 +166,8 @@ construction and normalization choices, not additional assumptions.
 On loading, nonempty facts and explicitly named dummy facts are reserved;
 other empty slots are available immediately. A new fact allocated in one of
 those gaps has ordinary ownership and can later be released. Constructor
-sharing and unary/constant normalization are restored without kernel proof
-steps. Named lemma getters reuse saved theorems, and missing results can be
+sharing and unary/constant normalization are restored without rederivation,
+apart from the theorem-0 relocation described above. Named lemma getters reuse saved theorems, and missing results can be
 proved normally. All retained definitions are saved; optional definition
 collection remains a separate prover operation.
 
@@ -237,7 +237,7 @@ Development dumps with the header after the kernel section are no longer accepte
 A proof starts with these eight bytes:
 
 ```text
-4d 4c 50 52 4f 4f 46 01    "MLPROOF" followed by version 1
+4d 69 50 52 4f 4f 46 01    "MiPROOF" followed by version 1
 ```
 
 Each instruction then consists of a **one-byte opcode** followed by a fixed number of **unsigned LEB128 operands**. The operands are unsigned 64-bit integers.
@@ -298,7 +298,7 @@ Proofs depend on the initial symbol IDs and theorem slots of their challenge dum
 
 ## Compression and text output
 
-Proof tools accept **`.ump.zst`** for streaming compression through the external `zstd` executable. Writers default to level `19`. Both `sat/prove-lrat` and `smt/prove-lrat` accept `--zstd-level N` (1–19): use `--zstd-level 1` for fast compression, optionally combined with `--raw` for streaming proof export. The level only affects `.zst` output; readers decompress before checking the `MLPROOF` header. Other output suffixes produce ordinary uncompressed proofs. A proof path of `-` selects uncompressed stdin or stdout where the command supports it. Decompressor failure is checked even if it emitted a complete proof first.
+Proof tools accept **`.ump.zst`** for streaming compression through the external `zstd` executable. Writers default to level `19`. Both `sat/prove-lrat` and `smt/prove-lrat` accept `--zstd-level N` (1–19): use `--zstd-level 1` for fast compression, optionally combined with `--raw` for streaming proof export. The level only affects `.zst` output; readers decompress before checking the `MiPROOF` header. Other output suffixes produce ordinary uncompressed proofs. A proof path of `-` selects uncompressed stdin or stdout where the command supports it. Decompressor failure is checked even if it emitted a complete proof first.
 
 The axiom builder, challenge builders, and printer support `-` for stdout and stdin. Use `definitions/build-cantor-bernstein-challenge AXIOMS.umd CHALLENGE.umd` for Cantor–Bernstein, or `sat/build-challenge AXIOMS.umd INPUT.cnf CHALLENGE.umd` for SAT. Any path can be `-`; the two SAT inputs cannot both use stdin. Dumps do not have built-in `.zst` handling; an external pipeline can be used:
 
@@ -339,7 +339,7 @@ short while recognizing numbers. Add `--names all` for prefix notation, or
 
 `raw` prints every equation as `out = f x y`, without dropping repeated
 arguments. `X` and `Y` always keep their kernel names. The unmodified `kernel`
-preset ends with the last allocated symbol ID. Other presentations warn about
+preset includes empty slots through the last nonempty slot and ends with the last allocated symbol ID. Other presentations warn about
 symbols above `last_const`; these are never expanded, assigned numeral labels,
 or interpreted using arity/infix metadata. Duplicate metadata names produce
 warnings when names are enabled.

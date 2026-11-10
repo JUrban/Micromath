@@ -35,7 +35,7 @@ with tempfile.TemporaryDirectory(prefix="mini-logic-dump-") as directory:
     # Standalone reader must reject partial snapshots, trailing bytes, and
     # unknown modes, with no partial theorem output.
     for bad in [b"", data[:7], data[:16], data[:-1], data + b"extra",
-                b"MLPROOF\1\0", b"p cnf 1 1\n1 0\n", b"MLMETA\0\5" + data[8:]]:
+                b"MiPROOF\1\0", b"p cnf 1 1\n1 0\n", b"MiMATH\0\5" + data[8:]]:
         result = subprocess.run(["./print-dump", "-"], input=bad, capture_output=True)
         assert result.returncode != 0 and not result.stdout and result.stderr
     for invalid_mode in ["unknown", "expended", "expanded-prefix"]:
@@ -62,7 +62,7 @@ with tempfile.TemporaryDirectory(prefix="mini-logic-dump-") as directory:
               (3, 6, 7, maximum)]
     names = [(0, b"X"), (1, b"Y"), (2, b"f"), (3, b"g"),
              (6, b"futureOp"), (8, b"metadataOnly"), (9, b"infixOnly")]
-    extra_prefix = (b"MLMETA\0\1" + u64(3) + u64(len(bodies))
+    extra_prefix = (b"MiMATH\0\1" + u64(3) + u64(len(bodies))
              + b"".join(struct.pack("<4Q", *body) for body in bodies)
              + table(names))
     operators = [(6, b" @@ "), (9, b" !! ")]
