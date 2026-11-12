@@ -42,7 +42,7 @@ So far, there is a demo implementation in Python, and C. Human contributions are
 
 The following table summarizes the lines of code per programming language.
 
-| Language  |   check   |  build_challenge  |
-|-----------|-----------|-------------------|
-| Python    | 102       | 216               |
-| C         | 215       | 421               |
+| Language  |   check         |  build_challenge          |
+|-----------|-----------------|---------------------------|
+| Python    | [102](check.py) | [216](build_challenge.py) |
+| C         | [215](check.c)  | [421](build_challenge.c)  |
