@@ -1,3 +1,5 @@
+#!/usr/bin/python
+
 import sys
 import struct
 
@@ -6,8 +8,8 @@ last_thm = None
 thms = []
 
 def load_dump(bin_stream):
-    prefix = b"MiMATH\x00\x04"
-    assert bin_stream.read(len(prefix)) == prefix, "Invalid dump prefix"
+    header = b"MiMATH\x00\x04"
+    assert bin_stream.read(len(header)) == header, "Invalid dump header"
     last_const, thm_count = struct.unpack('<QQ', bin_stream.read(16))
     assert last_const >= 1, "Kernel constants must be reserved"
     thms = [
@@ -48,11 +50,10 @@ def conser_ext(d, items): # conservatively extend a dictionary, or error
 
 def replay_proof(bin_stream):
     global last_const
-    prefix = b"MiPROOF\x01"
-    assert bin_stream.read(len(prefix)) == prefix, "Invalid proof prefix"
+    header = b"MiPROOF\x01"
+    assert bin_stream.read(len(header)) == header, "Invalid proof header"
     while True:
         opcode = ord(bin_stream.read(1))
-        #print(opcode)
         if opcode == 0: # DEFINE
             break
         elif opcode == 1: # OPAQUE
@@ -63,24 +64,19 @@ def replay_proof(bin_stream):
             expected_symbol, f,x,y, dest = load_leb128s(bin_stream, 5)
             last_const += 1
             assert last_const == expected_symbol
+            assert expected_symbol > max(f,x,y)
             store_thm((last_const, f,x,y), dest)
         elif opcode == 3: # PROJ1
             a,b, dest = load_leb128s(bin_stream, 3)
-            #print(a,b,dest)
             store_thm((a, 0,a,b), dest)
         elif opcode == 4: # PROJ2
             a,b, dest = load_leb128s(bin_stream, 3)
             store_thm((b, 1,a,b), dest)
         elif opcode == 5: # REFL
             a, dest = load_leb128s(bin_stream, 2)
-            #print(a,dest)
             store_thm((a, a,0,1), dest)
         elif opcode in (6,7): # SUB1, SUB2
             main, subst_u, subst_v, subst_x, dest = load_leb128s(bin_stream, 5)
-            #print(main, get_thm(main))
-            #print(subst_u, get_thm(subst_u))
-            #print(subst_v, get_thm(subst_v))
-            #print(subst_x, get_thm(subst_x))
             d = dict(zip(['x','t','u','v'], get_thm(main)))
             conser_ext(d, zip(['u1','u','a','b'], get_thm(subst_u)))
             conser_ext(d, zip(['v1','v','a','b'], get_thm(subst_v)))

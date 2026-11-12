@@ -33,7 +33,7 @@ Theorem set_extensionality(Symbol a, Symbol b);
 Theorem set_powerset_membership(Symbol a, Symbol b);
 /* subset(a,b) = in(a,powerset(b)) */
 Theorem set_empty(Symbol element); /* in(element,False) = False */
-Theorem set_truth(void);           /* True = upair(False,False) */
+Theorem set_truth(void);           /* True = singleton(False) */
 Theorem set_regularity(Symbol a);
 /* True = Impl(not(eq(a,False)),
  *   existsAnd(in(bvar0,lift(a)),disjoint(bvar0,lift(a)))) */

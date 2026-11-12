@@ -367,7 +367,7 @@ static Theorem numeral_successor_membership(bool second,Symbol element) {
   Theorem def=opened(succ,a,a);
   Theorem left=proof_congruence(sets.In,proof_refl(element),def);
   left=proof_trans(left,set_union2_membership(element,a,set_singleton(a)));
-  Theorem truth_single=proof_trans(set_truth(),proof_symm(set_definition(sets.Singleton,zero,zero)));
+  Theorem truth_single=set_truth();
   Theorem first=second?proof_trans(proof_congruence(sets.In,proof_refl(element),truth_single),set_singleton_membership(element,zero)):set_empty(element);
   left=proof_trans(left,proof_congruence(boolean.Or,first,set_singleton_membership(element,a)));
   Theorem right;

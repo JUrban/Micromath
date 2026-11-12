@@ -46,6 +46,11 @@ int main(int argc, char **argv) {
   uint64_t import_steps=record_proof_input_steps();
   long definition_start=ftell(trace);
   theory_require(definition_start>=0,"definition trace position");
+  Symbol lift=definition_symbol(s,"context.Lift");
+  Symbol last=get_last_const();
+  theory_require(definition_unary(s,lift,X)==lift &&
+                 get_last_const()==last && record_proof_input_steps()==import_steps,
+                 "unary formal application reuses its symbol without kernel work");
   if (cb) {
     lemma_store_begin(&m,!cb_load);
     if (!cb_load) { proof_cache_begin(4096); proof_constants_begin(64); proof_recipes_begin_standard(96,true); }

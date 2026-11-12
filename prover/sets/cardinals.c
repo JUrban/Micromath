@@ -1154,7 +1154,7 @@ PROFILE_STATIC_PROOF(natural_cardinal, (void), ()) {
 }
 
 static Theorem one_singleton(void) {
-  return proof_trans(set_truth(),proof_symm(set_definition(sets.Singleton,boolean.False,boolean.False)));
+  return set_truth();
 }
 PROFILE_STATIC_PROOF(natural_one, (void), ()) {
   Symbol z=boolean.False,n=require_natural(state),s=succ(z);

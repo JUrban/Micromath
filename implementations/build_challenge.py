@@ -1,3 +1,5 @@
+#!/usr/bin/python
+
 import struct
 
 last_const = -1
@@ -40,7 +42,7 @@ Y = Term(1)
 def axiom(t1, t2):
     global last_const
     # if t2 was just defined, cancel the definition, and insert t1 as equal to t2's body
-    if thms:
+    if t1.idx != t2.idx and thms:
         out,f,x,y = thms[-1]
         if last_const == out and t2.idx == out and out not in (f,x,y) and all(
                 out not in thm for thm in thms[:-1]):
@@ -49,7 +51,7 @@ def axiom(t1, t2):
             t2.idx = t1.idx
             last_const -= 1
             return
-    thms.append((t1, t2,X,Y))
+    thms.append((t1.idx, t2.idx, X.idx, Y.idx))
 
 def ax_unary(t):
     axiom(t(X,Y),t(X,X))
@@ -142,7 +144,8 @@ axiom(mem(Y, iunion(p0, p1)), existsAnd(mem(bvar0, ctxLift(p0)), mem(ctxLift(Y),
 ax_unary(powerset)
 axiom(subset, mem(X, powerset(Y))) # powerset definition
 axiom(false, mem(X, false)) # emptyset (= false) definition
-axiom(true, upair(false, false)) # true = 1 = {0}, convenience
+singleton = upair(X,X)
+axiom(true, singleton(false)) # true = 1 = {0}, convenience
 disjoint = lnot(existsAnd(mem(bvar0, ctxLift(X)), mem(bvar0, ctxLift(Y))))
 # regularity
 axiom(true, lnot(X == false) >> existsAnd(mem(bvar0, ctxLift(X)), disjoint(bvar0, ctxLift(X))))
@@ -150,7 +153,6 @@ bigunion = iunion(X, bvar0)
 isTransitiveSet = subset(bigunion, X)
 # every set is a subset of a transitive set, provable with infinity
 axiom(true, existsAnd(subset(ctxLift(X), bvar0), isTransitiveSet(bvar0)))
-singleton = upair(X,X)
 image = iunion(X, singleton(Y))
 union2 = bigunion(upair(X,Y))
 two = upair(false, true)
@@ -161,17 +163,17 @@ rawUniv = Term()
 ax_unary(rawUniv)
 ax_ctx_propagation_1(rawUniv)
 UBD0 = cartProd(two, X)
-UBD1 = union2(UBD0(X,Y), singleton(pair(two, false)))
+UBD1 = union2(UBD0(X), singleton(pair(two, false)))
 def encode_univ_num(n):
     if n == 0: return false
     base = encode_univ_num(n // 2)
     if n % 2 == 0: return UBD0(base)
     else: return UBD1(base)
 isUnivBase = mem(X, encode_univ_num(999999))
+axiom(true, isTransitiveSet(rawUniv(X)))
 axiom(true, (mem(p0, rawUniv(Y)) & mem(p1, rawUniv(Y))) >> mem(pair(p0,p1), rawUniv(Y)))
 axiom(true, (mem(p0, rawUniv(Y)) & mem(p1, rawUniv(Y))) >> mem(upair(p0,p1), rawUniv(Y)))
 axiom(true, mem(Y, rawUniv(X)) >> mem(powerset(Y), rawUniv(X)))
-axiom(true, isTransitiveSet(rawUniv(X)))
 axiom(true, (
     mem(p0, rawUniv(Y)) & allImpl(mem(bvar0, ctxLift(p0)), mem(p1, ctxLift(rawUniv(Y))))
 ) >> mem(iunion(p0, p1), rawUniv(Y)))
@@ -190,22 +192,22 @@ injectiveFun = function(X) & function(inverse(X))
 domain = image(X, p0(bvar0))
 funImage = image(X, p1(bvar0))
 challenge = (
-    injectiveFun(X) & injectiveFun(Y) &
-    subset(domain(X), funImage(Y)) &
-    subset(domain(Y), funImage(X))
-) >> exists(
-    injectiveFun(bvar0) &
+    ( injectiveFun(X) & injectiveFun(Y) ) &
+    ( subset(domain(X), funImage(Y)) & subset(domain(Y), funImage(X)) )
+) >> existsAnd(
+    injectiveFun(bvar0),
     (domain(bvar0) == ctxLift(domain(X))) &
     (funImage(bvar0) == ctxLift(domain(Y)))
 )
 
 def dump_challenge(bin_stream):
-    prefix = b"MiMATH\x00\x04"
-    bin_stream.write(prefix)
+    header = b"MiMATH\x00\x04"
+    bin_stream.write(header)
     bin_stream.write(struct.pack('<QQ', last_const, len(thms)))
     for thm in thms:
         bin_stream.write(struct.pack('<QQQQ', *thm))
     bin_stream.write(struct.pack('<QQQ', true.idx, false.idx, challenge.idx))
+    bin_stream.write(struct.pack('<Q', 0))
 
 if __name__ == "__main__":
     challenge_fname = "challenge.umd"

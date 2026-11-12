@@ -208,6 +208,11 @@ with tempfile.TemporaryDirectory(prefix='rational-proofs-') as directory:
                                'graphRestrict', 'domain', 'function', 'relation', 'tc',
                                'transitiveCover', 'kuratowskiUnpair'):
                 row = re.search(r'^PROFILE ' + dependency + r' \| (\d+) ', generated.stderr, re.M)
+                # With function(X) reusing its symbol, relation can be
+                # traversed as a shared body without a separate transport law.
+                # If requested, that law must still be derived only once.
+                if dependency == 'relation' and row is None:
+                    continue
                 assert row and int(row[1]) == 1, (dependency, generated.stderr)
         checked = run('./check-solution', str(challenge), str(proof))
         assert checked.stdout.strip() == 'challenge proven', (name, checked.stdout)

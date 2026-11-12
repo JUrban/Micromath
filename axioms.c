@@ -245,7 +245,8 @@ static void set_axioms_init(void) {
   s->powerset_unary = axiom_named_assume("axiom.set.powerset_unary", s->Powerset, s->Powerset, X, X);
   s->powerset_membership = axiom_named_assume("axiom.set.powerset_membership", s->Subset, s->In, X, axiom_define_unary(s->Powerset, Y));
   s->empty = axiom_named_assume("axiom.set.empty", boolean.False, s->In, X, boolean.False);
-  s->truth = axiom_named_assume("axiom.set.truth", boolean.True, s->Upair, boolean.False, boolean.False);
+  s->Singleton = axiom_named_definition("set.Singleton", s->Upair, X, X, false);
+  s->truth = axiom_named_assume("axiom.set.truth", boolean.True, s->Singleton, boolean.False, boolean.False);
 
   /* Every nonempty A contains b with no member in common with A:
    * True = (!eq(A,False) -> exists(b. in(b,A) && disjoint(b,A))). */
@@ -264,7 +265,6 @@ static void set_axioms_init(void) {
   s->transitive_cover = axiom_named_assume("axiom.set.transitive_cover", boolean.True, quantifiers.ExistsAnd, covers, transitive);
 
   /* Auxiliary set operations, in the order used in Mathematics.md. */
-  s->Singleton = axiom_named_definition("set.Singleton", s->Upair, X, X, false);
   s->Image = axiom_named_definition("set.Image", s->Iunion, X, axiom_define_unary(s->Singleton, Y), false);
   s->Union2 = named_unary("set.Union2", s->Bigunion, s->Upair);
 
@@ -344,6 +344,8 @@ void axioms_declare_universes(const char *spec) {
     u->IsUnivBase = axiom_named_definition("universe.IsUnivBase", sets.In, X, u->BaseSet, true);
   }
 
+  u->transitive = axiom_named_assume("axiom.universe.transitive", boolean.True, sets.IsTransitiveSet, u->RawUniv, u->RawUniv);
+
   /* Three free values use X=pair(a,b), Y=base. Empty raw universes are
    * allowed outside the chosen base predicate. */
   Symbol universe = unary(u->RawUniv, Y);
@@ -356,7 +358,6 @@ void axioms_declare_universes(const char *spec) {
   /* Here X=base, Y=a. */
   Symbol member = in(Y, u->RawUniv);
   u->powerset = implies("axiom.universe.powerset", member, in(unary(sets.Powerset, Y), u->RawUniv));
-  u->transitive = axiom_named_assume("axiom.universe.transitive", boolean.True, sets.IsTransitiveSet, u->RawUniv, u->RawUniv);
 
   /* X=pair(I,F), Y=base; p1(X) is already a body in the extended context.
    * I in U and all(b in I. F(b) in U) -> iunion(I,F) in U.

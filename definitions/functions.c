@@ -1,34 +1,34 @@
 #include "functions.h"
 
-/* Definitions use raw kernel composition conventions, without prover
- * normalization. Sequence independent allocating calls explicitly. */
+/* Sequence allocating calls explicitly, in expression order, so the standalone
+ * Python challenge builder can reproduce symbol and theorem indices. */
 static Symbol op(DefinitionState *s, const char *key, Symbol a, Symbol b) {
   return definition_term(s,definition_symbol(s,key),a,b);
 }
-static Symbol unary(DefinitionState *s, const char *key, Symbol a) { return op(s,key,a,a); }
+static Symbol unary(DefinitionState *s, const char *key, Symbol a) { return definition_unary(s,definition_symbol(s,key),a); }
 static Symbol lift(DefinitionState *s, Symbol a) { return unary(s,"context.Lift",a); }
 static Symbol unique(DefinitionState *s, Symbol graph, Symbol key, Symbol value) {
   Symbol bvar=definition_symbol(s,"context.Bvar0");
   Symbol first=unary(s,"bool.P0",bvar);
   Symbol second=unary(s,"bool.P1",bvar);
   Symbol lifted_graph=lift(s,graph);
-  Symbol second_member=op(s,"set.In",second,lifted_graph);
   Symbol first_member=op(s,"set.In",first,lifted_graph);
+  Symbol second_member=op(s,"set.In",second,lifted_graph);
   Symbol members=op(s,"bool.And",first_member,second_member);
-  Symbol second_key=definition_unary(s,key,second);
   Symbol first_key=definition_unary(s,key,first);
+  Symbol second_key=definition_unary(s,key,second);
   Symbol agrees=op(s,"eq.Eq",first_key,second_key);
-  Symbol second_value=definition_unary(s,value,second);
   Symbol first_value=definition_unary(s,value,first);
+  Symbol second_value=definition_unary(s,value,second);
   Symbol result=op(s,"eq.Eq",first_value,second_value);
   return op(s,"quant.AllImpl",members,op(s,"bool.Impl",agrees,result));
 }
 static Symbol build_relation(DefinitionState *s) {
   Symbol bvar=definition_symbol(s,"context.Bvar0");
+  Symbol membership=op(s,"set.In",bvar,lift(s,X));
   Symbol first=unary(s,"bool.P0",bvar);
   Symbol second=unary(s,"bool.P1",bvar);
   Symbol shaped=op(s,"eq.Eq",bvar,op(s,"bool.Pair",first,second));
-  Symbol membership=op(s,"set.In",bvar,lift(s,X));
   return op(s,"quant.AllImpl",membership,shaped);
 }
 static Symbol build_function(DefinitionState *s) {

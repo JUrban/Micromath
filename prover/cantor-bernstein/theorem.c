@@ -6,11 +6,17 @@
 #include "prover/cantor-bernstein/functions.h"
 #include "prover/cantor-bernstein/preimage.h"
 
-/* The minimal challenge builder does not know the prover's constant/unary
- * normalization conventions. Expand its new named operations recursively,
+/* Expand the minimal challenge builder's new named operations recursively,
  * proving normalized(s(x,y)) = s(x,y) solely by kernel substitution. */
 static Theorem normalize_at(Symbol s, Symbol x, Symbol y) {
-  if (prover_foundation_symbol(s)) return proof_substitute(s,x,y);
+  if (prover_foundation_symbol(s)) {
+    /* A bare unary operator is a boundary just like its application below.
+     * In particular, substituting into ctxLift must preserve ctxLift rather
+     * than unfold it into context composition. */
+    TheoryNode node=theory_node(s);
+    if (s<=Y || node.unary || node.constant || !node.definition || (x==X && y==Y))
+      return proof_app(s,x,y);
+  }
   ScratchMark mark = theory_scratch_mark();
   Theorem definition = theory_node(s).definition;
   theory_require(definition != 0, "challenge definition");

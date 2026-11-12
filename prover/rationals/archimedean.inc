@@ -12,7 +12,7 @@ static Theorem rational_positive_natural_bound(void) {
   Theorem rule=arithmetic_fact("int-less-natural",d,one,term(boolean.Impl,premise,conclusion));
   Theorem compare=use(proof_as_application(rule,boolean.Impl,premise,conclusion),bool_implications_conjoin(nd,no));
   Theorem member=logic_eq_rewrite(matched(order,app(get_thm(compare)->y,equality_axioms.Eq).x),compare);
-  Theorem singleton=proof_trans(set_truth(),proof_symm(set_definition(sets.Singleton,zero,zero)));
+  Theorem singleton=set_truth();
   Theorem equal=proof_trans(proof_congruence(sets.In,proof_refl(d),singleton),set_singleton_membership(d,zero));
   Theorem denied=rational_deny(logic_contradiction(logic_rewrite(member,equal),logic_and_right(parts),boolean.False));
   Theorem change=proof_diagonal_congruence(boolean.Not,opened(less,d,one));

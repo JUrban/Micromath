@@ -71,7 +71,7 @@ static Theorem rational_integer(void) {
   Theorem compare=set_fact("ordinal-comparison",d,one,term(boolean.Impl,ords,choices));
   compare=use(proof_as_application(compare,boolean.Impl,ords,choices),bool_implications_conjoin(od,o1));
   Symbol g1=and(guard,left),g2=and(guard,tail),g3=and(g2,equal),g4=and(g2,right);
-  Theorem singleton=proof_trans(set_truth(),proof_symm(set_definition(sets.Singleton,zero,zero)));
+  Theorem singleton=set_truth();
   Theorem member=proof_trans(proof_congruence(sets.In,proof_refl(d),singleton),set_singleton_membership(d,zero));
   Theorem first=logic_contradiction(logic_rewrite(logic_extract(g1,left),member),logic_weaken(g1,logic_and_right(positive_parts)),equal);
   Theorem last=logic_contradiction(logic_extract(g4,right),logic_weaken(g4,minimal),equal);

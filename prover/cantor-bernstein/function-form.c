@@ -9,8 +9,8 @@ static Symbol hypothesis(Symbol f, Symbol g) {
 }
 static Symbol conclusion(Symbol f, Symbol g) {
   Symbol e=context.Bvar0;
-  return quant_exists(and(fun_injective(e),and(eq_value(fun_domain(e),ctx_lift(fun_domain(f))),
-                                             eq_value(fun_image(e),ctx_lift(fun_domain(g))))));
+  return quant_exists_and(fun_injective(e),and(eq_value(fun_domain(e),ctx_lift(fun_domain(f))),
+                                             eq_value(fun_image(e),ctx_lift(fun_domain(g)))));
 }
 Symbol cb_function_statement(Symbol f, Symbol g) { return term(boolean.Impl,hypothesis(f,g),conclusion(f,g)); }
 

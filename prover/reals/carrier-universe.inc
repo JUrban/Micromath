@@ -79,7 +79,7 @@ static Theorem carrier_in_universe(void) {
   general=proof_equation(proof_template_instantiate(general,boolean.True,boolean.True));
   ThmBody rule=real_application(get_thm(general)->f,boolean.Impl);
   Theorem zero=proof_symm(set_singleton_contains(boolean.False));
-  Theorem single=real_chain(set_truth(),proof_symm(opened(sets.Singleton,boolean.False,boolean.False)));
+  Theorem single=set_truth();
   zero=real_chain(zero,proof_congruence(sets.In,proof_refl(boolean.False),proof_symm(single)));
   Theorem facts=bool_implications_conjoin(logic_from_truth(boolean.True,valid),logic_from_truth(boolean.True,zero));
   return logic_close(bool_implication_transitive(matched(facts,rule.x),proof_as_application(general,boolean.Impl,rule.x,rule.y)));

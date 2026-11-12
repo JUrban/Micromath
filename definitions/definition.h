@@ -39,6 +39,8 @@ Symbol definition_symbol(DefinitionState *, const char *key);
  * in the trusted dump; a loaded result must have a kernel definition. */
 Symbol definition_require(DefinitionState *, const DefinitionRecipe *);
 Symbol definition_term(DefinitionState *, Symbol f, Symbol x, Symbol y);
+/* For a unary f, f(X) reuses f; other arguments use f(x,x).
+ * Use definition_term for binary diagonal applications, even at X. */
 Symbol definition_unary(DefinitionState *, Symbol f, Symbol x);
 Symbol definition_fresh(DefinitionState *, Symbol f, Symbol x, Symbol y);
 /* Read an existing definition without constructing or expanding any terms. */

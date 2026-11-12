@@ -182,13 +182,12 @@ int main(void) {
   restriction_domain(set_union2(a,b),set_singleton(c),ctx_let(a,f));
 
   ScratchMark mark = theory_scratch_mark();
-  exact(set_truth(), boolean.True, set_upair(boolean.False, boolean.False));
+  exact(set_truth(), boolean.True, set_singleton(boolean.False));
   /* True is {empty}, not the empty set: empty is a member of True. */
   Theorem one = proof_congruence(sets.In, proof_refl(boolean.False), set_truth());
-  one = proof_trans(one, set_upair_membership(boolean.False, boolean.False, boolean.False));
+  one = proof_trans(one, set_singleton_membership(boolean.False, boolean.False));
   Theorem reflexive = proof_symm(proof_equation(eq_reflexive(boolean.False)));
-  one = proof_trans(one, proof_congruence(boolean.Or, reflexive, reflexive));
-  exact(proof_trans(one, bool_or_true(boolean.True)), set_in(boolean.False, boolean.True), boolean.True);
+  exact(proof_trans(one, reflexive), set_in(boolean.False, boolean.True), boolean.True);
   theory_scratch_reset(mark);
 
   size_t reserved = theory_reserved_count(), symbols = theory_symbol_count();

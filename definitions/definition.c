@@ -157,7 +157,13 @@ Symbol definition_term(DefinitionState *s, Symbol f, Symbol x, Symbol y) {
   }
   return definition_fresh(s,f,x,y);
 }
-Symbol definition_unary(DefinitionState *s, Symbol f, Symbol x) { return definition_term(s,f,x,x); }
+Symbol definition_unary(DefinitionState *s, Symbol f, Symbol x) {
+  /* Unary application uses the original symbol at the formal argument X.
+   * Callers asserting this convention must use definition_term for a diagonal
+   * application of a genuinely binary function. */
+  definitions_require(f<=get_last_const() && x<=get_last_const(),"unary term symbols");
+  return x==X ? f : definition_term(s,f,x,x);
+}
 Symbol definition_expression(DefinitionState *s, const DefinitionExpr *e) {
   if (!e->x) return e->symbol;
   Symbol x=definition_expression(s,e->x);
