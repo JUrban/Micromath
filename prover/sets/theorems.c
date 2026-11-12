@@ -6,6 +6,7 @@
 #include "prover/core/setup.h"
 #include "prover/logic/fol.h"
 #include "prover/sets/context.h"
+#include "prover/sets/algebra.h"
 #include "prover/core/profile.h"
 #include "prover/core/recipes.h"
 #include "prover/sets/graphs.h"
@@ -165,6 +166,29 @@ static Theorem successor_left(Symbol a, Symbol element, Theorem member) {
   Theorem either=logic_or_intro(member,eq_value(element,a),false);
   return logic_rewrite_reverse(either,successor_equation(a,element));
 }
+/* Union closure uses only transitivity and hereditary transitivity;
+ * it also covers the empty family without a separate case. */
+static Theorem ordinal_union(void) {
+  Symbol a=X,u=set_bigunion(a),guard=all_in(a,ordinal(context.Bvar0));
+  Symbol z=set_subset_witness(set_bigunion(u),u),local=and(guard,set_in(z,set_bigunion(u)));
+  Theorem outer=logic_rewrite(logic_extract(local,set_in(z,set_bigunion(u))),union_membership(z,u));
+  Symbol y=fol_witness(get_thm(outer)->y,true);Theorem yp=fol_exists_eliminate(outer);
+  Theorem inner=logic_rewrite(logic_and_left(yp),union_membership(y,a));
+  Symbol b=fol_witness(get_thm(inner)->y,true);Theorem bp=fol_exists_eliminate(inner);
+  Theorem ob=logic_apply(fol_all_eliminate(logic_extract(local,guard),b),logic_and_left(bp));
+  Theorem zb=transitive_member(b,y,z,logic_and_left(ob),logic_and_right(bp),logic_and_right(yp));
+  Symbol target=get_thm(union_membership(z,a))->f;
+  Theorem member=fol_exists_intro(target,b,bool_implications_conjoin(logic_and_left(bp),zb));
+  member=logic_rewrite_reverse(member,union_membership(z,a));
+  Theorem trans=set_subset_intro(set_bigunion(u),u,logic_curry(member));
+  target=all_in(u,transitive(context.Bvar0));z=fol_witness(target,false);local=and(guard,set_in(z,u));
+  outer=logic_rewrite(logic_extract(local,set_in(z,u)),union_membership(z,a));
+  b=fol_witness(get_thm(outer)->y,true);bp=fol_exists_eliminate(outer);
+  ob=logic_apply(fol_all_eliminate(logic_extract(local,guard),b),logic_and_left(bp));
+  Theorem tz=logic_apply(fol_all_eliminate(logic_and_right(ob),z),logic_and_right(bp));
+  return bool_implications_conjoin(trans,fol_all_intro(target,logic_curry(tz)));
+}
+
 static Theorem ordinal_successor(void) {
   Symbol guard=ordinal(X), next=successor(X), w=set_subset_witness(set_bigunion(next),next);
   Symbol local=and(guard,set_in(w,set_bigunion(next)));
@@ -291,13 +315,6 @@ static Theorem classical(Symbol guard, Symbol goal, Theorem positive, Theorem ne
   Theorem result=proof_trans(negated,proof_symm(bool_implies_not_and(guard,goal)));
   return proof_as_application(result,boolean.Impl,guard,goal);
 }
-static Theorem member_nonempty(Symbol a, Symbol element, Theorem member) {
-  Symbol guard=get_thm(member)->x, eq=eq_value(a,boolean.False), local=and(guard,eq);
-  Theorem equality=logic_eq_argument(sets.In,logic_extract(local,eq),element,true);
-  Theorem impossible=logic_eq_rewrite(logic_weaken(local,member),equality);
-  impossible=logic_rewrite(impossible,set_empty(element));
-  return logic_rewrite(logic_curry(impossible),false_implication(eq));
-}
 static Theorem select_intro(Symbol a, Symbol body, Symbol element, Theorem member, Theorem predicate) {
   predicate=logic_rewrite_reverse(predicate,fol_evaluate(element,body));
   return logic_rewrite_reverse(bool_implications_conjoin(member,predicate),set_select_membership(element,a,body));
@@ -332,7 +349,7 @@ static Theorem membership_minimum(void) {
   in_bound=bool_implication_transitive(in_bound,set_subset_eliminate(a,next,bound));
   in_bound=logic_apply(in_bound,logic_from_truth(guard,a_successor));
   Theorem a_bad=select_intro(bound,X,a,in_bound,pa);
-  Theorem nonempty=member_nonempty(bad,a,a_bad);
+  Theorem nonempty=set_member_nonempty(bad,a,a_bad);
   Theorem regular=logic_from_truth(guard,normalize_truth(set_regularity(bad)));
   Theorem exists=logic_apply(regular,nonempty);
   Symbol b=fol_witness(get_thm(exists)->y,true);
@@ -656,7 +673,7 @@ static Theorem pair_contains(Symbol a, Symbol b, bool second) {
 static Theorem membership_asymmetric(void) {
   Symbol guard=and(set_in(X,Y),set_in(Y,X)), pair=set_upair(X,Y);
   Theorem member=logic_from_truth(guard,pair_contains(X,Y,false));
-  Theorem nonempty=member_nonempty(pair,X,member);
+  Theorem nonempty=set_member_nonempty(pair,X,member);
   Theorem regular=logic_from_truth(guard,normalize_truth(set_regularity(pair)));
   Theorem exists=logic_apply(regular,nonempty);
   Symbol w=fol_witness(get_thm(exists)->y,true);
@@ -798,6 +815,35 @@ static Theorem ordinal_comparison(void) {
   result=apply_match(result,logic_extract(guard,ordinal(X)));
   result=fol_all_eliminate(result,Y);
   return match(apply_match(result,logic_extract(guard,ordinal(Y))),comparison(X,Y));
+}
+
+static Theorem transitive_successor_subset(void) {
+  Symbol guard=transitive(Y),sx=successor(X),sub=set_subset(sx,Y),mem=set_in(X,Y),local=and(guard,sub);
+  Theorem forward=logic_apply(bool_implication_transitive(logic_extract(local,sub),set_subset_eliminate(X,sx,Y)),logic_from_truth(local,self_successor(X)));
+  Symbol z=set_subset_witness(sx,Y);local=and(and(guard,mem),set_in(z,sx));
+  Theorem cases=logic_rewrite(logic_extract(local,set_in(z,sx)),successor_equation(X,z));
+  Symbol g1=and(local,set_in(z,X)),g2=and(local,eq_value(z,X));
+  Theorem left=transitive_member(Y,X,z,logic_extract(g1,guard),logic_extract(g1,mem),logic_extract(g1,set_in(z,X)));
+  Theorem right=logic_eq_rewrite(logic_extract(g2,mem),logic_eq_symmetry(logic_eq_argument(sets.In,logic_extract(g2,eq_value(z,X)),Y,false)));
+  Theorem backward=set_subset_intro(sx,Y,logic_curry(logic_or_cases(cases,left,right)));
+  return logic_equivalence(logic_curry(forward),logic_curry(backward));
+}
+static Theorem ordinal_subset_order(void) {
+  Symbol guard=and(ordinal(X),ordinal(Y)),sub=set_subset(X,Y),mem=set_in(X,Y),eq=eq_value(X,Y),either=term(boolean.Or,mem,eq),local=and(guard,sub);
+  Theorem cases=logic_apply(logic_from_truth(local,property("ordinal-comparison",X,Y)),logic_extract(local,guard));
+  Symbol tail=term(boolean.Or,eq,set_in(Y,X)),g1=and(local,mem),g2=and(local,tail),g3=and(g2,eq),g4=and(g2,set_in(Y,X));
+  Theorem first=logic_or_intro(logic_extract(g1,mem),eq,false),middle=logic_or_intro(logic_extract(g3,eq),mem,true);
+  Theorem diagonal=logic_apply(bool_implication_transitive(logic_extract(g4,sub),set_subset_eliminate(Y,X,Y)),logic_extract(g4,set_in(Y,X)));
+  Theorem last=logic_contradiction(diagonal,logic_from_truth(g4,property("membership-irreflexive",Y,Y)),either);
+  Theorem forward=logic_or_cases(cases,first,logic_or_cases(logic_extract(g2,tail),middle,last));
+  local=and(guard,either);g1=and(local,mem);g2=and(local,eq);
+  Symbol z=set_subset_witness(X,Y),inner=and(g1,set_in(z,X));
+  Theorem inside=transitive_member(Y,X,z,logic_and_left(logic_extract(inner,ordinal(Y))),logic_extract(inner,mem),logic_extract(inner,set_in(z,X)));
+  first=set_subset_intro(X,Y,logic_curry(inside));
+  /* Extensionality already equates equality with the two inclusions. */
+  middle=logic_and_left(logic_rewrite_reverse(logic_extract(g2,eq),set_extensionality(X,Y)));
+  Theorem backward=logic_or_cases(logic_extract(local,either),first,middle);
+  return logic_equivalence(logic_curry(forward),logic_curry(backward));
 }
 
 static Theorem ordinal_zero_order(void) {
@@ -983,6 +1029,9 @@ static Derivation derivation(const char *name) {
   if (!strcmp(name,"nat-successor")) return nat_successor;
   if (!strcmp(name,"nat-cases")) return nat_cases;
   if (!strcmp(name,"ordinal-comparison")) return ordinal_comparison;
+  if (!strcmp(name,"ordinal-subset-order")) return ordinal_subset_order;
+  if (!strcmp(name,"transitive-successor-subset")) return transitive_successor_subset;
+  if (!strcmp(name,"ordinal-union")) return ordinal_union;
   if (!strcmp(name,"ordinal-successor")) return ordinal_successor;
   if (!strcmp(name,"ordinal-member")) return ordinal_member;
   if (!strcmp(name,"ordinal-empty")) return ordinal_empty;

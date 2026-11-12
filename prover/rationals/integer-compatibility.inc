@@ -103,3 +103,30 @@ static Theorem rational_integer_maximum(void) {
   left=rational_chain(left,rational_compatible_unary("rat-neg-integer",rneg,m,im));
   return eq_introduce(rational_chain(left,proof_symm(opened(require_integer_max(state),X,Y))));
 }
+
+/* The order embedding is a lattice identity, not a fresh comparison of
+ * numerator/denominator representations. */
+static Theorem rational_integer_comparison(bool strict) {
+  Symbol it=require_to_int(state),a=un(it,X),b=un(it,Y),less=require_rational_less(state),le=require_rational_le(state);
+  if(!strict) {
+    Theorem comparison=rational_exact("rat-less-integer",Y,X);
+    /* le(a,b) = !less(b,a), obtained directly from the definition. */
+    Theorem t=proof_diagonal_congruence(boolean.Not,opened(less,b,a));
+    t=rational_chain(t,proof_equation_symm(proof_instantiate(boolean.involution,term(le,a,b),Y)));
+    t=rational_chain(proof_symm(t),proof_diagonal_congruence(boolean.Not,comparison));
+    return eq_introduce(rational_chain(t,proof_symm(opened(require_integer_le(state),X,Y))));
+  }
+  Theorem t=opened(less,a,b),inner=opened(le,b,a);
+  Theorem ib=rational_integer_closed("to-int-closed",Y,Y,b);
+  Theorem min=rational_exact("rat-min-integer",Y,X);
+  min=rational_chain(min,rational_arithmetic_exact("int-min-comm",Y,X,
+    term(require_integer_min(state),Y,X),term(require_integer_min(state),X,Y)));
+  inner=rational_chain(inner,proof_congruence(equality_axioms.Eq,min,rational_integer_totalization(ib)));
+  t=rational_chain(t,proof_diagonal_congruence(boolean.Not,inner));
+  return eq_introduce(rational_chain(t,proof_symm(opened(require_integer_less(state),X,Y))));
+}
+static Theorem rational_typed_integer_comparison(bool strict,Symbol a,Symbol b,Theorem ia,Theorem ib) {
+  Symbol op=strict?require_rational_less(state):require_rational_le(state),g=get_thm(ia)->x;
+  Theorem inputs=rational_binary_congruence(op,rational_integer_identity(ia),rational_integer_identity(ib));
+  return rational_guarded_chain(logic_eq_symmetry(inputs),guarded_exact(g,rational_exact(strict?"rat-less-integer":"rat-le-integer",a,b)));
+}

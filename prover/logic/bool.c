@@ -609,7 +609,7 @@ static Theorem true_implication_derive(Symbol a, Symbol unused, Symbol unused2) 
     boolean.Impl,boolean.True,a));
 }
 static Theorem true_implication(Symbol a) {
-  static const ProofRecipe recipe={.name="schema True implication",.arity=1,
+  static const ProofRecipe recipe={.library=true,.name="schema True implication",.arity=1,
     .derive=true_implication_derive};
   return proof_recipe_apply(&recipe,a,Y,Y);
 }
@@ -657,7 +657,7 @@ Theorem bool_implications_conjoin(Theorem first, Theorem second) {
   theory_require(p.out == boolean.True && q.out == boolean.True &&
                  p.f == boolean.Impl && q.f == boolean.Impl && p.x == q.x,
                  "conjoined implications need the same antecedent");
-  static const ProofRecipe recipe={.name="schema conjoin implications.v2",.arity=3,.derive=implications_conjoin_law};
+  static const ProofRecipe recipe={.library=true,.name="schema conjoin implications.v2",.arity=3,.derive=implications_conjoin_law};
   Theorem facts[]={first,second,proof_instantiate(boolean.identity,boolean.True,Y)};
   Symbol args[]={p.x,p.y,q.y};
   return theory_scratch_return(mark,proof_recipe_apply_facts(&recipe,args,3,facts));
@@ -716,7 +716,7 @@ Theorem bool_implication_transitive(Theorem first, Theorem second) {
                  "implication composition needs a matching middle formula");
   if (p.x==p.y) return second;
   if (q.x==q.y) return first;
-  static const ProofRecipe recipe={.name="schema implication chain meet",.arity=3,.derive=implication_chain_meet};
+  static const ProofRecipe recipe={.library=true,.name="schema implication chain meet",.arity=3,.derive=implication_chain_meet};
   Theorem truth=proof_refl(boolean.True);
   Theorem facts[]={first,second,proof_instantiate(boolean.identity,boolean.True,Y)};
   Symbol args[]={p.x,p.y,q.y};
@@ -748,8 +748,8 @@ static Theorem projection_second(Symbol a, Symbol b, Symbol c) {
   (void)c; return and_projection_derive(a,b,true);
 }
 Theorem bool_and_projection(Symbol a, Symbol b, bool second) {
-  static const ProofRecipe first={.name="bool_and_projection_left",.arity=2,.derive=projection_first};
-  static const ProofRecipe last={.name="bool_and_projection_right",.arity=2,.derive=projection_second};
+  static const ProofRecipe first={.library=true,.name="bool_and_projection_left",.arity=2,.derive=projection_first};
+  static const ProofRecipe last={.library=true,.name="bool_and_projection_right",.arity=2,.derive=projection_second};
   return proof_recipe_apply(second ? &last : &first,a,b,Y);
 }
 
@@ -821,8 +821,8 @@ static Theorem or_intro_second(Symbol a, Symbol b, Symbol unused) {
   (void)unused; return or_intro_derive(a,b,true);
 }
 Theorem bool_or_intro(Symbol a, Symbol b, bool second) {
-  static const ProofRecipe first={.name="bool_or_intro_left",.arity=2,.derive=or_intro_first};
-  static const ProofRecipe last={.name="bool_or_intro_right",.arity=2,.derive=or_intro_second};
+  static const ProofRecipe first={.library=true,.name="bool_or_intro_left",.arity=2,.derive=or_intro_first};
+  static const ProofRecipe last={.library=true,.name="bool_or_intro_right",.arity=2,.derive=or_intro_second};
   return proof_recipe_apply(second ? &last : &first,a,b,Y);
 }
 
@@ -930,4 +930,21 @@ void print_thm(Theorem t) {
   printf(", ");
   print_symbol(b.y);
   printf(")\n");
+}
+
+static Theorem complement_conjunction_derive(Symbol a,Symbol b,Symbol unused) {
+  (void)unused;Symbol guard=term(boolean.And,a,b);
+  return proof_as_application(proof_symm(bool_not_and(a,b)),boolean.Not,guard,guard);
+}
+Theorem bool_complement_conjunction(Theorem conjunction,Theorem left,Theorem right) {
+  ThmBody g=*get_thm(conjunction),a=*get_thm(left),b=*get_thm(right);
+  theory_require(g.f==boolean.And && a.f==boolean.Not && a.x==g.x && a.y==g.x &&
+                 b.f==boolean.Not && b.x==g.y && b.y==g.y,"complement conjunction facts");
+  const ProofRecipe recipe={.name="Boolean complement conjunction application.v1",.arity=2,
+                            .derive=complement_conjunction_derive};
+  Symbol args[]={g.x,g.y};Theorem facts[]={conjunction,left,right};
+  Theorem result=proof_recipe_apply_facts(&recipe,args,3,facts);
+  theory_require(get_thm(result)->f==boolean.Not && get_thm(result)->x==g.out &&
+                 get_thm(result)->y==g.out,"complement preserves conjunction root");
+  return result;
 }

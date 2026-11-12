@@ -30,7 +30,7 @@ static Theorem sum_shuffle_derive(const Symbol *v) {
   return proof_trans(result,proof_symm(sum_associate(a,c,term(op,b,d))));
 }
 static Theorem sum_shuffle(Symbol a,Symbol b,Symbol c,Symbol d) {
-  const ProofRecipe r={.name="arithmetic four summand exchange.v1",.arity=4,.equation=true,.derive_many=sum_shuffle_derive};
+  const ProofRecipe r={.library=true,.name="arithmetic four summand exchange.v1",.arity=4,.equation=true,.derive_many=sum_shuffle_derive};
   const Symbol args[]={a,b,c,d};
   return proof_recipe_apply_many(&r,args);
 }
@@ -43,7 +43,7 @@ static Theorem sum_cancel_derive(Symbol op,Symbol a,Symbol b,Symbol unused) {
   return proof_trans(result,exact_arithmetic("int-add-zero-left",b,b));
 }
 static Theorem sum_cancel(Symbol a,Symbol b) {
-  const ProofRecipe r={.name="arithmetic cancel leading additive inverse.v1",.arity=2,.equation=true,.parameter=require_integer_add(state),.derive_for=sum_cancel_derive};
+  const ProofRecipe r={.library=true,.name="arithmetic cancel leading additive inverse.v1",.arity=2,.equation=true,.parameter=require_integer_add(state),.derive_for=sum_cancel_derive};
   return proof_recipe_apply(&r,a,b,Y);
 }
 static Theorem negate_sum(void) {
@@ -75,7 +75,7 @@ static Theorem named_binary_ite_derive(Symbol op,Symbol c,Symbol ab,Symbol de) {
   return result;
 }
 static Theorem named_binary_ite(Symbol op,Symbol c,Symbol a,Symbol b,Symbol d,Symbol e) {
-  const ProofRecipe r={.name="arithmetic binary ite transport.v1",.arity=3,.equation=true,.parameter=op,.derive_for=named_binary_ite_derive};
+  const ProofRecipe r={.library=true,.name="arithmetic binary ite transport.v1",.arity=3,.equation=true,.parameter=op,.derive_for=named_binary_ite_derive};
   return proof_recipe_apply(&r,c,term(boolean.Pair,a,b),term(boolean.Pair,d,e));
 }
 
@@ -91,6 +91,31 @@ static Theorem sum_one(Symbol x) {
   return proof_trans(result,normalized_unary(next,x));
 }
 
+/* The successor bridge is schematic: no numeral is evaluated here. */
+static Theorem natural_successor_add_derive(Symbol n,Symbol unused,Symbol unused2) {
+  (void)unused;(void)unused2;
+  Theorem number=logic_assume(un(nat,n));
+  Theorem one=arithmetic_successor_zero(state);
+  Theorem t=proof_congruence(require_integer_add(state),proof_refl(n),proof_symm(one));
+  t=proof_trans(t,sum_one(n));
+  return logic_eq_transitive(logic_eq_symmetry(natural_unary_branch(require_integer_successor(state),number)),
+    guarded_exact(get_thm(number)->x,proof_symm(t)));
+}
+static Theorem natural_successor_add_build(void *unused) {
+  (void)unused;return natural_successor_add_derive(X,Y,Y);
+}
+Theorem arithmetic_natural_successor_add(DefinitionState *definitions,Theorem number) {
+  arithmetic_prepare(definitions);
+  Symbol n=app(get_thm(number)->y,nat).x,next=require_successor(state),add=require_integer_add(state);
+  Symbol rhs=eq_value(un(next,X),term(add,X,boolean.True));
+  Theorem law=lemma_require("lemma.natural.successor-add-one.v1",
+    (ThmBody){boolean.True,boolean.Impl,un(nat,X),rhs},natural_successor_add_build,NULL);
+  law=proof_template_instantiate(proof_equation(law),n,Y);
+  rhs=eq_value(un(next,n),term(add,n,boolean.True));
+  return bool_implication_transitive(number,proof_as_application(law,boolean.Impl,un(nat,n),rhs));
+}
+
+
 static Theorem sum_negative_cancel_derive(Symbol op,Symbol a,Symbol b,Symbol unused) {
   (void)unused;
   Symbol add=op,minus=require_integer_neg(state);
@@ -102,7 +127,7 @@ static Theorem sum_negative_cancel_derive(Symbol op,Symbol a,Symbol b,Symbol unu
   return proof_trans(result,known_integer_normalized(un(minus,a)));
 }
 static Theorem sum_negative_cancel(Symbol a,Symbol b) {
-  const ProofRecipe r={.name="arithmetic remove negated sum last summand.v1",.arity=2,.equation=true,.parameter=require_integer_add(state),.derive_for=sum_negative_cancel_derive};
+  const ProofRecipe r={.library=true,.name="arithmetic remove negated sum last summand.v1",.arity=2,.equation=true,.parameter=require_integer_add(state),.derive_for=sum_negative_cancel_derive};
   return proof_recipe_apply(&r,a,b,Y);
 }
 

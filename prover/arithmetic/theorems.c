@@ -5,6 +5,8 @@
 #include <string.h>
 #include "prover/arithmetic/theorems.h"
 #include "prover/sets/theorems.h"
+#include "prover/sets/algebra.h"
+#include "prover/logic/boolean-prover.h"
 #include "prover/core/setup.h"
 #include "prover/core/lemma-store.h"
 #include "prover/core/profile.h"
@@ -20,6 +22,7 @@ static void arithmetic_prepare(DefinitionState *s) {
   if (!prepared) { axioms_prove_metadata();prepared=true; }
   nat=require_natural(state);integer=require_integer(state);
   to_nat=require_to_nat(state);to_int=require_to_int(state);
+  proof_recipes_add_constructor(to_nat);proof_recipes_add_constructor(to_int);
 }
 static ThmBody app(Symbol s,Symbol f) {
   if (s==f) return (ThmBody){s,f,X,theory_node(f).unary?X:Y};
@@ -945,6 +948,11 @@ static Theorem natural_induction(Symbol predicate,Theorem base,NaturalStep step,
   arithmetic_folds_end(&scopes);
   return result;
 }
+Theorem arithmetic_natural_induction(DefinitionState *s,Symbol predicate,Theorem base,ArithmeticNaturalStep step,Symbol fold_operation) {
+  arithmetic_prepare(s);return natural_induction(predicate,base,step,fold_operation);
+}
+#include "prover/arithmetic/intervals.inc"
+
 static Theorem natural_add_zero_step(Symbol n,Theorem number,Theorem hypothesis) {
   Symbol op=require_integer_nat_add(state),succ=require_successor(state),next=require_integer_successor(state);
   Symbol guard=get_thm(number)->x;
@@ -1080,6 +1088,16 @@ Theorem arithmetic_product_normalized(DefinitionState *definitions,Symbol a,Symb
   return known_integer_normalized(term(require_integer_mul(state),a,b));
 }
 
+static Theorem product_add_zero_derive(Symbol a,Symbol b,Symbol unused) {
+  (void)unused;Symbol product=term(require_integer_mul(state),a,b);
+  return proof_trans(exact_arithmetic("int-add-zero-right",product,product),known_integer_normalized(product));
+}
+Theorem arithmetic_product_add_zero(DefinitionState *definitions,Symbol a,Symbol b) {
+  arithmetic_prepare(definitions);
+  static const ProofRecipe r={.name="integer product plus zero.v1",.arity=2,.equation=true,.derive=product_add_zero_derive};
+  return proof_recipe_apply(&r,a,b,Y);
+}
+
 Theorem arithmetic_congruence_first(DefinitionState *definitions,Symbol operation,Theorem equality,Symbol fixed) {
   arithmetic_prepare(definitions);
   return argument_first(operation,equality,fixed);
@@ -1124,6 +1142,8 @@ static Theorem ordered_ring(void) {
   return ordered_ring_part(names,count);
 }
 static Theorem derive(const char *name) {
+  if (!strcmp(name,"int-add-cancel-left")) return addition_cancel_left();
+  if (!strcmp(name,"natural-add-interval")) return natural_add_interval();
   if (!strcmp(name,"int-mul-comm")) return multiplication_commutative();
   if (!strcmp(name,"int-mul-assoc")) return multiplication_associative();
   if (!strcmp(name,"int-distributive")) return eq_introduce(product_distribute(boolean.P0,boolean.P1,Y));
@@ -1246,6 +1266,8 @@ static Theorem derive(const char *name) {
 }
 bool arithmetic_proof_available(const DefinitionChallenge *c) {
   static const char *completed[]={
+    "int-add-cancel-left",
+    "natural-add-interval",
     "int-positive-part-mul",
     "int-positive-part-add",
     "int-positive-part-normalize",
@@ -1379,9 +1401,13 @@ static Theorem build(void *data) {
   Request *r=data;arithmetic_prepare(r->state);
   proof_profile_enter(r->challenge->name);
   Theorem proof=proof_equation(derive(r->challenge->name));
+  bool interval=!strcmp(r->challenge->name,"natural-add-interval");
+  ArithmeticFolds interval_scopes;FolFold interval_disjoint;
+  if(interval){arithmetic_folds_begin(&interval_scopes,require_integer_add(state));fol_fold_begin(&interval_disjoint,sets.Disjoint);}
   Theorem statement=opened(r->symbol,X,Y);
   proof=proof_trans(proof,fol_equal(get_thm(proof)->f,get_thm(statement)->f));
   proof=proof_trans(proof,proof_symm(statement));
+  if(interval){fol_fold_end(&interval_disjoint);arithmetic_folds_end(&interval_scopes);}
   proof_profile_leave();
   return proof;
 }
@@ -1416,7 +1442,7 @@ static Theorem positive_disjoint_derive(Symbol x,Symbol unused,Symbol unused2) {
 }
 Theorem arithmetic_positive_disjoint(DefinitionState *definitions,Symbol x) {
   arithmetic_prepare(definitions);
-  static const ProofRecipe recipe={.name="integer positive parts disjoint.v1",.arity=1,.equation=true,.derive=positive_disjoint_derive};
+  static const ProofRecipe recipe={.library=true,.name="integer positive parts disjoint.v1",.arity=1,.equation=true,.derive=positive_disjoint_derive};
   proof_recipe_library_template(&recipe);
   return proof_recipe_apply(&recipe,x,Y,Y);
 }

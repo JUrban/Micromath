@@ -199,7 +199,13 @@ four steps. `--profile` reports executed costs as well as the exported count;
 ./check-solution build/set-theory/continued.umd build/set-theory/continued.ump
 ```
 
-Previously named theorems are fetched rather than reproved. A checkpoint is a
+Previously named theorems are fetched rather than reproved. Reusable proof
+recipes explicitly marked as library lemmas are retained and saved too. Ordinary
+recipes use a bounded temporary cache, released at the end of its scope, and are
+not added to checkpoint metadata. Proof-local intermediate lemmas should be
+released as soon as their last use finishes. Export keeps only steps needed by
+the final theorem; releasing a slot does not remove a necessary derivation.
+ A checkpoint is a
 trusted input snapshot, as described in [Formats.md](../Formats.md#theory-checkpoints).
 Each proof is independently checked against the dump from which it started.
 
@@ -1023,3 +1029,40 @@ integer library directly and uses a bounded witness domain; these checks are
 not kernel proofs or a consistency model. `make check-rational-proofs` separately
 checks every implemented kernel proof, saved-theory reuse, and incremental
 certificate-size bounds.
+
+## Rank and universes
+
+[Rank, cumulative hierarchy and universe linearity](Ranks.md) describes the
+rank definitions, checked universe characterization (including the empty
+universe), challenge/proof commands, and preparation-separated proof costs.
+
+[Indexed universes](Universes.md) describes the recursive enumeration,
+structural finite-base numeral conversion, domain/order proofs, and the
+rank-based containment theorem for V.
+
+To append the number sets to a theory with at least one universe:
+
+```sh
+make definitions/build-number-sets
+./definitions/build-number-sets theory.umd number-sets.umd
+./print-dump --math number-sets.umd
+```
+
+The builder adds `omega`, `integers`, and `rationals` as selections from
+`univ(0)`, using the existing number predicates. This creates definitions only;
+it does not load the arithmetic prover. Zero-universe and finitary-only
+foundations are rejected. Both file arguments accept `-`.
+
+## Real and complex definitions
+
+Real numbers are encoded by Dedekind cuts while preserving existing rational
+values. Complex numbers have a `cpxPair`/`realPart`/`imagPart` interface preserving
+existing reals. `toReal` and `toCpx` normalize invalid inputs to zero. These
+extensions require at least one universe.
+
+All 109 real and 48 complex challenges are proved and independently checked,
+including arithmetic, order and supremum for reals, and inverses, conjugation
+and norm identities for complex numbers. The carrier bounds in `univ(1)`
+require at least two universes; the other individual challenges require one.
+See [RealComplex.md](RealComplex.md) for the constructions, commands, challenge
+coverage, and proof order.

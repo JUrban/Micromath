@@ -147,7 +147,7 @@ static Theorem natural_comparison_derive(Symbol a,Symbol b,Symbol unused) {
 }
 static Theorem natural_less_comparison(Theorem first,Theorem second) {
   Symbol a=app(get_thm(first)->y,nat).x,b=app(get_thm(second)->y,nat).x;
-  static const ProofRecipe r={.name="natural lattice order membership.v1",.arity=3,.derive=natural_comparison_derive};
+  static const ProofRecipe r={.library=true,.name="natural lattice order membership.v1",.arity=3,.derive=natural_comparison_derive};
   Theorem law=proof_recipe_apply(&r,a,b,Y);
   first=logic_rewrite(first,fol_equal(get_thm(first)->y,un(nat,a)));
   second=logic_rewrite(second,fol_equal(get_thm(second)->y,un(nat,b)));

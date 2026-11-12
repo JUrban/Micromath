@@ -50,7 +50,7 @@ static Theorem rational_cancel_factors_build(Symbol n,Symbol d,Symbol g) {
   return rational_chain(t,rational_product_shuffle(n,g,un(inv,d),un(inv,g)));
 }
 static Theorem rational_cancel_factors(RationalCalculator *c,Symbol n,Symbol d,Symbol g) {
-  const ProofRecipe recipe={.name="rational cancel concrete factor.v1",.arity=3,.equation=true,.derive=rational_cancel_factors_build};
+  const ProofRecipe recipe={.library=true,.name="rational cancel concrete factor.v1",.arity=3,.equation=true,.derive=rational_cancel_factors_build};
   proof_recipe_library_template(&recipe);
   Theorem t=proof_recipe_apply(&recipe,n,d,g);
   Symbol mul=require_rational_mul(state),v=term(mul,n,un(require_rational_inv(state),d));
@@ -80,6 +80,6 @@ static Theorem rational_cross_pairs_build(const Symbol *v) {
   return rational_chain(t,proof_symm(rational_product_shuffle(a,d,c,b)));
 }
 static Theorem rational_cross_pairs(Symbol a,Symbol b,Symbol c,Symbol d) {
-  const ProofRecipe recipe={.name="rational cross cancellation pairs.v1",.arity=4,.equation=true,.derive_many=rational_cross_pairs_build};
+  const ProofRecipe recipe={.library=true,.name="rational cross cancellation pairs.v1",.arity=4,.equation=true,.derive_many=rational_cross_pairs_build};
   proof_recipe_library_template(&recipe);const Symbol args[]={a,b,c,d};return proof_recipe_apply_many(&recipe,args);
 }

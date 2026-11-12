@@ -8,7 +8,12 @@ PROGRAMS := definitions/number-demo prover/prove-rationals definitions/build-rat
     sat/build-challenge sat/prove-lrat sat/disprove-model smt/build-challenge smt/build-lra-challenge smt/build-lia-challenge smt/prove-lra smt/prove-lia smt/check-conflicts smt/prove-cnf smt/prove-conflicts smt/prove-lrat tptp/build-challenge tptp/preprocess tptp/prove-ir
 
 DEFINITION_CORE = build/definitions/definition.o build/definitions/auxiliary.o
-DEFINITIONS = $(DEFINITION_CORE) build/definitions/functions.o build/definitions/cantor-bernstein.o build/definitions/set-theory.o build/definitions/arithmetic.o build/definitions/numerals.o build/definitions/pairs.o build/definitions/rationals.o
+DEFINITIONS = $(DEFINITION_CORE) build/definitions/functions.o build/definitions/cantor-bernstein.o build/definitions/set-theory.o build/definitions/cardinals.o build/definitions/arithmetic.o build/definitions/numerals.o build/definitions/pairs.o build/definitions/rationals.o
+
+PROGRAMS += definitions/build-universe-challenge prover/prove-universes definitions/build-number-sets
+PROGRAMS += definitions/build-real-challenge definitions/build-complex-challenge prover/prove-reals prover/prove-complex
+PROGRAMS += definitions/build-cardinal-challenge
+PROGRAMS += prover/prove-cardinals definitions/build-rank-challenge prover/prove-ranks
 
 BOOLEAN = $(DEFINITION_CORE) build/prover/core/definition-state.o build/prover/core/library.o build/theorem-dump.o build/snapshot.o build/prover/core/lemma-store.o build/prover/core/load-axioms.o build/prover/core/state.o \
     build/kernel.o build/axiom-declarations.o build/axioms.o build/prover/core/theory.o \
@@ -18,7 +23,7 @@ BOOTSTRAP = $(BOOLEAN) build/prover/core/recipes-standard.o build/prover/core/se
     build/prover/logic/ctx.o build/prover/logic/ite.o
 COMMON = $(BOOTSTRAP) build/prover/logic/eq.o build/prover/logic/meet-equality.o build/prover/logic/meet-quant.o build/prover/logic/quant.o build/prover/logic/binder.o \
     build/prover/sets/basic.o build/prover/sets/context.o build/prover/logic/guarded.o \
-    build/prover/logic/fol.o build/prover/logic/ite-rewrite.o build/prover/sets/graphs.o
+    build/prover/logic/fol.o build/prover/logic/ite-rewrite.o build/prover/sets/graphs.o build/prover/sets/algebra.o build/definitions/functions.o
 
 # The LRAT engine is compiled as modules; no implementation-file includes.
 SAT_LRAT = build/sat/lrat.o build/sat/lrat-options.o build/sat/lrat-plan.o \
@@ -141,6 +146,12 @@ build/print-dump-library.o: print-dump.c print-dump.h theorem-dump.h
 	@mkdir -p $(@D)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -DPRINT_DUMP_LIBRARY -MMD -MP -c $< -o $@
 
+prover/prove-cardinals: $(COMMON) $(DEFINITIONS) build/prover/sets/theorems.o build/prover/arithmetic/theorems.o build/prover/sets/cardinals.o build/proof-stream.o build/proof-file.o build/prover/core/export.o build/prover/core/record.o build/prover/core/theory-cli.o build/prover/prove-cardinals.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
+
+definitions/build-cardinal-challenge: build/kernel.o build/theorem-dump.o build/snapshot.o $(DEFINITION_CORE) build/definitions/functions.o build/definitions/set-theory.o build/definitions/cardinals.o build/definitions/arithmetic.o build/definitions/challenge-cli.o build/definitions/build-cardinal-challenge.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
+
 definitions/build-set-theory-challenge: build/kernel.o build/theorem-dump.o build/snapshot.o $(DEFINITIONS) build/definitions/challenge-cli.o build/definitions/build-set-theory-challenge.o
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
@@ -174,3 +185,50 @@ build/smt/prove-lia.o: smt/prove-lra.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) -DMICROMATH_LIA -MMD -MP -c $< -o $@
 smt/prove-lia: $(COMMON) $(DEFINITIONS) build/prover/sets/theorems.o build/prover/arithmetic/theorems.o build/smt/lra-encoding.o build/smt/lia-certificate.o build/smt/lia-normalize.o build/smt/linear-normalize.o build/smt/lia-conflicts.o build/smt/assumptions.o build/smt/lra-boolean.o build/smt/linear-bridges.o build/smt/prove-lia.o build/sat/clauses.o build/sat/proving-clauses.o build/sat/equality.o $(SAT_LRAT) build/proof-stream.o build/prover/core/export.o build/prover/core/record.o build/proof-file.o
 	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -lgmp -o $@
+
+definitions/build-rank-challenge: build/kernel.o build/theorem-dump.o build/snapshot.o $(DEFINITION_CORE) build/definitions/functions.o build/definitions/set-theory.o build/definitions/ranks.o build/definitions/challenge-cli.o build/definitions/build-rank-challenge.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
+
+prover/prove-ranks: $(COMMON) $(DEFINITIONS) build/definitions/ranks.o build/prover/sets/theorems.o build/prover/sets/ranks.o build/proof-stream.o build/proof-file.o build/prover/core/export.o build/prover/core/record.o build/prover/core/theory-cli.o build/prover/prove-ranks.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
+
+definitions/build-universe-challenge: build/kernel.o build/theorem-dump.o build/snapshot.o $(DEFINITION_CORE) build/definitions/functions.o build/definitions/set-theory.o build/definitions/cardinals.o build/definitions/arithmetic.o build/definitions/numerals.o build/definitions/ranks.o build/definitions/universes.o build/definitions/challenge-cli.o build/definitions/build-universe-challenge.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
+
+prover/prove-universes: $(COMMON) $(DEFINITIONS) build/definitions/ranks.o build/definitions/universes.o build/prover/sets/theorems.o build/prover/sets/cardinals.o build/prover/sets/ranks.o build/prover/sets/universe-index.o build/prover/arithmetic/theorems.o build/proof-stream.o build/proof-file.o build/prover/core/export.o build/prover/core/record.o build/prover/core/theory-cli.o build/prover/prove-universes.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
+
+.PHONY: check-universe-index
+check-universe-index: definitions/build-number-sets build-axioms print-dump check-solution definitions/build-universe-challenge prover/prove-universes definitions/build-rank-challenge prover/prove-ranks definitions/build-cardinal-challenge prover/prove-cardinals
+	python3 tests/test-universes.py
+
+definitions/build-number-sets: build/kernel.o build/theorem-dump.o build/snapshot.o $(DEFINITIONS) build/definitions/ranks.o build/definitions/universes.o build/definitions/number-sets.o build/definitions/build-number-sets.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
+
+# Real/complex challenge construction uses definitions only, never prover code.
+CONTINUUM_DEFINITIONS = $(DEFINITIONS) build/definitions/ranks.o build/definitions/universes.o build/definitions/number-sets.o build/definitions/reals.o
+definitions/build-real-challenge: build/kernel.o build/theorem-dump.o build/snapshot.o $(CONTINUUM_DEFINITIONS) build/definitions/arithmetic-notation.o build/definitions/challenge-cli.o build/definitions/build-real-challenge.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ $(LDLIBS) -o $@
+definitions/build-complex-challenge: build/kernel.o build/theorem-dump.o build/snapshot.o $(CONTINUUM_DEFINITIONS) build/definitions/complex.o build/definitions/arithmetic-notation.o build/definitions/challenge-cli.o build/definitions/build-complex-challenge.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ $(LDLIBS) -o $@
+
+.PHONY: check-real-complex-definitions
+check-real-complex-definitions: build-axioms print-dump definitions/build-real-challenge definitions/build-complex-challenge
+	python3 tests/test-real-complex-definitions.py
+check: check-real-complex-definitions
+
+prover/prove-reals: $(COMMON) $(CONTINUUM_DEFINITIONS) build/prover/sets/cardinals.o build/prover/sets/ranks.o build/prover/sets/universe-index.o build/prover/sets/number-sets.o build/prover/sets/theorems.o build/prover/arithmetic/theorems.o build/prover/rationals/theorems.o build/prover/sets/regularity.o build/prover/reals/theorems.o build/proof-stream.o build/proof-file.o build/prover/core/export.o build/prover/core/record.o build/prover/core/theory-cli.o build/prover/prove-reals.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -lgmp -o $@
+
+prover/prove-complex: $(COMMON) $(CONTINUUM_DEFINITIONS) build/prover/sets/cardinals.o build/prover/sets/ranks.o build/prover/sets/universe-index.o build/prover/sets/number-sets.o build/prover/sets/theorems.o build/prover/arithmetic/theorems.o build/prover/rationals/theorems.o build/prover/sets/regularity.o build/prover/reals/theorems.o build/proof-stream.o build/proof-file.o build/prover/core/export.o build/prover/core/record.o build/prover/core/theory-cli.o build/prover/prove-complex.o build/definitions/complex.o build/prover/complex/theorems.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -lgmp -o $@
+
+.PHONY: check-reals
+check-reals: definitions/build-universe-challenge prover/prove-universes definitions/build-rank-challenge prover/prove-ranks build-axioms definitions/build-real-challenge prover/prove-reals definitions/build-rational-challenge prover/prove-rationals check-solution
+	python3 tests/test-reals.py
+check: check-reals
+
+.PHONY: check-complex
+check-complex: build-axioms definitions/build-complex-challenge prover/prove-complex definitions/build-real-challenge prover/prove-reals check-solution
+	python3 tests/test-complex.py
+check: check-complex

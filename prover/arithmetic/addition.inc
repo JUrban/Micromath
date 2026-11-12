@@ -44,7 +44,7 @@ static Theorem named_ite_derive(Symbol op,Symbol c,Symbol a,Symbol b) {
   return result;
 }
 static Theorem named_ite(Symbol op,Symbol c,Symbol a,Symbol b) {
-  const ProofRecipe r={.name="arithmetic unary ite transport.v1",.arity=3,.equation=true,.parameter=op,.derive_for=named_ite_derive};
+  const ProofRecipe r={.library=true,.name="arithmetic unary ite transport.v1",.arity=3,.equation=true,.parameter=op,.derive_for=named_ite_derive};
   return proof_recipe_apply(&r,c,a,b);
 }
 static Theorem canonical_add(Symbol a,Symbol b) {
@@ -95,7 +95,7 @@ static Theorem add_natural_schema(Symbol a,Symbol n,Symbol unused) {
 }
 static Theorem add_natural(Symbol a,Theorem number) {
   Symbol n=app(get_thm(number)->y,nat).x;
-  const ProofRecipe r={.name="arithmetic add_natural canonical addition.v1",.arity=3,.derive=add_natural_schema};
+  const ProofRecipe r={.library=true,.name="arithmetic add_natural canonical addition.v1",.arity=3,.derive=add_natural_schema};
   Theorem law=proof_recipe_apply(&r,a,n,Y);
   number=logic_rewrite(number,fol_equal(get_thm(number)->y,un(nat,n)));
   return bool_implication_transitive(number,law);
@@ -152,7 +152,7 @@ static Theorem add_negative_schema(Symbol a,Symbol n,Symbol unused) {
 }
 static Theorem add_negative(Symbol a,Theorem number) {
   Symbol n=app(get_thm(number)->y,nat).x;
-  const ProofRecipe r={.name="arithmetic add_negative canonical addition.v1",.arity=3,.derive=add_negative_schema};
+  const ProofRecipe r={.library=true,.name="arithmetic add_negative canonical addition.v1",.arity=3,.derive=add_negative_schema};
   Theorem law=proof_recipe_apply(&r,a,n,Y);
   number=logic_rewrite(number,fol_equal(get_thm(number)->y,un(nat,n)));
   return bool_implication_transitive(number,law);

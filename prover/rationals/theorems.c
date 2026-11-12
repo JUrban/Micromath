@@ -51,7 +51,7 @@ static Theorem argument_schema(Symbol op,Symbol a,Symbol b,Symbol fixed) {
 }
 static Theorem argument(Symbol op,Theorem equal,Symbol fixed) {
   ThmBody d=app(get_thm(equal)->y,equality_axioms.Eq);
-  const ProofRecipe recipe={.name="rational library first argument.v1",.arity=3,.parameter=op,.derive_for=argument_schema};
+  const ProofRecipe recipe={.library=true,.name="rational library first argument.v1",.arity=3,.parameter=op,.derive_for=argument_schema};
   return use(proof_recipe_apply(&recipe,d.x,d.y,fixed),equal);
 }
 static Theorem folded_argument_schema(Symbol op,Symbol a,Symbol b,Symbol unused) {
@@ -61,7 +61,7 @@ static Theorem folded_argument_schema(Symbol op,Symbol a,Symbol b,Symbol unused)
 }
 static Theorem folded_argument(Symbol op,Theorem equal) {
   ThmBody d=app(get_thm(equal)->y,equality_axioms.Eq);
-  const ProofRecipe recipe={.name="rational folded unary congruence.v1",.arity=3,.parameter=op,.derive_for=folded_argument_schema};
+  const ProofRecipe recipe={.library=true,.name="rational folded unary congruence.v1",.arity=3,.parameter=op,.derive_for=folded_argument_schema};
   return use(proof_recipe_apply(&recipe,d.x,d.y,Y),equal);
 }
 static Theorem folded_binary_first_schema(Symbol op,Symbol a,Symbol b,Symbol fixed) {
@@ -76,7 +76,7 @@ static Theorem folded_binary_second_schema(Symbol op,Symbol a,Symbol b,Symbol fi
 }
 static Theorem folded_binary_argument(Symbol op,Theorem equal,Symbol fixed,bool second) {
   ThmBody d=app(get_thm(equal)->y,equality_axioms.Eq);
-  const ProofRecipe recipe={.name=second?"rational folded binary second.v1":"rational folded binary first.v1",
+  const ProofRecipe recipe={.library=true,.name=second?"rational folded binary second.v1":"rational folded binary first.v1",
     .arity=3,.parameter=op,.derive_for=second?folded_binary_second_schema:folded_binary_first_schema};
   return use(proof_recipe_apply(&recipe,d.x,d.y,fixed),equal);
 }
@@ -107,8 +107,23 @@ static Theorem rational_rule(const char *name,Symbol x,Symbol y) {
   ThmBody implication=app(statement,boolean.Impl);
   return proof_as_application(rational_fact(name,x,y,statement),boolean.Impl,implication.x,implication.y);
 }
+/* For large symbolic arguments, instantiate the proved formula itself rather
+ * than reopening an applied challenge with the lazy matcher. */
+static Theorem rational_template_fact(const char *name,Symbol x,Symbol y) {
+  const DefinitionChallenge *c=rational_challenge(name);
+  Symbol symbol=definition_require(state,&c->recipe);
+  Theorem t=proof_equation(require_rational_theorem(state,c));
+  t=proof_trans(t,proof_equation(theory_node(symbol).definition));
+  return proof_equation(proof_template_instantiate(t,x,y));
+}
+static Theorem rational_template_rule(const char *name,Symbol x,Symbol y) {
+  Theorem t=rational_template_fact(name,x,y);
+  ThmBody d=app(get_thm(t)->f,boolean.Impl);
+  return proof_as_application(t,boolean.Impl,d.x,d.y);
+}
 static Theorem rational_guarded_chain(Theorem first,Theorem second);
 static Theorem rational_ite_case(Symbol operation,Symbol x,Symbol y,bool yes);
+static Theorem rational_chain(Theorem,Theorem);
 #include "pairs.inc"
 #include "equivalence.inc"
 #include "normalization.inc"
@@ -128,6 +143,12 @@ static Theorem rational_ite_case(Symbol operation,Symbol x,Symbol y,bool yes);
 #include "order.inc"
 #include "calculation.inc"
 #include "interval.inc"
+#include "density.inc"
+#include "bounds.inc"
+#include "signed-product.inc"
+#include "archimedean.inc"
+#include "progressions.inc"
+#include "relative-gap.inc"
 #include "examples.inc"
 static Theorem rational_pair_one(void) {
   Symbol code=require_rational_pair(state),one=boolean.True;
@@ -256,6 +277,30 @@ static Theorem rational_equivalent_symmetric(void) {
   M("rat-distributive",rational_distributive()) \
   M("rat-unit-nonzero",rational_unit_nonzero()) \
   M("rat-inverse-unique",rational_inverse_unique()) \
+  M("rat-max-cases",rational_max_cases()) \
+  M("rat-nonnegative-nonzero-positive",rational_nonnegative_nonzero_positive()) \
+  M("rat-positive-product",rational_order_positive_product()) \
+  M("rat-less-integer",rational_integer_comparison(true)) \
+  M("rat-le-integer",rational_integer_comparison(false)) \
+  M("rat-positive-natural-bound",rational_positive_natural_bound()) \
+  M("rat-natural-successor",rational_natural_successor()) \
+  M("rat-progression-successor",rational_progression_successor()) \
+  M("rat-progression-bound",rational_progression_bound()) \
+  M("rat-relative-gap",relative_gap()) \
+  M("rat-natural-bound",rational_natural_bound()) \
+  M("rat-natural-upper",rational_natural_upper()) \
+  M("rat-numerator-product",rational_numerator_product()) \
+  M("rat-signed-product",rational_signed_product()) \
+  M("rat-product-dense",rational_product_dense()) \
+  M("rat-add-dense",rational_add_dense()) \
+  M("rat-positive-add",rational_positive_sum()) \
+  M("rat-positive-scale",rational_strict_positive_scaling()) \
+  M("rat-inv-neg",rational_inverse_negated()) \
+  M("rat-less-le-transitive",rational_mixed_transitive(true)) \
+  M("rat-le-less-transitive",rational_mixed_transitive(false)) \
+  M("rat-inv-strict-antitone",rational_inverse_strict_antitone()) \
+  M("rat-inv-positive",rational_inverse_positive()) \
+  M("rat-inv-antitone",rational_inverse_antitone()) \
   M("rat-inv-zero",rational_inverse_zero()) \
   M("rat-inv-involution",rational_inverse_involution()) \
   M("rat-inv-mul",rational_inverse_product()) \
@@ -284,6 +329,11 @@ static Theorem rational_equivalent_symmetric(void) {
   M("rat-less-translate",rational_less_translate()) \
   M("rat-le-difference",rational_order_difference(false)) \
   M("rat-less-difference",rational_order_difference(true)) \
+  M("rat-less-transitive",rational_less_transitive()) \
+  M("rat-predecessor-less",rational_predecessor_less()) \
+  M("rat-midpoint-closed",rational_definition_closed(require_rational_midpoint(state),require_rational_mul(state),"rat-mul-closed")) \
+  M("rat-midpoint-double",rational_midpoint_double()) \
+  M("rat-midpoint-between",rational_midpoint_between()) \
   M("rat-less-irreflexive",rational_less_irreflexive()) \
   M("rat-min-comm",rational_fraction_transfer("rat-min-comm","int-min-comm",2)) \
   M("rat-min-assoc",rational_fraction_transfer("rat-min-assoc","int-min-assoc",3)) \
@@ -368,6 +418,22 @@ Theorem rational_operation_normalized(DefinitionState *s,Symbol op,Symbol x,Symb
   theory_require(false,"known normalized rational operation");return 0;
 }
 
+static Theorem add_negative_sum_schema(Symbol a,Symbol b,Symbol unused) {
+  (void)unused;Symbol add=require_rational_add(state),neg=require_rational_neg(state),nb=un(neg,b);
+  Theorem t=proof_congruence(add,proof_refl(a),rational_exact("rat-neg-add",a,b));
+  t=rational_chain(t,proof_symm(rational_exact("rat-add-assoc",term(boolean.Pair,a,un(neg,a)),nb)));
+  t=rational_chain(t,proof_congruence(add,rational_exact("rat-add-neg",a,a),proof_refl(nb)));
+  t=rational_chain(t,rational_exact("rat-add-comm",boolean.False,nb));
+  t=rational_chain(t,rational_exact("rat-add-zero",nb,nb));
+  return rational_chain(t,rational_closed_identity("rat-neg-closed",neg,b,b));
+}
+Theorem rational_add_negative_sum(DefinitionState *definitions,Symbol a,Symbol b) {
+  state=definitions;
+  proof_recipes_add_constructor(require_rational_add(state));
+  proof_recipes_add_constructor(require_rational_neg(state));
+  const ProofRecipe recipe={.library=true,.name="rational addition cancels negated sum.v1",.arity=2,.equation=true,.derive=add_negative_sum_schema};
+  return proof_recipe_apply(&recipe,a,b,Y);
+}
 /* An exact zero sum determines the additive inverse. This form consumes an
  * existing kernel equation directly, without introducing a Boolean guard. */
 static Theorem inverse_from_sum(Symbol a,Symbol b,Theorem zero) {
@@ -392,6 +458,130 @@ static Theorem negative_product(Symbol a,Symbol b,Symbol unused) {
   return rational_chain(t,rational_closed_identity("rat-mul-closed",mul,na,b));
 }
 Theorem rational_negative_product(DefinitionState *s,Symbol a,Symbol b) {
-  state=s;static const ProofRecipe recipe={.name="rational negative product.v1",.arity=2,.equation=true,.derive=negative_product};
+  state=s;static const ProofRecipe recipe={.library=true,.name="rational negative product.v1",.arity=2,.equation=true,.derive=negative_product};
   return proof_recipe_apply(&recipe,a,b,Y);
+}
+
+static Theorem comparison_normalized(Symbol op,Symbol a,Symbol b,Symbol unused) {
+  (void)unused;
+  if(op==require_rational_le(state))return rational_le_normalized(a,b);
+  theory_require(op==require_rational_less(state),"rational comparison operator");
+  Symbol to=require_to_rat(state);
+  Theorem t=opened(op,un(to,a),un(to,b));
+  t=rational_chain(t,proof_diagonal_congruence(boolean.Not,rational_le_normalized(b,a)));
+  return rational_chain(t,proof_symm(opened(op,a,b)));
+}
+Theorem rational_comparison_normalized(DefinitionState *s,Symbol op,Symbol a,Symbol b) {
+  state=s;proof_recipes_add_constructor(require_to_rat(s));
+  const ProofRecipe recipe={.library=true,.name="rational comparison normalization.v1",.arity=2,
+    .equation=true,.parameter=op,.derive_for=comparison_normalized};
+  return proof_recipe_apply(&recipe,a,b,Y);
+}
+
+Theorem rational_less_subtract(DefinitionState *s,Symbol a,Symbol b,Symbol c) {
+  state=s;
+  const ProofRecipe recipe={.library=true,.name="rational strict subtraction transfer.v1",.arity=3,
+    .equation=true,.derive=less_subtract_schema};
+  return proof_recipe_apply(&recipe,a,b,c);
+}
+Theorem rational_comparison_negated(DefinitionState *s,Symbol op,Symbol a,Symbol b) {
+  state=s;proof_recipes_add_constructor(require_rational_neg(s));
+  const ProofRecipe recipe={.library=true,.name="rational comparison negation.v1",.arity=2,
+    .equation=true,.parameter=op,.derive_for=comparison_negated};
+  return proof_recipe_apply(&recipe,a,b,Y);
+}
+static Theorem comparison_normalize_first(Symbol op,Symbol a,Symbol b,Symbol unused) {
+  (void)unused;Symbol to=require_to_rat(state);
+  Theorem t=proof_symm(rational_comparison_normalized(state,op,un(to,a),b));
+  t=rational_chain(t,proof_congruence(op,rational_exact("to-rat-idempotent",a,a),proof_refl(un(to,b))));
+  return rational_chain(t,rational_comparison_normalized(state,op,a,b));
+}
+Theorem rational_comparison_normalize_first(DefinitionState *s,Symbol op,Symbol a,Symbol b) {
+  state=s;proof_recipes_add_constructor(require_to_rat(s));
+  const ProofRecipe recipe={.library=true,.name="rational comparison normalize first.v1",.arity=2,
+    .equation=true,.parameter=op,.derive_for=comparison_normalize_first};
+  return proof_recipe_apply(&recipe,a,b,Y);
+}
+static Theorem comparison_negative_swap(Symbol op,Symbol a,Symbol b,Symbol unused) {
+  (void)unused;Symbol neg=require_rational_neg(state);
+  Theorem t=proof_symm(rational_comparison_negated(state,op,a,un(neg,b)));
+  t=rational_chain(t,proof_congruence(op,rational_exact("rat-neg-involution",b,b),proof_refl(un(neg,a))));
+  return rational_chain(t,rational_comparison_normalize_first(state,op,b,un(neg,a)));
+}
+Theorem rational_comparison_negative_swap(DefinitionState *s,Symbol op,Symbol a,Symbol b) {
+  state=s;proof_recipes_add_constructor(require_rational_neg(s));
+  const ProofRecipe recipe={.library=true,.name="rational comparison negative swap.v1",.arity=2,
+    .equation=true,.parameter=op,.derive_for=comparison_negative_swap};
+  return proof_recipe_apply(&recipe,a,b,Y);
+}
+Theorem rational_maximum_zero(DefinitionState *s,Symbol a) {
+  state=s;
+  const ProofRecipe recipe={.library=true,.name="rational maximum zero.v1",.arity=1,
+    .equation=true,.derive=maximum_zero_schema};
+  return proof_recipe_apply(&recipe,a,Y,Y);
+}
+
+Theorem rational_positive_part_upper(DefinitionState *s,Symbol a) {
+  state=s;const ProofRecipe r={.library=true,.name="rational positive part upper.v1",.arity=1,.derive=positive_part_upper_schema};
+  return proof_recipe_apply(&r,a,Y,Y);
+}
+Theorem rational_scale_nonnegative(DefinitionState *s,Symbol a,Symbol b,Symbol c,Theorem order,Theorem nonnegative) {
+  state=s;const ProofRecipe r={.library=true,.name="rational nonnegative scaling.v1",.arity=3,.derive=scale_nonnegative_schema};
+  return use(proof_recipe_apply(&r,a,b,c),bool_implications_conjoin(order,nonnegative));
+}
+Theorem rational_product_upper(DefinitionState *s,Symbol a,Symbol b,Symbol u,Symbol v,Theorem ua,Theorem vb,Theorem nonnegative_v) {
+  state=s;const ProofRecipe r={.library=true,.name="rational product upper bound.v1",.arity=3,.derive=product_upper_schema};
+  return use(proof_recipe_apply(&r,term(boolean.Pair,a,b),u,v),bool_implications_conjoin(bool_implications_conjoin(ua,vb),nonnegative_v));
+}
+Theorem rational_positive_product_nonnegative(DefinitionState *s,Symbol a,Symbol b) {
+  state=s;const ProofRecipe r={.library=true,.name="rational positive product nonnegative.v1",.arity=2,.derive=positive_product_nonnegative_schema};
+  return proof_recipe_apply(&r,a,b,Y);
+}
+void rational_prepare_product_bounds(DefinitionState *s) {
+  state=s;
+  const ProofRecipe bound={.library=true,.name="rational product upper bound.v1",.arity=3,.derive=product_upper_schema};
+  const ProofRecipe positive={.library=true,.name="rational positive product nonnegative.v1",.arity=2,.derive=positive_product_nonnegative_schema};
+  proof_recipe_library_template(&bound);proof_recipe_library_template(&positive);
+}
+Theorem rational_positive_part_identity(DefinitionState *s,Symbol a,Theorem nonnegative) {
+  state=s;const ProofRecipe r={.library=true,.name="rational nonnegative positive part.v1",.arity=1,.derive=nonnegative_part_schema};
+  return use(proof_recipe_apply(&r,a,Y,Y),nonnegative);
+}
+Theorem rational_positive_part_nonnegative(DefinitionState *s,Symbol a) {
+  state=s;return proof_equation(positive_part_nonnegative(a));
+}
+Theorem rational_positive_nonzero(DefinitionState *s,Symbol a,Theorem positive) {
+  state=s;return positive_nonzero(a,positive);
+}
+Theorem rational_scale_positive(DefinitionState *s,Symbol a,Symbol b,Symbol c,Theorem order,Theorem positive) {
+  state=s;return scale_positive(a,b,c,order,positive);
+}
+static Theorem comparison_normalize_second(Symbol op,Symbol a,Symbol b,Symbol unused) {
+  (void)unused;
+  Theorem t=proof_symm(rational_comparison_normalize_first(state,op,a,un(require_to_rat(state),b)));
+  return rational_chain(t,rational_comparison_normalized(state,op,a,b));
+}
+Theorem rational_comparison_normalize_second(DefinitionState *s,Symbol op,Symbol a,Symbol b) {
+  state=s;const ProofRecipe r={.library=true,.name="rational comparison normalize second.v1",.arity=2,.equation=true,.parameter=op,.derive_for=comparison_normalize_second};
+  return proof_recipe_apply(&r,a,b,Y);
+}
+
+Theorem rational_natural_embedding(DefinitionState *s,Theorem natural) {
+  DefinitionState *prior=state;state=s;
+  Theorem integer=rational_natural_integer(natural);
+  Symbol value=app(get_thm(natural)->y,require_natural(state)).x;
+  Theorem result=use(rational_template_rule("rational-integer",value,value),integer);
+  state=prior;return result;
+}
+
+RationalSumApproximation rational_sum_approximate(DefinitionState *s,Symbol a,Symbol b,Symbol z,Theorem below) {
+  state=s;Theorem facts=sum_lower(a,b,z,below),types=logic_and_left(facts),bounds=logic_and_right(facts),tail=logic_and_right(bounds);
+  return (RationalSumApproximation){sum_lower_first(a,b,z),sum_lower_second(a,b,z),
+    logic_and_left(types),logic_and_right(types),logic_and_left(bounds),logic_and_left(tail),logic_and_right(tail)};
+}
+
+Theorem rational_maximum_upper(DefinitionState *s,Symbol a,Symbol b) {
+  state=s;proof_recipes_add_constructor(require_rational_max(s));proof_recipes_add_constructor(require_rational_le(s));
+  const ProofRecipe r={.library=true,.name="rational maximum upper bound.v1",.arity=2,.equation=true,.derive=maximum_upper_schema};
+  return proof_recipe_apply(&r,a,b,Y);
 }

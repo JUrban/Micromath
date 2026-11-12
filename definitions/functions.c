@@ -69,3 +69,13 @@ GETTER(require_inverse,"definition.inverse.v1","inverse",build_inverse)
 GETTER(require_injective_function,"definition.injectiveFun.v1","injectiveFun",build_injective)
 GETTER(require_function_domain,"definition.domain.v1","domain",build_domain)
 GETTER(require_function_image,"definition.funImage.v1","funImage",build_image)
+
+static Symbol build_function_graph(DefinitionState *s) {
+  Symbol bvar=definition_symbol(s,"context.Bvar0");
+  Symbol edge=op(s,"bool.Pair",bvar,Y);
+  return op(s,"set.Image",X,edge);
+}
+Symbol require_function_graph(DefinitionState *s) {
+  static const DefinitionRecipe r={"definition.functionGraph.v1","functionGraph",2,2,build_function_graph,NULL};
+  return definition_require(s,&r);
+}

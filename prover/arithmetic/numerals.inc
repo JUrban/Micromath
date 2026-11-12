@@ -719,6 +719,75 @@ Theorem numeral_prove_add(NumeralProver *p,Symbol a,Symbol b) {
   numeral_prover_prepare(p);
   return numeral_add_at(p,numeral_node(p,a),numeral_node(p,b));
 }
+/* A power-of-two-width digit block is an affine map of its input.
+ * Join equal-width blocks by distributivity, never by evaluating prefixes. */
+typedef struct { Theorem law;Symbol radix,value; } BinaryBlock;
+/* These raw templates attach a representation to the existing output node.
+ * Supplied application facts identify subexpressions without rebuilding any
+ * of their parents. Exact equalities are needed only at the public boundary. */
+static Theorem binary_leaf_derive(Symbol x,Symbol bit,Symbol unused) {
+  (void)unused;Symbol add=require_integer_add(state),mul=require_integer_mul(state);
+  Theorem t=proof_congruence(add,product_commute(sets.Two,x),proof_refl(bit));
+  return proof_as_application(t,add,term(mul,x,sets.Two),bit);
+}
+static Theorem binary_shift_derive(Symbol h,Symbol r,Symbol l) {
+  Symbol add=require_integer_add(state),mul=require_integer_mul(state),square=require_integer_square(state);
+  return proof_as_application(numeral_shift_block(h,r,l),add,term(mul,h,un(square,r)),term(mul,l,r));
+}
+static Theorem binary_associate_derive(Symbol a,Symbol b,Symbol c) {
+  Symbol add=require_integer_add(state);
+  return proof_as_application(sum_associate(a,b,c),add,a,term(add,b,c));
+}
+static BinaryBlock numeral_binary_block(NumeralProver *p,const unsigned char *bits,size_t n) {
+  if(n==1){
+    theory_require(bits[0]<=1,"binary numeral digit");
+    Symbol digit=bits[0]?boolean.True:boolean.False;
+    static const ProofRecipe leaf={.name="binary digit representation.v1",.arity=2,.derive=binary_leaf_derive};
+    return (BinaryBlock){proof_recipe_apply(&leaf,X,digit,Y),sets.Two,digit};
+  }
+  BinaryBlock h=numeral_binary_block(p,bits,n/2),l=numeral_binary_block(p,bits+n/2,n/2);
+  theory_require(h.radix==l.radix,"equal-width binary blocks");
+  Symbol r=h.radix,square=un(p->square,r);
+  Theorem outer=proof_application_instantiate_facts(l.law,get_thm(h.law)->out,Y,0,NULL);
+  Theorem product=proof_app(p->mul,get_thm(h.law)->out,r);
+  static const ProofRecipe shift={.name="binary block shift representation.v1",.arity=3,.derive=binary_shift_derive};
+  Symbol args[]={X,r,h.value};Theorem facts[]={h.law,product};
+  Theorem changed=proof_recipe_apply_facts(&shift,args,2,facts);
+  theory_require(get_thm(changed)->out==get_thm(outer)->x,"binary shift retains child node");
+  Theorem packed=numeral_pack(p,numeral_node(p,h.value),numeral_node(p,r),numeral_node(p,l.value));
+  Theorem packed_rep=proof_as_application(proof_symm(packed),p->add,term(p->mul,h.value,r),l.value);
+  static const ProofRecipe assoc={.name="binary block association representation.v1",.arity=3,.derive=binary_associate_derive};
+  Symbol combine[]={term(p->mul,X,square),term(p->mul,h.value,r),l.value};
+  Theorem known[]={outer,changed,packed_rep};
+  Theorem result=proof_recipe_apply_facts(&assoc,combine,3,known);
+  theory_require(get_thm(result)->out==get_thm(outer)->out,"binary association retains parent node");
+  return (BinaryBlock){result,square,get_thm(packed)->f};
+}
+static Theorem numeral_binary_slice(NumeralProver *p,const unsigned char *bits,size_t n) {
+  if(!n)return proof_refl(boolean.False);
+  size_t split=1;while(split<=(n-1)/2)split*=2;
+  size_t high_count=n==1?0:n-split;
+  Theorem high=numeral_binary_slice(p,bits,high_count);
+  BinaryBlock low=numeral_binary_block(p,bits+high_count,n-high_count);
+  Theorem outer=proof_application_instantiate_facts(low.law,get_thm(high)->out,Y,0,NULL);
+  Theorem product=proof_app(p->mul,get_thm(high)->out,low.radix);
+  Theorem changed=proof_rewrite_arguments(product,high,proof_refl(low.radix));
+  /* The outer application still mentions the very same product node. */
+  Theorem packed=numeral_pack(p,numeral_node(p,get_thm(high)->f),numeral_node(p,low.radix),numeral_node(p,low.value));
+  Theorem canonical=proof_as_application(proof_symm(packed),p->add,term(p->mul,get_thm(high)->f,low.radix),low.value);
+  Theorem represented=proof_rewrite_arguments(canonical,proof_equation_symm(changed),proof_refl(low.value));
+  Theorem result=theory_scratch_reserve(3);
+  unique_out(outer,represented,result,result+1);
+  return result;
+}
+Theorem numeral_prove_binary(NumeralProver *p,const unsigned char *bits,size_t count) {
+  numeral_prover_prepare(p);
+  NumeralProofStats before=p->stats;
+  Theorem t=numeral_binary_slice(p,bits,count);
+  theory_require(p->stats.additions==before.additions && p->stats.multiplications==before.multiplications,
+    "binary rearrangement must not evaluate numeral arithmetic");
+  return t;
+}
 void numeral_prover_prepare_mul(NumeralProver *p) {
   numeral_prover_prepare(p);if (p->mul_prepared) return;
   numeral_product_block(X,Y,X,Y);numeral_shift_block(X,Y,X);numeral_join(X,Y,X,Y);

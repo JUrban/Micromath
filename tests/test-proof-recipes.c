@@ -523,6 +523,22 @@ int main(int argc, char **argv) {
   same(proof_recipe_apply(&library_recipe,values[0],values[3],Y),expected[3][0]);
   theory_scratch_reset(mark);
   proof_recipes_end();
+  /* Marked mathematical lemmas bypass a full temporary cache, survive its
+   * scope, and derive once even when state publication is disabled. */
+  ProofRecipe main_recipe=library_recipe;
+  main_recipe.name="test main library commute.v1";main_recipe.library=true;
+  unsigned prior_builds=library_builds;
+  for(unsigned pass=0;pass<2;++pass) {
+    proof_recipes_begin(1,operators,sizeof(operators)/sizeof(*operators));
+    sample(0,a,b,Y);
+    mark=theory_scratch_mark();
+    theory_require(proof_recipe_shared(&main_recipe),"main lemma reusable with full cache");
+    same(proof_recipe_apply(&main_recipe,values[0],values[3],Y),expected[3][0]);
+    same(proof_recipe_apply(&main_recipe,values[0],values[3],Y),expected[3][0]);
+    theory_scratch_reset(mark);proof_recipes_end();
+    theory_require(library_builds==prior_builds+1 && proof_recipe_find(&main_recipe),
+      "main lemma survives without occupying a temporary cache entry");
+  }
   lemma_store_end();free_theorem_metadata(&library_metadata);
   theory_require(theory_scratch_mark()==0,"all recipe scratch released");
   ThmBody final=*get_thm(proof_refl(a));

@@ -63,26 +63,26 @@ land = Term() # X & Y
 pair = Term()
 p0 = Term()
 p1 = Term()
-axiom(X, lnot(lnot(X)))
+axiom(X, lnot(lnot(X))) # double negation elimination
 ax_unary(p0)
 ax_unary(p1)
-axiom(X, p0(pair(X,Y)))
+axiom(X, p0(pair(X,Y))) # pair elimination
 axiom(Y, p1(pair(X,Y)))
 false = (lnot(X) & X)
-axiom(false(X,Y), false(Y,Y))
+axiom(false(X,Y), false(Y,Y)) # false is a constant
 true = lnot(false)
-lor = lnot(land(lnot(X), lnot(Y))) # X | Y
+lor = lnot(lnot(X) & lnot(Y)) # X | Y
 impl = (lnot(X) | Y)
-axiom(X & Y, Y & X)
+axiom(X & Y, Y & X) # and commutativity
 axiom(X, X & true)
-axiom((p0 & p1) & Y, p0 & (p1 & Y))
-axiom(p0 & (p1 | Y), (p0 & p1) | (p0 & Y))
+axiom((p0 & p1) & Y, p0 & (p1 & Y)) # and associativity
+axiom(p0 & (p1 | Y), (p0 & p1) | (p0 & Y)) # and / or distributivity
 
 # context axioms
 ctxId = Term()
 ctxComp = Term() # X * Y
 ax_constant(ctxId)
-axiom(X, ctxId * X)
+axiom(X, ctxId * X) # monoid laws for context
 axiom(X, X * ctxId)
 axiom((p0 * p1) * Y, p0 * (p1 * Y))
 
@@ -103,18 +103,18 @@ let = (Y * pair(X, ctxId))
 
 # ite & equality
 ite = Term()
-axiom(p0, ite(true, X))
+axiom(p0, ite(true, X)) # laws for ite & boolean operations
 axiom(ite(lnot(X), Y), ite(X, pair(p1(Y),p0(Y))))
 axiom(ite((p0 & p1), Y), ite(p0, pair(ite(p1, Y), p1(Y))))
 roundBool = ite(X, pair(true, false))
 def ax_prop(t): # given term is a proposition / predicate
     axiom(t, roundBool(t))
 ax_ctx_propagation_2(ite)
-axiom(let(ite(p0, p1),Y), ite(p0, pair(let(p0(p1), Y), let(p1(p1), Y)))) # congruence
+axiom(let(ite(p0, p1),Y), ite(p0, pair(let(p0(p1), Y), let(p1(p1), Y)))) # ite congruence
 
 eq = Term()  # X == Y
-axiom(true, X == X)
-axiom(Y, ite(X == Y, pair(X,Y)))
+axiom(true, X == X)  # reflexivity / introduction
+axiom(Y, ite(X == Y, pair(X,Y))) # equality elimination
 ax_prop(X == Y)
 ax_ctx_propagation_2(X == Y)
 
@@ -136,13 +136,13 @@ powerset = Term()
 ax_prop(mem)
 ax_ctx_propagation_2(mem)
 subset = allImpl(mem(bvar0, (ctxLift(X))), mem(bvar0, (ctxLift(Y))))
-axiom(X == Y, subset(X,Y) & subset(Y,X))
-axiom(mem(Y, upair(p0,p1)), (Y == p0) | (Y == p1))
-axiom(mem(Y, iunion(p0, p1)), existsAnd(mem(bvar0, ctxLift(p0)), mem(ctxLift(Y), p1)))
+axiom(X == Y, subset(X,Y) & subset(Y,X)) # set extensionality
+axiom(mem(Y, upair(p0,p1)), (Y == p0) | (Y == p1)) # upair definition
+axiom(mem(Y, iunion(p0, p1)), existsAnd(mem(bvar0, ctxLift(p0)), mem(ctxLift(Y), p1))) # iunion definition
 ax_unary(powerset)
-axiom(subset, mem(X, powerset(Y)))
-axiom(false, mem(X, false))
-axiom(true, upair(false, false))
+axiom(subset, mem(X, powerset(Y))) # powerset definition
+axiom(false, mem(X, false)) # emptyset (= false) definition
+axiom(true, upair(false, false)) # true = 1 = {0}, convenience
 disjoint = lnot(existsAnd(mem(bvar0, ctxLift(X)), mem(bvar0, ctxLift(Y))))
 # regularity
 axiom(true, lnot(X == false) >> existsAnd(mem(bvar0, ctxLift(X)), disjoint(bvar0, ctxLift(X))))
@@ -208,5 +208,7 @@ def dump_challenge(bin_stream):
     bin_stream.write(struct.pack('<QQQ', true.idx, false.idx, challenge.idx))
 
 if __name__ == "__main__":
-    with open("challenge.umd", 'wb') as bin_stream:
+    challenge_fname = "challenge.umd"
+    with open(challenge_fname, 'wb') as bin_stream:
         dump_challenge(bin_stream)
+    print(f"Saved to: {challenge_fname}")

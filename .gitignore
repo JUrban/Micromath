@@ -7,6 +7,10 @@
 *.d
 /build-axioms
 /definitions/build-set-theory-challenge
+/definitions/build-cardinal-challenge
+/prover/prove-cardinals
+/definitions/build-rank-challenge
+/prover/prove-ranks
 /definitions/number-demo
 /definitions/build-cantor-bernstein-challenge
 /print-dump
@@ -56,3 +60,14 @@ __pycache__/
 
 /smt/build-lia-challenge
 /smt/prove-lia
+/definitions/build-universe-challenge
+/prover/prove-universes
+
+/definitions/build-number-sets
+
+/definitions/build-real-challenge
+/definitions/build-complex-challenge
+
+/prover/prove-reals
+
+/prover/prove-complex

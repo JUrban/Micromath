@@ -116,6 +116,12 @@ static void or_rules_at(Symbol a, Symbol b, Symbol c) {
            unary(boolean.Not,term(boolean.And,a,unary(boolean.Not,b))));
   equality(bool_not_and(a, b), unary(boolean.Not, term(boolean.And, a, b)),
            term(boolean.Or, unary(boolean.Not, a), unary(boolean.Not, b)));
+  /* Use a representation different from the node's original definition. */
+  Theorem guard=proof_instantiate(boolean.commutative,a,b);
+  Theorem left=proof_app(boolean.Not,b,b),right=proof_app(boolean.Not,a,a);
+  expect(bool_complement_conjunction(guard,left,right),
+         term(boolean.Or,get_thm(left)->out,get_thm(right)->out),boolean.Not,
+         get_thm(guard)->out,get_thm(guard)->out);
   theory_scratch_reset(mark);
 }
 

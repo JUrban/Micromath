@@ -10,13 +10,6 @@ static Symbol p0(Symbol a) { return unary(boolean.P0,a); }
 static Symbol p1(Symbol a) { return unary(boolean.P1,a); }
 static Symbol pair(Symbol a, Symbol b) { return term(boolean.Pair,a,b); }
 static Symbol swap(Symbol a) { return pair(p1(a),p0(a)); }
-static Symbol unique(Symbol graph, bool injective) {
-  Symbol key=injective ? boolean.P1 : boolean.P0, value=injective ? boolean.P0 : boolean.P1;
-  Symbol e=p0(context.Bvar0), d=p1(context.Bvar0);
-  Symbol members=and(set_in(e,ctx_lift(graph)),set_in(d,ctx_lift(graph)));
-  return quant_all_implies(members,implies(eq_value(unary(key,e),unary(key,d)),
-                                         eq_value(unary(value,e),unary(value,d))));
-}
 static Symbol component(Symbol s, Symbol op, bool right) {
   ThmBody h=*get_thm(theory_node(s).definition);
   theory_require(h.f==op,"function predicate shape");
@@ -25,11 +18,6 @@ static Symbol component(Symbol s, Symbol op, bool right) {
 static Symbol conjunct(Symbol s, bool right) { return component(s,boolean.And,right); }
 static Symbol consequent(Symbol s) { return component(s,boolean.Impl,true); }
 
-Symbol fun_inverse(Symbol graph) { return set_image(graph,swap(context.Bvar0)); }
-Symbol fun_injective(Symbol graph) { return and(fun_function(graph),fun_function(fun_inverse(graph))); }
-Symbol fun_injective_conditions(Symbol graph) {
-  return and(fun_relation(graph),and(unique(graph,false),unique(graph,true)));
-}
 Symbol fun_inverse_on(Symbol graph, Symbol domain) {
   Symbol selected=set_select(graph,set_in(p1(context.Bvar0),ctx_lift(domain)));
   return set_image(selected,swap(context.Bvar0));
@@ -46,106 +34,6 @@ static ConditionalEquation trans(ConditionalEquation ab, ConditionalEquation bc,
 static Theorem rewrite_member(Theorem member, ConditionalEquation equality, Symbol graph) {
   ScratchMark mark=theory_scratch_mark();
   return theory_scratch_return(mark,conditional_truth(member,conditional_argument(sets.In,equality,graph,false)));
-}
-
-static Theorem swapped_member(Symbol graph, Symbol e, Theorem member) {
-  ScratchMark mark=theory_scratch_mark();
-  Theorem law=set_image_membership(swap(e),graph,swap(context.Bvar0));
-  Theorem parts=bool_implications_conjoin(member,refl(get_thm(member)->x,swap(e)));
-  Theorem result=fol_exists_intro(get_thm(law)->f,e,parts);
-  return theory_scratch_return(mark,logic_rewrite_reverse(result,law));
-}
-static Theorem swapped_witness(Symbol graph, Symbol e, Theorem member, Symbol *w) {
-  ScratchMark mark=theory_scratch_mark();
-  Theorem exists=logic_rewrite(member,set_image_membership(e,graph,swap(context.Bvar0)));
-  *w=fol_witness(get_thm(exists)->y,true);
-  return theory_scratch_return(mark,fol_exists_eliminate(exists));
-}
-static Theorem apply_unique(Theorem all, Symbol e, Symbol d, Theorem first, Theorem second, Theorem key) {
-  ScratchMark mark=theory_scratch_mark();
-  Theorem law=fol_all_eliminate(all,pair(e,d));
-  law=logic_apply(law,bool_implications_conjoin(first,second));
-  return theory_scratch_return(mark,logic_apply(law,key));
-}
-
-PROFILE_PROOF(fun_inverse_relation, (Symbol graph), (graph)) {
-  ScratchMark mark=theory_scratch_mark();
-  Symbol inverse=fun_inverse(graph), goal=fun_relation(inverse), e=fol_witness(goal,false);
-  Symbol guard=and(boolean.True,set_in(e,inverse)), w;
-  Theorem parts=swapped_witness(graph,e,logic_extract(guard,set_in(e,inverse)),&w);
-  ConditionalEquation equality=conditional_equation(logic_and_right(parts));
-  ConditionalEquation first=conditional_congruence(boolean.P0,equality,equality);
-  ConditionalEquation second=conditional_congruence(boolean.P1,equality,equality);
-  ConditionalEquation coords=conditional_symmetry(conditional_congruence(boolean.Pair,first,second));
-  ConditionalEquation shaped=trans(equality,coords,e,swap(w),pair(p0(e),p1(e)));
-  Theorem result=fol_all_intro(goal,logic_curry(conditional_predicate(shaped)));
-  return theory_scratch_return(mark,logic_close(result));
-}
-
-/* Swapping interchanges the two uniqueness conditions. This holds for any
- * set: it does not need pair eta or even assume the original is a relation. */
-static Theorem inverse_unique(Symbol graph) {
-  ScratchMark mark=theory_scratch_mark();
-  Symbol inverse=fun_inverse(graph), original=unique(graph,true), reversed=unique(inverse,false);
-  Theorem directions[2];
-  for (unsigned i=0;i<2;++i) {
-    Symbol source=i ? original : reversed, goal=i ? reversed : original;
-    Symbol set=i ? inverse : graph, zpair=fol_witness(goal,false);
-    Symbol e=p0(zpair), d=p1(zpair);
-    Symbol key=eq_value(i ? p0(e) : p1(e),i ? p0(d) : p1(d));
-    Symbol guard=and(and(source,and(set_in(e,set),set_in(d,set))),key);
-    Theorem first=logic_extract(guard,set_in(e,set)), second=logic_extract(guard,set_in(d,set));
-    Theorem result;
-    if (!i) {
-      first=swapped_member(graph,e,first);
-      second=swapped_member(graph,d,second);
-      result=apply_unique(logic_extract(guard,source),swap(e),swap(d),first,second,logic_extract(guard,key));
-    } else {
-      Symbol w,z;
-      first=swapped_witness(graph,e,first,&w);
-      second=swapped_witness(graph,d,second,&z);
-      ConditionalEquation ew=conditional_equation(logic_and_right(first)), dz=conditional_equation(logic_and_right(second));
-      if (conditional_equations_are_ite()) {
-        /* Transport the whole uniqueness implication from witness coordinates
-         * to edge coordinates. Neither coordinate equality is exported and
-         * the conclusion is never re-imported as a rewriting premise. */
-        ConditionalEquation keys=conditional_congruence(equality_axioms.Eq,
-          conditional_congruence(boolean.P0,ew,ew),conditional_congruence(boolean.P0,dz,dz));
-        ConditionalEquation values=conditional_congruence(equality_axioms.Eq,
-          conditional_congruence(boolean.P1,ew,ew),conditional_congruence(boolean.P1,dz,dz));
-        ConditionalEquation implication=conditional_congruence(boolean.Impl,keys,values);
-        Theorem law=fol_all_eliminate(logic_extract(guard,source),pair(w,z));
-        law=logic_apply(law,bool_implications_conjoin(logic_and_left(first),logic_and_left(second)));
-        result=conditional_truth(law,conditional_symmetry(implication));
-        result=logic_apply(result,logic_extract(guard,key));
-      } else {
-        ConditionalEquation ew1=conditional_congruence(boolean.P0,ew,ew), dz1=conditional_congruence(boolean.P0,dz,dz);
-        ConditionalEquation same=trans(conditional_symmetry(ew1),conditional_equation(logic_extract(guard,key)),p1(w),p0(e),p0(d));
-        same=trans(same,dz1,p1(w),p0(d),p1(z));
-        result=apply_unique(logic_extract(guard,source),w,z,logic_and_left(first),logic_and_left(second),conditional_predicate(same));
-        ConditionalEquation ew2=conditional_congruence(boolean.P1,ew,ew), dz2=conditional_congruence(boolean.P1,dz,dz);
-        ConditionalEquation final=trans(ew2,conditional_equation(result),p1(e),p0(w),p0(z));
-        final=trans(final,conditional_symmetry(dz2),p1(e),p0(z),p1(d));
-        result=conditional_predicate(final);
-      }
-    }
-    directions[i]=fol_all_intro(goal,logic_curry(logic_curry(result)));
-  }
-  return theory_scratch_return(mark,bool_implies_antisymm(directions[0],directions[1]));
-}
-
-static Theorem fun_injective_criteria_derive(Symbol graph) {
-  ScratchMark mark=theory_scratch_mark();
-  /* The inverse relation is true and its uniqueness is already an exact
-   * equation: rewrite the conjunction and reassociate it directly. */
-  Symbol relation=fun_relation(graph), first=unique(graph,false), second=unique(graph,true);
-  Theorem equivalence=inverse_unique(graph);
-  Theorem inverse=proof_congruence(boolean.And,proof_symm(fun_inverse_relation(graph)),equivalence);
-  inverse=proof_trans(inverse,proof_equation(proof_instantiate(boolean.commutative,boolean.True,second)));
-  inverse=proof_trans(inverse,proof_equation_symm(proof_instantiate(boolean.identity,second,Y)));
-  Theorem result=proof_congruence(boolean.And,proof_refl(fun_function(graph)),inverse);
-  return theory_scratch_return(mark,proof_trans(result,
-    proof_equation(proof_instantiate3(boolean.associative,relation,first,second))));
 }
 
 /* e in inverse_on(g,a) gives an actual g-edge swap(e), its pair shape,
@@ -289,16 +177,6 @@ PROFILE_PROOF(fun_bijection_properties, (Symbol a, Symbol b, Symbol graph), (a, 
   injectable=logic_rewrite_reverse(injectable,fun_injective_criteria(graph));
   Theorem domain=projection_equal(a,b,graph,false), image=projection_equal(a,b,graph,true);
   return theory_scratch_return(mark,bool_implications_conjoin(injectable,bool_implications_conjoin(domain,image)));
-}
-
-static Theorem fun_injective_criteria_recipe(const Symbol *v) {
-  return fun_injective_criteria_derive(v[0]);
-}
-PROFILE_PROOF(fun_injective_criteria, (Symbol graph), (graph)) {
-  static const ProofRecipe recipe={.name="schema fun_injective_criteria",.arity=1,
-    .equation=true,.derive_many=fun_injective_criteria_recipe};
-  Symbol arguments[]={graph};
-  return proof_recipe_apply_many(&recipe,arguments);
 }
 
 static Theorem fun_inverse_injection_recipe(const Symbol *v) {

@@ -9,6 +9,9 @@
 #include "prover/core/record.h"
 
 static bool may_build;
+static Theorem library_associative(Symbol a,Symbol b,Symbol c) {
+  return bool_or_associative(a,b,c);
+}
 static Theorem checked_recipe(Symbol a, Symbol b, Symbol c) {
   (void)c;
   theory_require(may_build,"persisted recipe callback must not run");
@@ -108,19 +111,30 @@ int main(int argc, char **argv) {
     const ProofRecipe filler={.name="test.filler",.arity=1,.equation=true,.derive=fill_cache};
     proof_recipe_template(&filler);
   }
-  const ProofRecipe probe={.name="test.loaded",.arity=2,.equation=true,.derive=checked_recipe};
+  const ProofRecipe probe={.library=true,.name="test.loaded",.arity=2,.equation=true,.derive=checked_recipe};
   Theorem loaded=proof_recipe_apply(&probe,boolean.Not,boolean.And,Y);
   Symbol lhs=term(boolean.Or,boolean.Not,boolean.And), rhs=term(boolean.Or,boolean.And,boolean.Not);
   ThmBody expected={lhs,rhs,X,Y};
   theory_require(!memcmp(get_thm(loaded),&expected,sizeof(expected)),"persisted recipe normalization");
-  Theorem a=bool_or_associative(X,Y,boolean.And);
+  const ProofRecipe associativity={.library=true,.name="test.saved-associativity",.arity=3,.equation=true,.derive=library_associative};
+  Theorem a=proof_recipe_apply(&associativity,X,Y,boolean.And);
   ThmBody first=*get_thm(a);
-  Theorem b=bool_or_associative(X,Y,boolean.And);
+  Theorem b=proof_recipe_apply(&associativity,X,Y,boolean.And);
   theory_require(!memcmp(&first,get_thm(b),sizeof(first)),"repeated recipe result");
+  Theorem temporary_slot=0;
+  if(saving) {
+    size_t named_count=metadata.theorem_id_count;
+    const ProofRecipe temporary={.name="test.temporary",.arity=1,.equation=true,.derive=fill_cache};
+    proof_recipe_apply(&temporary,X,Y,Y);
+    temporary_slot=proof_recipe_find(&temporary);
+    theory_require(temporary_slot && metadata.theorem_id_count==named_count,
+      "ordinary recipe not published while saving");
+  }
   ProofRecipeStats stats=proof_recipes_stats();
   theory_require(saving ? stats.builds>0 : stats.builds==(full ? 1u : 0u),"saved recipes bypass derivation");
   if (!saving) theory_require(metadata.theorem_id_count==metadata_count,"lookup does not publish temporary theorems");
   if (!disabled) proof_recipes_end();
+  if(temporary_slot)theory_require(!theory_is_reserved(temporary_slot),"temporary recipe slot released");
   /* A persisted template survives cache end and definition collection. */
   theory_collect_definitions(true);
   theory_require(record_proof_end() && !fclose(trace),"finish test recording");

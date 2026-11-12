@@ -49,7 +49,7 @@ def conser_ext(d, items): # conservatively extend a dictionary, or error
 def replay_proof(bin_stream):
     global last_const
     prefix = b"MiPROOF\x01"
-    assert bin_stream.read(len(prefix)) == prefix, "Invalid dump prefix"
+    assert bin_stream.read(len(prefix)) == prefix, "Invalid proof prefix"
     while True:
         opcode = ord(bin_stream.read(1))
         #print(opcode)

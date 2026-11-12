@@ -21,7 +21,7 @@ static Theorem rational_code_data_build(Symbol n,Symbol d,Symbol unused) {
 static RawFraction rational_code_data(Theorem integer,Theorem positive) {
   Symbol n=app(get_thm(integer)->y,require_integer(state)).x;
   Symbol d=app(get_thm(positive)->y,require_positive_natural(state)).x;
-  const ProofRecipe recipe={.name="rational typed code coordinates.v1",.arity=2,.derive=rational_code_data_build};
+  const ProofRecipe recipe={.library=true,.name="rational typed code coordinates.v1",.arity=2,.derive=rational_code_data_build};
   proof_recipe_library_template(&recipe);
   Theorem data=use(proof_recipe_apply(&recipe,n,d,Y),bool_implications_conjoin(integer,positive));
   Theorem coords=logic_and_right(data);
@@ -56,7 +56,7 @@ static Theorem rational_fraction_scale(Theorem integer,Theorem denominator,Theor
   Symbol n=app(get_thm(integer)->y,require_integer(state)).x;
   Symbol d=app(get_thm(denominator)->y,require_positive_natural(state)).x;
   Symbol k=app(get_thm(factor)->y,require_positive_natural(state)).x;
-  const ProofRecipe recipe={.name="rational fraction positive scaling.v1",.arity=3,.derive=rational_fraction_scale_build};
+  const ProofRecipe recipe={.library=true,.name="rational fraction positive scaling.v1",.arity=3,.derive=rational_fraction_scale_build};
   proof_recipe_library_template(&recipe);
   return use(proof_recipe_apply(&recipe,n,d,k),bool_implications_conjoin(integer,bool_implications_conjoin(denominator,factor)));
 }
@@ -176,7 +176,7 @@ static Theorem rational_fraction_operation_build(Symbol op,Symbol n,Symbol m,Sym
 static Theorem rational_fraction_operation(Symbol op,Theorem a,Theorem b,Theorem denominator) {
   Symbol n=app(get_thm(a)->y,require_integer(state)).x,m=app(get_thm(b)->y,require_integer(state)).x;
   Symbol d=app(get_thm(denominator)->y,require_positive_natural(state)).x;
-  const ProofRecipe recipe={.name="rational fixed denominator operation.v1",.arity=3,.parameter=op,.derive_for=rational_fraction_operation_build};
+  const ProofRecipe recipe={.library=true,.name="rational fixed denominator operation.v1",.arity=3,.parameter=op,.derive_for=rational_fraction_operation_build};
   proof_recipe_library_template(&recipe);
   return use(proof_recipe_apply(&recipe,n,m,d),bool_implications_conjoin(bool_implications_conjoin(a,b),denominator));
 }
@@ -198,7 +198,7 @@ static Theorem rational_fraction_multiply_build(const Symbol *v) {
 static Theorem rational_fraction_multiply(Theorem ni,Theorem dp,Theorem mi,Theorem ep) {
   Symbol args[]={app(get_thm(ni)->y,require_integer(state)).x,app(get_thm(dp)->y,require_positive_natural(state)).x,
     app(get_thm(mi)->y,require_integer(state)).x,app(get_thm(ep)->y,require_positive_natural(state)).x};
-  const ProofRecipe recipe={.name="rational fraction multiplication.v1",.arity=4,.derive_many=rational_fraction_multiply_build};
+  const ProofRecipe recipe={.library=true,.name="rational fraction multiplication.v1",.arity=4,.derive_many=rational_fraction_multiply_build};
   proof_recipe_library_template(&recipe);
   return use(proof_recipe_apply_many(&recipe,args),bool_implications_conjoin(bool_implications_conjoin(ni,dp),bool_implications_conjoin(mi,ep)));
 }
@@ -364,4 +364,26 @@ static Theorem rational_fraction_transfer(const char *challenge,const char *law,
   exact=rational_chain(exact,proof_symm(right.equality));
   exact=rational_chain(proof_symm(rational_expression_identity(eq.x)),exact);
   return eq_introduce(rational_chain(exact,rational_expression_identity(eq.y)));
+}
+
+/* Clear the denominator once at the rational boundary. Later order proofs
+ * can use multiplication laws without reopening the fraction encoding. */
+static Theorem rational_numerator_product(void) {
+  Symbol mul=require_rational_mul(state),one=boolean.True;
+  Theorem canonical=rational_totalized(X),valid=rational_canonical_valid(canonical);
+  RawFraction a=rational_coordinates(valid);
+  Theorem components=rational_components(valid),ni=logic_and_left(components),di=rational_denominator_integer(valid);
+  Theorem dd=rational_integer_data(di),nd=rational_integer_data(ni);
+  RawFraction d={a.d,a.d,one,logic_and_left(dd),logic_and_left(logic_and_right(dd)),logic_and_right(logic_and_right(dd))};
+  RawFraction n={a.n,a.n,one,logic_and_left(nd),logic_and_left(logic_and_right(nd)),logic_and_right(logic_and_right(nd))};
+  RawFraction product=rational_raw_composed(false,a,d);
+  Theorem cross=rational_integer_associate(a.n,a.d,one,true);
+  Theorem equivalent=rational_raw_equivalence(product,n,guarded_exact(boolean.True,cross));
+  Theorem collapsed=use(rational_rule("rat-normalize-unique",product.value,a.n),equivalent);
+  Theorem result=proof_congruence(mul,proof_symm(positive_exact(logic_close(rational_canonical_fixed(canonical)))),proof_symm(rational_integer_normalization(di)));
+  Theorem raw=positive_exact(logic_close(use(rational_rule("rat-mul-raw",a.value,a.d),bool_implications_conjoin(a.valid,d.valid))));
+  result=rational_chain(result,raw);
+  result=rational_chain(result,positive_exact(logic_close(collapsed)));
+  result=rational_chain(result,rational_integer_normalization(ni));
+  return eq_introduce(result);
 }

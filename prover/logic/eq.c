@@ -445,7 +445,7 @@ static Theorem round_iff_derive(Symbol a, Symbol b, Symbol unused);
 Theorem eq_round_iff(Symbol a, Symbol b) {
   /* Keep round(p0(X)), round(p1(X)) expanded rather than substituting
    * the named RoundBool constructor, just as ite_round_boolean does. */
-  static const ProofRecipe recipe = {.name="eq_round_iff", .arity=3,
+  static const ProofRecipe recipe = {.library=true,.name="eq_round_iff", .arity=3,
     .equation=true, .derive=round_iff_derive};
   return proof_recipe_apply(&recipe, a, b, Y);
 }
@@ -482,7 +482,7 @@ static Theorem let_round_true_derive(Symbol e, Symbol p, Symbol unused) {
 }
 
 Theorem eq_let_round_true(Symbol condition, Symbol body) {
-  static const ProofRecipe recipe = {.name = "let rounded true parameter.v1",
+  static const ProofRecipe recipe = {.library=true,.name = "let rounded true parameter.v1",
                                      .arity = 2,
                                      .derive = let_round_true_derive};
   return proof_recipe_apply(&recipe, condition, body, Y);

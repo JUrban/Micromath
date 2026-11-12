@@ -188,7 +188,7 @@ static Theorem round_condition_derive(Symbol c,Symbol a,Symbol b) {
 }
 
 PROFILE_PROOF(ite_round_condition, (Symbol c, Symbol a, Symbol b), (c, a, b)) {
-  static const ProofRecipe recipe={.name="ite rounded condition.v1",.arity=3,
+  static const ProofRecipe recipe={.library=true,.name="ite rounded condition.v1",.arity=3,
     .equation=true,.derive=round_condition_derive};
   return proof_recipe_apply(&recipe,c,a,b);
 }

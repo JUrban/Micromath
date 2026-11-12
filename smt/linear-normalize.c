@@ -4,12 +4,17 @@
 #include "prover/logic/fol.h"
 #include <stdlib.h>
 
+/* A branch carries value=add(left.value,right.value) as a kernel theorem.
+ * Its original definition need not describe the current children. */
 typedef struct Node {
   struct Node *left,*right,*allocated;
-  size_t variable,minimum;Symbol value;LinearNumber coefficient;bool deferred;
+  size_t variable,minimum;Symbol value;Theorem application;LinearNumber coefficient;bool deferred;
 } Node;
+/* equality relates the input expression to node->value. */
 typedef struct { Node *node;Theorem equality; } Normal;
-typedef struct { Node *head,*tail;Theorem equality; } Extracted;
+/* With both parts present, application represents their sum and equality
+ * keeps the original root. With one part, equality selects that part. */
+typedef struct { Node *head,*tail;Theorem equality,application; } Extracted;
 struct LinearNormalizer {
   LinearArithmetic arithmetic;
   Symbol add,mul,sub,div,neg,inv,to,numeral_neg;
@@ -33,6 +38,14 @@ static size_t variable_index(LinearNormalizer *n,Symbol value) {
 static Theorem chain(Theorem a,Theorem b) {
   if (get_thm(a)->f!=get_thm(b)->out) a=proof_trans(a,fol_equal(get_thm(a)->f,get_thm(b)->out));
   return proof_trans(a,b);
+}
+/* Arithmetic helpers sometimes expose a definitionally equal expanded
+ * source. Align it before rewriting, just as chain does for equalities. */
+static Theorem rewrite(Theorem app,Theorem a,Theorem b) {
+  ThmBody h=*get_thm(app);
+  if (h.x!=get_thm(a)->out) a=chain(fol_equal(h.x,get_thm(a)->out),a);
+  if (h.y!=get_thm(b)->out) b=chain(fol_equal(h.y,get_thm(b)->out),b);
+  return proof_rewrite_arguments(app,a,b);
 }
 static Theorem equation(LinearNormalizer *n,const char *name,Symbol x,Symbol y) {
   return n->arithmetic.equation(n->arithmetic.data,name,x,y);
@@ -83,7 +96,7 @@ static Node *deferred_constant(LinearNormalizer *n,Symbol value) {
 }
 static Node *branch(LinearNormalizer *n,Node *a,Node *b) {
   Node *p=allocate(n);p->left=a;p->right=b;p->minimum=a->minimum<b->minimum?a->minimum:b->minimum;
-  p->value=term(n->add,a->value,b->value);return p;
+  p->application=proof_app(n->add,a->value,b->value);p->value=get_thm(p->application)->out;return p;
 }
 Theorem linear_identity(LinearNormalizer *n,Symbol value) {
   size_t i=variable_index(n,value);if (i!=SIZE_MAX) {
@@ -128,6 +141,25 @@ static Normal join(LinearNormalizer *n,Node *a,Node *b) {
   }
   Node *p=branch(n,a,b);return (Normal){p,proof_refl(p->value)};
 }
+/* Keep a sum's output node and its checked representation together. The
+ * kernel definition may describe an earlier shape; never use it as the
+ * representation of a rearranged Node. Only simplifying to a leaf needs an
+ * ordinary equality here. */
+static Normal join_application(LinearNormalizer *n,Theorem app,Node *a,Node *b) {
+  ThmBody h=*get_thm(app);
+  theory_require(h.f==n->add && h.x==a->value && h.y==b->value,"linear sum representation");
+  if (zero(a) || zero(b) || (!a->left && !b->left && a->variable==SIZE_MAX && b->variable==SIZE_MAX)) {
+    Normal out=join(n,a,b);out.equality=chain(proof_equation(app),out.equality);return out;
+  }
+  Node *p=allocate(n);p->left=a;p->right=b;p->minimum=a->minimum<b->minimum?a->minimum:b->minimum;
+  p->value=h.out;p->application=app;return (Normal){p,proof_refl(h.out)};
+}
+/* Materialize the canonical syntax once, at the public polynomial boundary. */
+static Theorem materialize(LinearNormalizer *n,Node *p) {
+  if (!p->left) return proof_refl(p->value);
+  Theorem a=materialize(n,p->left),b=materialize(n,p->right);
+  return proof_equation(rewrite(p->application,a,b));
+}
 static Theorem multiply_one(LinearNormalizer *n,Symbol v) {
   Theorem t=chain(mulcomm(n,boolean.True,v),equation(n,"mul-one",v,v));
   return chain(t,linear_identity(n,v));
@@ -143,6 +175,15 @@ static Theorem leaf_expanded(LinearNormalizer *n,Node *p) {
   LinearNumber ignored;Theorem coefficient=n->arithmetic.negate_number(n->arithmetic.data,positive,&ignored);
   return chain(t,proof_congruence(n->mul,coefficient,proof_refl(x)));
 }
+static Theorem raw_negate_add(Symbol op,Symbol a,Symbol b,Symbol unused) {
+  (void)unused;LinearNormalizer *n=active;
+  return proof_as_application(equation(n,"neg-add",a,b),op,unary(n->neg,a),unary(n->neg,b));
+}
+static Theorem raw_distribute(Symbol op,Symbol factor,Symbol a,Symbol b) {
+  LinearNormalizer *n=active;
+  return proof_as_application(equation(n,"distributive",term(boolean.Pair,factor,a),b),
+                              op,term(n->mul,factor,a),term(n->mul,factor,b));
+}
 static Normal negate(LinearNormalizer *n,Node *p) {
   if (n->defer_constants && p->minimum==SIZE_MAX && !zero(p)) {
     Theorem d=theory_node(p->value).definition;
@@ -154,10 +195,12 @@ static Normal negate(LinearNormalizer *n,Node *p) {
     Node *out=deferred_constant(n,unary(n->neg,p->value));return (Normal){out,proof_refl(out->value)};
   }
   if (p->left) {
-    Theorem t=equation(n,"neg-add",p->left->value,p->right->value);
+    active=n;
+    const ProofRecipe recipe={.name="linear raw negated sum.v1",.arity=2,.parameter=n->add,.derive_for=raw_negate_add};
+    Symbol args[]={p->left->value,p->right->value};
+    Theorem t=proof_recipe_apply_facts(&recipe,args,1,&p->application);
     Normal a=negate(n,p->left),b=negate(n,p->right);
-    t=chain(t,proof_congruence(n->add,a.equality,b.equality));
-    Normal out=join(n,a.node,b.node);out.equality=chain(t,out.equality);return out;
+    return join_application(n,rewrite(t,a.equality,b.equality),a.node,b.node);
   }
   if (p->variable==SIZE_MAX) {
     LinearNumber q;Theorem t=n->arithmetic.negate_number(n->arithmetic.data,p->coefficient,&q);
@@ -189,10 +232,12 @@ static Normal product(LinearNormalizer *n,LinearNumber q,Node *p) {
     Node *out=deferred_constant(n,term(n->mul,factor,p->value));return (Normal){out,proof_refl(out->value)};
   }
   if (p->left) {
-    Theorem t=equation(n,"distributive",term(boolean.Pair,factor,p->left->value),p->right->value);
+    active=n;
+    const ProofRecipe recipe={.name="linear raw distributed sum.v1",.arity=3,.parameter=n->add,.derive_for=raw_distribute};
+    Symbol args[]={factor,p->left->value,p->right->value};
+    Theorem t=proof_recipe_apply_facts(&recipe,args,1,&p->application);
     Normal a=product(n,q,p->left),b=product(n,q,p->right);
-    t=chain(t,proof_congruence(n->add,a.equality,b.equality));
-    Normal out=join(n,a.node,b.node);out.equality=chain(t,out.equality);return out;
+    return join_application(n,rewrite(t,a.equality,b.equality),a.node,b.node);
   }
   /* A positive scalar times an unscaled variable already has its final
    * syntax. Do not expand x to 1*x just to evaluate q*1 and fold it again. */
@@ -233,8 +278,8 @@ static Normal normalize(LinearNormalizer *n,Symbol value) {
   if (variable!=SIZE_MAX) return (Normal){leaf(n,variable,(LinearNumber){boolean.True,boolean.True}),proof_refl(value)};
   Theorem definition=theory_node(value).definition;ThmBody d=definition?*get_thm(definition):(ThmBody){0};
   if (d.f==n->add) {
-    Normal a=normalize(n,d.x),b=normalize(n,d.y);Theorem t=proof_congruence(n->add,a.equality,b.equality);
-    Normal out=join(n,a.node,b.node);out.equality=chain(t,out.equality);return out;
+    Normal a=normalize(n,d.x),b=normalize(n,d.y);
+    return join_application(n,rewrite(definition,a.equality,b.equality),a.node,b.node);
   }
   if (d.f==n->mul) {
     Normal a,b,out;
@@ -306,9 +351,40 @@ static Theorem shuffle_derive(const Symbol *a) {
   t=chain(t,proof_congruence(n->add,exchange(n,a[0],a[1],a[2]),proof_refl(a[3])));
   return chain(t,assoc(n,term(n->add,a[0],a[2]),a[1],a[3]));
 }
-static Theorem shuffle(LinearNormalizer *n,Symbol a,Symbol b,Symbol c,Symbol d) {
-  active=n;const ProofRecipe recipe={.name=n->arithmetic.shuffle_key,.arity=4,.equation=true,.derive_many=shuffle_derive};
-  Symbol args[]={a,b,c,d};return proof_recipe_apply_many(&recipe,args);
+static Theorem raw_assoc(Symbol op,Symbol a,Symbol b,Symbol c) {
+  return proof_as_application(assoc(active,a,b,c),op,a,term(op,b,c));
+}
+static Theorem raw_unassoc(Symbol op,Symbol a,Symbol b,Symbol c) {
+  return proof_as_application(proof_symm(assoc(active,a,b,c)),op,term(op,a,b),c);
+}
+static Theorem raw_comm(Symbol op,Symbol a,Symbol b,Symbol c) {
+  (void)c;return proof_as_application(comm(active,a,b),op,b,a);
+}
+static Theorem raw_exchange(Symbol op,Symbol a,Symbol b,Symbol c) {
+  return proof_as_application(exchange_derive(a,b,c),op,term(op,a,c),b);
+}
+static Theorem raw_shuffle(const Symbol *a) {
+  Symbol op=active->add;
+  return proof_as_application(shuffle_derive(a),op,term(op,a[0],a[2]),term(op,a[1],a[3]));
+}
+enum { ASSOC, UNASSOC, COMM, EXCHANGE, SHUFFLE };
+static Theorem rearrange(LinearNormalizer *n,unsigned kind,const Symbol *args,
+                          Theorem parent,Theorem left,Theorem right) {
+  static const ProofRecipe recipes[]={
+    {.name="linear raw add association.v1",.arity=3,.derive_for=raw_assoc},
+    {.name="linear raw add reverse association.v1",.arity=3,.derive_for=raw_unassoc},
+    {.name="linear raw add commutation.v1",.arity=2,.derive_for=raw_comm},
+    {.name="linear raw add exchange.v1",.arity=3,.derive_for=raw_exchange},
+  };
+  ProofRecipe recipe=kind==SHUFFLE ? (ProofRecipe){.name=n->arithmetic.shuffle_key,.arity=4,.derive_many=raw_shuffle} : recipes[kind];
+  recipe.parameter=n->add;active=n;
+  Theorem facts[3]={parent};size_t count=1;
+  if (left) facts[count++]=left;
+  if (right) facts[count++]=right;
+  Theorem result=proof_recipe_apply_facts(&recipe,args,count,facts);
+  theory_require(get_thm(result)->out==get_thm(parent)->out && get_thm(result)->f==n->add,
+                 "rearrangement preserves sum output");
+  return result;
 }
 static Theorem collect_derive(Symbol a,Symbol b,Symbol x) {
   LinearNormalizer *n=active;
@@ -337,49 +413,62 @@ static Normal merge_heads(LinearNormalizer *n,Node *a,Node *b) {
   return (Normal){p,t};
 }
 static Extracted extract(LinearNormalizer *n,Node *p,size_t variable) {
-  if (p->minimum!=variable) return (Extracted){NULL,p,proof_refl(p->value)};
-  if (!p->left) return (Extracted){p,NULL,proof_refl(p->value)};
+  if (p->minimum!=variable) return (Extracted){.tail=p,.equality=proof_refl(p->value)};
+  if (!p->left) return (Extracted){.head=p,.equality=proof_refl(p->value)};
   Extracted a=extract(n,p->left,variable),b=extract(n,p->right,variable);
-  Theorem t=proof_congruence(n->add,a.equality,b.equality);Node *head,*tail=NULL;
+  Theorem t=rewrite(p->application,a.equality,b.equality);Node *head,*tail=NULL;
   if (!a.head && !b.head) {
-    Normal rest=join(n,a.tail,b.tail);
-    return (Extracted){NULL,rest.node,chain(t,rest.equality)};
+    Normal rest=join_application(n,t,a.tail,b.tail);
+    return (Extracted){.tail=rest.node,.equality=rest.equality};
   }
   if (a.head && b.head) {
-    if (a.tail && b.tail) t=chain(t,shuffle(n,a.head->value,a.tail->value,b.head->value,b.tail->value));
-    else if (a.tail) t=chain(t,exchange(n,a.head->value,a.tail->value,b.head->value));
-    else if (b.tail) t=chain(t,proof_symm(assoc(n,a.head->value,b.head->value,b.tail->value)));
+    if (a.tail && b.tail) {
+      Symbol args[]={a.head->value,a.tail->value,b.head->value,b.tail->value};
+      t=rearrange(n,SHUFFLE,args,t,a.application,b.application);
+    } else if (a.tail) {
+      Symbol args[]={a.head->value,a.tail->value,b.head->value};
+      t=rearrange(n,EXCHANGE,args,t,a.application,0);
+    } else if (b.tail) {
+      Symbol args[]={a.head->value,b.head->value,b.tail->value};
+      t=rearrange(n,UNASSOC,args,t,0,b.application);
+    }
     Normal merged=merge_heads(n,a.head,b.head);head=merged.node;
     if (a.tail && b.tail) {
       Normal rest=join(n,a.tail,b.tail);tail=rest.node;
-      t=chain(t,proof_congruence(n->add,merged.equality,rest.equality));
+      t=rewrite(t,merged.equality,rest.equality);
     } else {
       tail=a.tail?a.tail:b.tail;
-      t=chain(t,tail?proof_congruence(n->add,merged.equality,proof_refl(tail->value)):merged.equality);
+      if (!tail) {
+        Theorem equal=chain(proof_equation(t),merged.equality);
+        if (zero(head) && variable!=SIZE_MAX) return (Extracted){.tail=head,.equality=equal};
+        return (Extracted){.head=head,.equality=equal};
+      }
+      t=rewrite(t,merged.equality,proof_refl(tail->value));
     }
   } else if (a.head) {
     head=a.head;
     if (a.tail) {
-      t=chain(t,assoc(n,head->value,a.tail->value,b.tail->value));
+      Symbol args[]={head->value,a.tail->value,b.tail->value};
+      t=rearrange(n,ASSOC,args,t,a.application,0);
       Normal rest=join(n,a.tail,b.tail);tail=rest.node;
-      t=chain(t,proof_congruence(n->add,proof_refl(head->value),rest.equality));
+      t=rewrite(t,proof_refl(head->value),rest.equality);
     } else tail=b.tail;
   } else {
     theory_require(b.head!=NULL,"minimum variable occurs in a child");head=b.head;
+    Symbol args[]={get_thm(t)->x,get_thm(t)->y};
+    t=rearrange(n,COMM,args,t,0,0);
     if (b.tail) {
-      t=chain(t,comm(n,a.tail->value,term(n->add,head->value,b.tail->value)));
-      t=chain(t,assoc(n,head->value,b.tail->value,a.tail->value));
+      Symbol args[]={head->value,b.tail->value,a.tail->value};
+      t=rearrange(n,ASSOC,args,t,b.application,0);
       Normal rest=join(n,b.tail,a.tail);tail=rest.node;
-      t=chain(t,proof_congruence(n->add,proof_refl(head->value),rest.equality));
-    } else { tail=a.tail;t=chain(t,comm(n,tail->value,head->value)); }
+      t=rewrite(t,proof_refl(head->value),rest.equality);
+    } else tail=a.tail;
   }
-  /* Zero coefficients are discarded immediately, preserving the remaining
-   * balanced tree instead of normalizing its unrelated variables again. */
-  if (tail && zero(head)) {
-    Normal rest=join(n,head,tail);t=chain(t,rest.equality);head=NULL;tail=rest.node;
+  if (zero(head)) {
+    Normal rest=join_application(n,t,head,tail);
+    return (Extracted){.tail=rest.node,.equality=rest.equality};
   }
-  if (!tail && zero(head) && variable!=SIZE_MAX) { tail=head;head=NULL; }
-  return (Extracted){head,tail,t};
+  return (Extracted){head,tail,proof_refl(p->value),t};
 }
 /* Collect a group's variables before its common scalar is introduced.
  * Nonzero coefficients remain monomials; constants stay unevaluated. */
@@ -389,13 +478,14 @@ static Normal collect_polynomial(LinearNormalizer *n,Node *p) {
   if (!e.tail) return (Normal){e.head,e.equality};
   Normal rest=collect_polynomial(n,e.tail);
   if (!e.head) {rest.equality=chain(e.equality,rest.equality);return rest;}
-  Theorem t=chain(e.equality,proof_congruence(n->add,proof_refl(e.head->value),rest.equality));
-  Normal result=join(n,e.head,rest.node);result.equality=chain(t,result.equality);return result;
+  Theorem app=rewrite(e.application,proof_refl(e.head->value),rest.equality);
+  Normal result=join_application(n,app,e.head,rest.node);
+  result.equality=chain(e.equality,result.equality);return result;
 }
 Theorem linear_polynomial_expression(LinearNormalizer *n,Symbol expression) {
   theory_require(!n->allocated,"one linear normalization at a time");ScratchMark mark=theory_scratch_mark();n->defer_constants=true;
   Normal input=normalize(n,expression),result=collect_polynomial(n,input.node);
-  Theorem t=chain(input.equality,result.equality);n->defer_constants=false;
+  Theorem t=chain(chain(input.equality,result.equality),materialize(n,result.node));n->defer_constants=false;
   while (n->allocated) { Node *p=n->allocated;n->allocated=p->allocated;free(p); }
   return theory_scratch_return(mark,t);
 }

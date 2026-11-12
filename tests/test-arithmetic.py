@@ -84,7 +84,7 @@ with tempfile.TemporaryDirectory(prefix='arithmetic-') as directory:
             assert statuses[name]=='statement only'
             assert b'not implemented yet' in run(PROVER,challenge,proof,ok=False).stderr
             assert not proof.exists()
-    assert len(implemented)==len(names)==120
+    assert len(implemented)==len(names)==122
     assert b'Unknown arithmetic challenge' in run(BUILDER,'not-a-challenge',base,'-',ok=False).stderr
     # Preparation and recursion lemmas must survive checkpoints and be fetched
     # by stable identifiers rather than regenerated for each arithmetic law.
@@ -112,7 +112,8 @@ with tempfile.TemporaryDirectory(prefix='arithmetic-') as directory:
                  'int-nonnegative-natural','int-not-less-mul-nonnegative',
                  'int-not-less-mul-nonnegative-left','int-less-mul-positive',
                  'int-less-mul-positive-left','int-mul-cancel-positive','int-add-neg-left','int-le-total','int-le-antisymmetric',
-                 'int-le-translate','int-le-translate-left','ordered-ring'):
+                 'int-le-translate','int-le-translate-left','ordered-ring',
+                 'int-add-cancel-left','natural-add-interval'):
         challenge=root/('continued-'+name+'.umd')
         run(BUILDER,name,state,challenge)
         state=root/(name+'-state.umd');proof=root/'continued.ump'

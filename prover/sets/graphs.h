@@ -1,6 +1,7 @@
 #ifndef MICROMATH_PROVER_SETS_GRAPHS_H
 #define MICROMATH_PROVER_SETS_GRAPHS_H
 #include "prover/logic/fol.h"
+#include "definitions/functions.h"
 
 /* Set-sized graphs; only the projection laws for pair are used. */
 Symbol fun_domain(Symbol graph);
@@ -25,6 +26,8 @@ Theorem fun_restrict_membership(Symbol graph, Symbol domain, Symbol edge);
 Theorem fun_subset_function(Symbol subgraph, Symbol graph);
 /* subset(g,h) && function(h) -> function(g). */
 Theorem fun_restrict_function(Symbol graph, Symbol domain);
+/* subset(a,domain(g)) -> domain(restrict(g,a))=a; no functionality premise. */
+Theorem fun_restrict_domain_exact(Symbol g,Symbol a);
 /* function(g) -> function(restrict(g,a)). */
 Theorem fun_restrict_value(Symbol graph, Symbol domain, Symbol x);
 /* function(g) && (x in domain(g) && x in a) ->
@@ -51,6 +54,14 @@ Theorem fun_insert_subset(Symbol g, Symbol x, Symbol y);
 Theorem fun_insert_function(Symbol g, Symbol x, Symbol y);
 /* function(g) && (in(x,domain(g)) -> eq(apply(g,x),y)) -> function(insert(g,x,y)). */
 Theorem fun_insert_domain(Symbol g, Symbol x, Symbol y, Symbol z);
+/* in(z,image(insert(g,x,y))) = in(z,image(g)) || eq(z,y). */
+Theorem fun_insert_range(Symbol g,Symbol x,Symbol y,Symbol z);
+/* True = domain(insert(g,x,y))=domain(g) union {x} && image(insert(g,x,y))=image(g) union {y}. */
+Theorem fun_insert_projections(Symbol g,Symbol x,Symbol y);
+/* Exact inverse(insert(g,x,y)) = insert(inverse(g),y,x). */
+Theorem fun_inverse_insert(Symbol g,Symbol x,Symbol y);
+/* injective(g) && (!in(x,domain(g)) && !in(y,image(g))) -> injective(insert(g,x,y)). */
+Theorem fun_insert_injective(Symbol g,Symbol x,Symbol y);
 /* in(z,domain(insert(g,x,y))) = in(z,domain(g)) || eq(z,x). */
 Theorem fun_restrict_image(Symbol g, Symbol a, Symbol body);
 /* function(g) && (subset(a,domain(g)) && all x in a. eq(apply(g,x),body(x)))
@@ -58,4 +69,55 @@ Theorem fun_restrict_image(Symbol g, Symbol a, Symbol body);
 Theorem fun_image_function(Symbol domain, Symbol body);
 Theorem fun_image_value(Symbol domain, Symbol body, Symbol x);
 /* in(x,a) -> eq(apply(image(a,pair(bvar0,body)),x),let(x,body)). */
+Symbol fun_inverse(Symbol graph);  /* Image under swapping coordinates. */
+Symbol fun_injective(Symbol graph);
+/* function(graph) && function(inverse(graph)). Domain and image
+ * are the images of its two projections; no pair-surjectivity is assumed. */
+/* subset(g,h) -> subset(inverse(g),inverse(h)); no relation premise. */
+Theorem fun_inverse_subset(Symbol g,Symbol h);
+/* subset(g,h) && injective(h) -> injective(g). */
+Theorem fun_subset_injective(Symbol g,Symbol h);
+/* injective(g) -> injective(restrict(g,a)). */
+Theorem fun_restrict_injective(Symbol g,Symbol a);
+Theorem fun_inverse_relation(Symbol graph); /* True=relation(inverse(graph)) */
+Theorem fun_injective_criteria(Symbol graph);
+/* injectiveFun(graph) = relation(graph) &&
+ * (single-valuedness in the first coordinate && in the second coordinate).
+ * Both conditions keep the single paired quantifier used by function.
+ * Derived using witnesses for the inverse image, not an extra axiom. */
+/* Internal equivalent predicate used by graph proofs, established from the
+ * public injectiveFun predicate by fun_injective_criteria. */
+Symbol fun_injective_conditions(Symbol graph);
+/* relation(g) -> inverse(inverse(g)) = g. */
+Theorem fun_inverse_involution(Symbol g);
+/* injectiveFun(g) -> injectiveFun(inverse(g)). */
+Theorem fun_inverse_injective(Symbol g);
+/* True = (domain(inverse(g)) = image(g)) && (image(inverse(g)) = domain(g)). */
+Theorem fun_inverse_projections(Symbol g);
+/* injective(g) && ((x in domain(g) && y in domain(g)) && apply(g,x)=apply(g,y)) -> x=y. */
+Theorem fun_injective_values(Symbol g,Symbol x,Symbol y);
+/* True = injective({pair(a,b)}) && (domain({pair(a,b)})={a} && image({pair(a,b)})={b}). */
+Theorem fun_singleton_properties(Symbol a,Symbol b);
+/* True = domain(image(a,pair(bvar0,body))) = a. Body is under one binder. */
+Theorem fun_image_domain(Symbol a,Symbol body);
+/* True = image(image(a,pair(bvar0,bvar0))) = a. */
+Theorem fun_identity_range(Symbol a);
+/* Named functionGraph interface. The body is under one binder. Laws reuse
+ * the image-graph library; bridge recipes and context laws are cached. */
+Symbol fun_graph(DefinitionState *,Symbol domain,Symbol body);
+Theorem fun_graph_function(DefinitionState *,Symbol domain,Symbol body);
+Theorem fun_graph_domain(DefinitionState *,Symbol domain,Symbol body);
+/* in(x,domain) -> apply(functionGraph(domain,body),x) = let(x,body). */
+Theorem fun_graph_value(DefinitionState *,Symbol domain,Symbol body,Symbol x);
+/* Exact membership equation with an existential index and its graph edge. */
+Theorem fun_graph_membership(DefinitionState *,Symbol domain,Symbol body,Symbol edge);
+/* Guarded member -> in(index,domain) && edge=pair(index,evaluated body). */
+Theorem fun_graph_witness(DefinitionState *,Symbol domain,Symbol body,Symbol edge,Theorem member,Symbol *index);
+Theorem fun_graph_identity_range(DefinitionState *,Symbol domain);
+Theorem fun_graph_range(DefinitionState *,Symbol domain,Symbol body);
+/* all paired x,y in domain: body(x)=body(y) -> x=y. */
+Symbol fun_graph_injectivity_predicate(Symbol domain,Symbol body);
+Theorem fun_graph_injective(DefinitionState *,Symbol domain,Symbol body);
+/* Injectivity on A and B, plus disjoint images, gives injectivity on A union B. */
+Theorem fun_graph_injectivity_union(Symbol a,Symbol b,Symbol body);
 #endif

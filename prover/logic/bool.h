@@ -123,4 +123,8 @@ Theorem bool_contradiction(Symbol a, Symbol conclusion);
 void print_symbol(Symbol symbol);
 void print_thm(Theorem theorem);
 
+/* From g=And(a,b), ca=Not(a,a), cb=Not(b,b), prove
+ * Or(ca,cb)=Not(g,g), retaining the supplied input nodes. */
+Theorem bool_complement_conjunction(Theorem conjunction,Theorem left,Theorem right);
+
 #endif

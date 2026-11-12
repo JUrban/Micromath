@@ -40,7 +40,7 @@ static Theorem rational_le_total(void) {
   Theorem fact=rational_fact("rat-min-cases",X,Y,term(boolean.Or,a,b));
   Theorem right=proof_congruence(equality_axioms.Eq,rational_exact("rat-min-comm",X,Y),proof_refl(un(to,Y)));
   right=rational_chain(right,proof_symm(opened(le,Y,X)));
-  return proof_trans(fact,proof_congruence(boolean.Or,proof_symm(opened(le,X,Y)),right));
+  return rational_chain(fact,proof_congruence(boolean.Or,proof_symm(opened(le,X,Y)),right));
 }
 static Theorem rational_le_antisymmetric(void) {
   Symbol le=require_rational_le(state),guard=and(term(le,X,Y),term(le,Y,X));
@@ -191,6 +191,9 @@ static Theorem rational_eq_order(void) {
   Theorem first=rational_le_from_equality(X,Y,logic_assume(guard));
   Theorem second=rational_le_from_equality(Y,X,logic_eq_symmetry(logic_assume(guard)));
   Theorem forward=bool_implications_conjoin(first,second),backward=rational_rule("rat-le-antisymmetric",X,Y);
+  backward=matched(backward,get_thm(forward)->x);
+  if(get_thm(backward)->x!=get_thm(forward)->y)
+    backward=logic_change_guard(backward,fol_equal(get_thm(backward)->x,get_thm(forward)->y));
   return eq_introduce(bool_implies_antisymm(forward,backward));
 }
 static Theorem rational_less_translate(void) {
@@ -211,4 +214,17 @@ static Theorem rational_less_irreflexive(void) {
   t=rational_chain(t,proof_equation_symm(proof_instantiate(boolean.involution,comparison,Y)));
   Theorem fact=rational_fact("rat-le-reflexive",X,X,comparison);
   return rational_chain(fact,proof_symm(t));
+}
+
+static Theorem comparison_negated(Symbol op,Symbol a,Symbol b,Symbol unused) {
+  (void)unused;Symbol add=require_rational_add(state),neg=require_rational_neg(state),sum=term(add,a,b);
+  const char *law=op==require_rational_le(state)?"rat-le-translate":"rat-less-translate";
+  theory_require(op==require_rational_le(state) || op==require_rational_less(state),"rational comparison operator");
+  Theorem t=proof_symm(rational_exact(law,term(boolean.Pair,un(neg,b),un(neg,a)),sum));
+  Theorem left=rational_chain(rational_exact("rat-add-comm",un(neg,b),sum),rational_add_cancel_last(a,b));
+  Theorem right=rational_exact("rat-add-comm",un(neg,a),sum);
+  right=rational_chain(right,proof_congruence(add,rational_exact("rat-add-comm",a,b),proof_refl(un(neg,a))));
+  right=rational_chain(right,rational_add_cancel_last(b,a));
+  t=rational_chain(t,proof_congruence(op,left,right));
+  return rational_chain(t,rational_comparison_normalized(state,op,a,b));
 }

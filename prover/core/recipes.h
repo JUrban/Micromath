@@ -12,6 +12,10 @@ typedef struct {
   const char *name; /* Stable persistent identifier; change when the schema changes. */
   unsigned arity;
   bool equation; /* canonical lhs=rhs(X,Y), rather than lhs=f(x,y) */
+  /* A named mathematical lemma: retain through lemma_require, independently
+   * of the bounded temporary recipe cache; include it in saved theory state.
+   * Without a lemma store, use the ordinary bounded-cache behavior. */
+  bool library;
   Theorem (*derive)(Symbol,Symbol,Symbol);
   /* Optional fixed operator: derive_for(parameter,a,b,c). Each operator
    * gets its own shared theorem and is kept as a constructor on instantiation. */
@@ -36,8 +40,10 @@ typedef struct { uint64_t applications, builds; } ProofRecipeStats;
 /* With an attached lemma store, a missing in-memory entry first resolves its
  * persistent formal-template key. Imported facts are borrowed, never released
  * as cache slots. With no constructor scope, loaded axiom symbols form the
- * vocabulary for saved-template instantiation. Opt-in publication keeps newly
- * built templates alive. */
+ * vocabulary for saved-template instantiation. Only explicitly marked library
+ * recipes are retained in the lemma store and published in saved states.
+ * Ordinary recipes occupy bounded temporary slots released at scope end;
+ * proof export retains their derivation only when the final proof uses it. */
 void proof_recipes_begin(size_t capacity, const Symbol *constructors, size_t constructor_count);
 /* Complete vocabulary for Boolean, context, quantifier and set schemas.
  * mathematical=false disables derive_many callbacks, retaining small recipes. */
@@ -120,13 +126,15 @@ Theorem proof_recipe_apply_many(const ProofRecipe *recipe, const Symbol *argumen
 Theorem proof_recipe_apply_facts(const ProofRecipe *recipe,const Symbol *arguments,
                                 size_t fact_count,const Theorem *facts);
 
+/* Public, fixed-schema library theorems. Parameterized or proof-local recipes
+ * use explicit descriptors and opt into retention individually. */
 #define RECIPE1(name) \
   static Theorem name##_derive(Symbol a); \
   static Theorem name##_recipe(Symbol a, Symbol b, Symbol c) { \
     (void)b; (void)c; return name##_derive(a); \
   } \
   Theorem name(Symbol a) { \
-    static const ProofRecipe r={#name,.arity=1,.equation=true,.derive=name##_recipe}; \
+    static const ProofRecipe r={#name,.library=true,.arity=1,.equation=true,.derive=name##_recipe}; \
     return proof_recipe_apply(&r,a,Y,Y); \
   } \
   static Theorem name##_derive(Symbol a)
@@ -136,7 +144,7 @@ Theorem proof_recipe_apply_facts(const ProofRecipe *recipe,const Symbol *argumen
     (void)c; return name##_derive(a,b); \
   } \
   Theorem name(Symbol a, Symbol b) { \
-    static const ProofRecipe r={#name,.arity=2,.equation=is_equation,.derive=name##_recipe}; \
+    static const ProofRecipe r={#name,.library=true,.arity=2,.equation=is_equation,.derive=name##_recipe}; \
     return proof_recipe_apply(&r,a,b,Y); \
   } \
   static Theorem name##_derive(Symbol a, Symbol b)
@@ -144,7 +152,7 @@ Theorem proof_recipe_apply_facts(const ProofRecipe *recipe,const Symbol *argumen
 #define RECIPE3_AS(name, is_equation) \
   static Theorem name##_derive(Symbol a, Symbol b, Symbol c); \
   Theorem name(Symbol a, Symbol b, Symbol c) { \
-    static const ProofRecipe r={#name,.arity=3,.equation=is_equation,.derive=name##_derive}; \
+    static const ProofRecipe r={#name,.library=true,.arity=3,.equation=is_equation,.derive=name##_derive}; \
     return proof_recipe_apply(&r,a,b,c); \
   } \
   static Theorem name##_derive(Symbol a, Symbol b, Symbol c)

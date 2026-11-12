@@ -6,9 +6,13 @@
 /* A callback must prove in(element,a)=in(element,b). It is called once at
  * the counterexample to the universally quantified pair of membership
  * implications. Both endpoints are checked before extensionality is used.
- * No hypotheses are introduced. */
+ * No hypotheses are introduced. A callback may return zero to decline a
+ * speculative comparison; the operation then returns zero. */
 typedef Theorem (*SetMembershipProof)(Symbol element, void *data);
 Theorem set_equal_membership(Symbol a, Symbol b, SetMembershipProof prove, void *data);
+/* The same proof as True = eq(a,b), without eliminating that predicate.
+ * Use when the next rule consumes an equality proposition. */
+Theorem set_equal_membership_fact(Symbol a,Symbol b,SetMembershipProof prove,void *data);
 
 /* Unrestricted binder propagation, derived from membership, extensionality,
  * and Choice's context propagation. No inverse or extra axiom is needed.
@@ -17,6 +21,7 @@ Theorem set_iunion_context(Symbol index, Symbol body, Symbol env);
 /* upair(a,b) ** E = upair(a ** E,b ** E), also for arbitrary E. */
 Theorem set_upair_context(Symbol a, Symbol b, Symbol env);
 Theorem set_subset_context(Symbol a, Symbol b, Symbol env);
+Theorem set_powerset_context(Symbol a, Symbol env);
 Theorem set_bigunion_context(Symbol a, Symbol env);
 Theorem set_singleton_context(Symbol a, Symbol env);
 Theorem set_image_context(Symbol a, Symbol body, Symbol env);

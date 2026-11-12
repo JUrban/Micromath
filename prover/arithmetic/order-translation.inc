@@ -11,7 +11,7 @@ static Theorem sum_equality_cancel_derive(Symbol a,Symbol b,Symbol c) {
   return positive_exact(logic_close(equivalence));
 }
 static Theorem sum_equality_cancel(Symbol a,Symbol b,Symbol c) {
-  static const ProofRecipe r={.name="integer sum equality cancellation.v1",.arity=3,.equation=true,.derive=sum_equality_cancel_derive};
+  static const ProofRecipe r={.library=true,.name="integer sum equality cancellation.v1",.arity=3,.equation=true,.derive=sum_equality_cancel_derive};
   return proof_recipe_apply(&r,a,b,c);
 }
 static Theorem less_translate(void) {

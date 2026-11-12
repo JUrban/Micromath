@@ -97,3 +97,46 @@ static Theorem rational_pos_nonnegative(void) {
   for(unsigned i=0;i<3;++i) t=rational_chain(t,rational_rewrite(get_thm(t)->f,5,rules));
   return eq_introduce(t);
 }
+
+static Theorem rational_zero_subtract(Symbol x) {
+  Symbol sub=require_rational_sub(state),neg=require_rational_neg(state),nx=un(neg,x);
+  Theorem t=opened(sub,boolean.False,x);
+  t=rational_chain(t,rational_exact("rat-add-comm",boolean.False,nx));
+  t=rational_chain(t,rational_exact("rat-add-zero",nx,nx));
+  return rational_chain(t,rational_closed_identity("rat-neg-closed",neg,x,x));
+}
+static Theorem maximum_zero_schema(Symbol x,Symbol unused,Symbol unused2) {
+  (void)unused;(void)unused2;Symbol max=require_rational_max(state),min=require_rational_min(state),neg=require_rational_neg(state),sub=require_rational_sub(state),pos=require_rational_pos(state);
+  Symbol zero=boolean.False,nx=un(neg,x),px=un(pos,x);
+  Theorem t=opened(max,x,zero);
+  Theorem inner=proof_congruence(min,proof_refl(nx),rational_unary_zero(neg));
+  inner=rational_chain(inner,rational_exact("rat-min-comm",nx,zero));
+  inner=rational_chain(inner,opened(min,zero,nx));
+  Theorem z=rational_constant_totalized(zero),n=rational_closed_identity("rat-neg-closed",neg,x,x);
+  Theorem difference=proof_congruence(sub,z,n);
+  difference=rational_chain(difference,rational_zero_subtract(nx));
+  difference=rational_chain(difference,rational_exact("rat-neg-involution",x,x));
+  Theorem part=proof_diagonal_congruence(pos,difference);
+  part=rational_chain(part,proof_symm(rational_exact("rat-pos-normalize",x,x)));
+  inner=rational_chain(inner,proof_congruence(sub,z,part));
+  inner=rational_chain(inner,rational_zero_subtract(px));
+  t=rational_chain(t,proof_diagonal_congruence(neg,inner));
+  t=rational_chain(t,rational_exact("rat-neg-involution",px,px));
+  return rational_chain(t,rational_closed_identity("rat-pos-closed",pos,x,x));
+}
+
+static Theorem rational_max_cases(void) {
+  Symbol max=require_rational_max(state),neg=require_rational_neg(state),to=require_to_rat(state);
+  Symbol a=X,b=Y,na=un(neg,a),nb=un(neg,b),value=term(max,a,b);
+  Theorem cases=logic_from_truth(boolean.True,rational_truth(state,"rat-min-cases",na,nb));
+  ThmBody alternatives=app(get_thm(cases)->y,boolean.Or);Theorem branches[2];Symbol inputs[]={a,b},atoms[]={alternatives.x,alternatives.y};
+  for(unsigned i=0;i<2;++i) {
+    Symbol g=and(boolean.True,atoms[i]);Theorem e=folded_argument(neg,logic_extract(g,atoms[i]));
+    e=rational_guarded_chain(guarded_exact(g,opened(max,a,b)),e);
+    Theorem end=proof_symm(rational_exact("rat-neg-normalize",un(neg,inputs[i]),un(neg,inputs[i])));
+    end=rational_chain(end,rational_exact("rat-neg-involution",inputs[i],inputs[i]));
+    e=rational_guarded_chain(e,guarded_exact(g,end));
+    branches[i]=logic_or_intro(e,eq_value(value,un(to,inputs[1-i])),i!=0);
+  }
+  return logic_close(logic_or_cases(cases,branches[0],branches[1]));
+}

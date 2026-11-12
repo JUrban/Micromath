@@ -81,7 +81,7 @@ static Theorem same_then_derive(const Symbol *v) {
   return theory_scratch_return(mark,proof_trans(t,ite_rewrite(proof_refl(c),ite_true(a,d),ite_false(b,d))));
 }
 Theorem ite_same_then(Symbol c, Symbol a, Symbol b, Symbol d) {
-  static const ProofRecipe recipe={.name="schema ite same then",.arity=4,.equation=true,.derive_many=same_then_derive};
+  static const ProofRecipe recipe={.library=true,.name="schema ite same then",.arity=4,.equation=true,.derive_many=same_then_derive};
   Symbol v[]={c,a,b,d}; return proof_recipe_apply_many(&recipe,v);
 }
 PROFILE_CONDITIONAL(conditional_symmetry, (ConditionalEquation a), (a)) {
@@ -286,7 +286,7 @@ Theorem conditional_predicate_meet(ConditionalEquation a) {
 }
 static Theorem truth_mask_derive(Symbol c, Symbol a, Symbol b) { return ite_mask(c,a,b); }
 static Theorem truth_mask(Symbol c, Symbol a, Symbol b) {
-  static const ProofRecipe recipe={.name="schema ite truth mask",.arity=3,.equation=true,.derive=truth_mask_derive};
+  static const ProofRecipe recipe={.library=true,.name="schema ite truth mask",.arity=3,.equation=true,.derive=truth_mask_derive};
   return proof_recipe_apply(&recipe,c,a,b);
 }
 PROFILE_PROOF(conditional_truth_with_round, (Theorem statement, ConditionalEquation a, Theorem proposition), (statement, a, proposition)) {

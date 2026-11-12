@@ -36,16 +36,19 @@ static Theorem absolute_nonzero_build(Symbol x,Symbol unused,Symbol unused2) {
 }
 Theorem arithmetic_absolute_sign(DefinitionState *definitions,Symbol x) {
   arithmetic_prepare(definitions);
-  const ProofRecipe recipe={.name="integer absolute sign.v1",.arity=1,.equation=true,.derive=absolute_sign_build};
+  const ProofRecipe recipe={.library=true,.name="integer absolute sign.v1",.arity=1,.equation=true,.derive=absolute_sign_build};
   proof_recipe_library_template(&recipe);
   return proof_recipe_apply(&recipe,x,Y,Y);
 }
 Theorem arithmetic_absolute_nonzero(DefinitionState *definitions,Theorem integer_fact,Theorem nonzero) {
   arithmetic_prepare(definitions);
   Symbol x=app(get_thm(integer_fact)->y,integer).x;
-  const ProofRecipe recipe={.name="integer absolute nonzero.v1",.arity=1,.derive=absolute_nonzero_build};
+  const ProofRecipe recipe={.library=true,.name="integer absolute nonzero.v1",.arity=1,.derive=absolute_nonzero_build};
   proof_recipe_library_template(&recipe);
-  return bool_implication_transitive(bool_implications_conjoin(integer_fact,nonzero),proof_recipe_apply(&recipe,x,Y,Y));
+  Theorem facts=bool_implications_conjoin(integer_fact,nonzero),law=proof_recipe_apply(&recipe,x,Y,Y);
+  if(get_thm(facts)->y!=get_thm(law)->x)
+    facts=logic_rewrite(facts,fol_equal(get_thm(facts)->y,get_thm(law)->x));
+  return bool_implication_transitive(facts,law);
 }
 /* x * (natural(toInt x) ? y : -y) = abs(x) * y. Moving the
  * condition through multiplication keeps the sign calculation equational. */
@@ -64,7 +67,7 @@ static Theorem signed_product_build(Symbol x,Symbol y,Symbol unused) {
 }
 Theorem arithmetic_signed_product(DefinitionState *definitions,Symbol x,Symbol y) {
   arithmetic_prepare(definitions);
-  const ProofRecipe recipe={.name="integer signed product magnitude.v1",.arity=2,.equation=true,.derive=signed_product_build};
+  const ProofRecipe recipe={.library=true,.name="integer signed product magnitude.v1",.arity=2,.equation=true,.derive=signed_product_build};
   proof_recipe_library_template(&recipe);
   return proof_recipe_apply(&recipe,x,y,Y);
 }

@@ -9,6 +9,11 @@
   static Symbol challenge_##name(DefinitionState *s) { \
     Operations o=operations(s);(void)o;setup return E(expression); \
   }
+LAW(rat_relative_gap,
+  Symbol less=require_rational_less(s);Symbol le=require_rational_le(s);Symbol mul=require_rational_mul(s);Symbol sub=require_rational_sub(s);Symbol inv=require_rational_inv(s);Symbol mid=require_rational_midpoint(s);
+  const DefinitionExpr *delta=MUL(SUB(ONE,V1),A(mid,ZERO,V0));
+  ,IMP(AND(LESS(ZERO,V0),AND(AND(LE(ZERO,V1),LESS(V1,ONE)),LE(V0,R(Y)))),
+    AND(LESS(ZERO,delta),AND(LESS(ZERO,R(Y)),AND(LESS(ZERO,SUB(R(Y),delta)),LESS(V1,MUL(SUB(R(Y),delta),INV(R(Y)))))))))
 LAW(kuratowski_unpair,
   Symbol k=require_kuratowski_pair(s);Symbol unpair=require_kuratowski_unpair(s);
   ,EQ(U(unpair,A(k,R(X),R(Y))),PAIR(R(X),R(Y))))
@@ -255,6 +260,81 @@ LAW(rat_unit_nonzero,
 LAW(rat_inverse_unique,
   Symbol mul=require_rational_mul(s);Symbol to=require_to_rat(s);
   ,IMP(AND(EQ(MUL(V0,V1),ONE),EQ(MUL(V0,R(Y)),ONE)),EQ(T(V1),T(R(Y)))))
+LAW(rat_max_cases,
+  Symbol max=require_rational_max(s);Symbol to=require_to_rat(s);Symbol either=definition_symbol(s,"bool.Or");
+  ,A(either,EQ(A(max,R(X),R(Y)),T(R(X))),EQ(A(max,R(X),R(Y)),T(R(Y)))))
+LAW(rat_nonnegative_nonzero_positive,
+  Symbol less=require_rational_less(s);Symbol le=require_rational_le(s);Symbol to=require_to_rat(s);
+  ,IMP(AND(LE(ZERO,R(X)),NOT(EQ(T(R(X)),ZERO))),LESS(ZERO,R(X))))
+LAW(rat_positive_product,
+  Symbol less=require_rational_less(s);Symbol mul=require_rational_mul(s);
+  ,IMP(AND(LESS(ZERO,R(X)),LESS(ZERO,R(Y))),LESS(ZERO,MUL(R(X),R(Y)))))
+LAW(rat_signed_product,
+  Symbol part=require_rational_pos(s);Symbol neg=require_rational_neg(s);Symbol mul=require_rational_mul(s);Symbol add=require_rational_add(s);Symbol sub=require_rational_sub(s);
+  const DefinitionExpr *a=PART(R(X));const DefinitionExpr *b=PART(NEG(R(X)));const DefinitionExpr *c=PART(R(Y));const DefinitionExpr *d=PART(NEG(R(Y)));
+  ,EQ(SUB(ADD(MUL(a,c),MUL(b,d)),ADD(MUL(a,d),MUL(b,c))),MUL(R(X),R(Y))))
+LAW(rat_positive_add,
+  Symbol less=require_rational_less(s);Symbol add=require_rational_add(s);
+  ,IMP(AND(LESS(ZERO,R(X)),LESS(ZERO,R(Y))),LESS(ZERO,ADD(R(X),R(Y)))))
+LAW(rat_positive_scale,
+  Symbol less=require_rational_less(s);Symbol mul=require_rational_mul(s);
+  ,IMP(AND(LESS(V0,V1),LESS(ZERO,R(Y))),LESS(MUL(V0,R(Y)),MUL(V1,R(Y)))))
+LAW(rat_add_dense,
+  Symbol less=require_rational_less(s);Symbol add=require_rational_add(s);Symbol rational=require_rational(s);
+  ,IMP(LESS(R(Y),ADD(V0,V1)),
+    EX(AND(AND(U(rational,P0(B)),U(rational,P1(B))),
+      AND(LESS(P0(B),L(V0)),AND(LESS(P1(B),L(V1)),LESS(L(R(Y)),ADD(P0(B),P1(B)))))))))
+LAW(rat_product_dense,
+  Symbol less=require_rational_less(s);Symbol mul=require_rational_mul(s);Symbol rational=require_rational(s);
+  ,IMP(AND(AND(LESS(ZERO,V0),LESS(ZERO,V1)),LESS(R(Y),MUL(V0,V1))),
+    EX(AND(AND(U(rational,P0(B)),U(rational,P1(B))),
+      AND(AND(LESS(ZERO,P0(B)),LESS(P0(B),L(V0))),
+        AND(AND(LESS(ZERO,P1(B)),LESS(P1(B),L(V1))),LESS(L(R(Y)),MUL(P0(B),P1(B)))))))))
+LAW(rat_inv_neg,
+  Symbol inv=require_rational_inv(s);Symbol neg=require_rational_neg(s);
+  ,EQ(INV(NEG(R(X))),NEG(INV(R(X)))))
+LAW(rat_less_le_transitive,
+  Symbol less=require_rational_less(s);Symbol le=require_rational_le(s);
+  ,IMP(AND(LESS(V0,V1),LE(V1,R(Y))),LESS(V0,R(Y))))
+LAW(rat_le_less_transitive,
+  Symbol less=require_rational_less(s);Symbol le=require_rational_le(s);
+  ,IMP(AND(LE(V0,V1),LESS(V1,R(Y))),LESS(V0,R(Y))))
+LAW(rat_less_integer,
+  Symbol to=require_to_int(s);Symbol less=require_rational_less(s);Symbol op=require_integer_less(s);
+  ,EQ(LESS(U(to,R(X)),U(to,R(Y))),A(op,R(X),R(Y))))
+LAW(rat_le_integer,
+  Symbol to=require_to_int(s);Symbol le=require_rational_le(s);Symbol op=require_integer_le(s);
+  ,EQ(LE(U(to,R(X)),U(to,R(Y))),A(op,R(X),R(Y))))
+LAW(rat_positive_natural_bound,
+  Symbol positive=require_positive_natural(s);Symbol le=require_rational_le(s);
+  ,IMP(POS(R(X)),LE(ONE,R(X))))
+LAW(rat_natural_upper,
+  Symbol to=require_to_rat(s);Symbol num=require_rational_numerator(s);Symbol nat=require_to_nat(s);Symbol le=require_rational_le(s);
+  ,LE(R(X),U(nat,NUM(T(R(X))))))
+LAW(rat_natural_successor,
+  Symbol natural=require_natural(s);Symbol succ=require_successor(s);Symbol add=require_rational_add(s);
+  ,IMP(U(natural,R(X)),EQ(U(succ,R(X)),ADD(R(X),ONE))))
+LAW(rat_progression_successor,
+  Symbol natural=require_natural(s);Symbol succ=require_successor(s);Symbol add=require_rational_add(s);Symbol mul=require_rational_mul(s);
+  ,IMP(U(natural,R(Y)),EQ(ADD(V0,MUL(V1,U(succ,R(Y)))),ADD(ADD(V0,MUL(V1,R(Y))),V1))))
+LAW(rat_progression_bound,
+  Symbol natural=require_natural(s);Symbol less=require_rational_less(s);Symbol add=require_rational_add(s);Symbol mul=require_rational_mul(s);
+  ,IMP(LESS(ZERO,R(Y)),EX(AND(U(natural,B),LESS(L(V1),ADD(L(V0),MUL(L(R(Y)),B)))))))
+LAW(rat_natural_bound,
+  Symbol to=require_to_rat(s);Symbol num=require_rational_numerator(s);Symbol nat=require_to_nat(s);Symbol succ=require_successor(s);Symbol less=require_rational_less(s);Symbol natural=require_natural(s);
+  ,AND(U(natural,U(succ,U(nat,NUM(T(R(X)))))),LESS(R(X),U(succ,U(nat,NUM(T(R(X))))))))
+LAW(rat_numerator_product,
+  Symbol to=require_to_rat(s);Symbol mul=require_rational_mul(s);Symbol num=require_rational_numerator(s);Symbol den=require_rational_denominator(s);
+  ,EQ(MUL(T(R(X)),DEN(T(R(X)))),NUM(T(R(X)))))
+LAW(rat_inv_positive,
+  Symbol less=require_rational_less(s);Symbol inv=require_rational_inv(s);
+  ,IMP(LESS(ZERO,R(X)),LESS(ZERO,INV(R(X)))))
+LAW(rat_inv_strict_antitone,
+  Symbol less=require_rational_less(s);Symbol inv=require_rational_inv(s);
+  ,IMP(AND(AND(LESS(ZERO,R(X)),LESS(ZERO,R(Y))),LESS(R(X),R(Y))),LESS(INV(R(Y)),INV(R(X)))))
+LAW(rat_inv_antitone,
+  Symbol less=require_rational_less(s);Symbol le=require_rational_le(s);Symbol inv=require_rational_inv(s);
+  ,IMP(AND(AND(LESS(ZERO,R(X)),LESS(ZERO,R(Y))),LE(R(X),R(Y))),LE(INV(R(Y)),INV(R(X)))))
 LAW(rat_inv_zero,
   Symbol inv=require_rational_inv(s);
   ,EQ(INV(ZERO),ZERO))
@@ -339,6 +419,21 @@ LAW(rat_le_difference,
 LAW(rat_less_difference,
   Symbol less=require_rational_less(s);Symbol sub=require_rational_sub(s);
   ,EQ(LESS(R(X),R(Y)),LESS(SUB(R(X),R(Y)),ZERO)))
+LAW(rat_less_transitive,
+  Symbol less=require_rational_less(s);
+  ,IMP(AND(LESS(V0,V1),LESS(V1,R(Y))),LESS(V0,R(Y))))
+LAW(rat_predecessor_less,
+  Symbol less=require_rational_less(s);Symbol sub=require_rational_sub(s);
+  ,LESS(SUB(R(X),ONE),R(X)))
+LAW(rat_midpoint_closed,
+  Symbol rational=require_rational(s);Symbol mid=require_rational_midpoint(s);
+  ,RAT(A(mid,R(X),R(Y))))
+LAW(rat_midpoint_double,
+  Symbol mid=require_rational_midpoint(s);Symbol add=require_rational_add(s);
+  ,EQ(ADD(A(mid,R(X),R(Y)),A(mid,R(X),R(Y))),ADD(R(X),R(Y))))
+LAW(rat_midpoint_between,
+  Symbol less=require_rational_less(s);Symbol mid=require_rational_midpoint(s);
+  ,IMP(LESS(R(X),R(Y)),AND(LESS(R(X),A(mid,R(X),R(Y))),LESS(A(mid,R(X),R(Y)),R(Y)))))
 LAW(rat_less_irreflexive,
   Symbol less=require_rational_less(s);
   ,NOT(LESS(R(X),R(X))))
@@ -484,6 +579,30 @@ static const DefinitionChallenge challenges[]={
   {"rat-distributive","Multiplication distributes over addition",{"challenge.rational.rat-distributive.v2",NULL,2,0,challenge_rat_distributive,NULL}},
   {"rat-unit-nonzero","A factor of a product equal to one is nonzero after totalization",{"challenge.rational.rat-unit-nonzero.v1",NULL,2,0,challenge_rat_unit_nonzero,NULL}},
   {"rat-inverse-unique","Multiplicative inverses are unique after totalization",{"challenge.rational.rat-inverse-unique.v1",NULL,2,0,challenge_rat_inverse_unique,NULL}},
+  {"rat-max-cases","Maximum selects a normalized endpoint",{"challenge.rational.rat-max-cases.v1",NULL,2,0,challenge_rat_max_cases,NULL}},
+  {"rat-nonnegative-nonzero-positive","A nonnegative nonzero value is positive",{"challenge.rational.rat-nonnegative-nonzero-positive.v1",NULL,1,0,challenge_rat_nonnegative_nonzero_positive,NULL}},
+  {"rat-positive-product","A product of positive values is positive",{"challenge.rational.rat-positive-product.v1",NULL,2,0,challenge_rat_positive_product,NULL}},
+  {"rat-signed-product","Multiplication decomposes into positive-part products",{"challenge.rational.rat-signed-product.v1",NULL,2,0,challenge_rat_signed_product,NULL}},
+  {"rat-positive-add","Sums of positive rationals are positive",{"challenge.rational.rat-positive-add.v1",NULL,2,0,challenge_rat_positive_add,NULL}},
+  {"rat-positive-scale","Positive multiplication preserves strict comparison",{"challenge.rational.rat-positive-scale.v1",NULL,2,0,challenge_rat_positive_scale,NULL}},
+  {"rat-add-dense","Sums can be approximated strictly in both summands",{"challenge.rational.rat-add-dense.v1",NULL,2,0,challenge_rat_add_dense,NULL}},
+  {"rat-product-dense","Positive products can be approximated from below",{"challenge.rational.rat-product-dense.v1",NULL,2,0,challenge_rat_product_dense,NULL}},
+  {"rat-inv-neg","Reciprocal commutes with negation",{"challenge.rational.rat-inv-neg.v1",NULL,1,0,challenge_rat_inv_neg,NULL}},
+  {"rat-less-le-transitive","Strict then weak comparison is strict",{"challenge.rational.rat-less-le-transitive.v1",NULL,2,0,challenge_rat_less_le_transitive,NULL}},
+  {"rat-le-less-transitive","Weak then strict comparison is strict",{"challenge.rational.rat-le-less-transitive.v1",NULL,2,0,challenge_rat_le_less_transitive,NULL}},
+  {"rat-less-integer","Strict order agrees with integer order",{"challenge.rational.rat-less-integer.v1",NULL,2,0,challenge_rat_less_integer,NULL}},
+  {"rat-le-integer","Order agrees with integer order",{"challenge.rational.rat-le-integer.v1",NULL,2,0,challenge_rat_le_integer,NULL}},
+  {"rat-positive-natural-bound","A positive natural is at least one",{"challenge.rational.rat-positive-natural-bound.v1",NULL,1,0,challenge_rat_positive_natural_bound,NULL}},
+  {"rat-natural-upper","Positive part of the numerator bounds a rational",{"challenge.rational.rat-natural-upper.v1",NULL,1,0,challenge_rat_natural_upper,NULL}},
+  {"rat-natural-successor","Natural successor is rational addition of one",{"challenge.rational.rat-natural-successor.v1",NULL,1,0,challenge_rat_natural_successor,NULL}},
+  {"rat-progression-successor","A natural successor advances a rational progression by its step",{"challenge.rational.rat-progression-successor.v1",NULL,2,0,challenge_rat_progression_successor,NULL}},
+  {"rat-relative-gap","A positive anchor controls relative approximation at larger points",{"challenge.rational.rat-relative-gap.v1",NULL,2,0,challenge_rat_relative_gap,NULL}},
+  {"rat-progression-bound","A positive rational progression exceeds any bound",{"challenge.rational.rat-progression-bound.v1",NULL,2,0,challenge_rat_progression_bound,NULL}},
+  {"rat-natural-bound","Every rational has an explicit strict natural bound",{"challenge.rational.rat-natural-bound.v1",NULL,1,0,challenge_rat_natural_bound,NULL}},
+  {"rat-numerator-product","Multiplication by the denominator gives the numerator",{"challenge.rational.rat-numerator-product.v1",NULL,1,0,challenge_rat_numerator_product,NULL}},
+  {"rat-inv-positive","Reciprocals of positive rationals are positive",{"challenge.rational.rat-inv-positive.v1",NULL,1,0,challenge_rat_inv_positive,NULL}},
+  {"rat-inv-strict-antitone","Reciprocal strictly reverses positive order",{"challenge.rational.rat-inv-strict-antitone.v1",NULL,2,0,challenge_rat_inv_strict_antitone,NULL}},
+  {"rat-inv-antitone","Reciprocal reverses order on positive rationals",{"challenge.rational.rat-inv-antitone.v1",NULL,2,0,challenge_rat_inv_antitone,NULL}},
   {"rat-inv-zero","The total inverse sends zero to zero",{"challenge.rational.rat-inv-zero.v2",NULL,0,0,challenge_rat_inv_zero,NULL}},
   {"rat-inv-involution","Double inversion normalizes",{"challenge.rational.rat-inv-involution.v2",NULL,1,0,challenge_rat_inv_involution,NULL}},
   {"rat-inv-mul","Inverse of a product is the product of inverses",{"challenge.rational.rat-inv-mul.v3",NULL,2,0,challenge_rat_inv_mul,NULL}},
@@ -512,6 +631,11 @@ static const DefinitionChallenge challenges[]={
   {"rat-less-translate","Translation preserves strict comparison",{"challenge.rational.rat-less-translate.v1",NULL,2,0,challenge_rat_less_translate,NULL}},
   {"rat-le-difference","Move a weak inequality to a difference against zero",{"challenge.rational.rat-le-difference.v1",NULL,2,0,challenge_rat_le_difference,NULL}},
   {"rat-less-difference","Move a strict inequality to a difference against zero",{"challenge.rational.rat-less-difference.v1",NULL,2,0,challenge_rat_less_difference,NULL}},
+  {"rat-less-transitive","Strict rational order is transitive",{"challenge.rational.rat-less-transitive.v1",NULL,2,0,challenge_rat_less_transitive,NULL}},
+  {"rat-predecessor-less","Subtracting one strictly decreases a rational",{"challenge.rational.rat-predecessor-less.v1",NULL,1,0,challenge_rat_predecessor_less,NULL}},
+  {"rat-midpoint-closed","Midpoints are rational",{"challenge.rational.rat-midpoint-closed.v1",NULL,2,0,challenge_rat_midpoint_closed,NULL}},
+  {"rat-midpoint-double","Twice the midpoint is the sum",{"challenge.rational.rat-midpoint-double.v1",NULL,2,0,challenge_rat_midpoint_double,NULL}},
+  {"rat-midpoint-between","The midpoint lies strictly between ordered endpoints",{"challenge.rational.rat-midpoint-between.v1",NULL,2,0,challenge_rat_midpoint_between,NULL}},
   {"rat-less-irreflexive","A rational is never strictly less than itself",{"challenge.rational.rat-less-irreflexive.v1",NULL,1,0,challenge_rat_less_irreflexive,NULL}},
   {"rat-min-comm","min is commutative",{"challenge.rational.rat-min-comm.v3",NULL,2,0,challenge_rat_min_comm,NULL}},
   {"rat-min-assoc","min is associative",{"challenge.rational.rat-min-assoc.v3",NULL,2,0,challenge_rat_min_assoc,NULL}},

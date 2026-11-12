@@ -504,7 +504,7 @@ static Theorem nat_recursion_successor(void) {
   Symbol step=ctx_let(rec_pair(pred,fun_apply(history,pred)),f),selected=ite(c,initial,step);
   Theorem formula=proof_trans(rec_formula(sn,body),nat_body_evaluate(initial,f,sn,history));
   ConditionalEquation result=conditional_equation(logic_from_truth(guard,proof_equation(eq_introduce(formula))));
-  Theorem not_zero=member_nonempty(sn,n,logic_from_truth(guard,self_successor(n)));
+  Theorem not_zero=set_member_nonempty(sn,n,logic_from_truth(guard,self_successor(n)));
   Symbol negative=unary(boolean.Not,c);
   Theorem branch=ite_rewrite(proof_refl(negative),proof_symm(ite_swap(c,step,initial)),proof_refl(step));
   branch=proof_trans(branch,ite_same_then(negative,step,initial,step));

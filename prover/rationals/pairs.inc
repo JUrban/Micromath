@@ -55,7 +55,7 @@ static Theorem pair_forward_derive(const Symbol *v) {
   return bool_implications_conjoin(ac,result);
 }
 static Theorem pair_forward(Symbol a,Symbol b,Symbol c,Symbol d) {
-  static const ProofRecipe recipe={.name="Kuratowski coordinate injectivity.v1",.arity=4,.derive_many=pair_forward_derive};
+  static const ProofRecipe recipe={.library=true,.name="Kuratowski coordinate injectivity.v1",.arity=4,.derive_many=pair_forward_derive};
   Symbol v[]={a,b,c,d};return proof_recipe_apply_many(&recipe,v);
 }
 static Theorem upair_comm_member(Symbol w,void *data) {
@@ -67,7 +67,7 @@ static Theorem upair_comm_derive(Symbol a,Symbol b,Symbol unused) {
   (void)unused;Symbol v[]={a,b};return set_equal_membership(set_upair(a,b),set_upair(b,a),upair_comm_member,v);
 }
 static Theorem upair_comm(Symbol a,Symbol b) {
-  static const ProofRecipe recipe={.name="set unordered pair commutation.v1",.arity=2,.equation=true,.derive=upair_comm_derive};
+  static const ProofRecipe recipe={.library=true,.name="set unordered pair commutation.v1",.arity=2,.equation=true,.derive=upair_comm_derive};
   return proof_recipe_apply(&recipe,a,b,Y);
 }
 static Theorem pair_injective(Symbol a,Symbol b,Symbol c,Symbol d) {

@@ -161,6 +161,18 @@ GETTER(require_natural_recursion,"definition.naturalRecursion.v1","naturalRecurs
 
 /* Each challenge is one separately checkable proposition. Unary predicate
  * arguments carry binder metadata so their intended arity is visible. */
+static Symbol ordinal_subset_order(DefinitionState *s) {
+  Operations o=operations(s);Symbol ordinal=require_ordinal(s);
+  return E(IMP(AND(U(ordinal,R(X)),U(ordinal,R(Y))),EQ(SUB(R(X),R(Y)),OR(IN(R(X),R(Y)),EQ(R(X),R(Y))))));
+}
+static Symbol transitive_successor_subset(DefinitionState *s) {
+  Operations o=operations(s);Symbol succ=require_successor(s);
+  return E(IMP(TRANS(R(Y)),EQ(SUB(U(succ,R(X)),R(Y)),IN(R(X),R(Y)))));
+}
+static Symbol ordinal_union(DefinitionState *s) {
+  Operations o=operations(s);Symbol ordinal=require_ordinal(s);
+  return E(IMP(AI(IN(B,L(R(X))),U(ordinal,B)),U(ordinal,U(o.bigunion,R(X)))));
+}
 static Symbol ordinal_empty(DefinitionState *s) {
   Operations o=operations(s); Symbol ordinal=require_ordinal(s);
   return E(U(ordinal,ZERO));
@@ -358,6 +370,9 @@ static const SetTheoryChallenge challenges[]={
   CHALLENGE("graph-insertion","Inserting a compatible edge preserves functionality",2,0,graph_insertion),
   CHALLENGE("graph-application","Application returns the value of a graph edge",2,0,graph_application),
   CHALLENGE("graph-restriction","Restriction preserves functionality and restricts the domain",2,0,graph_restriction),
+  CHALLENGE("ordinal-subset-order","Ordinal inclusion is membership or equality",2,0,ordinal_subset_order),
+  CHALLENGE("transitive-successor-subset","Successor inclusion in a transitive set is membership",2,0,transitive_successor_subset),
+  CHALLENGE("ordinal-union","The union of a set of ordinals is an ordinal",1,0,ordinal_union),
   CHALLENGE("ordinal-empty","The empty set is an ordinal",0,0,ordinal_empty),
   CHALLENGE("ordinal-member","Members of ordinals are ordinals",2,0,ordinal_member),
   CHALLENGE("ordinal-successor","Successors of ordinals are ordinals",1,0,ordinal_successor),

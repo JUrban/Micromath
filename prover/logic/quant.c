@@ -112,7 +112,7 @@ Theorem quant_choice_round(Symbol predicate) {
  * RoundBool constructor, whereas this helper returns expanded ite terms. */
 static Theorem quant_exists_round_derive(Symbol a, Symbol unused, Symbol also_unused);
 Theorem quant_exists_round(Symbol predicate) {
-  static const ProofRecipe recipe = {.name="quant_exists_round", .arity=3,
+  static const ProofRecipe recipe = {.library=true,.name="quant_exists_round", .arity=3,
     .equation=true, .derive=quant_exists_round_derive};
   return proof_recipe_apply(&recipe, predicate, Y, Y);
 }
@@ -135,7 +135,7 @@ static Theorem quant_exists_round_derive(Symbol a, Symbol unused, Symbol also_un
  * RoundBool constructor, whereas this helper returns expanded ite terms. */
 static Theorem quant_all_round_derive(Symbol a, Symbol unused, Symbol also_unused);
 Theorem quant_all_round(Symbol predicate) {
-  static const ProofRecipe recipe = {.name="quant_all_round", .arity=3,
+  static const ProofRecipe recipe = {.library=true,.name="quant_all_round", .arity=3,
     .equation=true, .derive=quant_all_round_derive};
   return proof_recipe_apply(&recipe, predicate, Y, Y);
 }
@@ -168,7 +168,7 @@ PROFILE_PROOF(quant_all_definition, (Symbol predicate), (predicate)) {
  * in quant_*_round above; the other two packed arguments are unused. */
 static Theorem quant_exists_proposition_derive(Symbol predicate,Symbol unused,Symbol also_unused);
 Theorem quant_exists_proposition(Symbol predicate) {
-  static const ProofRecipe recipe={.name="quant_exists_proposition.v1",.arity=3,.equation=true,.derive=quant_exists_proposition_derive};
+  static const ProofRecipe recipe={.library=true,.name="quant_exists_proposition.v1",.arity=3,.equation=true,.derive=quant_exists_proposition_derive};
   return proof_recipe_apply(&recipe,predicate,Y,Y);
 }
 static Theorem quant_exists_proposition_derive(Symbol predicate,Symbol unused,Symbol also_unused) {
@@ -183,7 +183,7 @@ static Theorem quant_exists_proposition_derive(Symbol predicate,Symbol unused,Sy
 
 static Theorem quant_all_counterexample_derive(Symbol predicate,Symbol unused,Symbol also_unused);
 Theorem quant_all_counterexample(Symbol predicate) {
-  static const ProofRecipe recipe={.name="quant_all_counterexample.v1",.arity=3,.equation=true,.derive=quant_all_counterexample_derive};
+  static const ProofRecipe recipe={.library=true,.name="quant_all_counterexample.v1",.arity=3,.equation=true,.derive=quant_all_counterexample_derive};
   return proof_recipe_apply(&recipe,predicate,Y,Y);
 }
 static Theorem quant_all_counterexample_derive(Symbol predicate,Symbol unused,Symbol also_unused) {
@@ -235,7 +235,7 @@ RECIPE3_AS(quant_all_implies_eliminate, false) {
 
 static Theorem quant_all_proposition_derive(Symbol predicate,Symbol unused,Symbol also_unused);
 Theorem quant_all_proposition(Symbol predicate) {
-  static const ProofRecipe recipe={.name="quant_all_proposition.v1",.arity=3,.equation=true,.derive=quant_all_proposition_derive};
+  static const ProofRecipe recipe={.library=true,.name="quant_all_proposition.v1",.arity=3,.equation=true,.derive=quant_all_proposition_derive};
   return proof_recipe_apply(&recipe,predicate,Y,Y);
 }
 static Theorem quant_all_proposition_derive(Symbol predicate,Symbol unused,Symbol also_unused) {
@@ -308,7 +308,7 @@ static Theorem singleton_recipe(const Symbol *args) {
 
 PROFILE_PROOF(quant_exists_singleton, (Symbol value, Symbol predicate), (value, predicate)) {
   /* exists b. (b=value && P(b)) = roundBool(P(value)), with P opaque. */
-  static const ProofRecipe recipe={.name="schema quant_exists_singleton",.arity=2,
+  static const ProofRecipe recipe={.library=true,.name="schema quant_exists_singleton",.arity=2,
     .equation=true,.derive_many=singleton_recipe};
   const Symbol args[]={value,predicate};
   return proof_recipe_apply_many(&recipe,args);
@@ -441,14 +441,14 @@ PROFILE_PROOF(quant_exists_compose, (Symbol predicate, Symbol env, Symbol invers
   Symbol value,tail,previous,end;
   if (binding_pair(env,&value,&tail)) {
     if (tail==context.Id && inverse==context.Tail) {
-      static const ProofRecipe recipe={.name="schema exists one binding",.arity=2,
+      static const ProofRecipe recipe={.library=true,.name="schema exists one binding",.arity=2,
         .equation=true,.derive_many=exists_one_binding};
       const Symbol args[]={predicate,value};
       return theory_scratch_return(mark,proof_recipe_apply_many(&recipe,args));
     }
     if (binding_pair(tail,&previous,&end) && end==context.Id &&
         inverse==ctx_comp(context.Tail,context.Tail)) {
-      static const ProofRecipe recipe={.name="schema exists two bindings",.arity=3,
+      static const ProofRecipe recipe={.library=true,.name="schema exists two bindings",.arity=3,
         .equation=true,.derive_many=exists_two_bindings};
       const Symbol args[]={predicate,value,previous};
       return theory_scratch_return(mark,proof_recipe_apply_many(&recipe,args));
@@ -456,7 +456,7 @@ PROFILE_PROOF(quant_exists_compose, (Symbol predicate, Symbol env, Symbol invers
     Symbol oldest,base;
     if (binding_pair(tail,&previous,&end) && binding_pair(end,&oldest,&base) &&
         base==context.Id && inverse==ctx_comp(context.Tail,ctx_comp(context.Tail,context.Tail))) {
-      static const ProofRecipe recipe={.name="schema exists three bindings",.arity=4,
+      static const ProofRecipe recipe={.library=true,.name="schema exists three bindings",.arity=4,
         .equation=true,.derive_many=exists_three_bindings};
       const Symbol args[]={predicate,value,previous,oldest};
       return theory_scratch_return(mark,proof_recipe_apply_many(&recipe,args));

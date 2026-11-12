@@ -45,7 +45,7 @@ LiaNormalizer *lia_normalizer_begin(DefinitionState *s) {
   }
   LinearArithmetic a={.data=n,.add=require_integer_add(s),.mul=require_integer_mul(s),.sub=require_integer_sub(s),
     .neg=require_integer_neg(s),.to=require_to_int(s),.numeral_neg=require_integer_neg(s),
-    .exchange_key="integer linear add exchange.v1",.shuffle_key="integer linear add shuffle.v1",.collect_key="integer linear collect.v1",.equation=equation,.open=open_term,.normalized=normalized,
+    .exchange_key="integer linear add exchange.v1",.shuffle_key="integer linear add shuffle.application.v1",.collect_key="integer linear collect.v1",.equation=equation,.open=open_term,.normalized=normalized,
     .negative_factor=negative_factor,.negate_number=negate_number,.value=value,.number_normalized=number_normalized,.add_numbers=add,.mul_numbers=mul};
   n->linear=linear_normalizer_begin(&a);return n;
 }

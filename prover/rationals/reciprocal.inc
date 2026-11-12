@@ -35,7 +35,7 @@ static Theorem rational_inverse_data_build(Symbol x,Symbol unused,Symbol unused2
 }
 static RawFraction rational_inverse_data(Theorem valid,Theorem nonzero) {
   Symbol x=app(get_thm(valid)->y,require_rational_pair_valid(state)).x;
-  const ProofRecipe recipe={.name="rational raw reciprocal coordinates.v1",.arity=1,.derive=rational_inverse_data_build};
+  const ProofRecipe recipe={.library=true,.name="rational raw reciprocal coordinates.v1",.arity=1,.derive=rational_inverse_data_build};
   proof_recipe_library_template(&recipe);
   Theorem data=use(proof_recipe_apply(&recipe,x,Y,Y),bool_implications_conjoin(valid,nonzero));
   Theorem pair=logic_and_right(data),n=logic_and_left(pair),d=logic_and_right(pair);

@@ -1,7 +1,7 @@
 #include "assumptions.h"
 #include "lra-encoding.h"
 #include "prover/logic/guarded.h"
-#include "prover/logic/fol.h"
+#include "prover/logic/bool.h"
 #include <stdlib.h>
 
 static Symbol guard_tree(const void *premises,SmtPremiseLiteral literal,size_t lo,size_t hi) {
@@ -16,30 +16,27 @@ Symbol smt_conflict_guard(const void *premises,size_t count,SmtPremiseLiteral li
   return guard_tree(premises,literal,0,count);
 }
 
+/* Each subtree returns clause=Not(guard,guard); fold only at the boundary. */
 static Theorem complement_tree(Symbol guard,const void *premises,SmtPremiseLiteral literal,
                                size_t lo,size_t hi) {
   if (hi-lo==1) {
     int lit=literal(premises,lo);
-    if (lit>0) return proof_refl(unary(boolean.Not,guard));
-    return proof_equation_symm(proof_instantiate(boolean.involution,lra_literal(-lit),Y));
+    if (lit>0) return proof_app(boolean.Not,guard,guard);
+    return proof_instantiate(boolean.involution,lra_literal(-lit),Y);
   }
   /* Reuse the guard's children: rebuilding their conjunctions at every
    * internal node would revisit all leaves once per level. */
   ThmBody h=*get_thm(theory_node(guard).definition);
   size_t mid=lo+(hi-lo+1)/2;
-  Theorem t=bool_not_and(h.x,h.y);
   Theorem a=complement_tree(h.x,premises,literal,lo,mid);
   Theorem b=complement_tree(h.y,premises,literal,mid,hi);
-  Theorem combined=proof_congruence(boolean.Or,a,b);
-  if (get_thm(t)->f!=get_thm(combined)->out)
-    t=proof_trans(t,fol_equal(get_thm(t)->f,get_thm(combined)->out));
-  return proof_trans(t,combined);
+  return bool_complement_conjunction(theory_node(guard).definition,a,b);
 }
 
 Theorem smt_conflict_complement(Symbol guard,const void *premises,size_t count,
                                 SmtPremiseLiteral literal) {
   theory_require(count!=0,"nonempty conflict guard");
-  return complement_tree(guard,premises,literal,0,count);
+  return proof_equation_symm(complement_tree(guard,premises,literal,0,count));
 }
 
 /* Visit each selected tree edge once, sharing the parent's containment

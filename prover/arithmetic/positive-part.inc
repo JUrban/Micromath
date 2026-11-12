@@ -22,7 +22,7 @@ static Theorem positive_normalized_derive(Symbol x,Symbol unused,Symbol unused2)
   return positive_exact(both_cases(n,yes,arithmetic_cases(neg(n),i,first,second)));
 }
 static Theorem positive_normalized(Symbol x) {
-  static const ProofRecipe r={.name="positive part normalized input.v1",.arity=1,.equation=true,.derive=positive_normalized_derive};
+  static const ProofRecipe r={.library=true,.name="positive part normalized input.v1",.arity=1,.equation=true,.derive=positive_normalized_derive};
   return proof_recipe_apply(&r,x,Y,Y);
 }
 /* P(-n)=0 for natural n, including n=0. No comparison is involved. */
@@ -45,7 +45,7 @@ static Theorem natural_negative_part_derive(Symbol n,Symbol unused,Symbol unused
 }
 static Theorem natural_negative_part(Theorem number) {
   Symbol n=app(get_thm(number)->y,nat).x;
-  static const ProofRecipe r={.name="natural negative positive part.v1",.arity=3,.derive=natural_negative_part_derive};
+  static const ProofRecipe r={.library=true,.name="natural negative positive part.v1",.arity=3,.derive=natural_negative_part_derive};
   Theorem law=proof_recipe_apply(&r,n,Y,Y);
   number=logic_rewrite(number,fol_equal(get_thm(number)->y,un(nat,n)));
   return bool_implication_transitive(number,law);
@@ -62,7 +62,7 @@ static Theorem negative_opposite_natural_derive(Symbol x,Symbol unused,Symbol un
   return logic_eq_rewrite(logic_and_left(negative_parts(x)),logic_eq_symmetry(named_congruence(nat,operation_branch(minus,x,false))));
 }
 static Theorem negative_opposite_natural(Symbol x) {
-  static const ProofRecipe r={.name="negative integer opposite natural.v1",.arity=3,.derive=negative_opposite_natural_derive};
+  static const ProofRecipe r={.library=true,.name="negative integer opposite natural.v1",.arity=3,.derive=negative_opposite_natural_derive};
   return proof_recipe_apply(&r,x,Y,Y);
 }
 /* P(x) - P(-x) = N(x), directly from the two integer representations. */
@@ -83,7 +83,7 @@ static Theorem positive_decomposition_derive(Symbol x,Symbol unused,Symbol unuse
   return positive_exact(both_cases(c,first,last));
 }
 static Theorem positive_decomposition(Symbol x) {
-  static const ProofRecipe r={.name="positive part decomposition.v1",.arity=1,.equation=true,.derive=positive_decomposition_derive};
+  static const ProofRecipe r={.library=true,.name="positive part decomposition.v1",.arity=1,.equation=true,.derive=positive_decomposition_derive};
   return proof_recipe_apply(&r,x,Y,Y);
 }
 static Theorem positive_negative_derive(Symbol x,Symbol unused,Symbol unused2) {
@@ -93,7 +93,7 @@ static Theorem positive_negative_derive(Symbol x,Symbol unused,Symbol unused2) {
   return proof_trans(t,proof_congruence(sub,proof_refl(p),positive_decomposition(x)));
 }
 static Theorem positive_negative(Symbol x) {
-  static const ProofRecipe r={.name="positive part of negation.v1",.arity=1,.equation=true,.derive=positive_negative_derive};
+  static const ProofRecipe r={.library=true,.name="positive part of negation.v1",.arity=1,.equation=true,.derive=positive_negative_derive};
   return proof_recipe_apply(&r,x,Y,Y);
 }
 /* Normalize additive expressions below P as well as above it. */
@@ -122,7 +122,7 @@ static Theorem positive_fixed_derive(Symbol n,Symbol unused,Symbol unused2) {
 }
 static Theorem positive_fixed(Theorem number) {
   Symbol n=app(get_thm(number)->y,nat).x;
-  static const ProofRecipe r={.name="positive part fixes naturals.v1",.arity=3,.derive=positive_fixed_derive};
+  static const ProofRecipe r={.library=true,.name="positive part fixes naturals.v1",.arity=3,.derive=positive_fixed_derive};
   Theorem law=proof_recipe_apply(&r,n,Y,Y);
   number=logic_rewrite(number,fol_equal(get_thm(number)->y,un(nat,n)));
   return bool_implication_transitive(number,law);
@@ -150,11 +150,18 @@ static Theorem natural_sum_derive(Symbol a,Symbol b,Symbol unused) {
   Symbol guard=and(un(nat,a),un(nat,b));
   Theorem result=bool_implication_transitive(logic_extract(guard,un(nat,b)),at);
   Theorem normalized=positive_fixed(logic_extract(guard,un(nat,a)));
+  /* Induction evaluation can expose toNat; align explicitly even when
+   * a caller has folded it, rather than depending on ambient fold scopes. */
+  if(get_thm(result)->y!=un(nat,term(add,un(to_nat,a),b))) {
+    Theorem unfolded=proof_diagonal_congruence(nat,proof_congruence(add,opened(to_nat,a,a),proof_refl(b)));
+    result=logic_rewrite(result,fol_equal(get_thm(result)->y,get_thm(unfolded)->f));
+    result=logic_rewrite_reverse(result,unfolded);
+  }
   return logic_eq_rewrite(result,named_congruence(nat,argument_first(add,normalized,b)));
 }
 static Theorem natural_sum(Theorem first,Theorem second) {
   Symbol a=app(get_thm(first)->y,nat).x,b=app(get_thm(second)->y,nat).x;
-  static const ProofRecipe r={.name="natural addition closure.v2",.arity=3,.derive=natural_sum_derive};
+  static const ProofRecipe r={.library=true,.name="natural addition closure.v2",.arity=3,.derive=natural_sum_derive};
   Theorem law=proof_recipe_apply(&r,a,b,Y);
   first=logic_rewrite(first,fol_equal(get_thm(first)->y,un(nat,a)));
   second=logic_rewrite(second,fol_equal(get_thm(second)->y,un(nat,b)));
@@ -232,7 +239,7 @@ static Theorem positive_add_derive(Symbol x,Symbol y,Symbol unused) {
   return positive_exact(both_cases(p,yes,arithmetic_cases(negative,q,mixed,no)));
 }
 static Theorem positive_add(Symbol x,Symbol y) {
-  static const ProofRecipe r={.name="positive part addition.v1",.arity=2,.equation=true,.derive=positive_add_derive};
+  static const ProofRecipe r={.library=true,.name="positive part addition.v1",.arity=2,.equation=true,.derive=positive_add_derive};
   return proof_recipe_apply(&r,x,y,Y);
 }
 /* All lattice algebra below is unconditional. */
@@ -328,7 +335,7 @@ static Theorem minimum_total_derive(Symbol a,Symbol b,Symbol unused) {
   return proof_as_application(both_cases(h.x,logic_or_intro(first,ea,true),logic_or_intro(second,eb,false)),boolean.Or,ea,eb);
 }
 static Theorem minimum_total(Symbol a,Symbol b) {
-  static const ProofRecipe r={.name="integer minimum endpoint totality.v1",.arity=3,.derive=minimum_total_derive};
+  static const ProofRecipe r={.library=true,.name="integer minimum endpoint totality.v1",.arity=3,.derive=minimum_total_derive};
   return proof_recipe_apply(&r,a,b,Y);
 }
 /* Natural multiplication closure follows its recursion, without order. */
@@ -351,12 +358,19 @@ static Theorem natural_product_derive(Symbol a,Symbol b,Symbol unused) {
 }
 static Theorem natural_product(Theorem first,Theorem second) {
   Symbol a=app(get_thm(first)->y,nat).x,b=app(get_thm(second)->y,nat).x,mul=require_integer_mul(state);
-  static const ProofRecipe r={.name="natural multiplication closure.v1",.arity=3,.derive=natural_product_derive};
+  static const ProofRecipe r={.library=true,.name="natural multiplication closure.v1",.arity=3,.derive=natural_product_derive};
   Theorem law=proof_recipe_apply(&r,a,b,Y);
   first=logic_rewrite(first,fol_equal(get_thm(first)->y,un(nat,a)));
   second=logic_rewrite(second,fol_equal(get_thm(second)->y,un(nat,b)));
   Theorem result=bool_implication_transitive(second,law);
   Theorem normalized=positive_fixed(first);
+  /* Induction evaluation can expose toNat; align explicitly even when
+   * a caller has folded it, rather than depending on ambient fold scopes. */
+  if(get_thm(result)->y!=un(nat,term(mul,un(to_nat,a),b))) {
+    Theorem unfolded=proof_diagonal_congruence(nat,proof_congruence(mul,opened(to_nat,a,a),proof_refl(b)));
+    result=logic_rewrite(result,fol_equal(get_thm(result)->y,get_thm(unfolded)->f));
+    result=logic_rewrite_reverse(result,unfolded);
+  }
   return logic_eq_rewrite(result,named_congruence(nat,argument_first(mul,normalized,b)));
 }
 /* P(x * P(y)) = P(x) * P(y). Only the sign of x is split, using the
@@ -388,7 +402,7 @@ static Theorem positive_product_derive(Symbol x,Symbol y,Symbol unused) {
   return positive_exact(both_cases(c,first,second));
 }
 static Theorem positive_product(Symbol x,Symbol y) {
-  static const ProofRecipe r={.name="positive part natural scaling.v1",.arity=2,.equation=true,.derive=positive_product_derive};
+  static const ProofRecipe r={.library=true,.name="positive part natural scaling.v1",.arity=2,.equation=true,.derive=positive_product_derive};
   return proof_recipe_apply(&r,x,y,Y);
 }
 /* (a-b)n = an-bn, a reusable exact ring equation. */
@@ -403,7 +417,7 @@ static Theorem product_difference_derive(Symbol a,Symbol b,Symbol n) {
   return proof_trans(t,group_equal(get_thm(t)->f,term(sub,term(mul,a,n),term(mul,b,n))));
 }
 static Theorem product_difference(Symbol a,Symbol b,Symbol n) {
-  static const ProofRecipe r={.name="integer multiplication over difference.v1",.arity=3,.equation=true,.derive=product_difference_derive};
+  static const ProofRecipe r={.library=true,.name="integer multiplication over difference.v1",.arity=3,.equation=true,.derive=product_difference_derive};
   return proof_recipe_apply(&r,a,b,n);
 }
 static Theorem minimum_product_derive(Symbol a,Symbol b,Symbol c) {
@@ -420,7 +434,7 @@ static Theorem minimum_product_derive(Symbol a,Symbol b,Symbol c) {
   proof_profile_leave();return result;
 }
 static Theorem minimum_product(Symbol a,Symbol b,Symbol c) {
-  static const ProofRecipe r={.name="minimum natural scaling.v1",.arity=3,.equation=true,.derive=minimum_product_derive};
+  static const ProofRecipe r={.library=true,.name="minimum natural scaling.v1",.arity=3,.equation=true,.derive=minimum_product_derive};
   /* Rational transfer also uses this law after the bounded recipe cache fills. */
   proof_recipe_library_template(&r);
   return proof_recipe_apply(&r,a,b,c);

@@ -1,4 +1,6 @@
 #include "prover/sets/graphs.h"
+#include "prover/sets/context.h"
+#include "prover/sets/algebra.h"
 #include "prover/core/recipes.h"
 #include "prover/core/profile.h"
 #include "prover/logic/ite-rewrite.h"
@@ -146,6 +148,22 @@ static Theorem restrict_function_derive(const Symbol *v) {
 Theorem fun_restrict_function(Symbol graph,Symbol domain) {
   static const ProofRecipe recipe={.name="restriction is function.v1",.arity=2,.derive_many=restrict_function_derive};
   const Symbol args[]={graph,domain}; return proof_recipe_apply_many(&recipe,args);
+}
+static Theorem restrict_domain_exact_derive(const Symbol *v) {
+  Symbol g=v[0],a=v[1],r=fun_restrict(g,a),d=fun_domain(r),guard=set_subset(a,fun_domain(g));
+  Symbol x=set_subset_witness(d,a),local=and(guard,set_in(x,d));
+  Theorem pieces=logic_rewrite(logic_extract(local,set_in(x,d)),fun_restrict_domain_membership(g,a,x));
+  Theorem forward=set_subset_intro(d,a,logic_curry(logic_and_right(pieces)));
+  x=set_subset_witness(a,d);local=and(guard,set_in(x,a));
+  Theorem member=logic_extract(local,set_in(x,a));
+  Theorem in_g=logic_apply(bool_implication_transitive(logic_extract(local,guard),set_subset_eliminate(x,a,fun_domain(g))),member);
+  pieces=logic_rewrite_reverse(bool_implications_conjoin(in_g,member),fun_restrict_domain_membership(g,a,x));
+  Theorem backward=set_subset_intro(a,d,logic_curry(pieces));
+  return logic_rewrite(bool_implications_conjoin(forward,backward),set_extensionality(d,a));
+}
+Theorem fun_restrict_domain_exact(Symbol g,Symbol a) {
+  static const ProofRecipe r={.name="restriction exact domain.v1",.arity=2,.derive_many=restrict_domain_exact_derive};
+  Symbol v[]={g,a};return proof_recipe_apply_many(&r,v);
 }
 static Theorem restrict_value_derive(const Symbol *v) {
   ScratchMark mark=theory_scratch_mark();
@@ -388,32 +406,60 @@ Theorem fun_insert_function(Symbol g,Symbol x,Symbol y) {
   static const ProofRecipe recipe={.name="compatible graph insertion.v1",.arity=3,.derive_many=insert_function_derive};
   const Symbol args[]={g,x,y}; return proof_recipe_apply_many(&recipe,args);
 }
-static Theorem insert_domain_derive(const Symbol *v) {
+static Theorem insert_projection_derive(const Symbol *v,bool second) {
   ScratchMark mark=theory_scratch_mark();
   Symbol g=v[0],x=v[1],y=v[2],z=v[3],h=fun_insert(g,x,y),edge=pair(x,y);
-  Symbol left=set_in(z,fun_domain(h)),right=term(boolean.Or,set_in(z,fun_domain(g)),eq_value(z,x)),e;
-  Theorem parts=fun_projection_witness(h,z,false,logic_assume(left),&e);
+  Symbol coordinate=second?y:x,projection=second?boolean.P1:boolean.P0;
+  Symbol left=set_in(z,(second?fun_image(h):fun_domain(h))),right=term(boolean.Or,set_in(z,(second?fun_image(g):fun_domain(g))),eq_value(z,coordinate)),e;
+  Theorem parts=fun_projection_witness(h,z,second,logic_assume(left),&e);
   Theorem cases=logic_rewrite(logic_and_left(parts),fun_insert_membership(g,x,y,e));
   Symbol old=and(left,set_in(e,g)),fresh=and(left,eq_value(e,edge));
-  Theorem a=fun_projection_intro(g,z,e,false,logic_extract(old,set_in(e,g)),logic_weaken(old,logic_and_right(parts)));
-  a=logic_or_intro(a,eq_value(z,x),false);
-  Theorem key=logic_eq_argument(boolean.P0,logic_extract(fresh,eq_value(e,edge)),e,false);
-  key=logic_rewrite(key,fol_equal(get_thm(key)->y,eq_value(p0(e),x)));
+  Theorem a=fun_projection_intro(g,z,e,second,logic_extract(old,set_in(e,g)),logic_weaken(old,logic_and_right(parts)));
+  a=logic_or_intro(a,eq_value(z,coordinate),false);
+  Theorem key=logic_eq_argument(projection,logic_extract(fresh,eq_value(e,edge)),e,false);
+  key=logic_rewrite(key,fol_equal(get_thm(key)->y,eq_value(unary(projection,e),coordinate)));
   Theorem b=logic_eq_transitive(logic_weaken(fresh,logic_and_right(parts)),key);
-  b=logic_or_intro(b,set_in(z,fun_domain(g)),true);
+  b=logic_or_intro(b,set_in(z,(second?fun_image(g):fun_domain(g))),true);
   Theorem forward=logic_or_cases(cases,a,b);
-  old=and(right,set_in(z,fun_domain(g))); fresh=and(right,eq_value(z,x));
-  a=logic_apply(logic_from_truth(old,proof_equation(fun_subset_domain(g,h))),logic_from_truth(old,fun_insert_subset(g,x,y)));
-  a=logic_apply(bool_implication_transitive(a,set_subset_eliminate(z,fun_domain(g),fun_domain(h))),logic_extract(old,set_in(z,fun_domain(g))));
+  old=and(right,set_in(z,(second?fun_image(g):fun_domain(g)))); fresh=and(right,eq_value(z,coordinate));
+  a=logic_apply(logic_from_truth(old,proof_equation(set_image_monotone(g,h,unary(projection,context.Bvar0)))),logic_from_truth(old,fun_insert_subset(g,x,y)));
+  a=logic_apply(bool_implication_transitive(a,set_subset_eliminate(z,(second?fun_image(g):fun_domain(g)),(second?fun_image(h):fun_domain(h)))),logic_extract(old,set_in(z,(second?fun_image(g):fun_domain(g)))));
   Theorem in_h=logic_rewrite_reverse(logic_or_intro(refl(fresh,edge),set_in(edge,g),true),fun_insert_membership(g,x,y,edge));
-  b=fun_projection_member(h,edge,false,in_h);
-  b=logic_eq_rewrite(b,logic_eq_argument(sets.In,logic_eq_symmetry(logic_extract(fresh,eq_value(z,x))),fun_domain(h),false));
+  b=fun_projection_member(h,edge,second,in_h);
+  b=logic_eq_rewrite(b,logic_eq_argument(sets.In,logic_eq_symmetry(logic_extract(fresh,eq_value(z,coordinate))),(second?fun_image(h):fun_domain(h)),false));
   Theorem backward=logic_or_cases(logic_assume(right),a,b);
   return theory_scratch_return(mark,bool_implies_antisymm(forward,backward));
 }
+static Theorem insert_domain_derive(const Symbol *v) { return insert_projection_derive(v,false); }
+static Theorem insert_range_derive(const Symbol *v) { return insert_projection_derive(v,true); }
 Theorem fun_insert_domain(Symbol g,Symbol x,Symbol y,Symbol z) {
   static const ProofRecipe recipe={.name="graph insertion domain.v1",.arity=4,.equation=true,.derive_many=insert_domain_derive};
   const Symbol args[]={g,x,y,z}; return proof_recipe_apply_many(&recipe,args);
+}
+Theorem fun_insert_range(Symbol g,Symbol x,Symbol y,Symbol z) {
+  static const ProofRecipe recipe={.name="graph insertion range.v1",.arity=4,.equation=true,.derive_many=insert_range_derive};
+  const Symbol args[]={g,x,y,z}; return proof_recipe_apply_many(&recipe,args);
+}
+typedef struct { Symbol g,x,y;bool second; } InsertProjection;
+static Theorem insert_projection_member(Symbol z,void *data) {
+  InsertProjection *d=data;Symbol base=d->second?fun_image(d->g):fun_domain(d->g),value=d->second?d->y:d->x;
+  Theorem left=d->second?fun_insert_range(d->g,d->x,d->y,z):fun_insert_domain(d->g,d->x,d->y,z);
+  Theorem right=proof_trans(set_union2_membership(z,base,set_singleton(value)),
+    proof_congruence(boolean.Or,proof_refl(set_in(z,base)),set_singleton_membership(z,value)));
+  return proof_trans(left,proof_symm(right));
+}
+static Theorem insert_projections_derive(const Symbol *v) {
+  Symbol g=v[0],x=v[1],y=v[2],h=fun_insert(g,x,y);InsertProjection data={g,x,y,false};
+  Theorem domain=set_equal_membership(fun_domain(h),set_union2(fun_domain(g),set_singleton(x)),insert_projection_member,&data);
+  data.second=true;
+  Theorem image=set_equal_membership(fun_image(h),set_union2(fun_image(g),set_singleton(y)),insert_projection_member,&data);
+  return logic_close(bool_implications_conjoin(
+    logic_from_truth(boolean.True,proof_equation(eq_introduce(domain))),
+    logic_from_truth(boolean.True,proof_equation(eq_introduce(image)))));
+}
+Theorem fun_insert_projections(Symbol g,Symbol x,Symbol y) {
+  static const ProofRecipe r={.name="graph insertion projections.v1",.arity=3,.equation=true,.derive_many=insert_projections_derive};
+  Symbol v[]={g,x,y};return proof_recipe_apply_many(&r,v);
 }
 static Theorem restrict_image_derive(const Symbol *v) {
   ScratchMark mark=theory_scratch_mark();
@@ -502,11 +548,570 @@ static Theorem image_value_derive(const Symbol *v) {
   Theorem in_g=fol_exists_intro(get_thm(law)->f,x,bool_implications_conjoin(logic_assume(guard),refl(guard,edge)));
   in_g=logic_rewrite_reverse(in_g,law);
   Theorem function=logic_from_truth(guard,fun_image_function(a,body));
-  Theorem result=bool_implication_transitive(bool_implications_conjoin(function,in_g),fun_apply_value(g,x,value));
+  Theorem application=fun_apply_value(g,x,value);
+  Theorem premise=bool_implications_conjoin(function,in_g);
+  premise=logic_rewrite(premise,fol_equal(get_thm(premise)->y,get_thm(application)->x));
+  Theorem result=bool_implication_transitive(premise,application);
   result=logic_rewrite(result,proof_congruence(equality_axioms.Eq,proof_refl(fun_apply(g,x)),proof_symm(fol_value(x,body))));
   return theory_scratch_return(mark,result);
 }
 Theorem fun_image_value(Symbol domain,Symbol body,Symbol x) {
   static const ProofRecipe recipe={.name="image of graph map application.v1",.arity=3,.derive_many=image_value_derive};
   const Symbol args[]={domain,body,x}; return proof_recipe_apply_many(&recipe,args);
+}
+
+/* Inverse graphs and injectivity, shared with Cantor--Bernstein. */
+static Symbol swap(Symbol a) { return pair(p1(a),p0(a)); }
+Symbol fun_inverse(Symbol graph) { return set_image(graph,swap(context.Bvar0)); }
+Symbol fun_injective(Symbol graph) { return and(fun_function(graph),fun_function(fun_inverse(graph))); }
+Symbol fun_injective_conditions(Symbol graph) {
+  return and(fun_relation(graph),and(unique(graph,false),unique(graph,true)));
+}
+/* Inversion is an image, hence monotone even for sets which are not
+ * relations. Subsets inherit both functionality conditions of a bijection. */
+Theorem fun_inverse_subset(Symbol g,Symbol h) {
+  return set_image_monotone(g,h,swap(context.Bvar0));
+}
+static Theorem subset_injective_derive(const Symbol *v) {
+  Symbol g=v[0],h=v[1],guard=and(set_subset(g,h),fun_injective(h));
+  Theorem subset=logic_extract(guard,set_subset(g,h));
+  Theorem injection=logic_extract(guard,fun_injective(h));
+  Theorem forward=bool_implication_transitive(
+    bool_implications_conjoin(subset,logic_and_left(injection)),fun_subset_function(g,h));
+  Theorem inverse=bool_implication_transitive(subset,fun_inverse_subset(g,h));
+  Theorem backward=bool_implication_transitive(
+    bool_implications_conjoin(inverse,logic_and_right(injection)),
+    fun_subset_function(fun_inverse(g),fun_inverse(h)));
+  return bool_implications_conjoin(forward,backward);
+}
+Theorem fun_subset_injective(Symbol g,Symbol h) {
+  static const ProofRecipe recipe={.name="subgraph is injective.v1",.arity=2,.derive_many=subset_injective_derive};
+  const Symbol v[]={g,h};return proof_recipe_apply_many(&recipe,v);
+}
+static Theorem restrict_injective_derive(const Symbol *v) {
+  Symbol g=v[0],a=v[1],guard=fun_injective(g);
+  Theorem subset=logic_from_truth(guard,set_select_subset(g,set_in(p0(context.Bvar0),ctx_lift(a))));
+  return bool_implication_transitive(bool_implications_conjoin(subset,logic_assume(guard)),
+    fun_subset_injective(fun_restrict(g,a),g));
+}
+Theorem fun_restrict_injective(Symbol g,Symbol a) {
+  static const ProofRecipe recipe={.name="restriction is injective.v1",.arity=2,.derive_many=restrict_injective_derive};
+  const Symbol v[]={g,a};return proof_recipe_apply_many(&recipe,v);
+}
+static Theorem swapped_member(Symbol graph, Symbol e, Theorem member) {
+  ScratchMark mark=theory_scratch_mark();
+  Theorem law=set_image_membership(swap(e),graph,swap(context.Bvar0));
+  Theorem parts=bool_implications_conjoin(member,refl(get_thm(member)->x,swap(e)));
+  Theorem result=fol_exists_intro(get_thm(law)->f,e,parts);
+  return theory_scratch_return(mark,logic_rewrite_reverse(result,law));
+}
+static Theorem swapped_witness(Symbol graph, Symbol e, Theorem member, Symbol *w) {
+  ScratchMark mark=theory_scratch_mark();
+  Theorem exists=logic_rewrite(member,set_image_membership(e,graph,swap(context.Bvar0)));
+  *w=fol_witness(get_thm(exists)->y,true);
+  return theory_scratch_return(mark,fol_exists_eliminate(exists));
+}
+static Theorem apply_unique(Theorem all, Symbol e, Symbol d, Theorem first, Theorem second, Theorem key) {
+  ScratchMark mark=theory_scratch_mark();
+  Theorem law=fol_all_eliminate(all,pair(e,d));
+  law=logic_apply(law,bool_implications_conjoin(first,second));
+  return theory_scratch_return(mark,logic_apply(law,key));
+}
+
+PROFILE_PROOF(fun_inverse_relation, (Symbol graph), (graph)) {
+  ScratchMark mark=theory_scratch_mark();
+  Symbol inverse=fun_inverse(graph), goal=fun_relation(inverse), e=fol_witness(goal,false);
+  Symbol guard=and(boolean.True,set_in(e,inverse)), w;
+  Theorem parts=swapped_witness(graph,e,logic_extract(guard,set_in(e,inverse)),&w);
+  ConditionalEquation equality=conditional_equation(logic_and_right(parts));
+  ConditionalEquation first=conditional_congruence(boolean.P0,equality,equality);
+  ConditionalEquation second=conditional_congruence(boolean.P1,equality,equality);
+  ConditionalEquation coords=conditional_symmetry(conditional_congruence(boolean.Pair,first,second));
+  ConditionalEquation shaped=conditional_transitive(equality,coords);
+  Theorem result=fol_all_intro(goal,logic_curry(conditional_predicate(shaped)));
+  return theory_scratch_return(mark,logic_close(result));
+}
+
+/* Swapping interchanges the two uniqueness conditions. This holds for any
+ * set: it does not need pair eta or even assume the original is a relation. */
+static Theorem inverse_unique(Symbol graph) {
+  ScratchMark mark=theory_scratch_mark();
+  Symbol inverse=fun_inverse(graph), original=unique(graph,true), reversed=unique(inverse,false);
+  Theorem directions[2];
+  for (unsigned i=0;i<2;++i) {
+    Symbol source=i ? original : reversed, goal=i ? reversed : original;
+    Symbol set=i ? inverse : graph, zpair=fol_witness(goal,false);
+    Symbol e=p0(zpair), d=p1(zpair);
+    Symbol key=eq_value(i ? p0(e) : p1(e),i ? p0(d) : p1(d));
+    Symbol guard=and(and(source,and(set_in(e,set),set_in(d,set))),key);
+    Theorem first=logic_extract(guard,set_in(e,set)), second=logic_extract(guard,set_in(d,set));
+    Theorem result;
+    if (!i) {
+      first=swapped_member(graph,e,first);
+      second=swapped_member(graph,d,second);
+      result=apply_unique(logic_extract(guard,source),swap(e),swap(d),first,second,logic_extract(guard,key));
+    } else {
+      Symbol w,z;
+      first=swapped_witness(graph,e,first,&w);
+      second=swapped_witness(graph,d,second,&z);
+      ConditionalEquation ew=conditional_equation(logic_and_right(first)), dz=conditional_equation(logic_and_right(second));
+      if (conditional_equations_are_ite()) {
+        /* Transport the whole uniqueness implication from witness coordinates
+         * to edge coordinates. Neither coordinate equality is exported and
+         * the conclusion is never re-imported as a rewriting premise. */
+        ConditionalEquation keys=conditional_congruence(equality_axioms.Eq,
+          conditional_congruence(boolean.P0,ew,ew),conditional_congruence(boolean.P0,dz,dz));
+        ConditionalEquation values=conditional_congruence(equality_axioms.Eq,
+          conditional_congruence(boolean.P1,ew,ew),conditional_congruence(boolean.P1,dz,dz));
+        ConditionalEquation implication=conditional_congruence(boolean.Impl,keys,values);
+        Theorem law=fol_all_eliminate(logic_extract(guard,source),pair(w,z));
+        law=logic_apply(law,bool_implications_conjoin(logic_and_left(first),logic_and_left(second)));
+        result=conditional_truth(law,conditional_symmetry(implication));
+        result=logic_apply(result,logic_extract(guard,key));
+      } else {
+        ConditionalEquation ew1=conditional_congruence(boolean.P0,ew,ew), dz1=conditional_congruence(boolean.P0,dz,dz);
+        ConditionalEquation same=conditional_transitive(conditional_symmetry(ew1),conditional_equation(logic_extract(guard,key)));
+        same=conditional_transitive(same,dz1);
+        result=apply_unique(logic_extract(guard,source),w,z,logic_and_left(first),logic_and_left(second),conditional_predicate(same));
+        ConditionalEquation ew2=conditional_congruence(boolean.P1,ew,ew), dz2=conditional_congruence(boolean.P1,dz,dz);
+        ConditionalEquation final=conditional_transitive(ew2,conditional_equation(result));
+        final=conditional_transitive(final,conditional_symmetry(dz2));
+        result=conditional_predicate(final);
+      }
+    }
+    directions[i]=fol_all_intro(goal,logic_curry(logic_curry(result)));
+  }
+  return theory_scratch_return(mark,bool_implies_antisymm(directions[0],directions[1]));
+}
+
+static Theorem fun_injective_criteria_derive(Symbol graph) {
+  ScratchMark mark=theory_scratch_mark();
+  /* The inverse relation is true and its uniqueness is already an exact
+   * equation: rewrite the conjunction and reassociate it directly. */
+  Symbol relation=fun_relation(graph), first=unique(graph,false), second=unique(graph,true);
+  Theorem equivalence=inverse_unique(graph);
+  Theorem inverse=proof_congruence(boolean.And,proof_symm(fun_inverse_relation(graph)),equivalence);
+  inverse=proof_trans(inverse,proof_equation(proof_instantiate(boolean.commutative,boolean.True,second)));
+  inverse=proof_trans(inverse,proof_equation_symm(proof_instantiate(boolean.identity,second,Y)));
+  Theorem result=proof_congruence(boolean.And,proof_refl(fun_function(graph)),inverse);
+  return theory_scratch_return(mark,proof_trans(result,
+    proof_equation(proof_instantiate3(boolean.associative,relation,first,second))));
+}
+
+static Theorem fun_injective_criteria_recipe(const Symbol *v) {
+  return fun_injective_criteria_derive(v[0]);
+}
+PROFILE_PROOF(fun_injective_criteria, (Symbol graph), (graph)) {
+  static const ProofRecipe recipe={.name="schema fun_injective_criteria",.arity=1,
+    .equation=true,.derive_many=fun_injective_criteria_recipe};
+  Symbol arguments[]={graph};
+  return proof_recipe_apply_many(&recipe,arguments);
+}
+
+/* Inverting twice reconstructs a relation, not an arbitrary set: opaque pair
+ * only has its two projection laws, so the relation premise is essential. */
+static Theorem inverse_insert_derive(const Symbol *v) {
+  Symbol g=v[0],x=v[1],y=v[2],h=fun_insert(g,x,y),inv=fun_inverse(g),j=fun_insert(inv,y,x),ih=fun_inverse(h);
+  Symbol z=set_subset_witness(ih,j),guard=and(boolean.True,set_in(z,ih)),e;
+  Theorem origin=swapped_witness(h,z,logic_extract(guard,set_in(z,ih)),&e);
+  Theorem split=logic_rewrite(logic_and_left(origin),fun_insert_membership(g,x,y,e));
+  Symbol old=and(guard,set_in(e,g)),fresh=and(guard,eq_value(e,pair(x,y)));
+  Theorem member=swapped_member(g,e,logic_extract(old,set_in(e,g)));
+  member=logic_eq_rewrite(member,logic_eq_argument(sets.In,logic_eq_symmetry(logic_weaken(old,logic_and_right(origin))),inv,false));
+  Theorem left=logic_rewrite_reverse(logic_or_intro(member,eq_value(z,pair(y,x)),false),fun_insert_membership(inv,y,x,z));
+  Theorem equal=fol_object_congruence(logic_extract(fresh,eq_value(e,pair(x,y))),swap(context.Bvar0));
+  equal=logic_eq_transitive(logic_weaken(fresh,logic_and_right(origin)),equal);
+  equal=logic_rewrite(equal,fol_equal(get_thm(equal)->y,eq_value(z,pair(y,x))));
+  Theorem right=logic_rewrite_reverse(logic_or_intro(equal,set_in(z,inv),true),fun_insert_membership(inv,y,x,z));
+  Theorem first=set_subset_intro(ih,j,logic_curry(logic_or_cases(split,left,right)));
+  z=set_subset_witness(j,ih);guard=and(boolean.True,set_in(z,j));
+  split=logic_rewrite(logic_extract(guard,set_in(z,j)),fun_insert_membership(inv,y,x,z));
+  old=and(guard,set_in(z,inv));fresh=and(guard,eq_value(z,pair(y,x)));
+  Theorem subset=bool_implication_transitive(logic_from_truth(old,fun_insert_subset(g,x,y)),fun_inverse_subset(g,h));
+  left=logic_apply(bool_implication_transitive(subset,set_subset_eliminate(z,inv,ih)),logic_extract(old,set_in(z,inv)));
+  member=logic_rewrite_reverse(logic_or_intro(refl(fresh,pair(x,y)),set_in(pair(x,y),g),true),fun_insert_membership(g,x,y,pair(x,y)));
+  member=swapped_member(h,pair(x,y),member);
+  member=logic_rewrite(member,fol_equal(get_thm(member)->y,set_in(pair(y,x),ih)));
+  right=logic_eq_rewrite(member,logic_eq_argument(sets.In,logic_eq_symmetry(logic_extract(fresh,eq_value(z,pair(y,x)))),ih,false));
+  Theorem second=set_subset_intro(j,ih,logic_curry(logic_or_cases(split,left,right)));
+  Theorem result=logic_close(logic_rewrite(bool_implications_conjoin(first,second),set_extensionality(ih,j)));
+  return eq_eliminate(proof_as_application(result,equality_axioms.Eq,ih,j));
+}
+Theorem fun_inverse_insert(Symbol g,Symbol x,Symbol y) {
+  static const ProofRecipe r={.name="inverse graph insertion.v1",.arity=3,.equation=true,.derive_many=inverse_insert_derive};
+  Symbol v[]={g,x,y};return proof_recipe_apply_many(&r,v);
+}
+static Theorem fresh_compatible(Symbol g,Symbol x,Symbol y,Theorem absent) {
+  Symbol guard=get_thm(absent)->x,member=set_in(x,fun_domain(g)),local=and(guard,member);
+  return logic_curry(logic_contradiction(logic_extract(local,member),logic_weaken(local,absent),eq_value(fun_apply(g,x),y)));
+}
+static Theorem insert_injective_derive(const Symbol *v) {
+  Symbol g=v[0],x=v[1],y=v[2],inv=fun_inverse(g),h=fun_insert(g,x,y);
+  Symbol nx=unary(boolean.Not,set_in(x,fun_domain(g))),ny=unary(boolean.Not,set_in(y,fun_image(g)));
+  Symbol guard=and(fun_injective(g),and(nx,ny));
+  Theorem inj=logic_extract(guard,fun_injective(g));
+  Theorem forward=bool_implication_transitive(bool_implications_conjoin(logic_and_left(inj),fresh_compatible(g,x,y,logic_extract(guard,nx))),fun_insert_function(g,x,y));
+  Theorem projections=logic_from_truth(guard,fun_inverse_projections(g));
+  Theorem dom=logic_and_left(projections);
+  Theorem change=logic_eq_argument(sets.In,logic_eq_symmetry(dom),y,true);
+  change=logic_eq_congruence(boolean.Not,change,change);
+  Theorem absent=logic_eq_rewrite(logic_extract(guard,ny),change);
+  Theorem backward=bool_implication_transitive(bool_implications_conjoin(logic_and_right(inj),fresh_compatible(inv,y,x,absent)),fun_insert_function(inv,y,x));
+  Theorem same=fun_inverse_insert(g,x,y);
+  Theorem substitution=fol_predicate_congruence(logic_from_truth(guard,proof_equation(eq_introduce(same))),fun_function(context.Bvar0));
+  substitution=logic_rewrite(substitution,fol_equal(get_thm(substitution)->y,eq_value(fun_function(fun_inverse(h)),fun_function(fun_insert(inv,y,x)))));
+  backward=logic_eq_rewrite(backward,logic_eq_symmetry(substitution));
+  return bool_implications_conjoin(forward,backward);
+}
+Theorem fun_insert_injective(Symbol g,Symbol x,Symbol y) {
+  static const ProofRecipe r={.name="fresh graph insertion injective.v1",.arity=3,.derive_many=insert_injective_derive};
+  Symbol v[]={g,x,y};return proof_recipe_apply_many(&r,v);
+}
+static Theorem inverse_involution_derive(const Symbol *v) {
+  Symbol g=v[0],inv=fun_inverse(g),twice=fun_inverse(inv),guard=fun_relation(g);
+  Symbol w=set_subset_witness(twice,g),local=and(guard,set_in(w,twice)),e,d;
+  Theorem outer=swapped_witness(inv,w,logic_extract(local,set_in(w,twice)),&e);
+  Theorem inner=swapped_witness(g,e,logic_and_left(outer),&d);
+  Theorem shaped=logic_apply(fol_all_eliminate(logic_extract(local,guard),d),logic_and_left(inner));
+  Theorem swapped=fol_object_congruence(logic_and_right(inner),swap(context.Bvar0));
+  Theorem equal=logic_eq_transitive(logic_and_right(outer),swapped);
+  equal=logic_eq_transitive(equal,logic_eq_symmetry(shaped));
+  Theorem member=logic_eq_rewrite(logic_and_left(inner),logic_eq_argument(sets.In,logic_eq_symmetry(equal),g,false));
+  Theorem first=set_subset_intro(twice,g,logic_curry(member));
+  w=set_subset_witness(g,twice);local=and(guard,set_in(w,g));
+  member=swapped_member(g,w,logic_extract(local,set_in(w,g)));
+  member=swapped_member(inv,swap(w),member);
+  shaped=logic_apply(fol_all_eliminate(logic_extract(local,guard),w),logic_extract(local,set_in(w,g)));
+  member=logic_eq_rewrite(member,logic_eq_argument(sets.In,logic_eq_symmetry(shaped),twice,false));
+  Theorem second=set_subset_intro(g,twice,logic_curry(member));
+  return logic_rewrite(bool_implications_conjoin(first,second),set_extensionality(twice,g));
+}
+Theorem fun_inverse_involution(Symbol g) {
+  static const ProofRecipe recipe={.name="relation inverse involution.v1",.arity=1,.derive_many=inverse_involution_derive};
+  const Symbol v[]={g};return proof_recipe_apply_many(&recipe,v);
+}
+static Theorem inverse_injective_derive(const Symbol *v) {
+  Symbol g=v[0],guard=fun_injective(g),inv=fun_inverse(g);
+  Theorem function=logic_and_left(logic_assume(guard));
+  Theorem relation=logic_and_left(function);
+  Theorem twice=bool_implication_transitive(relation,fun_inverse_involution(g));
+  Theorem transport=fol_predicate_congruence(logic_eq_symmetry(twice),fun_function(context.Bvar0));
+  transport=logic_rewrite(transport,fol_equal(get_thm(transport)->y,eq_value(fun_function(g),fun_function(fun_inverse(inv)))));
+  return bool_implications_conjoin(logic_and_right(logic_assume(guard)),logic_eq_rewrite(function,transport));
+}
+Theorem fun_inverse_injective(Symbol g) {
+  static const ProofRecipe recipe={.name="inverse preserves injection.v1",.arity=1,.derive_many=inverse_injective_derive};
+  const Symbol v[]={g};return proof_recipe_apply_many(&recipe,v);
+}
+static Theorem inverse_projection(Symbol g,bool second) {
+  Symbol inv=fun_inverse(g),a=second?fun_image(inv):fun_domain(inv),b=second?fun_domain(g):fun_image(g);
+  Symbol w=set_subset_witness(a,b),guard=and(boolean.True,set_in(w,a)),e,d;
+  Theorem projected=fun_projection_witness(inv,w,second,logic_extract(guard,set_in(w,a)),&e);
+  Theorem origin=swapped_witness(g,e,logic_and_left(projected),&d);
+  Symbol op=second?boolean.P1:boolean.P0;
+  Theorem coordinate=fol_object_congruence(logic_and_right(origin),unary(op,context.Bvar0));
+  coordinate=logic_eq_transitive(logic_and_right(projected),coordinate);
+  Theorem member=fun_projection_intro(g,w,d,!second,logic_and_left(origin),coordinate);
+  Theorem first=set_subset_intro(a,b,logic_curry(member));
+  w=set_subset_witness(b,a);guard=and(boolean.True,set_in(w,b));
+  projected=fun_projection_witness(g,w,!second,logic_extract(guard,set_in(w,b)),&e);
+  member=swapped_member(g,e,logic_and_left(projected));
+  member=fun_projection_intro(inv,w,swap(e),second,member,logic_and_right(projected));
+  Theorem last=set_subset_intro(b,a,logic_curry(member));
+  return logic_close(logic_rewrite(bool_implications_conjoin(first,last),set_extensionality(a,b)));
+}
+static Theorem inverse_projections_derive(const Symbol *v) {
+  Theorem domain=logic_from_truth(boolean.True,inverse_projection(v[0],false));
+  Theorem image=logic_from_truth(boolean.True,inverse_projection(v[0],true));
+  return logic_close(bool_implications_conjoin(domain,image));
+}
+Theorem fun_inverse_projections(Symbol g) {
+  static const ProofRecipe recipe={.name="inverse graph projections.v1",.arity=1,.equation=true,.derive_many=inverse_projections_derive};
+  const Symbol v[]={g};return proof_recipe_apply_many(&recipe,v);
+}
+
+/* Cancellation through an injective graph, on its domain. */
+static Theorem injective_values_derive(const Symbol *v) {
+  Symbol g=v[0],x=v[1],y=v[2],fx=fun_apply(g,x),fy=fun_apply(g,y);
+  Symbol guard=and(fun_injective(g),and(and(set_in(x,fun_domain(g)),set_in(y,fun_domain(g))),eq_value(fx,fy)));
+  Theorem function=logic_and_left(logic_extract(guard,fun_injective(g)));
+  Theorem ex=bool_implication_transitive(bool_implications_conjoin(function,logic_extract(guard,set_in(x,fun_domain(g)))),fun_apply_edge(g,x));
+  Theorem ey=bool_implication_transitive(bool_implications_conjoin(function,logic_extract(guard,set_in(y,fun_domain(g)))),fun_apply_edge(g,y));
+  Theorem criteria=logic_rewrite(logic_extract(guard,fun_injective(g)),fun_injective_criteria(g));
+  Theorem uniqueness=logic_and_right(logic_and_right(criteria));
+  return apply_unique(uniqueness,pair(x,fx),pair(y,fy),ex,ey,logic_extract(guard,eq_value(fx,fy)));
+}
+Theorem fun_injective_values(Symbol g,Symbol x,Symbol y) {
+  static const ProofRecipe recipe={.name="injective graph value cancellation.v1",.arity=3,.derive_many=injective_values_derive};
+  const Symbol v[]={g,x,y};return proof_recipe_apply_many(&recipe,v);
+}
+
+/* A single edge is a bijection between the two singleton coordinate sets. */
+static Theorem singleton_projection(Symbol edge,bool second) {
+  Symbol g=set_singleton(edge),range=second?fun_image(g):fun_domain(g),op=second?boolean.P1:boolean.P0;
+  Symbol target=set_singleton(unary(op,edge)),w=set_subset_witness(range,target),local=and(boolean.True,set_in(w,range)),e;
+  Theorem origin=fun_projection_witness(g,w,second,logic_extract(local,set_in(w,range)),&e);
+  Theorem equal=logic_rewrite(logic_and_left(origin),set_singleton_membership(e,edge));
+  Theorem coordinate=fol_object_congruence(equal,unary(op,context.Bvar0));
+  equal=logic_eq_transitive(logic_and_right(origin),coordinate);
+  Theorem member=logic_rewrite_reverse(equal,set_singleton_membership(w,unary(op,edge)));
+  Theorem first=set_subset_intro(range,target,logic_curry(member));
+  w=set_subset_witness(target,range);local=and(boolean.True,set_in(w,target));
+  equal=logic_rewrite(logic_extract(local,set_in(w,target)),set_singleton_membership(w,unary(op,edge)));
+  member=logic_from_truth(local,proof_symm(set_singleton_contains(edge)));
+  member=fun_projection_intro(g,w,edge,second,member,equal);
+  Theorem last=set_subset_intro(target,range,logic_curry(member));
+  return logic_close(logic_rewrite(bool_implications_conjoin(first,last),set_extensionality(range,target)));
+}
+static Theorem singleton_graph_derive(const Symbol *v) {
+  Symbol a=v[0],b=v[1],edge=pair(a,b),g=set_singleton(edge);
+  Symbol goal=fun_relation(g),e=fol_witness(goal,false),guard=and(boolean.True,set_in(e,g));
+  Theorem equal=logic_rewrite(logic_extract(guard,set_in(e,g)),set_singleton_membership(e,edge));
+  Theorem coordinates=fol_object_congruence(equal,pair(p0(context.Bvar0),p1(context.Bvar0)));
+  Theorem shape=logic_eq_transitive(equal,logic_eq_symmetry(coordinates));
+  Theorem relation=fol_all_intro(goal,logic_curry(shape)),uniqueness[2];
+  for(unsigned i=0;i<2;++i) {
+    goal=unique(g,i!=0);Symbol w=fol_witness(goal,false),x=p0(w),y=p1(w);
+    Symbol key=i?boolean.P1:boolean.P0,value=i?boolean.P0:boolean.P1;
+    guard=and(and(boolean.True,and(set_in(x,g),set_in(y,g))),eq_value(unary(key,x),unary(key,y)));
+    Theorem left=logic_rewrite(logic_extract(guard,set_in(x,g)),set_singleton_membership(x,edge));
+    Theorem right=logic_rewrite(logic_extract(guard,set_in(y,g)),set_singleton_membership(y,edge));
+    equal=logic_eq_transitive(left,logic_eq_symmetry(right));
+    equal=fol_object_congruence(equal,unary(value,context.Bvar0));
+    uniqueness[i]=fol_all_intro(goal,logic_curry(logic_curry(equal)));
+  }
+  Theorem conditions=bool_implications_conjoin(relation,bool_implications_conjoin(uniqueness[0],uniqueness[1]));
+  Theorem injection=logic_rewrite_reverse(conditions,fun_injective_criteria(g));
+  Theorem domain=logic_from_truth(boolean.True,singleton_projection(edge,false));
+  Theorem image=logic_from_truth(boolean.True,singleton_projection(edge,true));
+  return logic_close(bool_implications_conjoin(injection,bool_implications_conjoin(domain,image)));
+}
+Theorem fun_singleton_properties(Symbol a,Symbol b) {
+  static const ProofRecipe recipe={.name="singleton graph bijection.v1",.arity=2,.equation=true,.derive_many=singleton_graph_derive};
+  const Symbol v[]={a,b};return proof_recipe_apply_many(&recipe,v);
+}
+
+/* Shared projection laws for image-defined graph maps. */
+static Theorem image_projection_match(Theorem t,Symbol target) {
+  return get_thm(t)->y==target?t:logic_rewrite(t,fol_equal(get_thm(t)->y,target));
+}
+static Theorem image_graph_projection(Symbol a,Symbol body,bool second_coordinate) {
+  theory_require(!second_coordinate || body==context.Bvar0,"identity graph range");
+  Symbol coordinate=second_coordinate?boolean.P1:boolean.P0;
+  Symbol map=term(boolean.Pair,context.Bvar0,body),g=set_image(a,map),dom=second_coordinate?fun_image(g):fun_domain(g);
+  Symbol w=set_subset_witness(dom,a),guard=set_in(w,dom),e;
+  Theorem origin=fun_projection_witness(g,w,second_coordinate,logic_assume(guard),&e);
+  Theorem from=logic_rewrite(logic_and_left(origin),set_image_membership(e,a,map));
+  Symbol x=fol_witness(get_thm(from)->y,true);from=fol_exists_eliminate(from);
+  Symbol value=get_thm(fol_value(x,body))->f;
+  from=image_projection_match(from,and(set_in(x,a),eq_value(e,term(boolean.Pair,x,value))));
+  Theorem key=logic_eq_argument(coordinate,logic_and_right(from),e,false);
+  key=image_projection_match(key,eq_value(unary(coordinate,e),x));
+  key=logic_eq_transitive(logic_and_right(origin),key);
+  Theorem member=logic_eq_rewrite(logic_and_left(from),logic_eq_argument(sets.In,logic_eq_symmetry(key),a,false));
+  Theorem first=set_subset_intro(dom,a,logic_from_truth(boolean.True,proof_equation(member)));
+  w=set_subset_witness(a,dom);guard=set_in(w,a);value=get_thm(fol_value(w,body))->f;
+  e=term(boolean.Pair,w,value);
+  Theorem law=set_image_membership(e,a,map);
+  Theorem equal=logic_from_truth(guard,proof_equation(eq_reflexive(e)));
+  member=fol_exists_intro(get_thm(law)->f,w,bool_implications_conjoin(logic_assume(guard),equal));
+  member=logic_rewrite_reverse(image_projection_match(member,get_thm(law)->f),law);
+  member=fun_projection_member(g,e,second_coordinate,member);
+  member=image_projection_match(member,set_in(w,dom));
+  Theorem second=set_subset_intro(a,dom,logic_from_truth(boolean.True,proof_equation(member)));
+  return logic_close(logic_rewrite(bool_implications_conjoin(first,second),set_extensionality(dom,a)));
+}
+static Theorem image_graph_domain_derive(const Symbol *v) { return image_graph_projection(v[0],v[1],false); }
+Theorem fun_image_domain(Symbol a,Symbol body) {
+  static const ProofRecipe recipe={.name="image graph domain.v1",.arity=2,.equation=true,.derive_many=image_graph_domain_derive};
+  const Symbol v[]={a,body};return proof_recipe_apply_many(&recipe,v);
+}
+
+static Theorem identity_range_derive(const Symbol *v) {
+  return image_graph_projection(v[0],context.Bvar0,true);
+}
+Theorem fun_identity_range(Symbol a) {
+  static const ProofRecipe recipe={.name="identity graph range.v1",.arity=1,.equation=true,.derive_many=identity_range_derive};
+  const Symbol v[]={a};return proof_recipe_apply_many(&recipe,v);
+}
+
+/* Named graph construction is the public interface. Its laws specialize the
+ * existing image-graph lemmas; each bridge is itself a shared recipe. */
+static Symbol function_graph_operator(DefinitionState *s) {
+  Symbol op=require_function_graph(s);
+  proof_recipes_add_constructor(op);
+  return op;
+}
+Symbol fun_graph(DefinitionState *s,Symbol a,Symbol body) {
+  return term(function_graph_operator(s),a,body);
+}
+static Theorem graph_function_derive(Symbol op,Symbol a,Symbol body,Symbol unused) {
+  (void)unused;
+  Theorem law=fun_image_function(a,body);
+  return proof_trans(law,fol_equal(get_thm(law)->f,fun_function(term(op,a,body))));
+}
+Theorem fun_graph_function(DefinitionState *s,Symbol a,Symbol body) {
+  ProofRecipe recipe={.name="functionGraph functionality.v1",.arity=2,.equation=true,
+    .parameter=function_graph_operator(s),.derive_for=graph_function_derive};
+  return proof_recipe_apply(&recipe,a,body,Y);
+}
+static Theorem graph_domain_derive(Symbol op,Symbol a,Symbol body,Symbol unused) {
+  (void)unused;
+  Theorem law=fun_image_domain(a,body);
+  return proof_trans(law,fol_equal(get_thm(law)->f,eq_value(fun_domain(term(op,a,body)),a)));
+}
+Theorem fun_graph_domain(DefinitionState *s,Symbol a,Symbol body) {
+  ProofRecipe recipe={.name="functionGraph domain.v1",.arity=2,.equation=true,
+    .parameter=function_graph_operator(s),.derive_for=graph_domain_derive};
+  return proof_recipe_apply(&recipe,a,body,Y);
+}
+static Theorem graph_value_derive(Symbol op,Symbol a,Symbol body,Symbol x) {
+  Theorem law=fun_image_value(a,body,x);
+  Symbol goal=eq_value(fun_apply(term(op,a,body),x),ctx_let(x,body));
+  return logic_rewrite(law,fol_equal(get_thm(law)->y,goal));
+}
+Theorem fun_graph_value(DefinitionState *s,Symbol a,Symbol body,Symbol x) {
+  ProofRecipe recipe={.name="functionGraph application.v1",.arity=3,
+    .parameter=function_graph_operator(s),.derive_for=graph_value_derive};
+  return proof_recipe_apply(&recipe,a,body,x);
+}
+static Theorem graph_membership_derive(Symbol op,Symbol a,Symbol body,Symbol e) {
+  Symbol raw=set_image(a,pair(context.Bvar0,body));
+  Theorem expansion=fol_equal(term(op,a,body),raw);
+  return proof_trans(proof_congruence(sets.In,proof_refl(e),expansion),set_image_membership(e,a,pair(context.Bvar0,body)));
+}
+Theorem fun_graph_membership(DefinitionState *s,Symbol a,Symbol body,Symbol e) {
+  ProofRecipe recipe={.name="functionGraph membership.v1",.arity=3,.equation=true,
+    .parameter=function_graph_operator(s),.derive_for=graph_membership_derive};
+  return proof_recipe_apply(&recipe,a,body,e);
+}
+Theorem fun_graph_witness(DefinitionState *s,Symbol a,Symbol body,Symbol e,Theorem member,Symbol *x) {
+  ScratchMark mark=theory_scratch_mark();
+  Theorem exists=logic_rewrite(member,fun_graph_membership(s,a,body,e));
+  *x=fol_witness(get_thm(exists)->y,true);
+  Theorem result=fol_exists_eliminate(exists);
+  Symbol value=get_thm(fol_value(*x,body))->f;
+  return theory_scratch_return(mark,image_projection_match(result,and(set_in(*x,a),eq_value(e,pair(*x,value)))));
+}
+static Theorem graph_identity_range_derive(Symbol op,Symbol a,Symbol unused,Symbol ignored) {
+  (void)unused;(void)ignored;
+  Theorem law=fun_identity_range(a);
+  return proof_trans(law,fol_equal(get_thm(law)->f,eq_value(fun_image(term(op,a,context.Bvar0)),a)));
+}
+Theorem fun_graph_identity_range(DefinitionState *s,Symbol a) {
+  ProofRecipe recipe={.name="functionGraph identity range.v1",.arity=1,.equation=true,
+    .parameter=function_graph_operator(s),.derive_for=graph_identity_range_derive};
+  return proof_recipe_apply(&recipe,a,Y,Y);
+}
+
+static Theorem graph_range_raw_derive(const Symbol *v) {
+  Symbol a=v[0],body=v[1],map=pair(context.Bvar0,body),g=set_image(a,map),im=fun_image(g),target=set_image(a,body);
+  Symbol z=set_subset_witness(im,target),guard=set_in(z,im),e;
+  Theorem projected=fun_projection_witness(g,z,true,logic_assume(guard),&e);
+  Theorem origin=logic_rewrite(logic_and_left(projected),set_image_membership(e,a,map));
+  Symbol x=fol_witness(get_thm(origin)->y,true),value=get_thm(fol_value(x,body))->f;origin=fol_exists_eliminate(origin);
+  origin=image_projection_match(origin,and(set_in(x,a),eq_value(e,pair(x,value))));
+  Theorem equal=logic_eq_argument(boolean.P1,logic_and_right(origin),e,false);
+  equal=image_projection_match(equal,eq_value(p1(e),value));equal=logic_eq_transitive(logic_and_right(projected),equal);
+  Theorem law=set_image_membership(z,a,body);
+  Theorem member=fol_exists_intro(get_thm(law)->f,x,bool_implications_conjoin(logic_and_left(origin),equal));
+  member=logic_rewrite_reverse(member,law);
+  Theorem first=set_subset_intro(im,target,logic_from_truth(boolean.True,proof_equation(member)));
+  z=set_subset_witness(target,im);guard=set_in(z,target);law=set_image_membership(z,a,body);
+  origin=logic_rewrite(logic_assume(guard),law);x=fol_witness(get_thm(origin)->y,true);origin=fol_exists_eliminate(origin);
+  value=get_thm(fol_value(x,body))->f;origin=image_projection_match(origin,and(set_in(x,a),eq_value(z,value)));
+  e=pair(x,value);law=set_image_membership(e,a,map);
+  member=fol_exists_intro(get_thm(law)->f,x,bool_implications_conjoin(logic_and_left(origin),refl(guard,e)));
+  member=logic_rewrite_reverse(member,law);
+  equal=image_projection_match(logic_and_right(origin),eq_value(z,p1(e)));
+  member=fun_projection_intro(g,z,e,true,member,equal);
+  Theorem second=set_subset_intro(target,im,logic_from_truth(boolean.True,proof_equation(member)));
+  return logic_close(logic_rewrite(bool_implications_conjoin(first,second),set_extensionality(im,target)));
+}
+static Theorem graph_range_derive(Symbol op,Symbol a,Symbol body,Symbol unused) {
+  (void)unused;static const ProofRecipe raw={.name="image graph range.v1",.arity=2,.equation=true,.derive_many=graph_range_raw_derive};
+  Symbol args[]={a,body};Theorem law=proof_recipe_apply_many(&raw,args);
+  return proof_trans(law,fol_equal(get_thm(law)->f,eq_value(fun_image(term(op,a,body)),set_image(a,body))));
+}
+Theorem fun_graph_range(DefinitionState *s,Symbol a,Symbol body) {
+  ProofRecipe r={.name="functionGraph range.v1",.arity=2,.equation=true,.parameter=function_graph_operator(s),.derive_for=graph_range_derive};
+  return proof_recipe_apply(&r,a,body,Y);
+}
+Symbol fun_graph_injectivity_predicate(Symbol a,Symbol body) {
+  Symbol x=p0(context.Bvar0),y=p1(context.Bvar0),shift=ctx_comp(body,ctx_keep(context.Tail));
+  return quant_all_implies(and(set_in(x,ctx_lift(a)),set_in(y,ctx_lift(a))),implies(eq_value(ctx_let(x,shift),ctx_let(y,shift)),eq_value(x,y)));
+}
+static Theorem image_graph_injective_derive(const Symbol *v) {
+  Symbol a=v[0],body=v[1],g=set_image(a,pair(context.Bvar0,body)),guard=fun_graph_injectivity_predicate(a,body);
+  Theorem function=logic_from_truth(guard,fun_image_function(a,body));
+  Symbol uq=unique(g,true),w=fol_witness(uq,false),p=p0(w),q=p1(w),key=eq_value(p1(p),p1(q));
+  Symbol local=and(and(guard,and(set_in(p,g),set_in(q,g))),key);
+  Theorem left=logic_rewrite(logic_extract(local,set_in(p,g)),set_image_membership(p,a,pair(context.Bvar0,body)));
+  Theorem right=logic_rewrite(logic_extract(local,set_in(q,g)),set_image_membership(q,a,pair(context.Bvar0,body)));
+  Symbol x=fol_witness(get_thm(left)->y,true),y=fol_witness(get_thm(right)->y,true);
+  left=fol_exists_eliminate(left);right=fol_exists_eliminate(right);
+  Symbol fx=get_thm(fol_value(x,body))->f,fy=get_thm(fol_value(y,body))->f;
+  left=image_projection_match(left,and(set_in(x,a),eq_value(p,pair(x,fx))));
+  right=image_projection_match(right,and(set_in(y,a),eq_value(q,pair(y,fy))));
+  Theorem pe=logic_and_right(left),qe=logic_and_right(right);
+  Theorem px=image_projection_match(logic_eq_congruence(boolean.P1,pe,pe),eq_value(p1(p),fx));
+  Theorem qy=image_projection_match(logic_eq_congruence(boolean.P1,qe,qe),eq_value(p1(q),fy));
+  Theorem eq=logic_eq_transitive(logic_eq_transitive(logic_eq_symmetry(px),logic_extract(local,key)),qy);
+  Theorem cancel=fol_all_eliminate(logic_extract(local,guard),pair(x,y));
+  Symbol claim=implies(and(set_in(x,a),set_in(y,a)),implies(eq_value(fx,fy),eq_value(x,y)));
+  cancel=image_projection_match(cancel,claim);
+  cancel=logic_apply(logic_apply(cancel,bool_implications_conjoin(logic_and_left(left),logic_and_left(right))),eq);
+  px=image_projection_match(logic_eq_congruence(boolean.P0,pe,pe),eq_value(p0(p),x));
+  qy=image_projection_match(logic_eq_congruence(boolean.P0,qe,qe),eq_value(p0(q),y));
+  eq=logic_eq_transitive(logic_eq_transitive(px,cancel),logic_eq_symmetry(qy));
+  Theorem injectivity=fol_all_intro(uq,logic_curry(logic_curry(eq)));
+  Theorem conditions=bool_implications_conjoin(logic_and_left(function),bool_implications_conjoin(logic_and_right(function),injectivity));
+  return logic_rewrite_reverse(conditions,fun_injective_criteria(g));
+}
+static Theorem graph_injective_derive(Symbol op,Symbol a,Symbol body,Symbol unused) {
+  (void)unused;static const ProofRecipe raw={.name="injective image graph from values.v1",.arity=2,.derive_many=image_graph_injective_derive};
+  Symbol args[]={a,body};Theorem law=proof_recipe_apply_many(&raw,args);
+  return logic_rewrite(law,fol_equal(get_thm(law)->y,fun_injective(term(op,a,body))));
+}
+Theorem fun_graph_injective(DefinitionState *s,Symbol a,Symbol body) {
+  ProofRecipe r={.name="functionGraph injective from values.v1",.arity=2,.parameter=function_graph_operator(s),.derive_for=graph_injective_derive};
+  return proof_recipe_apply(&r,a,body,Y);
+}
+
+static Theorem injectivity_union_derive(const Symbol *v) {
+  Symbol a=v[0],b=v[1],body=v[2],u=set_union2(a,b),ia=set_image(a,body),ib=set_image(b,body);
+  Symbol pa=fun_graph_injectivity_predicate(a,body),pb=fun_graph_injectivity_predicate(b,body),dj=set_disjoint(ia,ib),guard=and(pa,and(pb,dj));
+  Symbol goal=fun_graph_injectivity_predicate(u,body),w=fol_witness(goal,false),x=p0(w),y=p1(w);
+  Symbol fx=get_thm(fol_value(x,body))->f,fy=get_thm(fol_value(y,body))->f,key=eq_value(fx,fy),members=and(set_in(x,u),set_in(y,u)),local=and(and(guard,members),key);
+  Theorem xc=logic_rewrite(logic_extract(local,set_in(x,u)),set_union2_membership(x,a,b)),branches[2];
+  for(unsigned i=0;i<2;++i) {
+    Symbol first=i?b:a,firstguard=and(local,set_in(x,first));
+    Theorem yc=logic_rewrite(logic_extract(firstguard,set_in(y,u)),set_union2_membership(y,a,b)),cases[2];
+    for(unsigned j=0;j<2;++j) {
+      Symbol second=j?b:a,g=and(firstguard,set_in(y,second));
+      if(i==j) {
+        Theorem law=fol_all_eliminate(logic_extract(g,i?pb:pa),pair(x,y));
+        law=image_projection_match(law,implies(and(set_in(x,first),set_in(y,first)),implies(key,eq_value(x,y))));
+        cases[j]=logic_apply(logic_apply(law,bool_implications_conjoin(logic_extract(g,set_in(x,first)),logic_extract(g,set_in(y,first)))),logic_extract(g,key));
+      } else {
+        Theorem ml=set_image_membership(fx,first,body),mr=set_image_membership(fy,second,body);
+        Theorem left=fol_exists_intro(get_thm(ml)->f,x,bool_implications_conjoin(logic_extract(g,set_in(x,first)),refl(g,fx)));
+        Theorem right=fol_exists_intro(get_thm(mr)->f,y,bool_implications_conjoin(logic_extract(g,set_in(y,second)),refl(g,fy)));
+        left=logic_rewrite_reverse(left,ml);right=logic_rewrite_reverse(right,mr);
+        if(!i) {
+          right=logic_eq_rewrite(right,logic_eq_argument(sets.In,logic_eq_symmetry(logic_extract(g,key)),ib,false));
+          cases[j]=logic_contradiction(right,set_disjoint_member(ia,ib,fx,logic_extract(g,dj),left),eq_value(x,y));
+        } else {
+          left=logic_eq_rewrite(left,logic_eq_argument(sets.In,logic_extract(g,key),ib,false));
+          cases[j]=logic_contradiction(left,set_disjoint_member(ia,ib,fy,logic_extract(g,dj),right),eq_value(x,y));
+        }
+      }
+    }
+    branches[i]=logic_or_cases(yc,cases[0],cases[1]);
+  }
+  return fol_all_intro(goal,logic_curry(logic_curry(logic_or_cases(xc,branches[0],branches[1]))));
+}
+Theorem fun_graph_injectivity_union(Symbol a,Symbol b,Symbol body) {
+  static const ProofRecipe r={.name="injectivity on disjoint image union.v1",.arity=3,.derive_many=injectivity_union_derive};
+  Symbol v[]={a,b,body};return proof_recipe_apply_many(&r,v);
 }

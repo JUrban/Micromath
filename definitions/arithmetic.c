@@ -435,6 +435,16 @@ static Symbol challenge_int_add_closed(DefinitionState *s) {
   Symbol sAdd=require_integer_add(s);
   return definition_expression(s,Int(Add(R(X),R(Y))));
 }
+static Symbol challenge_int_add_cancel_left(DefinitionState *s) {
+  Operations o=operations(s);Symbol sAdd=require_integer_add(s),sToInt=require_to_int(s);
+  return definition_expression(s,IMP(EQ(Add(R(Y),P0(R(X))),Add(R(Y),P1(R(X)))),EQ(ToInt(P0(R(X))),ToInt(P1(R(X))))));
+}
+static Symbol challenge_natural_add_interval(DefinitionState *s) {
+  Operations o=operations(s);Symbol sNat=require_natural(s),sAdd=require_integer_add(s);
+  Symbol image=definition_symbol(s,"set.Image"),un=definition_symbol(s,"set.Union2"),disjoint=definition_symbol(s,"set.Disjoint");
+  const DefinitionExpr *shift=A(image,R(Y),Add(L(R(X)),B)),*sum=Add(R(X),R(Y));
+  return definition_expression(s,IMP(AND(Nat(R(X)),Nat(R(Y))),AND(Nat(sum),AND(EQ(A(un,R(X),shift),sum),A(disjoint,R(X),shift)))));
+}
 static Symbol challenge_int_add_zero_right(DefinitionState *s) {
   Operations o=operations(s);
   Symbol sToInt=require_to_int(s);
@@ -893,6 +903,8 @@ static Symbol challenge_positive_mul(DefinitionState *s) {
   return definition_expression(s,EQ(ToNat(Mul(R(X),ToNat(R(Y)))),Mul(ToNat(R(X)),ToNat(R(Y)))));
 }
 static const DefinitionChallenge challenges[]={
+  {"int-add-cancel-left","Addition cancels on normalized arguments",{"challenge.arithmetic.int-add-cancel-left.v1",NULL,2,0,challenge_int_add_cancel_left,NULL}},
+  {"natural-add-interval","A translated natural interval completes an initial segment",{"challenge.arithmetic.natural-add-interval.v1",NULL,2,0,challenge_natural_add_interval,NULL}},
   {"int-positive-part-mul","Positive part commutes with natural scaling",{"challenge.arithmetic.int-positive-part-mul.v1",NULL,2,0,challenge_positive_mul,NULL}},
   {"int-positive-part-add","Positive part distributes over a clipped summand",{"challenge.arithmetic.int-positive-part-add.v1",NULL,2,0,challenge_positive_add,NULL}},
   {"int-positive-part-decomposition","An integer is its positive part minus its negative part",{"challenge.arithmetic.int-positive-part-decomposition.v1",NULL,1,0,challenge_positive_decomposition,NULL}},

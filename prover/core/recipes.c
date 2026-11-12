@@ -450,6 +450,7 @@ static bool same(const ProofRecipe *a, const ProofRecipe *b) {
          a->derive_many==b->derive_many && a->arity==b->arity && a->equation==b->equation;
 }
 bool proof_recipe_shared(const ProofRecipe *recipe) {
+  if(recipe->library && lemma_store_active())return true;
   if (!entries || (recipe->derive_many && !mathematical)) return false;
   for (size_t i=0;i<count;++i) if (same(&entries[i].recipe,recipe)) return true;
   return count<capacity;
@@ -630,16 +631,22 @@ Theorem proof_template_substitute(Symbol symbol,Symbol x,Symbol y) {
   return theory_scratch_return(frame,result);
 }
 
+typedef struct LibraryBuild LibraryBuild;
+struct LibraryBuild { const char *key; LibraryBuild *previous; };
+static LibraryBuild *library_building;
+static Theorem library_template_existing(void *data) { return *(Theorem *)data; }
+
 static Theorem apply_recipe(const ProofRecipe *recipe,const Symbol *arguments,
                             size_t fact_count,const Theorem *facts,bool formal) {
   theory_require((recipe->derive!=NULL)+(recipe->derive_for!=NULL)+(recipe->derive_many!=NULL)==1,
                  "recipe callback");
   theory_require((arguments || formal) && recipe->arity>=1 && (recipe->derive_many || recipe->arity<=3),"recipe arity");
   theory_require(!fact_count || facts,"recipe facts");
-  bool sharing=entries && (!recipe->derive_many || mathematical);
+  bool library=recipe->library && lemma_store_active();
+  bool sharing=!library && entries && (!recipe->derive_many || mathematical);
   ScratchMark frame=theory_scratch_mark();
   proof_profile_enter(recipe->name);
-  if (sharing && !formal) ++stats.applications;
+  if ((sharing || library) && !formal) ++stats.applications;
   size_t i=0;
   if (sharing) for (;i<count;++i) if (same(&entries[i].recipe,recipe)) break;
   char *key=(!sharing || i==count) ? recipe_key(recipe) : NULL;
@@ -651,7 +658,19 @@ static Theorem apply_recipe(const ProofRecipe *recipe,const Symbol *arguments,
     theory_require(!recipe->equation || (h.x==X && h.y==Y),"loaded recipe equality shape");
   }
   Theorem lemma;
-  if (!sharing || (i==count && count==capacity)) {
+  if (library) {
+    if(!loaded) {
+      for(LibraryBuild *p=library_building;p;p=p->previous)
+        theory_require(strcmp(p->key,key)!=0,"recursive library recipe");
+      LibraryBuild current={key,library_building};library_building=&current;
+      proof_profile_enter("library recipe build");observe_build(recipe,true);
+      Theorem built=derive_formal(recipe);
+      loaded=lemma_require(key,*get_thm(built),library_template_existing,&built);
+      ++stats.builds;observe_build(recipe,false);proof_profile_leave();
+      library_building=current.previous;
+    }
+    lemma=loaded;
+  } else if (!sharing || (i==count && count==capacity)) {
     if (loaded) lemma=loaded;
     else if (!fact_count && !formal) {
       free(key);
@@ -676,7 +695,7 @@ static Theorem apply_recipe(const ProofRecipe *recipe,const Symbol *arguments,
         Theorem u=proof_refl(h.x), v=proof_refl(h.y), out=proof_refl(h.out);
         theory_require(rule_substitute1(proof,u,v,out,entries[i].theorem),"store derived recipe theorem");
         entries[i].ready=true; ++stats.builds;
-        if (key) lemma_store_publish(key,entries[i].theorem);
+        /* Temporary cached schemas are not promoted into saved theory state. */
         theory_scratch_reset(building);
         observe_build(recipe,false);
         proof_profile_leave();
@@ -711,7 +730,6 @@ Theorem proof_recipe_template(const ProofRecipe *recipe) {
   return apply_recipe(recipe,NULL,0,NULL,true);
 }
 
-static Theorem library_template_existing(void *data) { return *(Theorem *)data; }
 Theorem proof_recipe_library_template(const ProofRecipe *recipe) {
   char *key=recipe_key(recipe);
   if(!key) return proof_recipe_template(recipe);

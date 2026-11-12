@@ -14,7 +14,7 @@ static Theorem membership_extensionality_derive(const Symbol *args) {
   return theory_scratch_return(mark,proof_trans(result,set_extensionality(a,b)));
 }
 
-PROFILE_PROOF(set_equal_membership, (Symbol a, Symbol b, SetMembershipProof prove, void *data), (a, b, prove, data)) {
+PROFILE_PROOF(set_equal_membership_fact, (Symbol a, Symbol b, SetMembershipProof prove, void *data), (a, b, prove, data)) {
   ScratchMark mark=theory_scratch_mark();
   static const ProofRecipe recipe={.name="schema membership extensionality",.arity=2,
     .equation=true,.derive_many=membership_extensionality_derive};
@@ -22,6 +22,7 @@ PROFILE_PROOF(set_equal_membership, (Symbol a, Symbol b, SetMembershipProof prov
   Theorem extensionality=proof_recipe_apply_many(&recipe,args);
   Symbol quantified=get_thm(extensionality)->out, w=fol_witness(quantified,false);
   Theorem equal=prove(w,data);
+  if(!equal){theory_scratch_reset(mark);return 0;}
   ThmBody h=*get_thm(equal);
   theory_require(h.out==set_in(w,a) && h.f==set_in(w,b) && h.x==X && h.y==Y,
     "membership equivalence callback mismatch");
@@ -30,8 +31,11 @@ PROFILE_PROOF(set_equal_membership, (Symbol a, Symbol b, SetMembershipProof prov
   Theorem both=proof_trans(proof_symm(bool_and_idempotent(boolean.True)),
     proof_congruence(boolean.And,proof_equation(forward),proof_equation(backward)));
   Theorem all=logic_close(fol_all_intro(quantified,logic_from_truth(boolean.True,both)));
-  return theory_scratch_return(mark,eq_eliminate(proof_as_application(
-    proof_trans(all,extensionality),equality_axioms.Eq,a,b)));
+  return theory_scratch_return(mark,proof_trans(all,extensionality));
+}
+Theorem set_equal_membership(Symbol a,Symbol b,SetMembershipProof prove,void *data) {
+  Theorem fact=set_equal_membership_fact(a,b,prove,data);
+  return fact?eq_eliminate(proof_as_application(fact,equality_axioms.Eq,a,b)):0;
 }
 
 static Symbol shifted(Symbol env) { return term(boolean.Pair, context.Bvar0, ctx_lift(env)); }
@@ -281,6 +285,10 @@ static Theorem membership_transport(Symbol value, Symbol env) {
   } else if (definition && h.f == context.Lift) {
     result = proof_congruence(context.Comp, proof_expand(context.Lift, h.x, h.y), proof_refl(env));
     result = proof_trans(result, membership_transport(ctx_comp(h.x, context.Tail), env));
+  } else if (definition && h.f == sets.Subset) {
+    result = set_subset_context(h.x,h.y,env);
+    Theorem first=membership_transport(h.x,env),second=membership_transport(h.y,env);
+    result=proof_trans(result,proof_congruence(sets.Subset,first,second));
   } else if (definition && (h.f == sets.In || h.f == equality_axioms.Eq || h.f == boolean.And || h.f == boolean.Or)) {
     result = ctx_congruence(h.f, h.x, h.y, env);
     Theorem first = membership_transport(h.x, env), second = membership_transport(h.y, env);
@@ -471,4 +479,42 @@ RECIPE3(set_select_context) {
   mapped=proof_trans(mapped,proof_congruence(conditional.Ite,proof_refl(quant_rebase(b,env)),children));
   result=proof_trans(result,proof_congruence(sets.Iunion,proof_refl(ctx_comp(a,env)),mapped));
   return theory_scratch_return(mark,proof_trans(result,proof_symm(set_definition(prover_select(),ctx_comp(a,env),quant_rebase(b,env)))));
+}
+
+/* Close the membership characterization before composing the environment.
+ * This needs no inverse of the context map and adds no opaque assumptions. */
+typedef struct {Symbol a,env,predicate;Theorem all;} PowersetContext;
+static Theorem powerset_context_member(Symbol element,void *data) {
+  PowersetContext *c=data;Symbol rebased=quant_rebase(c->predicate,c->env);
+  Theorem truth=bool_apply_implication(quant_all_eliminate(element,rebased),c->all);
+  Theorem evaluated=proof_trans(quant_rebase_at(element,c->predicate,c->env),membership_transport(c->predicate,term(boolean.Pair,element,c->env)));
+  ThmBody eq=*get_thm(theory_node(get_thm(evaluated)->f).definition);
+  theory_require(eq.f==equality_axioms.Eq,"transported powerset characterization");
+  truth=proof_trans(truth,ite_rewrite(evaluated,proof_refl(boolean.True),proof_refl(boolean.False)));
+  truth=proof_trans(truth,proof_symm(eq_proposition(eq.x,eq.y)));
+  Theorem equality=eq_eliminate(proof_as_application(truth,equality_axioms.Eq,eq.x,eq.y));
+  return proof_trans(equality,set_powerset_membership(element,ctx_comp(c->a,c->env)));
+}
+static Theorem powerset_context_schema(void) {
+  ScratchMark mark=theory_scratch_mark();Symbol a=X,env=Y;
+  Symbol predicate=eq_value(set_in(context.Bvar0,ctx_lift(unary(sets.Powerset,a))),set_subset(context.Bvar0,ctx_lift(a)));
+  Symbol witness=quant_choice(unary(boolean.Not,predicate));
+  Theorem truth=proof_equation(eq_introduce(proof_symm(set_powerset_membership(witness,a))));
+  Theorem evaluated=proof_trans(proof_expand(context.Let,witness,predicate),membership_transport(predicate,ctx_extend(witness)));
+  truth=proof_trans(truth,proof_symm(evaluated));
+  truth=ite_rewrite(truth,proof_refl(boolean.True),proof_refl(boolean.False));
+  truth=proof_trans(proof_symm(ite_true(boolean.True,boolean.False)),truth);
+  Theorem all=proof_trans(truth,proof_symm(quant_all_counterexample(predicate)));
+  all=ctx_transport(all,env);
+  all=proof_trans(all,quant_all_context(predicate,env));
+  PowersetContext data={a,env,predicate,all};
+  return theory_scratch_return(mark,set_equal_membership(ctx_comp(unary(sets.Powerset,a),env),unary(sets.Powerset,ctx_comp(a,env)),powerset_context_member,&data));
+}
+
+RECIPE2(set_powerset_context) {
+  ScratchMark mark=theory_scratch_mark();Theorem schema=powerset_context_schema();
+  if(a==X && b==Y)return theory_scratch_return(mark,schema);
+  Theorem result=proof_equation(proof_instantiate(schema,a,b));
+  result=proof_trans(result,proof_expand(get_thm(schema)->f,a,b));
+  return theory_scratch_return(mark,result);
 }

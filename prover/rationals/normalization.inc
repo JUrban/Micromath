@@ -79,7 +79,7 @@ static Theorem rational_minimum_parts_build(Symbol x,Symbol y,Symbol z) {
   return minimum_parts;
 }
 static Theorem rational_minimum_parts(void) {
-  const ProofRecipe recipe={.name="rational minimum parts.v1",.arity=1,.derive=rational_minimum_parts_build};
+  const ProofRecipe recipe={.library=true,.name="rational minimum parts.v1",.arity=1,.derive=rational_minimum_parts_build};
   return proof_recipe_library_template(&recipe);
 }
 static Theorem rational_minimum_witness(void) {
@@ -179,7 +179,7 @@ static Theorem rational_normalize_data_build(Symbol x,Symbol y,Symbol z) {
 }
 
 static Theorem rational_normalize_data(void) {
-  const ProofRecipe recipe={.name="rational normalization data.v1",.arity=1,.derive=rational_normalize_data_build};
+  const ProofRecipe recipe={.library=true,.name="rational normalization data.v1",.arity=1,.derive=rational_normalize_data_build};
   return proof_recipe_library_template(&recipe);
 }
 static Theorem rational_normalize_equivalent(void) {

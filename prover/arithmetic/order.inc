@@ -23,7 +23,7 @@ static Theorem maximum_negated_derive(Symbol max,Symbol a,Symbol b,Symbol unused
   return proof_trans(t,known_integer_normalized(m));
 }
 static Theorem maximum_negated(Symbol a,Symbol b) {
-  const ProofRecipe r={.name="integer max negation duality.v3",.arity=2,.equation=true,.parameter=require_integer_max(state),.derive_for=maximum_negated_derive};
+  const ProofRecipe r={.library=true,.name="integer max negation duality.v3",.arity=2,.equation=true,.parameter=require_integer_max(state),.derive_for=maximum_negated_derive};
   return proof_recipe_apply(&r,a,b,Y);
 }
 static Theorem minimum_negated_derive(Symbol min,Symbol a,Symbol b,Symbol unused) {
@@ -36,7 +36,7 @@ static Theorem minimum_negated_derive(Symbol min,Symbol a,Symbol b,Symbol unused
   return proof_symm(proof_trans(t,negate_equation(inputs)));
 }
 static Theorem minimum_negated(Symbol a,Symbol b) {
-  const ProofRecipe r={.name="integer min negation duality.v3",.arity=2,.equation=true,.parameter=require_integer_min(state),.derive_for=minimum_negated_derive};
+  const ProofRecipe r={.library=true,.name="integer min negation duality.v3",.arity=2,.equation=true,.parameter=require_integer_min(state),.derive_for=minimum_negated_derive};
   return proof_recipe_apply(&r,a,b,Y);
 }
 static Theorem maximum_idempotent(void) {
@@ -133,7 +133,7 @@ static Theorem less_normalized_derive(Symbol operator,Symbol a,Symbol b,Symbol u
   return proof_trans(t,proof_symm(canonical_less(a,b)));
 }
 static Theorem less_normalized(Symbol a,Symbol b) {
-  const ProofRecipe r={.name="integer order normalized arguments.v2",.arity=2,.equation=true,.parameter=require_integer_less(state),.derive_for=less_normalized_derive};
+  const ProofRecipe r={.library=true,.name="integer order normalized arguments.v2",.arity=2,.equation=true,.parameter=require_integer_less(state),.derive_for=less_normalized_derive};
   return proof_recipe_apply(&r,a,b,Y);
 }
 

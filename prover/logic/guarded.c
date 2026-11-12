@@ -122,7 +122,7 @@ static Theorem guarded_application_schema(Symbol c,Symbol a,Symbol b) {
     proof_equation(proof_instantiate(boolean.commutative,h,goal))),boolean.And,goal,h);
 }
 PROFILE_PROOF(logic_apply, (Theorem implication, Theorem argument), (implication, argument)) {
-  static const ProofRecipe r={.name="guarded implication application.v1",.arity=3,.derive=guarded_application_schema};
+  static const ProofRecipe r={.library=true,.name="guarded implication application.v1",.arity=3,.derive=guarded_application_schema};
   if (!proof_recipe_shared(&r)) return logic_apply_direct(implication,argument);
   ScratchMark mark=theory_scratch_mark();
   ThmBody p=guarded_body(implication),a=guarded_body(argument),inner=application(p.y,boolean.Impl);
@@ -521,7 +521,7 @@ Theorem logic_eq_transitive(Theorem first, Theorem second) {
   theory_require(f.x==s.x && a.y==b.x,"guarded equality transitivity");
   if (a.x==a.y) return second;
   if (b.x==b.y) return first;
-  static const ProofRecipe recipe={.name="guarded equality chain.v1",.arity=4,.equation=true,.derive_many=equality_chain_schema};
+  static const ProofRecipe recipe={.library=true,.name="guarded equality chain.v1",.arity=4,.equation=true,.derive_many=equality_chain_schema};
   if (!proof_recipe_shared(&recipe))
     return theory_scratch_return(mark,bool_implication_transitive(
       bool_implications_conjoin(first,second),eq_transitivity(a.x,a.y,b.y)));

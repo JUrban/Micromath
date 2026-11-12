@@ -20,6 +20,9 @@ void numeral_prover_prepare(NumeralProver *);
 /* Exact kernel equality intAdd(a,b) = result(X,Y). The RHS is canonical.
  * On-demand cache for 0<=a,b<16; named cache entries survive theory saves. */
 Theorem numeral_prove_add(NumeralProver *,Symbol a,Symbol b);
+/* Rearrange the MSB-first Horner expression h := 2*h+bit into a numeral.
+ * Splits bit blocks structurally; performs no numeral addition/multiplication. */
+Theorem numeral_prove_binary(NumeralProver *,const unsigned char *bits,size_t count);
 /* Exact kernel equality intMul(a,b) = result(X,Y), also canonical.
  * Has its own on-demand 0..15 factor cache, saved with named lemmas. */
 Theorem numeral_prove_mul(NumeralProver *,Symbol a,Symbol b);

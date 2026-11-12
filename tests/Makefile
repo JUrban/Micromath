@@ -182,6 +182,7 @@ check-cantor-bernstein-replay: check-replay check-proof-export prover/prove-cant
 	! ./build/tests/test-functions bad-projection-value
 	! ./build/tests/test-functions bad-projection-member
 	! ./build/tests/test-functions bad-projection-guard
+	! ./build/tests/test-functions bad-image-body
 	./build/tests/test-preimage
 	python3 tests/test-cantor-bernstein-replay.py
 
@@ -547,3 +548,18 @@ check-python-axioms: build-axioms
 	python3 tests/test-python-axioms.py
 
 check: check-python-axioms
+
+.PHONY: check-cardinal-definitions
+check-cardinal-definitions: build-axioms print-dump definitions/build-cardinal-challenge
+	python3 tests/test-cardinal-definitions.py
+check: check-cardinal-definitions
+
+.PHONY: check-cardinal-proofs
+check-cardinal-proofs: build-axioms definitions/build-cardinal-challenge prover/prove-cardinals definitions/build-set-theory-challenge prover/prove-set-theory definitions/build-arithmetic-challenge prover/prove-arithmetic check-solution
+	python3 tests/test-cardinal-proofs.py
+check: check-cardinal-proofs
+
+.PHONY: check-ranks
+check-ranks: build-axioms print-dump check-solution definitions/build-rank-challenge prover/prove-ranks definitions/build-set-theory-challenge prover/prove-set-theory
+	python3 tests/test-ranks.py
+check: check-ranks

@@ -17,6 +17,9 @@ typedef struct FolFold {
 } FolFold;
 /* Prove and remember f(X,Y)=f(X,X), using its definition. */
 Theorem fol_prove_unary(Symbol operation);
+/* Prove both substitution-independence laws and retain consecutive slots.
+ * This does not assert context independence; that still needs a context law. */
+Theorem fol_prove_constant(Symbol operation);
 void fol_fold_begin(FolFold *, Symbol operation);
 /* Bits 1/2 mark arguments binding one context item. Transport rebases these
  * bodies instead of composing them directly with the environment. An

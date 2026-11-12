@@ -208,4 +208,12 @@ static Symbol rational_less(DefinitionState *s) {
 }
 GETTER(require_rational_less,"definition.rational.ratLess.v1","ratLess",2,rational_less)
 
+/* A symmetric density witness, using only rational operations. */
+static Symbol rational_midpoint(DefinitionState *s) {
+  Operations o=operations(s);Symbol add=require_rational_add(s),mul=require_rational_mul(s);
+  Symbol div=require_rational_div(s),two=definition_symbol(s,"set.Two");
+  return E(MUL(ADD(R(X),R(Y)),A(div,ONE,R(two))));
+}
+GETTER(require_rational_midpoint,"definition.rational.ratMidpoint.v1","ratMidpoint",2,rational_midpoint)
+
 #include "rational-challenges.inc"

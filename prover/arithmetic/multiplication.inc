@@ -33,7 +33,7 @@ static Theorem natural_mul_step_derive(Symbol operator,Symbol a,Symbol n,Symbol 
   return logic_eq_transitive(logic_eq_symmetry(mapped),logic_from_truth(get_thm(number)->x,formula));
 }
 static Theorem natural_mul_step_at(Symbol a,Symbol n,Theorem number) {
-  const ProofRecipe r={.name="arithmetic natural multiplication successor index.v1",.arity=2,.parameter=require_integer_nat_mul(state),.derive_for=natural_mul_step_derive};
+  const ProofRecipe r={.library=true,.name="arithmetic natural multiplication successor index.v1",.arity=2,.parameter=require_integer_nat_mul(state),.derive_for=natural_mul_step_derive};
   Theorem law=proof_recipe_apply(&r,a,n,Y);
   number=logic_rewrite(number,fol_equal(get_thm(number)->y,un(nat,n)));
   return bool_implication_transitive(number,law);
@@ -151,7 +151,7 @@ static Theorem mul_natural_schema(Symbol a,Symbol n,Symbol unused) {
 }
 static Theorem mul_natural(Symbol a,Theorem number) {
   Symbol n=app(get_thm(number)->y,nat).x;
-  const ProofRecipe r={.name="arithmetic natural canonical multiplication.v1",.arity=3,.derive=mul_natural_schema};
+  const ProofRecipe r={.library=true,.name="arithmetic natural canonical multiplication.v1",.arity=3,.derive=mul_natural_schema};
   Theorem law=proof_recipe_apply(&r,a,n,Y);
   number=logic_rewrite(number,fol_equal(get_thm(number)->y,un(nat,n)));
   return bool_implication_transitive(number,law);
@@ -202,7 +202,7 @@ static Theorem mul_negative_schema(Symbol a,Symbol n,Symbol unused) {
 }
 static Theorem mul_negative(Symbol a,Theorem number) {
   Symbol n=app(get_thm(number)->y,nat).x;
-  const ProofRecipe r={.name="arithmetic negative canonical multiplication.v1",.arity=3,.derive=mul_negative_schema};
+  const ProofRecipe r={.library=true,.name="arithmetic negative canonical multiplication.v1",.arity=3,.derive=mul_negative_schema};
   Theorem law=proof_recipe_apply(&r,a,n,Y);
   number=logic_rewrite(number,fol_equal(get_thm(number)->y,un(nat,n)));
   return bool_implication_transitive(number,law);
@@ -379,7 +379,7 @@ static Theorem product_exchange_derive(Symbol a,Symbol b,Symbol c) {
 }
 static Theorem product_exchange(Symbol a,Symbol b,Symbol c) {
   /* Keep the existing recipe key so saved numeral libraries can reuse it. */
-  static const ProofRecipe recipe={.name="numeral product radix swap.v1",.arity=3,.equation=true,.derive=product_exchange_derive};
+  static const ProofRecipe recipe={.library=true,.name="numeral product radix swap.v1",.arity=3,.equation=true,.derive=product_exchange_derive};
   return proof_recipe_apply(&recipe,a,b,c);
 }
 static Theorem product_distribute(Symbol a,Symbol b,Symbol c) {
@@ -455,7 +455,7 @@ static Theorem signed_mul_natural_step_derive(Symbol a,Symbol n,Symbol unused) {
 }
 static Theorem signed_mul_natural_step(Symbol a,Theorem number) {
   Symbol n=app(get_thm(number)->y,nat).x;
-  static const ProofRecipe r={.name="integer product natural successor index.v1",.arity=3,.derive=signed_mul_natural_step_derive};
+  static const ProofRecipe r={.library=true,.name="integer product natural successor index.v1",.arity=3,.derive=signed_mul_natural_step_derive};
   Theorem law=proof_recipe_apply(&r,a,n,Y);
   number=logic_rewrite(number,fol_equal(get_thm(number)->y,un(nat,n)));
   return bool_implication_transitive(number,law);

@@ -1,3 +1,4 @@
+#include "prover/core/setup.h"
 #include "prover/core/library.h"
 #include "prover/core/load-axioms.h"
 #include <string.h>
@@ -33,6 +34,17 @@ Theorem fol_prove_unary(Symbol operation) {
   result=proof_as_application(result,operation,X,X);
   result=theory_keep(result);theory_unary(operation,result);
   theory_scratch_reset(mark);return result;
+}
+
+Theorem fol_prove_constant(Symbol operation) {
+  if(theory_node(operation).constant)return theory_node(operation).constant;
+  ScratchMark mark=theory_scratch_mark();
+  Theorem x=proof_substitute(operation,X,X),y=proof_substitute(operation,Y,Y);
+  theory_require(get_thm(x)->out==operation && get_thm(y)->out==operation,
+                 "definition is substitution-independent");
+  Theorem laws=theory_reserve(2);
+  axioms_copy_theorem(x,laws);axioms_copy_theorem(y,laws+1);
+  theory_constant(operation,laws);theory_scratch_reset(mark);return laws;
 }
 
 static FolFold *folds;
@@ -403,7 +415,7 @@ static Theorem evaluate_in_uncached(Symbol formula, Symbol env) {
     return theory_scratch_return(mark, ctx_normalize(formula, env));
   ThmBody h;
   if (formula == quantifiers.All || formula == quantifiers.Exists || formula == quantifiers.Choice || formula == quantifiers.AllImpl ||
-      formula == quantifiers.ExistsAnd || (sets.Subset && formula==sets.Subset) || (sets.Bigunion && formula==sets.Bigunion) ||
+      formula == quantifiers.ExistsAnd || (sets.Powerset && formula==sets.Powerset) || (sets.Subset && formula==sets.Subset) || (sets.Bigunion && formula==sets.Bigunion) ||
       (sets.IsTransitiveSet && formula==sets.IsTransitiveSet) || (sets.Upair && formula==sets.Upair) || (sets.Singleton && formula==sets.Singleton) ||
       (sets.Union2 && formula==sets.Union2) || formula == conditional.RoundBool || connective(formula) || folded(formula))
     h = (ThmBody){formula, formula, X, theory_node(formula).unary ? X : Y};
@@ -486,6 +498,10 @@ static Theorem evaluate_in_uncached(Symbol formula, Symbol env) {
   }
   if (sets.Upair && h.f==sets.Upair) return theory_scratch_return(mark,evaluate_pair(h.x,h.y,env));
   if (sets.Subset && h.f==sets.Subset) return theory_scratch_return(mark,evaluate_subset(h.x,h.y,env));
+  if (sets.Powerset && h.f==sets.Powerset) {
+    Theorem result=set_powerset_context(h.x,env),first=evaluate_in(h.x,env);
+    return theory_scratch_return(mark,proof_trans(result,proof_congruence(sets.Powerset,first,first)));
+  }
   if (sets.Bigunion && h.f==sets.Bigunion) return theory_scratch_return(mark,evaluate_bigunion(h.x,env));
   if ((sets.Singleton && h.f==sets.Singleton) || (sets.Union2 && h.f==sets.Union2)) {
     Theorem expanded=set_definition(h.f,h.x,h.y);
@@ -501,7 +517,7 @@ static Theorem evaluate_in_uncached(Symbol formula, Symbol env) {
      * is derived from indexed union; no inverse of env is required. */
     Theorem result = set_image_context(h.x,h.y,env);
     Symbol shifted = term(boolean.Pair,context.Bvar0,ctx_lift(env));
-    Theorem first = evaluate_in(h.x,env), second = ctx_normalize(h.y,shifted);
+    Theorem first = evaluate_in(h.x,env), second = evaluate_in(h.y,shifted);
     return theory_scratch_return(mark,proof_trans(result,proof_congruence(sets.Image,first,second)));
   }
   if (prover_library_matches(h.f,LIB_SELECT)) {
@@ -815,6 +831,7 @@ static Theorem match_context_step(Symbol body, Symbol env, Match *m) {
   if (prover_library_matches(h.f,LIB_SELECT)) return set_select_context(h.x,h.y,env);
   if (sets.Upair && h.f==sets.Upair) return set_upair_context(h.x,h.y,env);
   if (sets.Subset && h.f==sets.Subset) return set_subset_context(h.x,h.y,env);
+  if (sets.Powerset && h.f==sets.Powerset) return set_powerset_context(h.x,env);
   if (sets.Bigunion && h.f==sets.Bigunion) return set_bigunion_context(h.x,env);
   if (!match_guarded(h.f,m) && ctx_is_pointwise(h.f)) return ctx_congruence(h.f,h.x,h.y,env);
   Theorem inner=match_head(body,m);
@@ -900,6 +917,14 @@ static Theorem match_lazy(Symbol a,Symbol b,Match *m) {
 static Theorem match_callback(Symbol a,Symbol b,void *data) {
   return match_lazy(a,b,data);
 }
+typedef struct { ThmBody first,second;Match *match; } ImageMatch;
+static Theorem match_image_membership(Symbol z,void *data) {
+  ImageMatch *p=data;
+  Theorem left=set_image_membership(z,p->first.x,p->first.y);
+  Theorem right=set_image_membership(z,p->second.x,p->second.y);
+  Theorem same=match_lazy(get_thm(left)->f,get_thm(right)->f,p->match);
+  return same?proof_trans(proof_trans(left,same),proof_symm(right)):0;
+}
 static Theorem match_uncached(Symbol a, Symbol b, Match *m) {
   ScratchMark mark=theory_scratch_mark();
   if (a==b) return proof_refl(a);
@@ -943,6 +968,15 @@ static Theorem match_uncached(Symbol a, Symbol b, Match *m) {
       }
       theory_scratch_reset(mark);
     }
+  }
+  /* Image bodies, like quantifier bodies, are observed only after a
+   * binding. Compare their membership existentials instead of requiring
+   * equality on environments which are not pairs. */
+  if(ax && by && sets.Image && x.f==sets.Image && y.f==sets.Image && m->binders && m->fuel) {
+    ImageMatch image={x,y,m};
+    Theorem result=set_equal_membership(a,b,match_image_membership,&image);
+    if(result)return theory_scratch_return(mark,result);
+    theory_scratch_reset(mark);
   }
   /* A defined binder may use its body only on extended pair contexts.
    * Equality there need not be equality on arbitrary environments. Expose
@@ -1077,7 +1111,7 @@ static Symbol planned_context(Symbol body,Symbol env,EqualPlanner *p) {
     return term(h.f,ctx_comp(h.x,env),quant_rebase(h.y,env));
   if((sets.Upair && h.f==sets.Upair) || (sets.Subset && h.f==sets.Subset))
     return term(h.f,ctx_comp(h.x,env),ctx_comp(h.y,env));
-  if(sets.Bigunion && h.f==sets.Bigunion)return unary(h.f,ctx_comp(h.x,env));
+  if((sets.Bigunion && h.f==sets.Bigunion) || (sets.Powerset && h.f==sets.Powerset))return unary(h.f,ctx_comp(h.x,env));
   if(ctx_is_pointwise(h.f))return term(h.f,ctx_comp(h.x,env),ctx_comp(h.y,env));
   Symbol next=planned_head(body,p);return next?ctx_comp(next,env):0;
 }

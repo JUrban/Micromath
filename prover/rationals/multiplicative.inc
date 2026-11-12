@@ -42,7 +42,7 @@ static Theorem rational_product_shuffle_build(const Symbol *v) {
   return rational_chain(t,rational_exact("rat-mul-assoc",term(boolean.Pair,term(mul,a,c),b),d));
 }
 static Theorem rational_product_shuffle(Symbol a,Symbol b,Symbol c,Symbol d) {
-  const ProofRecipe recipe={.name="rational four factor shuffle.v1",.arity=4,.equation=true,.derive_many=rational_product_shuffle_build};
+  const ProofRecipe recipe={.library=true,.name="rational four factor shuffle.v1",.arity=4,.equation=true,.derive_many=rational_product_shuffle_build};
   proof_recipe_library_template(&recipe);
   const Symbol args[]={a,b,c,d};return proof_recipe_apply_many(&recipe,args);
 }
@@ -124,4 +124,25 @@ static Theorem rational_inverse_product(void) {
   neither=matched(neither,get_thm(yzero)->y);
   Theorem no=logic_or_cases(logic_from_truth(nx,proof_symm(bool_or_complement(zy))),yzero,neither);
   return rational_cases(zx,yes,no);
+}
+
+/* Move a minus sign through reciprocal by factoring out the numeral -1. */
+static Theorem rational_negative_unit_product(Symbol a,Theorem minus) {
+  Symbol mul=require_rational_mul(state),neg=require_rational_neg(state);
+  Theorem t=proof_congruence(mul,proof_symm(minus),proof_refl(a));
+  t=rational_chain(t,proof_symm(rational_negative_product(state,boolean.True,a)));
+  Theorem unit=rational_chain(rational_exact("rat-mul-comm",boolean.True,a),rational_exact("rat-mul-one",a,a));
+  t=rational_chain(t,proof_diagonal_congruence(neg,unit));
+  return rational_chain(t,proof_symm(rational_exact("rat-neg-normalize",a,a)));
+}
+static Theorem rational_inverse_negated(void) {
+  Symbol inv=require_rational_inv(state),mul=require_rational_mul(state);
+  RationalCalculator *calculator=rational_calculator_begin(state);RationalNumber minus,back;
+  Theorem negative=rational_calculate_negate(calculator,(RationalNumber){boolean.True,boolean.True},&minus);
+  Symbol n=rational_number_value(calculator,minus);
+  Theorem t=proof_diagonal_congruence(inv,proof_symm(rational_negative_unit_product(X,negative)));
+  t=rational_chain(t,rational_exact("rat-inv-mul",n,X));
+  t=rational_chain(t,proof_congruence(mul,rational_calculate_inverse(calculator,minus,&back),proof_refl(un(inv,X))));
+  t=rational_chain(t,rational_negative_unit_product(un(inv,X),negative));
+  rational_calculator_end(calculator);return eq_introduce(t);
 }

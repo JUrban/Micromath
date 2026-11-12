@@ -33,6 +33,13 @@ with tempfile.TemporaryDirectory(prefix='micromath-lra-normalize-') as directory
 ((+ (- 0 (+ x0 x1)) x0 x1) 0)
 ((+ (* (/ 1 3) (+ x0 x1)) (* (/ 2 3) (+ x1 x0)) (- x0) (- x1)) 0)
 '''
+    # Changing an inner sum's children must not make distribution/negation
+    # reread the old kernel definition of its retained output node.
+    forms += """
+((+ (* 3 (+ (+ x1 x0) (+ (- x1) x2))) (* (- 3) (+ x0 x2))) 0)
+((+ (- (+ (+ x1 x0) (+ (- x1) x2))) x0 x2) 0)
+((+ (* 2 (+ x0 (- x0) 7)) (- 14)) 0)
+"""
     rng = random.Random(1729)
     for rounds in (1, 4):
         terms = []

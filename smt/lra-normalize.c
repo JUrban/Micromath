@@ -42,7 +42,7 @@ LraNormalizer *lra_normalizer_begin(DefinitionState *s) {
   LraNormalizer *n=calloc(1,sizeof(*n));theory_require(n!=NULL,"rational normalizer");n->s=s;n->calculator=rational_calculator_begin(s);
   LinearArithmetic a={.data=n,.add=require_rational_add(s),.mul=require_rational_mul(s),.sub=require_rational_sub(s),.div=require_rational_div(s),
     .neg=require_rational_neg(s),.inv=require_rational_inv(s),.to=require_to_rat(s),.numeral_neg=require_integer_neg(s),
-    .exchange_key="rational add exchange.v1",.shuffle_key="rational add shuffle.v1",.collect_key="rational linear collect.v1",.equation=equation,.open=open_term,.normalized=normalized,
+    .exchange_key="rational add exchange.v1",.shuffle_key="rational add shuffle.application.v1",.collect_key="rational linear collect.v1",.equation=equation,.open=open_term,.normalized=normalized,
     .read_number=read_number,.constant_is_zero=constant_is_zero,.negative_factor=negative_factor,.negate_number=negate_number,.value=value,.number_normalized=number_normalized,.add_numbers=add,.mul_numbers=mul,.inverse_number=inverse};
   n->linear=linear_normalizer_begin(&a);return n;
 }

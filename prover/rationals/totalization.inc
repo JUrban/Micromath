@@ -47,7 +47,7 @@ static Theorem rational_totalize_first(Symbol op,Symbol x,Symbol y) {
   Theorem left=opened(op,un(require_to_rat(state),x),y);
   Theorem idempotent=rational_exact("to-rat-idempotent",x,x);
   left=proof_trans(left,rational_rewrite(get_thm(left)->f,1,&idempotent));
-  return proof_trans(left,proof_symm(opened(op,x,y)));
+  return rational_chain(left,proof_symm(opened(op,x,y)));
 }
 static Theorem rational_canonical_valid(Theorem rational) {
   Symbol value=app(get_thm(rational)->y,require_rational(state)).x;
@@ -90,12 +90,13 @@ static Theorem rational_public_closed(bool sum) {
   Theorem valid=use(rational_rule(sum?"rat-pair-add-valid":"rat-pair-mul-valid",a,b),inputs);
   Theorem result=use(rational_rule("rat-normalize-closed",value,value),valid);
   Theorem expansion=opened(op,X,Y),fold=proof_symm(expansion);
-  return logic_close(logic_rewrite(result,proof_congruence(require_rational(state),fold,fold)));
+  Theorem bridge=proof_congruence(require_rational(state),fold,fold);
+  return logic_close(logic_rewrite(matched(result,get_thm(bridge)->out),bridge));
 }
 static Theorem rational_public_normalize(Symbol op,bool binary) {
   Symbol to=require_to_rat(state),a=un(to,X),b=binary?un(to,Y):a;
   Theorem left=opened(op,X,binary?Y:X),right=opened(op,a,b);
   Theorem rules[]={rational_exact("to-rat-idempotent",X,X),rational_exact("to-rat-idempotent",Y,Y)};
   right=proof_trans(right,rational_rewrite(get_thm(right)->f,binary?2:1,rules));
-  return eq_introduce(proof_trans(left,proof_symm(right)));
+  return eq_introduce(rational_chain(left,proof_symm(right)));
 }

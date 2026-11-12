@@ -20,7 +20,7 @@ static Theorem rational_positive_product_build(Symbol x,Symbol y,Symbol unused) 
   proof_profile_leave();return result;
 }
 static Theorem rational_positive_product(Theorem a,Theorem b) {
-  const ProofRecipe recipe={.name="positive natural product.v1",.arity=2,.derive=rational_positive_product_build};
+  const ProofRecipe recipe={.library=true,.name="positive natural product.v1",.arity=2,.derive=rational_positive_product_build};
   proof_recipe_library_template(&recipe);
   Symbol pos=require_positive_natural(state);
   Symbol x=app(get_thm(a)->y,pos).x,y=app(get_thm(b)->y,pos).x;
@@ -80,7 +80,7 @@ static Theorem rational_raw_data_build(Symbol operation,Symbol x,Symbol y,Symbol
   proof_profile_leave();return result;
 }
 static Theorem rational_raw_data(Symbol operation,Symbol x,Symbol y,Theorem inputs,bool unary) {
-  const ProofRecipe recipe={.name="rational raw operation coordinates.v1",.arity=unary?1:2,
+  const ProofRecipe recipe={.library=true,.name="rational raw operation coordinates.v1",.arity=unary?1:2,
     .parameter=operation,.derive_for=rational_raw_data_build};
   proof_recipe_library_template(&recipe);
   return use(proof_recipe_apply(&recipe,x,y,Y),inputs);
@@ -206,7 +206,7 @@ static Theorem rational_public_commutative(bool sum) {
   Theorem swapped=proof_congruence(code,numerator,denominator);
   swapped=proof_trans(proof_trans(left,swapped),proof_symm(right));
   Theorem result=proof_congruence(normal,swapped,swapped);
-  result=proof_trans(proof_trans(opened(operation,X,Y),result),proof_symm(opened(operation,Y,X)));
+  result=rational_chain(rational_chain(opened(operation,X,Y),result),proof_symm(opened(operation,Y,X)));
   return eq_introduce(result);
 }
 

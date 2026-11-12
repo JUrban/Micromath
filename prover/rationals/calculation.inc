@@ -233,7 +233,7 @@ static Theorem rational_calculate_add_uncached(RationalCalculator *c,RationalNum
   ScratchMark mark=theory_scratch_mark();Symbol an,bn,mul=require_rational_mul(state),add=require_rational_add(state),inv=un(require_rational_inv(state),denominator);
   Theorem at=rational_common_denominator(c,a,af,denominator,&an),bt=rational_common_denominator(c,b,bf,denominator,&bn);
   Theorem t=proof_congruence(add,at,bt);
-  const ProofRecipe recipe={.name="rational common denominator addition.v1",.arity=3,.equation=true,.derive=rational_add_common_build};
+  const ProofRecipe recipe={.library=true,.name="rational common denominator addition.v1",.arity=3,.equation=true,.derive=rational_add_common_build};
   proof_recipe_library_template(&recipe);t=rational_chain(t,proof_recipe_apply(&recipe,an,bn,inv));
   Theorem sum=rational_number_sum(c,an,bn);*out=(RationalNumber){get_thm(sum)->f,denominator};
   t=rational_chain(t,proof_congruence(mul,sum,proof_refl(inv)));

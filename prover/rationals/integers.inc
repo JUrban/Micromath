@@ -14,7 +14,7 @@ static Theorem rational_one_positive_build(Symbol x,Symbol y,Symbol z) {
   return logic_close(logic_rewrite(parts,proof_congruence(require_positive_natural(state),one,one)));
 }
 static Theorem rational_one_positive(void) {
-  const ProofRecipe r={.name="rational positive one.v1",.arity=1,.equation=true,.derive=rational_one_positive_build};
+  const ProofRecipe r={.library=true,.name="rational positive one.v1",.arity=1,.equation=true,.derive=rational_one_positive_build};
   return proof_recipe_library_template(&r);
 }
 static Theorem rational_integer_data_build(Symbol x,Symbol y,Symbol z) {
@@ -32,7 +32,7 @@ static Theorem rational_integer_data_build(Symbol x,Symbol y,Symbol z) {
   return bool_implications_conjoin(validity,bool_implications_conjoin(numerator,denominator));
 }
 static Theorem rational_integer_data(Theorem integer) {
-  const ProofRecipe r={.name="rational integer coordinates.v1",.arity=1,.derive=rational_integer_data_build};
+  const ProofRecipe r={.library=true,.name="rational integer coordinates.v1",.arity=1,.derive=rational_integer_data_build};
   proof_recipe_library_template(&r);
   Symbol x=app(get_thm(integer)->y,require_integer(state)).x;
   return use(proof_recipe_apply(&r,x,Y,Y),integer);

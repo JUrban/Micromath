@@ -14,11 +14,15 @@ Theorem arithmetic_exists_intro(DefinitionState *,Symbol quantified,Symbol witne
 Theorem arithmetic_exists_eliminate(DefinitionState *,Theorem guarded,Symbol operation);
 /* Connect the set-theoretic one to successor arithmetic. */
 Theorem arithmetic_successor_zero(DefinitionState *);
+/* Under natural(n), ordSucc(n) = intAdd(n,1). */
+Theorem arithmetic_natural_successor_add(DefinitionState *,Theorem natural_fact);
 /* General integer-product identities also used by rational cross products. */
 Theorem arithmetic_product_exchange(DefinitionState *,Symbol a,Symbol b,Symbol c);
 /* (a*b)*(c*d) = (a*c)*(b*d), and (a+b)*c = a*c+b*c. */
 Theorem arithmetic_product_shuffle(DefinitionState *,Symbol a,Symbol b,Symbol c,Symbol d);
 Theorem arithmetic_product_distribute_right(DefinitionState *,Symbol a,Symbol b,Symbol c);
+/* (a*b)+0 = a*b. */
+Theorem arithmetic_product_add_zero(DefinitionState *,Symbol a,Symbol b);
 Theorem arithmetic_product_normalized(DefinitionState *,Symbol a,Symbol b);
 /* Absolute value as a sign selection, and nonzero magnitude of an integer. */
 Theorem arithmetic_absolute_sign(DefinitionState *,Symbol x);
@@ -34,4 +38,11 @@ Theorem arithmetic_positive_disjoint(DefinitionState *,Symbol x);
 Theorem arithmetic_minimum_positive_scale(DefinitionState *,Symbol a,Symbol b,Symbol c);
 /* True = eq(min(a,b),toInt(a)) or eq(min(a,b),toInt(b)). */
 Theorem arithmetic_minimum_cases(DefinitionState *,Symbol a,Symbol b);
+/* Weak natural induction for a proposition body. The step receives guarded
+ * natural(n) and P(n), and must return P(ordSucc(n)) under the same guard.
+ * base is an unconditional proof of P(0). Arithmetic operators through
+ * fold_operation retain their names during binder evaluation. */
+typedef Theorem (*ArithmeticNaturalStep)(Symbol,Theorem,Theorem);
+Theorem arithmetic_natural_induction(DefinitionState *,Symbol predicate,Theorem base,
+                                    ArithmeticNaturalStep step,Symbol fold_operation);
 #endif

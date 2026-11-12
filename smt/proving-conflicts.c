@@ -49,18 +49,19 @@ Symbol smt_conflict_clause(size_t index) {
   free(items); return named_goals[index]=clause;
 }
 /* Negate the balanced assumption tree into the equally balanced clause.
- * Double negations are eliminated at its leaves. This equality is independent
- * of the CNF and is needed only once per conflict, never during RUP hints. */
+ * Carry clause=Not(guard,guard) application proofs between levels, eliminating
+ * double negations at the leaves. Fold to an equality only for the final
+ * clause. These facts are independent of CNF assumptions. */
 static Theorem complement_tree(Symbol node,const PrimoLiteral *lits,size_t count) {
   ScratchMark mark=theory_scratch_mark(); Theorem t;
   if(count<2) {
-    if(!count || lits[0].kind<PRIMO_EQ) t=bool_evaluate(unary(boolean.Not,node));
-    else if(lits[0].kind==PRIMO_EQ) t=proof_refl(unary(boolean.Not,node));
-    else t=proof_equation_symm(proof_instantiate(boolean.involution,eq_value(values[lits[0].a],values[lits[0].b]),Y));
+    if(!count || lits[0].kind<PRIMO_EQ) t=proof_as_application(proof_symm(bool_evaluate(unary(boolean.Not,node))),boolean.Not,node,node);
+    else if(lits[0].kind==PRIMO_EQ) t=proof_app(boolean.Not,node,node);
+    else t=proof_instantiate(boolean.involution,eq_value(values[lits[0].a],values[lits[0].b]),Y);
   } else {
     ThmBody h=*get_thm(theory_node(node).definition); size_t left=(count+1)/2;
     Theorem a=complement_tree(h.x,lits,left),b=complement_tree(h.y,lits+left,count-left);
-    t=proof_trans(bool_not_and(h.x,h.y),proof_congruence(boolean.Or,a,b));
+    t=bool_complement_conjunction(theory_node(node).definition,a,b);
   }
   return theory_scratch_return(mark,t);
 }
@@ -316,7 +317,7 @@ Theorem smt_prove_conflict(size_t index,const CCResult *r) {
     Theorem positive=equality.proof ? conditional_predicate(equality) : logic_from_truth(guard,proof_equation(eq_reflexive(equality.left)));
     t=logic_refute(positive,assumptions[r->witness] ? assumptions[r->witness] : logic_extract(guard,literal(witness)));
   }
-  t=proof_trans(t,complement_tree(guard,c.literals,c.count));
+  t=proof_trans(t,proof_equation_symm(complement_tree(guard,c.literals,c.count)));
   t=proof_trans(t,proof_symm(proof_equation(theory_node(named_goals[index]).definition)));
   costs[CLOSURE]+=record_proof_input_steps()-start;
   free(proofs); free(needed); free(assumptions); free(leaves);
