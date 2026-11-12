@@ -54,7 +54,7 @@ def replay_proof(bin_stream):
     assert bin_stream.read(len(header)) == header, "Invalid proof header"
     while True:
         opcode = ord(bin_stream.read(1))
-        if opcode == 0: # DEFINE
+        if opcode == 0: # END
             break
         elif opcode == 1: # OPAQUE
             expected_symbol = load_leb128(bin_stream)
