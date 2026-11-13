@@ -17,7 +17,9 @@ Why is it cool:
 And there can be more to it than it might seem
 * Rewriting by a globaly true equality (e.g. commutativity of AND) inside a huge term is a constant time operation, even under a binder.
 * Merges defined constants with their bodies, at the same time doesn't distinguish definitional / proven equality
-* Can import SAT proofs (RUP-steps in LRAT), Vampire proofs (Isinglass), and more
+* Verifying SAT proofs (RUP-steps in LRAT)
+* Verifying [Vampire](https://vprover.github.io/) proofs (through Isinglass)
+* Verifying some SMT proofs by [Primo](https://primo-solver.github.io/primo/)
 * Clear optimization task for AI's: minimize the number of proof steps.
 * ...
 
