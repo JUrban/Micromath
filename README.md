@@ -26,6 +26,10 @@ And there can be more to it than it might seem
 ## Try it out
 
 ```sh
+# download
+git clone https://git.olsak.net/mirek/Micromath.git
+cd Micromath
+
 make build-axioms print-dump check-solution  # basic tools
 make definitions/build-cantor-bernstein-challenge # challenge generation
 make prover/prove-cantor-bernstein   # proof generation
