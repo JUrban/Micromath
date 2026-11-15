@@ -35,6 +35,10 @@ int main(int argc,char **argv) {
   name(s,&m,definition_term(s,add,two,zero),"notCanonicalZero");
   name(s,&m,definition_term(s,mul,one,two),"notCanonicalOne");
   name(s,&m,definition_term(s,mul,two,two),"notCanonicalProduct");
+  Symbol four=definition_unary(s,square,two);
+  Symbol expanded_eight=definition_term(s,mul,two,four);
+  name(s,&m,expanded_eight,"expandedEight");
+  name(s,&m,definition_term(s,add,expanded_eight,one),"expandedNine");
   Symbol three=definition_numeral_u64(s,3);
   name(s,&m,definition_unary(s,square,three),"notCanonicalSquare");
   /* A tiny DAG can denote an astronomically large number. The printer must

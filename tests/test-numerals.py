@@ -56,6 +56,12 @@ with tempfile.TemporaryDirectory(prefix='micromath-numerals-') as tmp:
     zero, one, two = [ids[k] for k in ('bool.False', 'bool.True', 'set.Two')]
     add, mul, square = [ids['definition.arithmetic.'+k+'.v1'] for k in ('intAdd', 'intMul', 'intSquare')]
     assert defs[square] == (mul, 0, 0)
+    power = two
+    for rank in range(4):
+        constructor = names[f'digiCons{rank}']
+        sf, product, y = defs[constructor]
+        assert (sf, defs[product], y) == (add, (mul, 0, power), 1)
+        power = next(s for s, body in defs.items() if body == (square, power, power))
 
     @cache
     def shape(n):
@@ -66,14 +72,20 @@ with tempfile.TemporaryDirectory(prefix='micromath-numerals-') as tmp:
         for _ in range(k.bit_length()-1):
             power = (square, power, power)
         a, b = n >> k, n % (1 << k)
-        result = power if a == 1 else (mul, shape(a), power)
-        return result if b == 0 else (add, result, shape(b))
+        if a != 1 or b != 0:
+            return 'digiCons', power, shape(a), shape(b)
+        return power
 
     @cache
     def actual(s):
         if s in (zero, one, two):
             return s
         f, a, b = defs[s]
+        if f not in (add, mul, square):
+            sf, product, y = defs[f]
+            mf, x, radix = defs[product]
+            assert (sf, mf, x, y) == (add, mul, 0, 1)
+            return 'digiCons', actual(radix), actual(a), actual(b)
         return f, actual(a), actual(b)
 
     for i, n in enumerate(values):
@@ -84,8 +96,6 @@ with tempfile.TemporaryDirectory(prefix='micromath-numerals-') as tmp:
     assert high.stdout == run('./print-dump', '--math', dump).stdout
     raw = run('./print-dump', '--named', '--numbers', dump).stdout.decode()
     assert 'def 4 = intSquare 2 2\n' in raw
-    assert 'def 8 = intMul 2 4\n' in raw
-    assert 'def 9 = intAdd 8 1\n' in raw
     assert 'def -9 = intNeg 9 9\n' in raw
     assert 'def negative_9 = X -9 -9\n' in raw
     infix_raw = run('./print-dump', '--named', '--names', 'infix', '--numbers', dump).stdout.decode()
@@ -107,7 +117,8 @@ with tempfile.TemporaryDirectory(prefix='micromath-numerals-') as tmp:
     assert 'axiom true = (9 = 9)' not in low.stdout.decode()  # numbers disabled retains the arithmetic terms
     for name, rhs in [('notCanonicalSum', 'intAdd 1 1'), ('notCanonicalZero', 'intAdd 2 0'),
                       ('notCanonicalOne', 'intMul 1 2'), ('notCanonicalProduct', 'intMul 2 2'),
-                      ('notCanonicalSquare', 'intSquare 3')]:
+                      ('notCanonicalSquare', 'intSquare 3'),
+                      ('expandedEight', 'intMul 2 4'), ('expandedNine', 'intAdd (intMul 2 4) 1')]:
         assert f'def {name} = ({rhs})\n' in printed, (name, printed[-1000:])
     huge = next(line for line in printed.splitlines() if line.startswith('def hugePower = '))
     assert 'intSquare' in huge and len(huge) < 25000
@@ -128,9 +139,8 @@ with tempfile.TemporaryDirectory(prefix='micromath-numerals-') as tmp:
     assert pipe.returncode == 0 and not pipe.stderr
     demo.write_bytes(pipe.stdout)
     structure = run('./print-dump', '--smt', '--no-numbers', demo).stdout.decode()
-    assert 'def my_number = ((two * (intSquare two)) + true)\n' in structure
+    assert 'digiCons1' in structure
     steps = run('./print-dump', '--named', '--names', 'infix', '--numbers', demo).stdout.decode()
-    assert 'def 8 = (2 * 4)\n' in steps and 'def 9 = (8 + 1)\n' in steps
     assert b'Usage:' in run('./definitions/number-demo', '--help').stdout
     for bad in ('', '-1', '+1', '1x', ' 1', '1.0'):
         result = run('./build/tests/test-numerals', base, dump, bad, ok=False)

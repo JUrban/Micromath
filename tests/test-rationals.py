@@ -72,12 +72,13 @@ class Evaluator:
         names=('false','true','p0','p1','pair','bvar0','ctxLift','ctxId','ctxComp',
                'not','and','or','implies','eq','in','upair','singleton','ite','exists','choice',
                'membershipMinimum','natural','integer','toNat','toInt','intAbs','intNeg',
-               'intAdd','intSub','intMul','intMin','intMax')
+               'intAdd','intSub','intMul','intMin','intMax','succ')
         self.primitives={s.names[n]:n for n in names if n in s.names}
         ints=[integer(0)]+[integer(j) for i in range(1,41) for j in (i,-i)]
         # Check the actual choice-based decoder separately on a domain of
         # logical coordinate pairs. For rational arithmetic, use its set
-        # inverse directly; the remaining quantifiers bind integers only.
+        # inverse directly; integer witnesses suffice for normalization.
+        # Density tests add rational-pair witnesses below.
         if check_unpair:
             small=[integer(i) for i in range(-4,5)]
             self.domain=ints+[pair(a,b) for a in small for b in small]
@@ -138,6 +139,7 @@ class Evaluator:
         elif op=='in':v=truth(isinstance(b(),frozenset) and a() in b())
         elif op=='upair':v=frozenset({a(),b()})
         elif op=='singleton':v=frozenset({a()})
+        elif op=='succ':v=a() | frozenset({a()})
         elif op in ('exists','choice','membershipMinimum'):
             def qualifies(w):
                 if self.eval(x,pair(w,env))!=T:return False
@@ -253,15 +255,23 @@ with tempfile.TemporaryDirectory(prefix='rationals-') as directory:
                  (code(1,2),code(2,4)),(code(2,6),code(1,3)),
                  (code(0,3),F),(code(-2,4),code(-1,2)),
                  (pair(integer(-2),nat(3)),nat(2)),
+                 (pair(T,T),code(1,8)),
                  (pair(integer(-2),nat(3)),pair(integer(-2),nat(3))),
                  (pair(integer(-2),nat(3)),pair(T,nat(2))),
                  (pair(code(1,2),code(2,4)),code(3,6)),
                  (pair(code(-1,2),code(1,3)),integer(2)),
                  (pair(code(1,2),code(2,4)),pair(code(-1,3),code(-2,6)))]
+    # Density binds a pair of rationals, unlike the integer witnesses used
+    # for normalization. Keep its finite witness domain separate.
+    density=Evaluator(s)
+    witnesses=[canonical(Fraction(q)) for q in
+               ('-5/2','-1','-1/2','-1/8','0','1/8','1/4','1/2','1','5/2','11/4')]
+    density.domain += [pair(a,b) for a in witnesses for b in witnesses]
     for name in names:
+        evaluator=density if name in ('rat-add-dense','rat-product-dense') else e
         node=next(v for k,v in s.ids.items() if k.startswith('challenge.rational.'+name+'.v'))
         for a,b in assignments:
-            assert e.eval(e.closure(node,e.constant(a),e.constant(b)),F)==T,name
+            assert evaluator.eval(evaluator.closure(node,evaluator.constant(a),evaluator.constant(b)),F)==T,name
     invalid=code(2,4)
     assert Evaluator(s).value('ratAdd',invalid,T)==T
 print(f'Rationals: {len(names)} definitions-only challenges, encoding, scopes, normalization and arithmetic checks passed; kernel proofs tested separately.')

@@ -8,19 +8,26 @@ static bool rational_integer_value(Symbol s,mpz_t out,unsigned depth) {
     mpz_set_ui(out,s==boolean.False?0:s==boolean.True?1:2);return true;
   }
   Theorem d=theory_node(s).definition;if (!d) return false;ThmBody h=*get_thm(d);
-  Symbol add=require_integer_add(state),mul=require_integer_mul(state),square=require_integer_square(state),neg=require_integer_neg(state);
-  if (h.f!=add && h.f!=mul && h.f!=square && h.f!=neg) return false;
+  Symbol square=require_integer_square(state),neg=require_integer_neg(state);
+  Symbol radix=0;
+  if (h.f!=square && h.f!=neg) {
+    radix=definition_numeral_digicons_radix(state,h.f);
+    if (!radix) return false;
+  }
   mpz_t a,b;mpz_inits(a,b,NULL);bool ok=rational_integer_value(h.x,a,depth+1);
-  if (ok && (h.f==add || h.f==mul)) ok=rational_integer_value(h.y,b,depth+1);
+  if (ok && radix) {
+    ok=rational_integer_value(radix,b,depth+1) &&
+       mpz_sizeinbase(a,2)+mpz_sizeinbase(b,2)<RATIONAL_PLAN_BITS;
+    if (ok) mpz_mul(a,a,b);
+  }
+  if (ok && radix) ok=rational_integer_value(h.y,b,depth+1);
   if (ok) {
     size_t bits=mpz_sizeinbase(a,2),other=mpz_sizeinbase(b,2);
-    if (h.f==mul) ok=bits+other<=RATIONAL_PLAN_BITS;
-    else if (h.f==square) ok=bits<=RATIONAL_PLAN_BITS/2;
-    else if (h.f==add) ok=bits<RATIONAL_PLAN_BITS && other<RATIONAL_PLAN_BITS;
+    if (h.f==square) ok=bits<=RATIONAL_PLAN_BITS/2;
+    else if (radix) ok=bits<RATIONAL_PLAN_BITS && other<RATIONAL_PLAN_BITS;
   }
   if (ok) {
-    if (h.f==add) mpz_add(out,a,b);
-    else if (h.f==mul) mpz_mul(out,a,b);
+    if (radix) mpz_add(out,a,b);
     else if (h.f==square) mpz_mul(out,a,a);
     else mpz_neg(out,a);
   }

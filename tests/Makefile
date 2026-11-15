@@ -400,6 +400,11 @@ check-numeral-mul: build/tests/test-numeral-add build-axioms check-solution
 	python3 tests/test-numeral-add.py --mul
 check-arithmetic: check-numeral-mul
 
+.PHONY: check-digicons
+check-digicons: check-numerals build/tests/test-numeral-add build-axioms check-solution
+	python3 tests/test-digicons-arithmetic.py
+check-arithmetic: check-digicons
+
 .PHONY: check-rationals
 check-rationals: build-axioms print-dump definitions/build-rational-challenge
 	python3 tests/test-rationals.py

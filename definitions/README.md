@@ -608,14 +608,16 @@ The standard forms of 0, 1 and 2 are `false`, `true` and `two`. For larger n,
 let k be the largest power of two not exceeding `floor(log2(n))`, and write
 `n = a * 2^k + b`. Both a and b are smaller than `2^k`, with a nonzero.
 Build the radix by squaring `two` exactly `log2(k)` times, recursively encode
-a and b, and omit multiplication by 1 and addition of 0. For example:
+a and b, and apply the shared constructor
+`digiCons_j(X,Y) = intAdd(intMul(X,square^j(two)),Y)`, where `j=log2(k)`.
+The special block `digiCons_j(1,0)` reuses the radix itself. For example:
 
 | Number | Standard expression |
 |---|---|
-| 3 | `intAdd(two,true)` |
+| 3 | `digiCons0(true,true)` |
 | 4 | `intSquare(two)` |
-| 8 | `intMul(two,intSquare(two))` |
-| 9 | `intAdd(intMul(two,intSquare(two)),true)` |
+| 8 | `digiCons1(two,false)` |
+| 9 | `digiCons1(two,true)` |
 | 16 | `intSquare(intSquare(two))` |
 
 These terms require only the finitary axioms and arithmetic definitions.
@@ -625,6 +627,40 @@ The printer preserves noncanonical arithmetic expressions and named aliases;
 very large square chains retain structural notation as described in Formats.md.
 `make check-numerals` checks exact canonical shapes, large inputs, sharing,
 definitions-only construction and numeral/structural printing.
+
+digiCons is the sole canonical numeral representation; no environment option is
+needed. `digiCons3` uses radix 256. Constructors are shared structurally, without
+new axioms or per-number metadata. Blocks with high digit one or low digit zero
+still use the constructor, except for the shared `(1,0)` radix case.
+Expanded multiplication/addition expressions remain ordinary arithmetic terms,
+not canonical numerals. Rebuild old-format challenges and theories before using
+them with the numeral prover; the independent proof file format is unchanged.
+
+```sh
+./definitions/number-demo 12345 axioms.umd number.umd
+make check-numerals check-digicons
+```
+
+The prover prepares radix-specific addition, low-digit addition, carry,
+multiplication, zero-digit and normalization lemmas lazily. Addition rewrites
+both digits with one constructor congruence, and a smaller addend changes
+only the low digit until a carry occurs. Carries, overflow rebasing and radix
+shifts use direct constructor identities: the reusable lemma builders unfold
+the definition, but their concrete applications keep digit blocks folded.
+Naturalness also uses a prepared constructor closure lemma. The equality
+`digiCons_j(1,0) = square^j(two)` is retained per radix. Multiplication retains
+the structural shift algorithm. Fraction factor planning recognizes the new syntax too;
+factorizations still require ordinary kernel proofs. Small numeral theorem
+keys retain their digiCons version identifier, and fresh and saved-theory
+arithmetic tests check construction, calculation and replay.
+
+Signed addition and multiplication use prepared sign-case lemmas with exact
+operation endpoints, then compose directly with magnitude calculations. Their
+on-demand small-result caches include operands from -16 through +16, inclusive;
+results may be outside that interval. Entries survive theory saves. Existing
+nonnegative tables cover 0..15 without duplicate signed entries. The diagnostic
+small-cache switch disables both tables; `make check-numeral-signed` checks
+endpoints, large operands, repetition, uncached runs and saved-theory replay.
 
 `prover/arithmetic/numerals.h` adds proof-producing addition of these canonical
 terms. In an active prover/lemma-store session, create a `NumeralProver` with
@@ -1029,6 +1065,19 @@ integer library directly and uses a bounded witness domain; these checks are
 not kernel proofs or a consistency model. `make check-rational-proofs` separately
 checks every implemented kernel proof, saved-theory reuse, and incremental
 certificate-size bounds.
+
+Concrete fraction evaluation uses the numeral prover's normalization facts when
+connecting rational operations to integer arithmetic. Compatibility templates for
+addition, multiplication, negation and minimum retain exact integer application
+endpoints, avoiding repeated general equality matching for concrete operands.
+The proof of `ratInv(1) = 1` is retained once per calculator. Inverse-product
+rewrites also use exact operation endpoints, keeping rational multiplication
+folded during template substitution. Nonnegativity and nonzeroness use prepared
+conditional lemmas. Numeral normalization has a per-prover cache of at most 256
+proofs; a numeral is admitted only on its second normalization request, and all
+retained proofs are released with the prover. These optimizations
+are covered by
+`make check-rational-calculation`, including saved-theory replay.
 
 ## Rank and universes
 

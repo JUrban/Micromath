@@ -102,7 +102,8 @@ Theorem linear_identity(LinearNormalizer *n,Symbol value) {
   size_t i=variable_index(n,value);if (i!=SIZE_MAX) {
     if (!n->identities[i]) {
       Theorem d=proof_equation(theory_node(value).definition);Symbol body=get_thm(d)->f;
-      ThmBody h=*get_thm(theory_node(body).definition);theory_require(h.f==n->to,"numeric input variable normalizes its projection");
+      ThmBody h=body==n->to?(ThmBody){body,n->to,X,X}:*get_thm(theory_node(body).definition);
+      theory_require(h.f==n->to,"numeric input variable normalizes its projection");
       Theorem t=proof_diagonal_congruence(n->to,d);
       t=chain(t,equation(n,"normalize-idempotent",h.x,h.x));
       t=chain(t,proof_symm(d));n->identities[i]=theory_retain(t);

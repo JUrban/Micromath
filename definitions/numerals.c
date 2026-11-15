@@ -5,6 +5,31 @@
 #include "numerals.h"
 #include "arithmetic.h"
 
+Symbol definition_numeral_digicons(DefinitionState *state,Symbol radix) {
+  Symbol mul=require_integer_mul(state),add=require_integer_add(state);
+  Symbol high=definition_term(state,mul,X,radix);
+  Symbol constructor=definition_term(state,add,high,Y);
+  Symbol power=radix,two=definition_symbol(state,"set.Two");
+  Symbol square=power==two?0:require_integer_square(state);unsigned rank=0;
+  ThmBody body;
+  while (power!=two && definition_body(state,power,&body) &&
+         body.f==square && body.x==body.y) {
+    power=body.x;++rank;
+  }
+  if (power==two) {
+    char name[48];snprintf(name,sizeof(name),"digiCons%u",rank);
+    definition_display_name(state,constructor,name);
+  }
+  return constructor;
+}
+Symbol definition_numeral_digicons_radix(DefinitionState *state,Symbol constructor) {
+  ThmBody sum,product;
+  if (!definition_body(state,constructor,&sum) || sum.y!=Y ||
+      sum.f!=require_integer_add(state) || !definition_body(state,sum.x,&product) ||
+      product.f!=require_integer_mul(state) || product.x!=X) return 0;
+  return product.y;
+}
+
 typedef struct {
   DefinitionState *state;
   const unsigned char *bytes;
@@ -26,17 +51,9 @@ static Symbol slice(Numeral *n,size_t start,size_t length) {
   size_t split=1;unsigned exponent=0;
   while (split<=(length-1)/2) { split*=2;++exponent; }
   Symbol a=slice(n,start+split,length-split),power=radix(n,exponent);
-  Symbol result=power;
-  if (a!=n->one) {
-    Symbol mul=require_integer_mul(n->state);
-    result=definition_term(n->state,mul,a,power);
-  }
   Symbol b=slice(n,start,split);
-  if (b!=n->zero) {
-    Symbol add=require_integer_add(n->state);
-    result=definition_term(n->state,add,result,b);
-  }
-  return result;
+  if (a==n->one && b==n->zero) return power;
+  return definition_term(n->state,definition_numeral_digicons(n->state,power),a,b);
 }
 Symbol definition_numeral(DefinitionState *state,const char *decimal) {
   definitions_require(decimal && *decimal,"numeral requires nonempty decimal digits");

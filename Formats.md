@@ -402,7 +402,7 @@ not reuse names still in lexical scope. Maps reaching below the known stack,
 unrecognized or named map definitions, and bodies containing explicit low-level
 environment operations retain explicit composition. No pair eta law is assumed.
 
-`--numbers` recognizes `two`, iterated `intSquare`, and canonical products/sums
+`--numbers` recognizes `two`, iterated `intSquare`, and canonical digiCons blocks
 constructed by `definitions/numerals.c`. It uses the fixed Boolean role IDs and
 stable library identifiers (`set.Two`, `definition.arithmetic.intSquare.v1`,
 `definition.arithmetic.intMul.v1`, and `definition.arithmetic.intAdd.v1`), not
@@ -415,10 +415,13 @@ right-hand sides remain structural. For example:
 
 ```text
 def 4 = intSquare 2 2
-def 8 = (2 * 4)
-def 9 = (8 + 1)
+def s255 = intMul X 4
+def digiCons1 = intAdd s255 Y
+def 9 = digiCons1 2 1
 ```
 
+Here `digiCons1` is the shared radix-4 constructor; generated IDs such as `s255` vary.
+Expanded products/sums from the old numeral representation now remain explicit.
 The printer does not evaluate general arithmetic: `intAdd 1 1` remains
 explicit, since the standard form of 2 is `two`. Decimal conversion uses
 arbitrary-precision buffers. Expansion stops above 65,536 bits to prevent a tiny

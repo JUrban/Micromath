@@ -123,6 +123,7 @@ int main(int argc,char **argv) {
     fprintf(stderr,"cases=%u library=%"PRIu64" work=%"PRIu64" exported=%"PRIu64" generated=%"PRIu64" small_hits=%"PRIu64" small_builds=%"PRIu64"\n",count,library,work,record_proof_steps(),record_proof_input_steps(),stats.small_hits,stats.small_builds);
     fprintf(stderr,"products=%"PRIu64" product_hits=%"PRIu64" product_builds=%"PRIu64" shifts=%"PRIu64"\n",stats.multiplications,stats.product_hits,stats.product_builds,stats.shifts);
     fprintf(stderr,"work_hits=%"PRIu64" work_peak=%"PRIu64"\n",stats.work_hits,stats.work_peak);
+    if (signed_values) fprintf(stderr,"signed_requests=%"PRIu64" signed_hits=%"PRIu64" signed_builds=%"PRIu64"\n",stats.signed_requests,stats.signed_hits,stats.signed_builds);
     if (compare) fprintf(stderr,"natural_requests=%"PRIu64" natural_hits=%"PRIu64" order_requests=%"PRIu64" order_hits=%"PRIu64"\n",
       stats.natural_requests,stats.natural_hits,stats.order_requests,stats.order_hits);
     numeral_prover_end(p);proof_recipes_end();proof_constants_end();proof_cache_end();theory_scratch_reset(mark);

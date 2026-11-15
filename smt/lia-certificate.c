@@ -95,9 +95,10 @@ static Symbol round_lower_divisor(const mpz_t bound,const mpz_t divisor,const mp
   if ((mode && !strcmp(mode,"0")) || mpz_sgn(quotient)<=0 || mpz_cmp_ui(quotient,15)>0 || mpz_sizeinbase(divisor,2)<32) return 0;
   /* A cold comparison template costs more than the saved multiplication for
    * short divisors. Force mode 1 is for measurement; automatic use is reserved
-   * for large products with a non-power-of-two small multiplier. */
+   * for large products with a non-power-of-two small multiplier. Native
+   * digiCons products are cheaper below roughly 4096 bits. */
   unsigned long multiplier=mpz_get_ui(quotient)+1;
-  if ((!mode || strcmp(mode,"1")) && (mpz_sizeinbase(divisor,2)<1024 || !(multiplier&(multiplier-1)))) return 0;
+  if ((!mode || strcmp(mode,"1")) && (mpz_sizeinbase(divisor,2)<4096 || !(multiplier&(multiplier-1)))) return 0;
   mpz_t lower,threshold;mpz_inits(lower,threshold,NULL);Symbol result=0;size_t bits=mpz_sizeinbase(divisor,2);
   for (size_t keep=1;keep<=4;++keep) {
     mpz_fdiv_q_2exp(lower,divisor,bits-keep);mpz_mul_2exp(lower,lower,bits-keep);

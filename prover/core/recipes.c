@@ -82,7 +82,10 @@ void proof_recipes_retain_boolean(void) {
 }
 ProofRecipeStats proof_recipes_stats(void) { return stats; }
 void proof_recipes_add_constructor(Symbol symbol) {
-  theory_require(entries && symbol<theory_symbol_count(),"recipe constructor extension");
+  theory_require(symbol<theory_symbol_count(),"recipe constructor extension");
+  /* Library preparation also runs with --no-recipes. There is no shared
+   * instantiation vocabulary to extend when its scope is disabled. */
+  if(!entries)return;
   if(symbol<atom_capacity && atoms[symbol])return;
   if(symbol>=atom_capacity) {
     size_t next=atom_capacity;

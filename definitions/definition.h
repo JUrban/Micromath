@@ -52,5 +52,8 @@ bool definition_body(DefinitionState *, Symbol, ThmBody *);
 typedef struct DefinitionExpr DefinitionExpr;
 struct DefinitionExpr { Symbol symbol; const DefinitionExpr *x, *y; };
 Symbol definition_expression(DefinitionState *, const DefinitionExpr *);
+/* Presentation only: preserve an existing name, otherwise add a collision-safe
+ * copy of the hint. Does not create a node or a library identifier. */
+void definition_display_name(DefinitionState *, Symbol, const char *hint);
 void definition_challenge(DefinitionState *, Symbol);
 #endif

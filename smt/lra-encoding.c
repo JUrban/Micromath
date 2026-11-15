@@ -720,8 +720,12 @@ static void import_source(void) {
   for (size_t i=0;i<metadata->symbol_id_count;++i) {
     TheoremIdentifier id=metadata->symbol_ids[i];if (strncmp(id.key,prefix,len)) continue;
     ThmBody alias,coercion;
-    if (!id.key[len] || !definition_body(state,id.value,&alias) || alias.f!=X || alias.x!=alias.y ||
-        !definition_body(state,alias.x,&coercion) || (coercion.f!=Round && coercion.f!=ToRat)) fail(0,"invalid source variable");
+    if (!id.key[len] || !definition_body(state,id.value,&alias) || alias.f!=X || alias.x!=alias.y)
+      fail(0,"invalid source variable");
+    /* Unary f(X) is f itself, not a separate application node. */
+    if (alias.x==Round || alias.x==ToRat) coercion=(ThmBody){alias.x,alias.x,X,X};
+    else if (!definition_body(state,alias.x,&coercion) || (coercion.f!=Round && coercion.f!=ToRat))
+      fail(0,"invalid source variable");
     Sort tag=coercion.f==Round?BOOL:REAL;
     APPEND(decls,decl_count,decl_cap,((Decl){.name=copy(id.key+len),.sort=tag,.value={.s=id.value,.sort=tag},.visible=true}));
     index_declaration(decl_count-1);

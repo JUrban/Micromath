@@ -7,6 +7,7 @@ typedef struct {
   uint64_t additions,small_requests,small_hits,small_builds;
   uint64_t multiplications,product_requests,product_hits,product_builds,shifts;
   uint64_t work_hits,work_peak;
+  uint64_t signed_requests,signed_hits,signed_builds;
   uint64_t natural_requests,natural_hits,order_requests,order_hits;
 } NumeralProofStats;
 /* One context in an active prover/lemma-store session. Inputs are the canonical
@@ -27,7 +28,9 @@ Theorem numeral_prove_binary(NumeralProver *,const unsigned char *bits,size_t co
  * Has its own on-demand 0..15 factor cache, saved with named lemmas. */
 Theorem numeral_prove_mul(NumeralProver *,Symbol a,Symbol b);
 /* Signed canonical numerals additionally allow intNeg(n) for n>0. The
- * outputs use the same representation, with zero always represented by false. */
+ * outputs use the same representation, with zero always represented by false.
+ * On-demand signed add/mul tables include operands -16 through 16 and survive
+ * theory saves. Results are not restricted to that range. */
 Theorem numeral_prove_signed_add(NumeralProver *,Symbol a,Symbol b);
 Theorem numeral_prove_signed_mul(NumeralProver *,Symbol a,Symbol b);
 Theorem numeral_prove_negate(NumeralProver *,Symbol); /* intNeg(n)=canonical -n */

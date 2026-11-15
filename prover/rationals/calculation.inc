@@ -6,6 +6,7 @@ struct RationalCalculator {
   DefinitionState *definitions;NumeralProver *numbers;
   RationalNumberFacts facts[256];size_t count;
   bool cache_small,small_initialized;Symbol small[16];TheoryRoots *small_roots;
+  Theorem inverse_one;
   RationalCalculationCache small_cache[512];RationalCalculationStats stats;
 };
 static Theorem rational_number_apply(Theorem law,Theorem premise) {
@@ -33,17 +34,55 @@ static Theorem rational_number_identity(RationalCalculator *c,Symbol n) {
   if (f) return f->identity=theory_retain(t);
   return t;
 }
+/* Prepare the exact integer application once. Concrete arithmetic needs only
+ * numeral normalization, not a fresh proof of toInt identity from membership.
+ * Keep the raw RHS application so template substitution cannot expand it. */
+static Theorem rational_number_compatibility_derive(Symbol op,Symbol a,Symbol b,Symbol unused) {
+  (void)unused;
+  Symbol integer_op,to=require_to_int(state);const char *law;
+  if (op==require_rational_mul(state)) { integer_op=require_integer_mul(state);law="rat-mul-integer"; }
+  else if (op==require_rational_add(state)) { integer_op=require_integer_add(state);law="rat-add-integer"; }
+  else {
+    theory_require(op==require_rational_min(state),"numeric binary compatibility operation");
+    integer_op=require_integer_min(state);law="rat-min-integer";
+  }
+  Theorem t=rational_exact(law,a,b);
+  Symbol lhs=term(op,un(to,a),un(to,b)),rhs=term(integer_op,a,b);
+  t=proof_trans(fol_equal(lhs,get_thm(t)->out),t);
+  t=proof_trans(t,fol_equal(get_thm(t)->f,rhs));
+  return proof_as_application(t,integer_op,a,b);
+}
+static Theorem rational_number_compatibility(Symbol op,Symbol a,Symbol b) {
+  ProofRecipe r={.name="rational numeral binary compatibility.v1",.arity=2,
+    .derive_for=rational_number_compatibility_derive,.parameter=op};
+  return proof_equation(proof_recipe_apply(&r,a,b,Y));
+}
+/* Unary negation has the same normalized-input contract. */
+static Theorem rational_number_negation_derive(Symbol a,Symbol unused,Symbol unused2) {
+  (void)unused;(void)unused2;
+  Symbol op=require_rational_neg(state),integer_op=require_integer_neg(state);
+  Theorem t=rational_exact("rat-neg-integer",a,a);
+  Symbol lhs=un(op,un(require_to_int(state),a)),rhs=un(integer_op,a);
+  t=proof_trans(fol_equal(lhs,get_thm(t)->out),t);
+  t=proof_trans(t,fol_equal(get_thm(t)->f,rhs));
+  return proof_as_application(t,integer_op,a,a);
+}
+static Theorem rational_number_negation(Symbol a) {
+  static const ProofRecipe recipe={.name="rational numeral negation compatibility.v1",.arity=1,
+    .derive=rational_number_negation_derive};
+  return proof_equation(proof_recipe_apply(&recipe,a,Y,Y));
+}
 static Theorem rational_number_product(RationalCalculator *c,Symbol a,Symbol b) {
-  Theorem ia=logic_from_truth(boolean.True,rational_number_integer(c,a));
-  Theorem ib=a==b?ia:logic_from_truth(boolean.True,rational_number_integer(c,b));
-  Theorem t=rational_compatible_binary("rat-mul-integer",require_rational_mul(state),a,b,ia,ib);
-  return rational_chain(t,numeral_prove_signed_mul(c->numbers,a,b));
+  Theorem tx=numeral_prove_to_int(c->numbers,a),ty=a==b?tx:numeral_prove_to_int(c->numbers,b);
+  Theorem inputs=proof_congruence(require_rational_mul(state),tx,ty);
+  Theorem t=proof_trans(proof_symm(inputs),rational_number_compatibility(require_rational_mul(state),a,b));
+  return proof_trans(t,numeral_prove_signed_mul(c->numbers,a,b));
 }
 static Theorem rational_number_sum(RationalCalculator *c,Symbol a,Symbol b) {
-  Theorem ia=logic_from_truth(boolean.True,rational_number_integer(c,a));
-  Theorem ib=a==b?ia:logic_from_truth(boolean.True,rational_number_integer(c,b));
-  Theorem t=rational_compatible_binary("rat-add-integer",require_rational_add(state),a,b,ia,ib);
-  return rational_chain(t,numeral_prove_signed_add(c->numbers,a,b));
+  Theorem tx=numeral_prove_to_int(c->numbers,a),ty=a==b?tx:numeral_prove_to_int(c->numbers,b);
+  Theorem inputs=proof_congruence(require_rational_add(state),tx,ty);
+  Theorem t=proof_trans(proof_symm(inputs),rational_number_compatibility(require_rational_add(state),a,b));
+  return proof_trans(t,numeral_prove_signed_add(c->numbers,a,b));
 }
 static Theorem rational_number_inverse_unit(RationalCalculator *c,Symbol n) {
   RationalNumberFacts *f=rational_number_facts(c,n);
@@ -63,16 +102,18 @@ static Theorem rational_number_inverse_unit(RationalCalculator *c,Symbol n) {
   return t;
 }
 static Theorem rational_number_inverse_one(RationalCalculator *c) {
+  if (c->inverse_one) return c->inverse_one;
   Symbol one=boolean.True,inv=require_rational_inv(state),v=un(inv,one);
   Theorem left=rational_chain(rational_exact("rat-mul-comm",one,v),rational_exact("rat-mul-one",v,v));
   left=rational_chain(left,rational_closed_identity("rat-inv-closed",inv,one,one));
-  return rational_chain(proof_symm(left),rational_number_inverse_unit(c,one));
+  return c->inverse_one=theory_retain(rational_chain(proof_symm(left),rational_number_inverse_unit(c,one)));
 }
 RationalCalculator *rational_calculator_begin(DefinitionState *s) {
   state=s;RationalCalculator *c=calloc(1,sizeof(*c));theory_require(c!=NULL,"rational calculator");
   c->definitions=s;c->numbers=numeral_prover_begin(s);c->cache_small=true;return c;
 }
 void rational_calculator_end(RationalCalculator *c) {
+  if (c->inverse_one) theory_release(c->inverse_one);
   for (size_t i=0;i<c->count;++i) {
     if (c->facts[i].integer) theory_release(c->facts[i].integer);
     if (c->facts[i].identity) theory_release(c->facts[i].identity);
@@ -102,10 +143,20 @@ static Theorem rational_number_expand(RationalCalculator *c,RationalNumber a) {
   }
   return opened(require_rational_div(state),a.numerator,a.denominator);
 }
-static Theorem rational_number_inverse_product(RationalCalculator *c,Symbol a,Symbol b) {
-  Symbol inv=require_rational_inv(state);
+static Theorem rational_inverse_product_derive(Symbol a,Symbol b,Symbol unused) {
+  (void)unused;
+  Symbol mul=require_rational_mul(state),inv=require_rational_inv(state);
+  Symbol lhs=term(mul,un(inv,a),un(inv,b)),rhs=un(inv,term(mul,a,b));
   Theorem t=proof_symm(rational_exact("rat-inv-mul",a,b));
-  return rational_chain(t,proof_diagonal_congruence(inv,rational_number_product(c,a,b)));
+  t=proof_trans(fol_equal(lhs,get_thm(t)->out),t);
+  t=proof_trans(t,fol_equal(get_thm(t)->f,rhs));
+  return proof_as_application(t,inv,term(mul,a,b),term(mul,a,b));
+}
+static Theorem rational_number_inverse_product(RationalCalculator *c,Symbol a,Symbol b) {
+  Symbol inv=require_rational_inv(state);proof_recipes_add_constructor(require_rational_mul(state));
+  static const ProofRecipe recipe={.name="rational numeric inverse product.v1",.arity=2,.derive=rational_inverse_product_derive};
+  Theorem t=proof_equation(proof_recipe_apply(&recipe,a,b,Y));
+  return proof_trans(t,proof_diagonal_congruence(inv,rational_number_product(c,a,b)));
 }
 #include "reduction.inc"
 static Theorem rational_number_finish(RationalCalculator *c,RationalNumber *a) {
@@ -124,9 +175,9 @@ static Theorem rational_number_finish(RationalCalculator *c,RationalNumber *a) {
 static Theorem rational_calculate_negate_uncached(RationalCalculator *c,RationalNumber a,RationalNumber *out) {
   state=c->definitions;ScratchMark mark=theory_scratch_mark();
   Symbol neg=require_rational_neg(state),mul=require_rational_mul(state);
-  Theorem integer=rational_compatible_unary("rat-neg-integer",neg,a.numerator,
-    logic_from_truth(boolean.True,rational_number_integer(c,a.numerator)));
-  Theorem numerator=rational_chain(integer,numeral_prove_negate(c->numbers,a.numerator));
+  Theorem normalized=proof_diagonal_congruence(neg,numeral_prove_to_int(c->numbers,a.numerator));
+  Theorem integer=proof_trans(proof_symm(normalized),rational_number_negation(a.numerator));
+  Theorem numerator=proof_trans(integer,numeral_prove_negate(c->numbers,a.numerator));
   *out=(RationalNumber){get_thm(numerator)->f,a.denominator};
   if (a.denominator==boolean.True || a.numerator==boolean.False) {
     if (out->numerator==boolean.False) out->denominator=boolean.True;
@@ -365,23 +416,29 @@ Theorem rational_natural_positive_part(RationalCalculator *c,Symbol n) {
   t=rational_chain(t,rational_exact("rat-pos-integer",n,n));
   return theory_scratch_return(mark,rational_chain(t,fixed));
 }
-Theorem rational_natural_nonzero(RationalCalculator *c,Symbol n) {
-  state=c->definitions;ScratchMark mark=theory_scratch_mark();
-  theory_require(numeral_compare(c->numbers,n,boolean.False)>0,"nonzero natural coefficient");
+static Theorem rational_positive_nonzero_derive(Symbol n,Symbol unused,Symbol unused2) {
+  (void)unused;(void)unused2;
   Symbol zero=boolean.False,less=term(require_integer_less(state),zero,n),ni=un(require_to_int(state),n);
   Symbol parts=and(un(require_natural(state),ni),un(boolean.Not,eq_value(ni,zero)));
   Theorem law=arithmetic_fact("int-positive-natural",n,n,term(boolean.Impl,less,parts));
-  Theorem truth=rational_number_apply(proof_as_application(law,boolean.Impl,less,parts),numeral_prove_less(c->numbers,zero,n));
-  Theorem t=logic_close(logic_and_right(logic_from_truth(boolean.True,truth)));
+  return logic_and_right(proof_as_application(law,boolean.Impl,less,parts));
+}
+Theorem rational_natural_nonzero(RationalCalculator *c,Symbol n) {
+  state=c->definitions;ScratchMark mark=theory_scratch_mark();
+  theory_require(numeral_compare(c->numbers,n,boolean.False)>0,"nonzero natural coefficient");
+  Symbol zero=boolean.False;
+  static const ProofRecipe recipe={.name="rational numeral positive nonzero.v1",.arity=1,.derive=rational_positive_nonzero_derive};
+  Theorem law=proof_recipe_apply(&recipe,n,Y,Y);
+  Theorem t=rational_number_apply(law,numeral_prove_less(c->numbers,zero,n));
   Theorem equality=proof_congruence(equality_axioms.Eq,numeral_prove_to_int(c->numbers,n),proof_refl(zero));
   return theory_scratch_return(mark,rational_chain(t,proof_diagonal_congruence(boolean.Not,equality)));
 }
 Theorem rational_natural_not_le_zero(RationalCalculator *c,Symbol n) {
   state=c->definitions;ScratchMark mark=theory_scratch_mark();
-  Theorem integer=logic_from_truth(boolean.True,rational_number_integer(c,n));
-  Theorem zero_integer=logic_from_truth(boolean.True,rational_number_integer(c,boolean.False));
-  Theorem minimum=rational_compatible_binary("rat-min-integer",require_rational_min(state),n,boolean.False,integer,zero_integer);
-  minimum=rational_chain(minimum,numeral_prove_min(c->numbers,n,boolean.False));
+  Symbol min=require_rational_min(state);
+  Theorem inputs=proof_congruence(min,numeral_prove_to_int(c->numbers,n),numeral_prove_to_int(c->numbers,boolean.False));
+  Theorem minimum=proof_trans(proof_symm(inputs),rational_number_compatibility(min,n,boolean.False));
+  minimum=proof_trans(minimum,numeral_prove_min(c->numbers,n,boolean.False));
   Theorem t=opened(require_rational_le(state),n,boolean.False);
   t=rational_chain(t,proof_congruence(equality_axioms.Eq,minimum,rational_number_identity(c,n)));
   t=rational_chain(t,eq_symmetric_values(boolean.False,n));

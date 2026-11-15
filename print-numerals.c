@@ -39,6 +39,15 @@ static bool numeral_radix(const Number *n) {
   for (size_t i=0;i<n->split;++i) if (numeral_bit(n,i)) return false;
   return true;
 }
+static Symbol numeral_constructor_radix(Printer *p,Symbol symbol) {
+  Node *f=print_node(p,symbol);
+  if (!f || !f->defined || f->extra) return ABSENT;
+  ThmBody sum=*get_thm(f->definition);
+  Node *product=print_node(p,sum.x);
+  if (sum.f!=p->add || sum.y!=Y || !product || !product->defined || product->extra) return ABSENT;
+  ThmBody mul=*get_thm(product->definition);
+  return mul.f==p->mul && mul.x==X?mul.y:ABSENT;
+}
 static bool numeral_body(Printer *p,ThmBody h,Number *out) {
   const Number *a=print_numeral(p,h.x),*b=print_numeral(p,h.y);
   if (!a || !b) return false;
@@ -48,13 +57,15 @@ static bool numeral_body(Printer *p,ThmBody h,Number *out) {
     if (!numeral_allocate(p,out,bit+1,bit)) return false;
     out->bytes[bit/8]|=1u<<(bit%8);return true;
   }
-  if (p->mul!=ABSENT && h.f==p->mul && a->bits>1 && numeral_radix(b) && a->bits<=b->split) {
-    if (a->bits>NUMERAL_MAX_BITS-b->split || !numeral_allocate(p,out,a->bits+b->split,b->split)) return false;
-    numeral_copy(out,a,b->split);return true;
-  }
-  if (p->add!=ABSENT && h.f==p->add && a->split && b->bits && b->bits<=a->split) {
-    if (!numeral_allocate(p,out,a->bits,0)) return false;
-    numeral_copy(out,a,0);numeral_copy(out,b,0);return true;
+  /* digiCons_r(X,Y) = intAdd(intMul(X,r),Y). Recognize the definition,
+   * not a metadata name, and impose the same canonical digit bounds. */
+  Symbol radix=numeral_constructor_radix(p,h.f);
+  const Number *r=radix==ABSENT?NULL:print_numeral(p,radix);
+  if (r && numeral_radix(r) && a->bits && a->bits<=r->split && b->bits<=r->split &&
+      !(a->bits==1 && !b->bits)) {
+    if (a->bits>NUMERAL_MAX_BITS-r->split ||
+        !numeral_allocate(p,out,a->bits+r->split,b->bits?0:r->split)) return false;
+    numeral_copy(out,a,r->split);numeral_copy(out,b,0);return true;
   }
   return false;
 }
@@ -97,6 +108,16 @@ void print_numeral_cover(Printer *p,Symbol s) {
   n->covered=true;
   ThmBody h=*get_thm(n->definition);
   print_numeral_cover(p,h.x);print_numeral_cover(p,h.y);
+  Symbol radix=numeral_constructor_radix(p,h.f);
+  if (radix!=ABSENT) {
+    Node *f=print_node(p,h.f);
+    if (print_expandable(f)) {
+      f->covered=true;
+      Node *product=print_node(p,get_thm(f->definition)->x);
+      if (print_expandable(product)) product->covered=true;
+      print_numeral_cover(p,radix);
+    }
+  }
 }
 bool print_number(FILE *out,Printer *p,const Number *n) {
   if (!n->bits) return fputc('0',out)!=EOF;

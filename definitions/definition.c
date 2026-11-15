@@ -170,6 +170,20 @@ Symbol definition_expression(DefinitionState *s, const DefinitionExpr *e) {
   Symbol y=e->y ? definition_expression(s,e->y) : x;
   return definition_term(s,e->symbol,x,y);
 }
+void definition_display_name(DefinitionState *s, Symbol out, const char *label_hint) {
+  definitions_require(out>Y && out<=get_last_const() && label_hint && *label_hint,"definition display symbol");
+  if (theorem_metadata_name(s->metadata,out)) return;
+  /* Imported problems may already use a library's presentation label.
+   * Recipes resolve their operators by stable keys, not these labels. */
+  size_t size=strlen(label_hint)+48;
+  char *label=malloc(size);
+  definitions_require(label!=NULL,"definition display name allocation");
+  snprintf(label,size,"%s",label_hint);
+  for(size_t suffix=1;theorem_metadata_name_exists(s->metadata,label);++suffix)
+    snprintf(label,size,"%s_%zu",label_hint,suffix);
+  definitions_require(theorem_metadata_add_name(s->metadata,out,label),"definition display name");
+  free(label);
+}
 Symbol definition_require(DefinitionState *s, const DefinitionRecipe *r) {
   definitions_require(r && r->key && *r->key && r->build && r->arity<=2 && r->bind_mask<(1u<<r->arity),"recipe");
   index_names(s);
@@ -186,18 +200,7 @@ Symbol definition_require(DefinitionState *s, const DefinitionRecipe *r) {
     bool alias=out<=Y || (name && r->name && strcmp(name,r->name));
     if (alias) { out=definition_fresh(s,X,out,out); name=NULL; }
     definitions_require(definition(s,out)!=NO_DEFINITION,"named result needs a definition");
-    if (r->name && !name) {
-      /* Imported problems may already use a library's presentation label.
-       * Recipes resolve their operators by stable keys, not these labels. */
-      size_t size=strlen(r->name)+48;
-      char *label=malloc(size);
-      definitions_require(label!=NULL,"definition display name allocation");
-      snprintf(label,size,"%s",r->name);
-      for(size_t suffix=1;theorem_metadata_name_exists(s->metadata,label);++suffix)
-        snprintf(label,size,"%s_%zu",r->name,suffix);
-      definitions_require(theorem_metadata_add_name(s->metadata,out,label),"definition display name");
-      free(label);
-    }
+    if (r->name && !name) definition_display_name(s,out,r->name);
     if (r->infix)
       definitions_require(r->name && theorem_metadata_add_infix(s->metadata,out,r->infix),"definition infix");
     SymbolSyntax syntax;

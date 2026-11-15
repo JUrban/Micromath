@@ -396,7 +396,8 @@ axiom (X ⊆ Y) = (X ∈ (powerset Y))
 We assume `false` is the empty set, and `true` the set containing it.
 ```
 axiom false = (X ∈ false)
-axiom true = upair false false
+def (singleton X) = upair X X
+axiom true = singleton false
 ```
 They are also denoted `0`, `1` with numeral representation on
 ```
@@ -423,7 +424,6 @@ In ZFC, the existence of a transitive closure is provable, but not without assum
 
 Finally, we add a few standard definitions.
 ```
-def (singleton X) = upair X X
 def (image X (b0. Y b0)) = iunion X (b0. singleton (Y b0))
 def (X ∪ Y) = bigunion (upair X Y)
 def two = upair false true
@@ -453,10 +453,10 @@ Micromath axiom generator allows setting the theory strength by choosing the num
 Now, how the universes are set up.
 The idea is to define a single predicate `isUnivBase` (the only part depending on the settings), and then axiomatically introduce a unary, context-independent function `rawUniv X`. We assume that `rawUniv X` is always closed under the set-theoretical constructions (including opaque ordered pair), and is transitive:
 ```
+axiom isTransitiveSet (rawUniv X)
 axiom (((X0 ∈ (rawUniv Y)) && (X1 ∈ (rawUniv Y))) => ((X0, X1) ∈ (rawUniv Y)))
 axiom (((X0 ∈ (rawUniv Y)) && (X1 ∈ (rawUniv Y))) => ((upair X0 X1) ∈ (rawUniv Y)))
 axiom ((Y ∈ (rawUniv X)) => ((powerset Y) ∈ (rawUniv X)))
-axiom isTransitiveSet (rawUniv X)
 axiom (((X0 ∈ (rawUniv Y)) && (all (b0. (b0 ∈ X0) -> ((X1 b0) ∈ (rawUniv Y))))) => ((iunion X0 (b0. X1 b0)) ∈ (rawUniv Y)))
 ```
 This means that `rawUniv X` should always form a Grothendieck universe. However, so far none of this guarantees that `rawUniv X` is nonempty, or that they should be distinct.
@@ -513,4 +513,13 @@ If the number `n` is higher, find the biggest `e` such that `n >= 2^(2^e)`, and 
 ```
 n = a * 2^(2^e) + b
 ```
-where both `a, b < 2^2^e`. Then write `2^2^e` as iterated squaring, call the representation recursively on `a`, `b`, and simplify in case `a = 1`, or `b = 0`. The advantage of this representation is sharing common higher digits. We can think of the number as written in binary, but also as written in base 4, base 16, or even base 256 (collapsing the subexpressions). For proving addition & multiplication for digits in base 16 is cached, so the computation doesn't need to enter binary level.
+where both `a, b < 2^2^e`. Then write `2^2^e` as iterated squaring, call the representation recursively on `a`, `b`, and simplify in case `a = 1`, or `b = 0`. Furthermore, we define `digiCons_k(X,Y)` as `a * 2^2^k + b`, so the ultimate representation is:
+```
+digiCons3(  # 2026
+  digiCons1(1, digiCons0(1,1)),    # 7
+  digiCons2(  # 234
+    digiCons1(digiCons0(1,1), 2),  # 14
+    digiCons1(2, 2)  # 10
+  )
+```
+The advantage of this representation is sharing common higher digits. We can think of the number as written in binary, but also as written in base 4, base 16, or even base 256 (collapsing the subexpressions). For proving addition & multiplication for digits in base 16 is cached, so the computation doesn't need to enter binary level.

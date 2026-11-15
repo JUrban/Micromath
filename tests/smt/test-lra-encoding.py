@@ -132,7 +132,9 @@ with tempfile.TemporaryDirectory(prefix='micromath-lra-') as tmp:
         # Fresh aliases and exactly one sort coercion at each input definition.
         for s, v in zip(sorts, variables):
             f, a, b = snap.defs[v]; assert f==0 and a==b
-            f, _, _ = snap.defs[a]; assert f==snap.names['roundBool' if s=='b' else 'toRat']
+            coercion = snap.names['roundBool' if s=='b' else 'toRat']
+            # Unary application to X is the coercion itself (no root node).
+            assert a == coercion or snap.defs[a][0] == coercion
         rows = [[int(lit) for lit in line.split()[:-1]] for line in cnf.read_text().splitlines() if line and line[0] not in 'cp']
         comments = [line.split() for line in cnf.read_text().splitlines() if line.startswith('c ')]
         atoms = {int(c[2]): int(c[4]) for c in comments if c[1]=='atom'}

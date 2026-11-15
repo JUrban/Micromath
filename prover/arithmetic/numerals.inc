@@ -5,10 +5,12 @@ typedef struct NumeralNode NumeralNode;
 struct NumeralNode {
   Symbol symbol;
   Theorem natural;
-  Theorem positive;
+  Theorem positive,block_form;
+  unsigned normal_requests;
   int rank;
   unsigned small;
-  bool power,block;
+  bool power;
+  Symbol constructor;
   NumeralNode *high,*low,*radix,*next;
 };
 typedef struct { Symbol a,b;Theorem proof;unsigned op; } NumeralMemo;
@@ -22,11 +24,43 @@ struct NumeralProver {
   Symbol *root_symbols;
   TheoryRoots *roots;
   Theorem small[16][16],products[16][16],one_successor,two_successor,one_normal,two_normal,one_plus_one;
+  Theorem signed_small[2][33][33];
+  struct { Symbol key;Theorem proof; } normals[256];
+  unsigned normal_count;
   bool prepared,mul_prepared,cache_small,share_work,memo_active;
   NumeralMemo *memo;size_t memo_count;
   Symbol last_leq_small,last_leq_large;Theorem last_leq;
   NumeralProofStats stats;
 };
+/* Radix-specific identities keep the fixed multiplier out of every
+ * instantiation. These are proved from ordinary integer algebra. */
+static Theorem numeral_digi_zero_derive(Symbol f,Symbol h,Symbol unused,Symbol unused2) {
+  (void)unused;(void)unused2;
+  Symbol r=definition_numeral_digicons_radix(state,f);
+  Symbol product=term(require_integer_mul(state),h,r);
+  Theorem t=opened(f,h,boolean.False);
+  t=proof_trans(t,exact_arithmetic("int-add-zero-right",product,product));
+  return proof_trans(t,known_integer_normalized(product));
+}
+static Theorem numeral_digi_zero(Symbol f,Symbol h) {
+  ProofRecipe recipe={.name="numeral digiCons zero.v1",.arity=1,.equation=true,
+    .derive_for=numeral_digi_zero_derive,.parameter=f};
+  return proof_recipe_apply(&recipe,h,Y,Y);
+}
+static Theorem numeral_digi_normal_derive(Symbol f,Symbol h,Symbol l,Symbol unused) {
+  (void)unused;
+  Theorem d=opened(f,h,l);
+  Theorem t=proof_trans(proof_congruence(to_int,d,d),known_integer_normalized(get_thm(d)->f));
+  return proof_trans(t,proof_symm(d));
+}
+static Theorem numeral_digi_normal(Symbol f,Symbol h,Symbol l) {
+  ProofRecipe recipe={.name="numeral digiCons normalized.v1",.arity=2,.equation=true,
+    .derive_for=numeral_digi_normal_derive,.parameter=f};
+  return proof_recipe_apply(&recipe,h,l,Y);
+}
+static Theorem numeral_digi_natural(NumeralProver *,NumeralNode *);
+static Theorem numeral_digi_finish(NumeralProver *,NumeralNode *,NumeralNode *,NumeralNode *);
+static Theorem numeral_digi_add_aligned(NumeralProver *,NumeralNode *,NumeralNode *);
 static size_t numeral_hash(Symbol s) {
   s^=s>>30;s*=UINT64_C(0xbf58476d1ce4e5b9);s^=s>>27;
   return (size_t)(s^(s>>31));
@@ -89,24 +123,27 @@ static NumeralNode *numeral_node(NumeralProver *p,Symbol s) {
   NumeralNode value={.symbol=s,.rank=-1};
   if (s==boolean.False || s==boolean.True) value.small=s==boolean.True;
   else if (s==sets.Two) {
-    value.rank=0;value.small=2;value.power=value.block=true;
+    value.rank=0;value.small=2;value.power=true;
     value.high=p->one;value.low=p->zero;
   } else {
     Theorem d=theory_node(s).definition;
     theory_require(d!=0,"canonical numeral definition");ThmBody h=*get_thm(d);
     theory_require(h.f<s && h.x<s && h.y<s,"acyclic canonical numeral");
-    theory_require(h.f==p->add || h.f==p->mul || h.f==p->square,"canonical numeral operation");
+    Symbol radix=0;
+    if (h.f!=p->square)
+      radix=definition_numeral_digicons_radix(p->definitions,h.f);
+    theory_require(h.f==p->square || radix,"canonical numeral operation");
     NumeralNode *a=numeral_node(p,h.x),*b=h.x==h.y?a:numeral_node(p,h.y);
-    if (h.f==p->square) {
+    if (radix) {
+      NumeralNode *r=numeral_node(p,radix);
+      theory_require(r->power && a!=p->zero && a->rank<r->rank && b->rank<r->rank &&
+                     !(a==p->one && b==p->zero),"canonical digiCons digits");
+      value.rank=r->rank;value.high=a;value.low=b;value.radix=r;value.constructor=h.f;
+      proof_recipes_add_constructor(h.f);
+    } else if (h.f==p->square) {
       theory_require(a==b && a->power && a->rank<INT_MAX,"canonical squared radix");
-      value.rank=a->rank+1;value.power=value.block=true;
+      value.rank=a->rank+1;value.power=true;
       value.high=p->one;value.low=p->zero;
-    } else if (h.f==p->mul) {
-      theory_require(b->power && a->rank>=0 && a->rank<b->rank,"canonical numeral product");
-      value.rank=b->rank;value.block=true;value.high=a;value.low=p->zero;value.radix=b;
-    } else {
-      theory_require(a->block && b!=p->zero && b->rank<a->rank,"canonical numeral sum");
-      value.rank=a->rank;value.high=a->high;value.low=b;value.radix=a->radix;
     }
     if (value.rank<2) {
       unsigned radix=value.rank?4:2;
@@ -131,9 +168,9 @@ int numeral_compare(NumeralProver *p,Symbol a,Symbol b) {
 static NumeralNode *numeral_compose(NumeralProver *p,NumeralNode *high,NumeralNode *radix,NumeralNode *low) {
   theory_require(radix->power && high->rank<radix->rank && low->rank<radix->rank,"numeral difference block bounds");
   if (high==p->zero) return low;
-  Symbol s=high==p->one?radix->symbol:definition_term(p->definitions,p->mul,high->symbol,radix->symbol);
-  if (low!=p->zero) s=definition_term(p->definitions,p->add,s,low->symbol);
-  return numeral_node(p,s);
+  if (high==p->one && low==p->zero) return radix;
+  return numeral_node(p,definition_term(p->definitions,
+    definition_numeral_digicons(p->definitions,radix->symbol),high->symbol,low->symbol));
 }
 static NumeralNode *numeral_subtract_nodes(NumeralProver *,NumeralNode *,NumeralNode *);
 /* For 0<k<r, construct the canonical block representation of r-k. The
@@ -179,15 +216,13 @@ static Theorem numeral_natural_uncached(NumeralProver *p,NumeralNode *n) {
     Theorem successor=n==p->one?p->one_successor:p->two_successor;
     return proof_equation(logic_close(logic_rewrite(value,proof_congruence(nat,successor,successor))));
   }
-  ThmBody definition=app(n->symbol,n->power?p->square:n->block?p->mul:p->add);
-  Theorem left=numeral_natural(p,numeral_node(p,definition.x));
-  Theorem right=definition.x==definition.y?left:numeral_natural(p,numeral_node(p,definition.y));
-  Theorem first=logic_from_truth(boolean.True,left),second=logic_from_truth(boolean.True,right);
-  Theorem value=n->block||n->power?natural_product(first,second):natural_sum(first,second);
-  if (n->power) {
-    Theorem expansion=opened(p->square,definition.x,definition.x);
-    value=logic_rewrite_reverse(value,proof_congruence(nat,expansion,expansion));
-  }
+  if (n->constructor) return numeral_digi_natural(p,n);
+  theory_require(n->power,"canonical numeral naturalness");
+  ThmBody definition=app(n->symbol,p->square);
+  Theorem first=logic_from_truth(boolean.True,numeral_natural(p,numeral_node(p,definition.x)));
+  Theorem value=natural_product(first,first);
+  Theorem expansion=opened(p->square,definition.x,definition.x);
+  value=logic_rewrite_reverse(value,proof_congruence(nat,expansion,expansion));
   return proof_equation(logic_close(value));
 }
 static Theorem numeral_natural(NumeralProver *p,NumeralNode *n) {
@@ -201,20 +236,25 @@ Theorem numeral_prove_natural(NumeralProver *p,Symbol n) {
   numeral_prover_prepare(p);
   return numeral_natural(p,numeral_node(p,n));
 }
-static Theorem numeral_nonnegative(NumeralProver *p,NumeralNode *n) {
-  Symbol less=require_integer_less(state),comparison=term(less,n->symbol,boolean.False);
-  Symbol member=set_in(n->symbol,boolean.False),claim=eq_value(comparison,member);
-  Symbol assumptions=and(un(nat,n->symbol),un(nat,boolean.False));
-  Theorem law=align(arith_law("int-less-natural",n->symbol,boolean.False),term(boolean.Impl,assumptions,claim));
+static Theorem numeral_nonnegative_derive(Symbol n,Symbol unused,Symbol unused2) {
+  (void)unused;(void)unused2;
+  Symbol less=require_integer_less(state),comparison=term(less,n,boolean.False);
+  Symbol member=set_in(n,boolean.False),claim=eq_value(comparison,member),guard=un(nat,n);
+  Symbol assumptions=and(guard,un(nat,boolean.False));
+  Theorem law=align(arith_law("int-less-natural",n,boolean.False),term(boolean.Impl,assumptions,claim));
   law=proof_as_application(law,boolean.Impl,assumptions,claim);
-  Theorem facts=bool_implications_conjoin(
-    logic_from_truth(boolean.True,numeral_natural(p,n)),
-    logic_from_truth(boolean.True,proof_equation(nat_zero())));
-  Theorem equal=bool_apply_implication(law,logic_close(facts));
-  equal=eq_eliminate(proof_as_application(equal,equality_axioms.Eq,comparison,member));
-  Theorem zero=proof_trans(equal,set_empty(n->symbol));
-  Theorem negation=proof_congruence(boolean.Not,zero,zero);
-  return proof_symm(proof_trans(negation,bool_evaluate(un(boolean.Not,boolean.False))));
+  Theorem facts=bool_implications_conjoin(logic_assume(guard),logic_from_truth(guard,proof_equation(nat_zero())));
+  Theorem equal=bool_implication_transitive(facts,law);
+  equal=logic_eq_transitive(equal,logic_from_truth(guard,proof_equation(eq_introduce(set_empty(n)))));
+  Theorem negation=logic_eq_congruence(boolean.Not,equal,equal);
+  Theorem truth=logic_from_truth(guard,proof_symm(bool_evaluate(un(boolean.Not,boolean.False))));
+  return logic_eq_rewrite(truth,logic_eq_symmetry(negation));
+}
+static Theorem numeral_nonnegative(NumeralProver *p,NumeralNode *n) {
+  static const ProofRecipe recipe={.name="numeral natural nonnegative.v1",.arity=1,.derive=numeral_nonnegative_derive};
+  Theorem law=proof_recipe_apply(&recipe,n->symbol,Y,Y),fact=numeral_natural(p,n);
+  fact=proof_trans(fact,fol_equal(get_thm(fact)->f,get_thm(law)->x));
+  return bool_apply_implication(law,fact);
 }
 Theorem numeral_prove_nonnegative(NumeralProver *p,Symbol n) {
   theory_require(p!=NULL,"numeral nonnegative proof context");
@@ -316,14 +356,7 @@ static Theorem numeral_positive_sum(NumeralProver *p,NumeralNode *a,NumeralNode 
     logic_from_truth(boolean.True,numeral_positive(p,a)),logic_from_truth(boolean.True,fact)));
   return bool_apply_implication(law,facts);
 }
-static Theorem numeral_positive_uncached(NumeralProver *p,NumeralNode *n) {
-  theory_require(n!=p->zero,"zero is not a positive numeral");
-  if (n==p->one) return proof_trans(arith_law("int-less-zero-one",boolean.False,boolean.True),
-    proof_congruence(require_integer_less(state),proof_refl(boolean.False),p->one_successor));
-  if (n==p->two) return numeral_positive_sum(p,p->one,p->one,n);
-  ThmBody h=app(n->symbol,n->power?p->square:n->block?p->mul:p->add);
-  NumeralNode *a=numeral_node(p,h.x),*b=numeral_node(p,h.y);
-  if (!n->block && !n->power) return numeral_positive_sum(p,a,b,n);
+static Theorem numeral_positive_product(NumeralProver *p,NumeralNode *a,NumeralNode *b) {
   Symbol less=require_integer_less(state),product=term(p->mul,a->symbol,b->symbol);
   Symbol premise=and(term(less,boolean.False,a->symbol),term(less,boolean.False,b->symbol));
   Symbol goal=term(less,boolean.False,product);
@@ -333,10 +366,27 @@ static Theorem numeral_positive_uncached(NumeralProver *p,NumeralNode *n) {
     logic_from_truth(boolean.True,numeral_positive(p,a)),
     logic_from_truth(boolean.True,numeral_positive(p,b))));
   Theorem result=bool_apply_implication(law,facts);
-  if (n->power) {
-    Theorem expansion=opened(p->square,a->symbol,a->symbol);
-    result=proof_trans(result,proof_congruence(less,proof_refl(boolean.False),proof_symm(expansion)));
+  return result;
+}
+static Theorem numeral_positive_uncached(NumeralProver *p,NumeralNode *n) {
+  theory_require(n!=p->zero,"zero is not a positive numeral");
+  if (n==p->one) return proof_trans(arith_law("int-less-zero-one",boolean.False,boolean.True),
+    proof_congruence(require_integer_less(state),proof_refl(boolean.False),p->one_successor));
+  if (n==p->two) return numeral_positive_sum(p,p->one,p->one,n);
+  if (n->constructor) {
+    if (n->low==p->zero) {
+      Theorem fold=proof_symm(numeral_digi_zero(n->constructor,n->high->symbol));
+      return proof_trans(numeral_positive_product(p,n->high,n->radix),
+        proof_congruence(require_integer_less(state),proof_refl(boolean.False),fold));
+    }
+    NumeralNode *product=numeral_compose(p,n->high,n->radix,p->zero);
+    return numeral_positive_sum(p,product,n->low,n);
   }
+  theory_require(n->power,"canonical positive numeral");
+  NumeralNode *a=numeral_node(p,app(n->symbol,p->square).x);
+  Theorem result=numeral_positive_product(p,a,a);
+  Theorem expansion=opened(p->square,a->symbol,a->symbol);
+  result=proof_trans(result,proof_congruence(require_integer_less(state),proof_refl(boolean.False),proof_symm(expansion)));
   return result;
 }
 static Theorem numeral_positive(NumeralProver *p,NumeralNode *n) {
@@ -416,17 +466,34 @@ static Theorem numeral_one_plus_one(void *data) {
   t=proof_trans(t,positive_exact(logic_close(natural_unary_branch(require_integer_successor(state),number))));
   return proof_trans(t,p->two_successor);
 }
-static Theorem numeral_normal(NumeralProver *p,NumeralNode *n) {
+static Theorem numeral_normal_uncached(NumeralProver *p,NumeralNode *n) {
   if (n==p->zero) return normal_zero(to_int);
   if (n==p->one) return p->one_normal;
   if (n==p->two) return p->two_normal;
-  if (n->power) {
-    Theorem d=opened(p->square,app(n->symbol,p->square).x,app(n->symbol,p->square).x);
-    Theorem t=proof_congruence(to_int,d,d);
-    t=proof_trans(t,known_integer_normalized(get_thm(d)->f));
-    return proof_trans(t,proof_symm(d));
+  if (n->constructor) {
+    return numeral_digi_normal(n->constructor,n->high->symbol,n->low->symbol);
   }
-  return known_integer_normalized(n->symbol);
+  theory_require(n->power,"canonical numeral normalization");
+  Theorem d=opened(p->square,app(n->symbol,p->square).x,app(n->symbol,p->square).x);
+  Theorem t=proof_congruence(to_int,d,d);
+  t=proof_trans(t,known_integer_normalized(get_thm(d)->f));
+  return proof_trans(t,proof_symm(d));
+}
+/* Admit a normalization after its second use; bound retained facts. */
+static Theorem numeral_normal(NumeralProver *p,NumeralNode *n) {
+  unsigned slot=(n->symbol*UINT64_C(11400714819323198485))&255;
+  for (unsigned k=0;k<256;++k) {
+    unsigned i=(slot+k)&255;
+    if (p->normals[i].proof) { if (p->normals[i].key==n->symbol) return p->normals[i].proof; }
+    else break;
+  }
+  Theorem t=numeral_normal_uncached(p,n);
+  if (n->normal_requests<2) ++n->normal_requests;
+  if (n->normal_requests==2 && p->normal_count<256) {
+    while (p->normals[slot].proof) slot=(slot+1)&255;
+    p->normals[slot].key=n->symbol;p->normals[slot].proof=theory_retain(t);++p->normal_count;
+  }
+  return t;
 }
 /* 1*x = N(x), with the numeral 1 (True), rather than succ(False). */
 static Theorem numeral_one_product_derive(Symbol x,Symbol unused,Symbol unused2) {
@@ -447,9 +514,9 @@ static Theorem numeral_add_blocks_derive(const Symbol *v) {
   Theorem product=proof_symm(exact_arithmetic("int-mul-add-left",term(boolean.Pair,a,c),r));
   return proof_trans(t,proof_congruence(add,product,proof_refl(term(add,b,d))));
 }
+static const ProofRecipe numeral_add_blocks_recipe={.library=true,.name="numeral addition blocks.v1",.arity=5,.equation=true,.derive_many=numeral_add_blocks_derive};
 static Theorem numeral_add_blocks(Symbol a,Symbol b,Symbol c,Symbol d,Symbol r) {
-  static const ProofRecipe recipe={.name="numeral addition blocks.v1",.arity=5,.equation=true,.derive_many=numeral_add_blocks_derive};
-  Symbol args[]={a,b,c,d,r};return proof_recipe_apply_many(&recipe,args);
+  Symbol args[]={a,b,c,d,r};return proof_recipe_apply_many(&numeral_add_blocks_recipe,args);
 }
 /* h*r+(r+l) = (h+1)*r+l. */
 static Theorem numeral_carry_derive(Symbol h,Symbol r,Symbol l) {
@@ -460,13 +527,73 @@ static Theorem numeral_carry_derive(Symbol h,Symbol r,Symbol l) {
   Theorem t=proof_symm(sum_associate(term(mul,h,r),r,l));
   return proof_trans(t,proof_congruence(add,proof_symm(product),proof_refl(l)));
 }
+static const ProofRecipe numeral_carry_recipe={.library=true,.name="numeral addition carry.v1",.arity=3,.equation=true,.derive=numeral_carry_derive};
 static Theorem numeral_carry(Symbol h,Symbol r,Symbol l) {
-  static const ProofRecipe recipe={.name="numeral addition carry.v1",.arity=3,.equation=true,.derive=numeral_carry_derive};
-  return proof_recipe_apply(&recipe,h,r,l);
+  return proof_recipe_apply(&numeral_carry_recipe,h,r,l);
 }
-/* Normalize h*r+l when h,l<r. Includes the omitted factors/summands. */
+/* The two pair arguments carry four digits; the radix is part of f, not
+ * another substituted parameter. Only the template derivation unfolds f. */
+static Theorem numeral_digi_add_derive(Symbol f,Symbol ab,Symbol cd,Symbol unused) {
+  (void)unused;
+  Symbol a=un(boolean.P0,ab),b=un(boolean.P1,ab);
+  Symbol c=un(boolean.P0,cd),d=un(boolean.P1,cd);
+  Symbol r=definition_numeral_digicons_radix(state,f),add=require_integer_add(state);
+  Theorem t=proof_congruence(add,opened(f,a,b),opened(f,c,d));
+  t=proof_trans(t,numeral_add_blocks(a,b,c,d,r));
+  return proof_trans(t,proof_symm(opened(f,term(add,a,c),term(add,b,d))));
+}
+static Theorem numeral_digi_add(Symbol f,Symbol a,Symbol b,Symbol c,Symbol d) {
+  ProofRecipe recipe={.name="numeral digiCons addition.v1",.arity=2,.equation=true,
+    .derive_for=numeral_digi_add_derive,.parameter=f};
+  return proof_recipe_apply(&recipe,term(boolean.Pair,a,b),term(boolean.Pair,c,d),Y);
+}
+static Theorem numeral_digi_add_tail_derive(Symbol f,Symbol h,Symbol l,Symbol b) {
+  Symbol add=require_integer_add(state),mul=require_integer_mul(state);
+  Symbol r=definition_numeral_digicons_radix(state,f);
+  Theorem t=proof_congruence(add,opened(f,h,l),proof_refl(b));
+  t=proof_trans(t,sum_associate(term(mul,h,r),l,b));
+  return proof_trans(t,proof_symm(opened(f,h,term(add,l,b))));
+}
+static Theorem numeral_digi_add_tail(Symbol f,Symbol h,Symbol l,Symbol b) {
+  ProofRecipe recipe={.name="numeral digiCons low addition.v1",.arity=3,.equation=true,
+    .derive_for=numeral_digi_add_tail_derive,.parameter=f};
+  return proof_recipe_apply(&recipe,h,l,b);
+}
+static Theorem numeral_digi_carry_derive(Symbol f,Symbol h,Symbol l,Symbol unused) {
+  (void)unused;
+  Symbol r=definition_numeral_digicons_radix(state,f),add=require_integer_add(state);
+  Theorem t=opened(f,h,term(add,r,l));
+  t=proof_trans(t,numeral_carry(h,r,l));
+  return proof_trans(t,proof_symm(opened(f,term(add,h,boolean.True),l)));
+}
+/* D(1,l)=r+l: integer addition absorbs the normalization of r. This is
+ * unconditional; D(1,0)=r additionally uses the radix's normalization fact. */
+static Theorem numeral_digi_one_derive(Symbol f,Symbol l,Symbol unused,Symbol unused2) {
+  (void)unused;(void)unused2;
+  Symbol r=definition_numeral_digicons_radix(state,f),add=require_integer_add(state);
+  Theorem t=opened(f,boolean.True,l);
+  t=proof_trans(t,proof_congruence(add,numeral_one_product(r),proof_refl(l)));
+  return proof_trans(t,normalized_argument(add,r,l,false));
+}
+static Theorem numeral_digi_one(Symbol f,Symbol l) {
+  ProofRecipe recipe={.name="numeral digiCons leading one.v1",.arity=1,.equation=true,
+    .derive_for=numeral_digi_one_derive,.parameter=f};
+  return proof_recipe_apply(&recipe,l,Y,Y);
+}
+static Theorem numeral_digi_carry(Symbol f,Symbol h,Symbol l) {
+  ProofRecipe recipe={.name="numeral digiCons carry.v1",.arity=2,.equation=true,
+    .derive_for=numeral_digi_carry_derive,.parameter=f};
+  return proof_recipe_apply(&recipe,h,l,Y);
+}
+/* Bridge an expanded h*r+l (e.g. binary input conversion) to a numeral. */
 static Theorem numeral_pack(NumeralProver *p,NumeralNode *h,NumeralNode *r,NumeralNode *l) {
   theory_require(r->power && h->rank<r->rank && l->rank<r->rank,"numeral block bounds");
+  if (h!=p->zero && !(h==p->one && l==p->zero)) {
+    Symbol constructor=definition_numeral_digicons(p->definitions,r->symbol);
+    proof_recipes_add_constructor(constructor);
+    Theorem t=proof_symm(opened(constructor,h->symbol,l->symbol));
+    numeral_node(p,get_thm(t)->f);return t;
+  }
   Symbol product=term(p->mul,h->symbol,r->symbol);
   Theorem t=proof_refl(product);
   if (h==p->zero) t=exact_arithmetic("int-mul-zero-left",r->symbol,r->symbol);
@@ -482,25 +609,30 @@ static Theorem numeral_pack(NumeralProver *p,NumeralNode *h,NumeralNode *r,Numer
   }
   numeral_node(p,get_thm(t)->f);return t;
 }
-static Theorem numeral_finish(NumeralProver *p,NumeralNode *h,NumeralNode *r,NumeralNode *l) {
-  if (h->rank<r->rank) return numeral_pack(p,h,r,l);
-  theory_require(h->rank==r->rank && h->high==p->one,"numeral carry bounds");
-  NumeralNode *z=h->low;Symbol rr=term(p->mul,r->symbol,r->symbol);
-  Theorem square=proof_symm(opened(p->square,r->symbol,r->symbol));
-  if (z==p->zero) {
-    Theorem t=proof_congruence(p->add,square,proof_refl(l->symbol));
-    if (l==p->zero) {
-      Symbol power=get_thm(square)->f;
-      t=proof_trans(t,exact_arithmetic("int-add-zero-right",power,power));
-      t=proof_trans(t,numeral_normal(p,numeral_node(p,power)));
-    }
-    numeral_node(p,get_thm(t)->f);return t;
-  }
-  Theorem t=proof_congruence(p->add,exact_arithmetic("int-mul-add-left",term(boolean.Pair,r->symbol,z->symbol),r->symbol),proof_refl(l->symbol));
-  t=proof_trans(t,sum_associate(rr,term(p->mul,z->symbol,r->symbol),l->symbol));
-  return proof_trans(t,proof_congruence(p->add,square,numeral_pack(p,z,r,l)));
+static Theorem numeral_radix_plus(NumeralProver *p,NumeralNode *r,NumeralNode *l) {
+  if (l==p->zero)
+    return proof_trans(exact_arithmetic("int-add-zero-right",r->symbol,r->symbol),numeral_normal(p,r));
+  Symbol f=definition_numeral_digicons(p->definitions,r->symbol);
+  proof_recipes_add_constructor(f);
+  return proof_symm(numeral_digi_one(f,l->symbol));
 }
+
 static Theorem numeral_add_at(NumeralProver *,NumeralNode *,NumeralNode *);
+static Theorem numeral_add_digicons(NumeralProver *p,NumeralNode *a,NumeralNode *b) {
+  Symbol f=a->constructor;NumeralNode *h,*l;Theorem t;
+  if (b->rank<a->rank) {
+    t=numeral_digi_add_tail(f,a->high->symbol,a->low->symbol,b->symbol);
+    Theorem low=numeral_add_at(p,a->low,b);
+    t=proof_trans(t,proof_congruence(f,proof_refl(a->high->symbol),low));
+    h=a->high;l=numeral_node(p,get_thm(low)->f);
+  } else {
+    t=numeral_digi_add(f,a->high->symbol,a->low->symbol,b->high->symbol,b->low->symbol);
+    Theorem low=numeral_add_at(p,a->low,b->low),high=numeral_add_at(p,a->high,b->high);
+    t=proof_trans(t,proof_congruence(f,high,low));
+    h=numeral_node(p,get_thm(high)->f);l=numeral_node(p,get_thm(low)->f);
+  }
+  return proof_trans(t,numeral_digi_finish(p,h,a->radix,l));
+}
 /* Align at the larger radix. Low and high sums recurse on smaller blocks;
  * a low overflow contributes one to the high sum. A high overflow creates
  * the next square radix. Intermediate equality proofs stay in caller scratch. */
@@ -510,27 +642,14 @@ static Theorem numeral_add_uncached(NumeralProver *p,NumeralNode *a,NumeralNode 
     return proof_trans(exact_arithmetic(a==p->zero?"int-add-zero-left":"int-add-zero-right",other->symbol,other->symbol),numeral_normal(p,other));
   }
   if (a==p->one && b==p->one) return p->one_plus_one;
-  NumeralNode *r=a->rank>=b->rank?a->radix:b->radix;
-  NumeralNode *ah=a->rank<r->rank?p->zero:a->high,*al=a->rank<r->rank?a:a->low;
-  NumeralNode *bh=b->rank<r->rank?p->zero:b->high,*bl=b->rank<r->rank?b:b->low;
-  Theorem split=proof_congruence(p->add,proof_symm(numeral_pack(p,ah,r,al)),proof_symm(numeral_pack(p,bh,r,bl)));
-  Theorem t=proof_trans(split,numeral_add_blocks(ah->symbol,al->symbol,bh->symbol,bl->symbol,r->symbol));
-  Theorem low=numeral_add_at(p,al,bl),high=numeral_add_at(p,ah,bh);
-  t=proof_trans(t,proof_congruence(p->add,proof_congruence(p->mul,high,proof_refl(r->symbol)),low));
-  NumeralNode *h=numeral_node(p,get_thm(high)->f),*l=numeral_node(p,get_thm(low)->f);
-  if (l->rank==r->rank) {
-    theory_require(l->high==p->one,"single low-block carry");
-    if (l==r) {
-      Theorem zero=proof_trans(exact_arithmetic("int-add-zero-right",r->symbol,r->symbol),numeral_normal(p,r));
-      t=proof_trans(t,proof_congruence(p->add,proof_refl(term(p->mul,h->symbol,r->symbol)),proof_symm(zero)));
-    }
-    t=proof_trans(t,numeral_carry(h->symbol,r->symbol,l->low->symbol));
-    high=numeral_add_at(p,h,p->one);
-    t=proof_trans(t,proof_congruence(p->add,proof_congruence(p->mul,high,proof_refl(r->symbol)),proof_refl(l->low->symbol)));
-    h=numeral_node(p,get_thm(high)->f);l=l->low;
-  }
-  t=proof_trans(t,numeral_finish(p,h,r,l));
-  numeral_node(p,get_thm(t)->f);return t;
+  if (a->power && b->rank<a->rank) return numeral_radix_plus(p,a,b);
+  if (b->power && a->rank<b->rank)
+    return proof_trans(sum_commute(a->symbol,b->symbol),numeral_radix_plus(p,b,a));
+  if (a->constructor && (a->constructor==b->constructor || b->rank<a->rank))
+    return numeral_add_digicons(p,a,b);
+  if (b->constructor && a->rank<b->rank)
+    return proof_trans(sum_commute(a->symbol,b->symbol),numeral_add_digicons(p,b,a));
+  return numeral_digi_add_aligned(p,a,b);
 }
 typedef struct { NumeralProver *p;NumeralNode *a,*b; } SmallAddition;
 static Theorem numeral_small_build(void *data) {
@@ -546,7 +665,7 @@ static Theorem numeral_add_at(NumeralProver *p,NumeralNode *a,NumeralNode *b) {
     if (t) { ++p->stats.small_hits;return theory_scratch_return(mark,t); }
     /* Computing the expected small result constructs only its definition. */
     Symbol expected=definition_numeral_u64(p->definitions,a->small+b->small);
-    char key[80];snprintf(key,sizeof(key),"lemma.numeral.add.small.v1/%u/%u",a->small,b->small);
+    char key[80];snprintf(key,sizeof(key),"lemma.numeral.add.small.%s/%u/%u","digicons.v1",a->small,b->small);
     SmallAddition request={p,a,b};uint64_t before=p->stats.small_builds;
     t=lemma_require(key,(ThmBody){term(p->add,a->symbol,b->symbol),expected,X,Y},numeral_small_build,&request);
     if (p->stats.small_builds==before) ++p->stats.small_hits;
@@ -562,9 +681,19 @@ static Theorem numeral_product_block_derive(const Symbol *v) {
   Theorem t=exact_arithmetic("int-mul-add-left",term(boolean.Pair,term(mul,h,s),l),b);
   return proof_trans(t,proof_congruence(add,product_exchange(h,s,b),proof_refl(term(mul,l,b))));
 }
+static const ProofRecipe numeral_product_block_recipe={.library=true,.name="numeral product block.v1",.arity=4,.equation=true,.derive_many=numeral_product_block_derive};
 static Theorem numeral_product_block(Symbol h,Symbol s,Symbol l,Symbol b) {
-  static const ProofRecipe recipe={.name="numeral product block.v1",.arity=4,.equation=true,.derive_many=numeral_product_block_derive};
-  Symbol args[]={h,s,l,b};return proof_recipe_apply_many(&recipe,args);
+  Symbol args[]={h,s,l,b};return proof_recipe_apply_many(&numeral_product_block_recipe,args);
+}
+static Theorem numeral_digi_product_derive(Symbol f,Symbol h,Symbol l,Symbol b) {
+  Symbol r=definition_numeral_digicons_radix(state,f),mul=require_integer_mul(state);
+  Theorem t=proof_congruence(mul,opened(f,h,l),proof_refl(b));
+  return proof_trans(t,numeral_product_block(h,r,l,b));
+}
+static Theorem numeral_digi_product(Symbol f,Symbol h,Symbol l,Symbol b) {
+  ProofRecipe recipe={.name="numeral digiCons multiplication.v1",.arity=3,.equation=true,
+    .derive_for=numeral_digi_product_derive,.parameter=f};
+  return proof_recipe_apply(&recipe,h,l,b);
 }
 /* (h*r+l)*r = h*square(r)+l*r. Matching radices need no general addition. */
 static Theorem numeral_shift_block_derive(Symbol h,Symbol r,Symbol l) {
@@ -574,9 +703,9 @@ static Theorem numeral_shift_block_derive(Symbol h,Symbol r,Symbol l) {
   high=proof_trans(high,proof_congruence(mul,proof_refl(h),proof_symm(opened(square,r,r))));
   return proof_trans(t,proof_congruence(add,high,proof_refl(term(mul,l,r))));
 }
+static const ProofRecipe numeral_shift_block_recipe={.library=true,.name="numeral shift block.v1",.arity=3,.equation=true,.derive=numeral_shift_block_derive};
 static Theorem numeral_shift_block(Symbol h,Symbol r,Symbol l) {
-  static const ProofRecipe recipe={.name="numeral shift block.v1",.arity=3,.equation=true,.derive=numeral_shift_block_derive};
-  return proof_recipe_apply(&recipe,h,r,l);
+  return proof_recipe_apply(&numeral_shift_block_recipe,h,r,l);
 }
 /* h*r+(k*r+l) = (h+k)*r+l; collect a low block's overflow directly. */
 static Theorem numeral_join_derive(const Symbol *v) {
@@ -585,54 +714,32 @@ static Theorem numeral_join_derive(const Symbol *v) {
   Theorem high=proof_symm(exact_arithmetic("int-mul-add-left",term(boolean.Pair,h,k),r));
   return proof_trans(t,proof_congruence(add,high,proof_refl(l)));
 }
+static const ProofRecipe numeral_join_recipe={.library=true,.name="numeral collect blocks.v1",.arity=4,.equation=true,.derive_many=numeral_join_derive};
 static Theorem numeral_join(Symbol h,Symbol k,Symbol r,Symbol l) {
-  static const ProofRecipe recipe={.name="numeral collect blocks.v1",.arity=4,.equation=true,.derive_many=numeral_join_derive};
-  Symbol args[]={h,k,r,l};return proof_recipe_apply_many(&recipe,args);
+  Symbol args[]={h,k,r,l};return proof_recipe_apply_many(&numeral_join_recipe,args);
 }
+#include "prover/arithmetic/numeral-digicons.inc"
 /* Normalize h*r+l with h,l<r*r (and h+floor(l/r)<r*r). Unlike general
  * addition, this already has aligned coefficients and only needs one carry. */
-static Theorem numeral_shift_finish(NumeralProver *p,NumeralNode *h,NumeralNode *r,NumeralNode *l) {
-  Theorem t=proof_refl(term(p->add,term(p->mul,h->symbol,r->symbol),l->symbol));
-  theory_require(h->rank<=r->rank && l->rank<=r->rank,"shift coefficient bounds");
-  if (l->rank==r->rank) {
-    t=proof_trans(t,proof_congruence(p->add,proof_refl(term(p->mul,h->symbol,r->symbol)),proof_symm(numeral_pack(p,l->high,r,l->low))));
-    t=proof_trans(t,numeral_join(h->symbol,l->high->symbol,r->symbol,l->low->symbol));
-    Theorem sum=numeral_add_at(p,h,l->high);
-    t=proof_trans(t,proof_congruence(p->add,proof_congruence(p->mul,sum,proof_refl(r->symbol)),proof_refl(l->low->symbol)));
-    h=numeral_node(p,get_thm(sum)->f);l=l->low;
-  }
-  if (h->rank<r->rank) return proof_trans(t,numeral_pack(p,h,r,l));
-  theory_require(h->rank==r->rank,"shift high coefficient bounds");
-  NumeralNode *ss=numeral_node(p,un(p->square,r->symbol));
-  Theorem unpack=proof_symm(numeral_pack(p,h->high,r,h->low));
-  t=proof_trans(t,proof_congruence(p->add,proof_congruence(p->mul,unpack,proof_refl(r->symbol)),proof_refl(l->symbol)));
-  t=proof_trans(t,proof_congruence(p->add,numeral_shift_block(h->high->symbol,r->symbol,h->low->symbol),proof_refl(l->symbol)));
-  t=proof_trans(t,sum_associate(term(p->mul,h->high->symbol,ss->symbol),term(p->mul,h->low->symbol,r->symbol),l->symbol));
-  Theorem low=numeral_pack(p,h->low,r,l);
-  t=proof_trans(t,proof_congruence(p->add,proof_refl(term(p->mul,h->high->symbol,ss->symbol)),low));
-  return proof_trans(t,numeral_pack(p,h->high,ss,numeral_node(p,get_thm(low)->f)));
-}
+
 static Theorem numeral_shift(NumeralProver *,NumeralNode *,NumeralNode *);
 static Theorem numeral_shift_derive(NumeralProver *p,NumeralNode *a,NumeralNode *r) {
   theory_require(r->power,"numeral shift radix");
   if (a==p->zero) return exact_arithmetic("int-mul-zero-left",r->symbol,r->symbol);
   if (a==p->one) return proof_trans(numeral_one_product(r->symbol),numeral_normal(p,r));
-  if (a->rank<r->rank) return proof_refl(term(p->mul,a->symbol,r->symbol));
-  if (a==r) return proof_symm(opened(p->square,r->symbol,r->symbol));
-  if (a->power) return product_commute(a->symbol,r->symbol);
-  NumeralNode *s=a->radix,*h=a->high,*l=a->low;
-  Theorem split=proof_congruence(p->mul,proof_symm(numeral_pack(p,h,s,l)),proof_refl(r->symbol));
-  if (a->rank==r->rank) {
-    Theorem t=proof_trans(split,numeral_shift_block(h->symbol,r->symbol,l->symbol));
-    Theorem low=numeral_shift(p,l,r);
-    NumeralNode *ss=numeral_node(p,un(p->square,r->symbol)),*ll=numeral_node(p,get_thm(low)->f);
-    t=proof_trans(t,proof_congruence(p->add,proof_refl(term(p->mul,h->symbol,ss->symbol)),low));
-    return proof_trans(t,numeral_pack(p,h,ss,ll));
+  if (a->rank<r->rank) {
+    Symbol f=definition_numeral_digicons(p->definitions,r->symbol);
+    proof_recipes_add_constructor(f);
+    return proof_symm(numeral_digi_zero(f,a->symbol));
   }
-  Theorem t=proof_trans(split,numeral_product_block(h->symbol,s->symbol,l->symbol,r->symbol));
-  Theorem high=numeral_shift(p,h,r),low=numeral_shift(p,l,r);
-  t=proof_trans(t,proof_congruence(p->add,proof_congruence(p->mul,high,proof_refl(s->symbol)),low));
-  return proof_trans(t,numeral_shift_finish(p,numeral_node(p,get_thm(high)->f),s,numeral_node(p,get_thm(low)->f)));
+  if (a==r) return proof_symm(opened(p->square,r->symbol,r->symbol));
+  if (a->power) {
+    Theorem t=product_commute(a->symbol,r->symbol);
+    Symbol f=definition_numeral_digicons(p->definitions,a->symbol);
+    proof_recipes_add_constructor(f);
+    return proof_trans(t,proof_symm(numeral_digi_zero(f,r->symbol)));
+  }
+  return numeral_digi_shift(p,a,r);
 }
 /* Multiplication by a radix is a structural bit shift, not repeated doubling. */
 static Theorem numeral_shift(NumeralProver *p,NumeralNode *a,NumeralNode *r) {
@@ -658,11 +765,11 @@ static Theorem numeral_mul_uncached(NumeralProver *p,NumeralNode *a,NumeralNode 
   Theorem shifted=numeral_shift(p,numeral_node(p,get_thm(high)->f),r);
   if (l==p->zero) {
     Theorem t=product_exchange(h->symbol,r->symbol,b->symbol);
+    t=proof_trans(proof_congruence(p->mul,numeral_digi_zero(a->constructor,h->symbol),proof_refl(b->symbol)),t);
     t=proof_trans(t,proof_congruence(p->mul,high,proof_refl(r->symbol)));
     return proof_trans(t,shifted);
   }
-  Theorem split=proof_congruence(p->mul,proof_symm(numeral_pack(p,h,r,l)),proof_refl(b->symbol));
-  Theorem t=proof_trans(split,numeral_product_block(h->symbol,r->symbol,l->symbol,b->symbol));
+  Theorem t=numeral_digi_product(a->constructor,h->symbol,l->symbol,b->symbol);
   high=proof_trans(proof_congruence(p->mul,high,proof_refl(r->symbol)),shifted);
   Theorem low=numeral_mul_at(p,l,b);
   t=proof_trans(t,proof_congruence(p->add,high,low));
@@ -680,7 +787,7 @@ static Theorem numeral_mul_at(NumeralProver *p,NumeralNode *a,NumeralNode *b) {
     ++p->stats.product_requests;t=p->products[a->small][b->small];
     if (t) { ++p->stats.product_hits;return theory_scratch_return(mark,t); }
     Symbol expected=definition_numeral_u64(p->definitions,a->small*b->small);
-    char key[80];snprintf(key,sizeof(key),"lemma.numeral.mul.small.v1/%u/%u",a->small,b->small);
+    char key[80];snprintf(key,sizeof(key),"lemma.numeral.mul.small.%s/%u/%u","digicons.v1",a->small,b->small);
     SmallProduct request={p,a,b};uint64_t before=p->stats.product_builds;
     t=lemma_require(key,(ThmBody){term(p->mul,a->symbol,b->symbol),expected,X,Y},numeral_small_product_build,&request);
     if (p->stats.product_builds==before) ++p->stats.product_hits;
@@ -712,7 +819,8 @@ void numeral_prover_prepare(NumeralProver *p) {
   p->two_normal=lemma_require("lemma.numeral.two-normal.v1",(ThmBody){un(to_int,sets.Two),sets.Two,X,Y},numeral_base_normal,&base);
   p->one_plus_one=lemma_require("lemma.numeral.one-plus-one.v1",(ThmBody){term(p->add,boolean.True,boolean.True),sets.Two,X,Y},numeral_one_plus_one,p);
   /* Prepare generic block equations once, independently of numeral sizes. */
-  numeral_add_blocks(X,Y,X,Y,X);numeral_carry(X,Y,X);
+  proof_recipe_library_template(&numeral_add_blocks_recipe);
+  proof_recipe_library_template(&numeral_carry_recipe);
   p->prepared=true;
 }
 Theorem numeral_prove_add(NumeralProver *p,Symbol a,Symbol b) {
@@ -790,7 +898,9 @@ Theorem numeral_prove_binary(NumeralProver *p,const unsigned char *bits,size_t c
 }
 void numeral_prover_prepare_mul(NumeralProver *p) {
   numeral_prover_prepare(p);if (p->mul_prepared) return;
-  numeral_product_block(X,Y,X,Y);numeral_shift_block(X,Y,X);numeral_join(X,Y,X,Y);
+  proof_recipe_library_template(&numeral_product_block_recipe);
+  proof_recipe_library_template(&numeral_shift_block_recipe);
+  proof_recipe_library_template(&numeral_join_recipe);
   p->mul_prepared=true;
 }
 Theorem numeral_prove_mul(NumeralProver *p,Symbol a,Symbol b) {
@@ -819,10 +929,11 @@ NumeralProofStats numeral_prover_stats(const NumeralProver *p) { return p->stats
 void numeral_prover_cache_small(NumeralProver *p,bool enabled) { p->cache_small=enabled; }
 void numeral_prover_share_work(NumeralProver *p,bool enabled) { p->share_work=enabled; }
 void numeral_prover_end(NumeralProver *p) {
+  for (unsigned i=0;i<256;++i) if (p->normals[i].proof) theory_release(p->normals[i].proof);
   if (p->last_leq) theory_release(p->last_leq);
   free(p->memo);
   theory_roots_end(p->roots);free(p->root_symbols);free(p->table);
-  while (p->nodes) { NumeralNode *next=p->nodes->next;if (p->nodes->natural) theory_release(p->nodes->natural);if (p->nodes->positive) theory_release(p->nodes->positive);free(p->nodes);p->nodes=next; }
+  while (p->nodes) { NumeralNode *next=p->nodes->next;if (p->nodes->natural) theory_release(p->nodes->natural);if (p->nodes->positive) theory_release(p->nodes->positive);if (p->nodes->block_form) theory_release(p->nodes->block_form);free(p->nodes);p->nodes=next; }
   free(p);
 }
 
@@ -849,19 +960,59 @@ static Theorem numeral_signed_negative_difference(Symbol a,Symbol b,Symbol unuse
   (void)unused;Symbol add=require_integer_add(state),minus=require_integer_neg(state);
   return group_equal(term(add,a,un(minus,term(add,a,b))),un(minus,b));
 }
+/* Sign laws expose the exact operation expected by the magnitude evaluator.
+ * Definitional alignment belongs to template preparation, not each numeral. */
+static Theorem numeral_sign_law_derive(Symbol kind,Symbol a,Symbol b,Symbol unused) {
+  (void)unused;
+  Symbol mul=require_integer_mul(state),add=require_integer_add(state),neg=require_integer_neg(state);
+  Symbol na=un(neg,a),nb=un(neg,b),lhs,rhs;Theorem t;
+  if (kind==0) {
+    lhs=term(mul,na,b);rhs=un(neg,term(mul,a,b));
+    t=exact_arithmetic("int-mul-neg-left",a,b);
+  } else if (kind==1) {
+    lhs=term(mul,a,nb);rhs=un(neg,term(mul,a,b));
+    t=numeral_signed_chain(exact_arithmetic("int-mul-comm",a,nb),exact_arithmetic("int-mul-neg-left",b,a));
+    t=numeral_signed_chain(t,proof_diagonal_congruence(neg,product_commute(b,a)));
+  } else if (kind==2) {
+    lhs=term(mul,na,nb);rhs=term(mul,a,b);
+    t=exact_arithmetic("int-mul-neg-left",a,nb);
+    Theorem inside=numeral_signed_chain(exact_arithmetic("int-mul-comm",a,nb),exact_arithmetic("int-mul-neg-left",b,a));
+    inside=numeral_signed_chain(inside,proof_diagonal_congruence(neg,product_commute(b,a)));
+    t=numeral_signed_chain(t,proof_diagonal_congruence(neg,inside));
+    t=numeral_signed_chain(t,exact_arithmetic("int-neg-involution",rhs,rhs));
+    t=numeral_signed_chain(t,known_integer_normalized(rhs));
+  } else {
+    theory_require(kind==3,"signed arithmetic lemma kind");
+    lhs=term(add,na,nb);rhs=un(neg,term(add,a,b));
+    t=proof_symm(exact_arithmetic("int-neg-add",a,b));
+  }
+  t=proof_trans(fol_equal(lhs,get_thm(t)->out),t);
+  t=proof_trans(t,fol_equal(get_thm(t)->f,rhs));
+  return kind==2?proof_as_application(t,mul,a,b):proof_as_application(t,neg,term(kind==3?add:mul,a,b),term(kind==3?add:mul,a,b));
+}
+static Theorem numeral_sign_law(unsigned kind,Symbol a,Symbol b) {
+  proof_recipes_add_constructor(require_integer_add(state));
+  proof_recipes_add_constructor(require_integer_mul(state));
+  proof_recipes_add_constructor(require_integer_neg(state));
+  ProofRecipe recipe={.name="numeral sign interface.v1",.arity=2,
+    .derive_for=numeral_sign_law_derive,.parameter=kind};
+  return proof_equation(proof_recipe_apply(&recipe,a,b,Y));
+}
 static Theorem numeral_signed_negate(Theorem equality) {
   Symbol minus=require_integer_neg(state);Theorem t=proof_diagonal_congruence(minus,equality);
   if (get_thm(equality)->f==boolean.False) t=numeral_signed_chain(t,exact_arithmetic("int-neg-zero",X,Y));
   return t;
 }
-Theorem numeral_prove_signed_add(NumeralProver *p,Symbol a,Symbol b) {
+static Theorem numeral_signed_add_uncached(NumeralProver *p,Symbol a,Symbol b) {
+  proof_recipes_add_constructor(require_integer_add(p->definitions));
+  proof_recipes_add_constructor(require_integer_neg(p->definitions));
   numeral_prover_prepare(p);ScratchMark mark=theory_scratch_mark();
   bool na,nb;Symbol ma=numeral_magnitude(p,a,&na),mb=numeral_magnitude(p,b,&nb),minus=require_integer_neg(state);
   Theorem t;
   if (!na && !nb) t=numeral_prove_add(p,a,b);
   else if (na && nb) {
-    t=proof_symm(exact_arithmetic("int-neg-add",ma,mb));
-    t=numeral_signed_chain(t,numeral_signed_negate(numeral_prove_add(p,ma,mb)));
+    t=numeral_sign_law(3,ma,mb);
+    t=proof_trans(t,numeral_signed_negate(numeral_prove_add(p,ma,mb)));
   } else {
     Symbol pos=na?b:a,mag=na?ma:mb;
     int comparison=numeral_compare(p,pos,mag);
@@ -870,18 +1021,18 @@ Theorem numeral_prove_signed_add(NumeralProver *p,Symbol a,Symbol b) {
       Theorem sum=numeral_prove_add(p,mag,d);
       t=proof_congruence(p->add,proof_symm(sum),proof_refl(un(minus,mag)));
       const ProofRecipe recipe={.name="numeral signed cancel.v1",.arity=2,.equation=true,.derive=numeral_signed_cancel};
-      t=numeral_signed_chain(t,proof_recipe_apply(&recipe,mag,d,Y));
-      t=numeral_signed_chain(t,numeral_normal(p,numeral_node(p,d)));
+      t=proof_trans(t,proof_recipe_apply(&recipe,mag,d,Y));
+      t=proof_trans(t,numeral_normal(p,numeral_node(p,d)));
     } else {
       Theorem sum=numeral_prove_add(p,pos,d);
       t=proof_congruence(p->add,proof_refl(pos),proof_diagonal_congruence(minus,proof_symm(sum)));
       const ProofRecipe recipe={.name="numeral signed negative difference.v1",.arity=2,.equation=true,.derive=numeral_signed_negative_difference};
-      t=numeral_signed_chain(t,proof_recipe_apply(&recipe,pos,d,Y));
+      t=proof_trans(t,proof_recipe_apply(&recipe,pos,d,Y));
     }
-    if (na) t=numeral_signed_chain(sum_commute(a,b),t);
+    if (na) t=proof_trans(sum_commute(a,b),t);
   }
   Symbol requested=term(p->add,a,b);
-  if (get_thm(t)->out!=requested) t=proof_trans(fol_equal(requested,get_thm(t)->out),t);
+  theory_require(get_thm(t)->out==requested,"signed addition interface");
   return theory_scratch_return(mark,t);
 }
 Theorem numeral_prove_negate(NumeralProver *p,Symbol value) {
@@ -892,29 +1043,57 @@ Theorem numeral_prove_negate(NumeralProver *p,Symbol value) {
   return numeral_signed_chain(exact_arithmetic("int-neg-involution",magnitude,magnitude),
                               numeral_prove_to_int(p,magnitude));
 }
-Theorem numeral_prove_signed_mul(NumeralProver *p,Symbol a,Symbol b) {
+static Theorem numeral_signed_mul_uncached(NumeralProver *p,Symbol a,Symbol b) {
   numeral_prover_prepare_mul(p);ScratchMark mark=theory_scratch_mark();
-  bool na,nb;Symbol ma=numeral_magnitude(p,a,&na),mb=numeral_magnitude(p,b,&nb),minus=require_integer_neg(state);
-  Theorem t;
-  if (!na && !nb) t=numeral_prove_mul(p,a,b);
-  else if (na && nb) {
-    t=exact_arithmetic("int-mul-neg-left",ma,b);
-    Theorem inside=numeral_signed_chain(exact_arithmetic("int-mul-comm",ma,b),exact_arithmetic("int-mul-neg-left",mb,ma));
-    t=numeral_signed_chain(t,proof_diagonal_congruence(minus,inside));
-    Symbol product=term(p->mul,mb,ma);
-    t=numeral_signed_chain(t,exact_arithmetic("int-neg-involution",product,product));
-    t=numeral_signed_chain(t,known_integer_normalized(product));
-    t=numeral_signed_chain(t,numeral_prove_mul(p,mb,ma));
-  } else {
-    Symbol mag=na?ma:mb,pos=na?b:a;
-    t=exact_arithmetic("int-mul-neg-left",mag,pos);
-    t=numeral_signed_chain(t,numeral_signed_negate(numeral_prove_mul(p,mag,pos)));
-    if (!na) t=numeral_signed_chain(exact_arithmetic("int-mul-comm",a,b),t);
+  bool na,nb;Symbol ma=numeral_magnitude(p,a,&na),mb=numeral_magnitude(p,b,&nb);
+  Theorem magnitude=numeral_prove_mul(p,ma,mb),t;
+  if (!na && !nb) t=magnitude;
+  else {
+    t=numeral_sign_law(na?(nb?2:0):1,ma,mb);
+    t=proof_trans(t,na && nb?magnitude:numeral_signed_negate(magnitude));
   }
-  Symbol requested=term(p->mul,a,b);
-  if (get_thm(t)->out!=requested) t=proof_trans(fol_equal(requested,get_thm(t)->out),t);
+  theory_require(get_thm(t)->out==term(p->mul,a,b),"signed multiplication interface");
   return theory_scratch_return(mark,t);
 }
+/* Cache only bounded operand pairs; the result may be larger than 16.
+ * Existing natural tables already cover nonnegative operands below 16. */
+typedef struct { NumeralProver *p;Symbol a,b;bool multiply; } SignedCalculation;
+static Theorem numeral_signed_build(void *data) {
+  SignedCalculation *r=data;++r->p->stats.signed_builds;
+  return r->multiply?numeral_signed_mul_uncached(r->p,r->a,r->b):numeral_signed_add_uncached(r->p,r->a,r->b);
+}
+static bool numeral_signed_small_value(NumeralProver *p,Symbol a,int *value) {
+  bool negative;Symbol magnitude=numeral_magnitude(p,a,&negative);
+  NumeralNode *n=numeral_node(p,magnitude);
+  if (n->rank<2) *value=(int)n->small;
+  else if (magnitude==definition_numeral_u64(p->definitions,16)) *value=16;
+  else return false;
+  if (negative) *value=-*value;
+  return true;
+}
+static Theorem numeral_signed_calculate(NumeralProver *p,Symbol a,Symbol b,bool multiply) {
+  numeral_prover_prepare(p);ScratchMark mark=theory_scratch_mark();
+  SignedCalculation request={p,a,b,multiply};int x,y;Theorem t;
+  if (!p->cache_small || !numeral_signed_small_value(p,a,&x) || !numeral_signed_small_value(p,b,&y) ||
+      (x>=0 && x<16 && y>=0 && y<16))
+    return theory_scratch_return(mark,multiply?numeral_signed_mul_uncached(p,a,b):numeral_signed_add_uncached(p,a,b));
+  ++p->stats.signed_requests;
+  t=p->signed_small[multiply][x+16][y+16];
+  if (t) { ++p->stats.signed_hits;return theory_scratch_return(mark,t); }
+  int result=multiply?x*y:x+y;
+  Symbol expected=definition_numeral_u64(p->definitions,result<0?-result:result);
+  if (result<0) expected=un(require_integer_neg(state),expected);
+  char key[100];snprintf(key,sizeof(key),"lemma.numeral.signed.%s.%s/%d/%d",multiply?"mul":"add",
+    "digicons.v1",x,y);
+  uint64_t builds=p->stats.signed_builds;
+  t=lemma_require(key,(ThmBody){term(multiply?p->mul:p->add,a,b),expected,X,Y},numeral_signed_build,&request);
+  if (p->stats.signed_builds==builds) ++p->stats.signed_hits;
+  p->signed_small[multiply][x+16][y+16]=t;
+  return theory_scratch_return(mark,t);
+}
+Theorem numeral_prove_signed_add(NumeralProver *p,Symbol a,Symbol b) { return numeral_signed_calculate(p,a,b,false); }
+Theorem numeral_prove_signed_mul(NumeralProver *p,Symbol a,Symbol b) { return numeral_signed_calculate(p,a,b,true); }
+
 Theorem numeral_prove_integer(NumeralProver *p,Symbol n) {
   numeral_prover_prepare(p);bool negative;Symbol magnitude=numeral_magnitude(p,n,&negative);
   if (negative) return align(arith_law("int-neg-closed",magnitude,magnitude),un(integer,n));

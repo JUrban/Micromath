@@ -214,9 +214,11 @@ with tempfile.TemporaryDirectory(prefix='micromath-lia-') as directory:
 
     # A coarse lower divisor proves the same floor without evaluating the
     # full threshold product. Near the upper boundary it must fall back.
-    divisor=2**1024+2**1020-1
-    for label,bound,shortcut in [('coarse-floor',4*divisor+1,True),
-                                 ('tight-floor',5*divisor-1,False)]:
+    for label,bits,tight,shortcut in [('small-floor',1024,False,False),
+                                      ('coarse-floor',4096,False,True),
+                                      ('tight-floor',4096,True,False)]:
+        divisor=2**bits+2**(bits-4)-1
+        bound=5*divisor-1 if tight else 4*divisor+1
         source,cert=fixture(label,'(declare-const x Int)',
             f'(assert (<= (* {divisor} x) {bound}))(assert (<= 5 x))',
             f'(conflict-lia (premises (a (<= (* {divisor} x) {bound})) (b (<= 5 x))) '

@@ -52,6 +52,7 @@ void proof_recipes_begin_boolean(size_t capacity);
 void proof_recipes_enable_mathematical(bool enabled);
 /* Keep a newly defined operator folded in subsequent template instances.
  * This changes substitution strategy only; every instance uses kernel rules. */
+/* Validates the symbol; a no-op when recipe sharing has no active scope. */
 void proof_recipes_add_constructor(Symbol symbol);
 void proof_recipes_end(void);
 /* Discard CC/context/set templates, retaining existing Boolean templates so
