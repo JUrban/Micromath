@@ -975,7 +975,10 @@ static Theorem match_head_uncached(Symbol s, Match *m) {
   }
   if (h.f==context.Comp) {
     Theorem result=match_context(h.x,h.y,m);
-    if (result) return result;
+    /* A step that returns s itself is no progress. A unary operation applied to the formal X is the operation's own
+     * node, so unfolding it can be the identity (ctxLift(X) is ctxComp(X,ctxTail)); the environment must then be
+     * normalized instead (an unreduced let leaves it as an opaque node, not a pair). */
+    if (result && get_thm(result)->f!=s) return result;
     /* Do not eagerly normalize environments of operations which already
      * have a transport law. Only blocked projections/lifts need this head. */
     result=m->memo_heads?match_environment_head(h.y,m):match_head(h.y,m);

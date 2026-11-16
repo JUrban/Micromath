@@ -299,6 +299,20 @@ int main(int argc, char **argv) {
       theory_require(false, "unknown negative test");
     return 0;
   }
+  /* A unary operation applied to the formal X is the operation's own node, so ctxLift(X) = ctxComp(X,ctxTail) and
+   * its unfolding is the identity.  An unreduced let(w,ctxLift(X)) must still evaluate to X (the environment has to be
+   * normalized when the head step makes no progress). */
+  {
+    Symbol values[3]={X,Y,term(boolean.Pair,X,Y)};
+    for (int i=0;i<3;++i) {
+      ScratchMark mark=theory_scratch_mark();
+      Symbol v=values[i];
+      fol_equal(ctx_let(p,ctx_lift(v)),v);
+      fol_equal(ctx_let(p,ctx_lift(ctx_lift(v))),ctx_lift(v));
+      theory_scratch_reset(mark);
+      ++checks;
+    }
+  }
   unary_aliases(a,b);
   supplied_values(a,b);
   opaque_predicates(p,a,b);
