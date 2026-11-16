@@ -17,7 +17,8 @@ names = ['list-empty', 'to-list-identity', 'to-list-valid', 'to-list-idempotent'
          'list-concat-value', 'list-concat-left-value', 'list-concat-right-value',
          'list-concat-empty-left', 'list-concat-empty-right', 'list-concat-assoc',
          'list-cons-valid', 'list-snoc-valid', 'list-cons-length', 'list-snoc-length',
-         'list-cons-head', 'list-snoc-last']
+         'list-cons-head', 'list-snoc-last', 'list-singleton-image', 'list-snoc-image',
+         'list-length-valid', 'list-snoc-old-value', 'list-snoc-characterization']
 
 def run(*args, data=None):
     r = subprocess.run(list(map(str, args)), cwd=root, input=data, capture_output=True)
@@ -27,12 +28,14 @@ def run(*args, data=None):
 
 if a.report:
     report = a.report / 'report.json' if a.report.is_dir() else a.report
+    r = json.loads(report.read_text())
 else:
-    report = root / 'build/proof-dev/lists-test/report.json'
-    subprocess.run([sys.executable, 'tools/proof-dev.py', 'lists', *names,
-                    '--fragment', 'finitary', '--mode', 'verify', '--profile',
-                    '--output', str(report.parent)], cwd=root, check=True)
-r = json.loads(report.read_text())
+    with tempfile.TemporaryDirectory(prefix='lists-proofs-', dir=root/'build') as temp:
+        report = Path(temp) / 'proofs/report.json'
+        subprocess.run([sys.executable, 'tools/proof-dev.py', 'lists', *names,
+                        '--fragment', 'finitary', '--mode', 'verify', '--profile',
+                        '--output', str(report.parent)], cwd=root, check=True)
+        r = json.loads(report.read_text())
 assert r['status'] == 'passed' and r['family'] == 'lists'
 assert [v['challenge'] for v in r['results']] == names
 for v in r['results']:
@@ -64,4 +67,4 @@ with tempfile.TemporaryDirectory(prefix='lists-test-', dir=root/'build') as temp
         if name == 'list-singleton-value':
             assert 'def (list_singleton X) = singleton (0, X)' in text
             assert 'toCpx' not in text
-print('Lists: 25 definition-only challenges and fresh/continuation/reuse proofs; finitary axioms only')
+print(f'Lists: {len(names)} definition-only challenges and fresh/continuation/reuse proofs; finitary axioms only')

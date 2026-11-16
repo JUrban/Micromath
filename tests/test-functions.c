@@ -9,7 +9,9 @@
 #include "prover/core/cache.h"
 #include "prover/core/constants.h"
 #include "prover/core/recipes.h"
+#include "prover/core/profile.h"
 #include "prover/logic/ite-rewrite.h"
+#include "prover/logic/proof-view.h"
 
 static unsigned checks;
 static Symbol and(Symbol a, Symbol b) { return term(boolean.And,a,b); }
@@ -42,6 +44,10 @@ static void projection_intro(Symbol graph, Symbol x, Symbol e, bool second) {
 }
 static void lemmas(Symbol graph, Symbol a, Symbol b) {
   ScratchMark mark=theory_scratch_mark();
+  Symbol values=quant_all_implies(set_in(context.Bvar0,ctx_lift(fun_domain(graph))),set_in(fun_apply(ctx_lift(graph),context.Bvar0),ctx_lift(a)));
+  arrow(fun_range_subset(graph,a),and(fun_function(graph),values),set_subset(fun_image(graph),a));
+  arrow(fun_range_evaluation(graph),fun_function(graph),eq_value(fun_image(graph),set_image(fun_domain(graph),fun_apply(ctx_lift(graph),context.Bvar0))));
+  arrow(fun_apply_range(graph,a),and(fun_function(graph),set_in(a,fun_domain(graph))),set_in(fun_apply(graph,a),fun_image(graph)));
   equation(fun_inverse_relation(graph),boolean.True,fun_relation(fun_inverse(graph)));
   equation(fun_injective_criteria(graph),fun_injective(graph),fun_injective_conditions(graph));
   arrow(fun_inverse_subset(a,graph),set_subset(a,graph),set_subset(fun_inverse(a),fun_inverse(graph)));
@@ -89,7 +95,10 @@ static void product_lemmas(Symbol graph,Symbol a,Symbol b) {
   equation(set_powerset_context(a,b),ctx_comp(set_powerset(a),b),set_powerset(ctx_comp(a,b)));
   equation(fol_equal(ctx_comp(set_powerset(a),b),set_powerset(ctx_comp(a,b))),ctx_comp(set_powerset(a),b),set_powerset(ctx_comp(a,b)));
   equation(fol_value(a,set_powerset(context.Bvar0)),ctx_let(a,set_powerset(context.Bvar0)),set_powerset(a));
+  equation(set_image_singleton(a,graph),set_image(set_singleton(a),graph),set_singleton(ctx_let(a,graph)));
   equation(set_image_empty(graph),set_image(boolean.False,graph),boolean.False);
+  equation(set_select_empty(graph),set_select(boolean.False,graph),boolean.False);
+  equation(set_select_insert(a,graph,b),set_select(set_union2(a,set_singleton(b)),graph),ite(ctx_let(b,graph),set_union2(set_select(a,graph),set_singleton(b)),set_select(a,graph)));
   equation(set_image_insert(a,graph,b),set_image(set_union2(a,set_singleton(b)),graph),set_union2(set_image(a,graph),set_singleton(ctx_let(b,graph))));
   equation(set_product_empty_right(a),term(sets.CartProd,a,boolean.False),boolean.False);
   arrow(set_product_projection(a,b,graph,false),set_in(graph,b),eq_value(set_image(term(sets.CartProd,a,b),unary(boolean.P0,context.Bvar0)),a));
@@ -129,6 +138,7 @@ static void named_graph(DefinitionState *definitions,Symbol a,Symbol body,Symbol
   Symbol graph=fun_graph(definitions,a,body);
   equation(fun_graph_function(definitions,a,body),boolean.True,fun_function(graph));
   equation(fun_graph_range(definitions,a,body),boolean.True,eq_value(fun_image(graph),set_image(a,body)));
+  arrow(fun_graph_range_subset(definitions,a,body,x),quant_all_implies(set_in(context.Bvar0,ctx_lift(a)),set_in(body,ctx_lift(x))),set_subset(fun_image(graph),x));
   arrow(fun_graph_injective(definitions,a,body),fun_graph_injectivity_predicate(a,body),fun_injective(graph));
   equation(fun_graph_domain(definitions,a,body),boolean.True,eq_value(fun_domain(graph),a));
   arrow(fun_graph_value(definitions,a,body,x),set_in(x,a),eq_value(fun_apply(graph,x),ctx_let(x,body)));
@@ -153,6 +163,15 @@ static void named_graph_checks(Symbol a,Symbol b) {
   for(size_t i=0;i<metadata.syntax_count;++i)
     if(metadata.syntax[i].symbol==op)syntax=metadata.syntax[i].arity==2 && metadata.syntax[i].bind_mask==2;
   theory_require(syntax,"functionGraph binds its second argument only");
+  /* First use under a binder-fold scope used to depend on preparation order. */
+  FolFold graphFold;fol_fold_binder_begin(&graphFold,op,2);
+  Symbol named=fun_graph(definitions,a,context.Bvar0);
+  arrow(fun_graph_injective(definitions,a,context.Bvar0),
+        fun_graph_injectivity_predicate(a,context.Bvar0),fun_injective(named));
+  arrow(fun_graph_value(definitions,a,context.Bvar0,b),set_in(b,a),
+        eq_value(fun_apply(named,b),ctx_let(b,context.Bvar0)));
+  equation(fun_graph_singleton(definitions,a,b),fun_graph(definitions,set_singleton(a),b),set_singleton(term(boolean.Pair,a,ctx_let(a,b))));
+  fol_fold_end(&graphFold);
   named_graph(definitions,X,Y,a);
   Symbol body=term(boolean.Pair,context.Bvar0,ctx_lift(a));
   named_graph(definitions,a,body,b);
@@ -174,7 +193,57 @@ int main(int argc, char **argv) {
     theory_require(argc==2,"projection negative test option");
     Symbol value=unary(boolean.P0,b), guard=and(set_in(b,graph),eq_value(a,value));
     Theorem member=logic_extract(guard,set_in(b,graph)), equality=logic_extract(guard,eq_value(a,value));
-    if (!strcmp(argv[1],"bad-projection-value"))
+    if (!strcmp(argv[1],"diagnostic-budget")) {
+      Symbol odd=theory_opaque("diagnostic\n\"\\name"),left=odd,right=a;
+      for(unsigned i=0;i<100;++i){left=term(boolean.Pair,left,left);right=term(boolean.Pair,right,right);}
+      size_t slots=theory_reserved_count(),symbols=theory_symbol_count();ScratchMark scratch=theory_scratch_mark();
+      theory_diagnose_terms("bounded shared DAG",left,right);
+      theory_diagnose_terms("escaped name",odd,a);
+      theory_require(slots==theory_reserved_count() && symbols==theory_symbol_count() && scratch==theory_scratch_mark(),"diagnostics must be read-only");
+      return 0;
+    } else if (!strcmp(argv[1],"diagnostic-named-profile")) {
+      proof_profile_begin();proof_profile_target(42);
+      proof_profile_step(2); /* outside */
+      proof_profile_lemma_begin("target",42);proof_profile_step(2);
+      char key[]="child\n|";
+      proof_profile_lemma_begin(key,43);key[0]='X'; /* profiler owns its key */
+      proof_profile_step(3);
+      proof_profile_lemma_prepare("recipe");proof_profile_step(4);
+      proof_profile_lemma_end();
+      proof_profile_lemma_begin("recipe",44);proof_profile_lemma_end();
+      proof_profile_lemma_end();
+      proof_profile_lemma_hit("child\n|",0);
+      proof_profile_lemma_hit("saved",1);
+      proof_profile_step(5);proof_profile_lemma_end();
+      proof_profile_step(6);
+      proof_profile_report(stdout);return 0;
+    } else if (!strcmp(argv[1],"diagnostic-profile")) {
+      proof_profile_begin();
+      proof_profile_enter("outer proof phase");
+      for(unsigned i=0;i<40;++i)proof_profile_enter("nested phase");
+      proof_profile_enter("inner\nphase");
+      size_t slots=theory_reserved_count(),symbols=theory_symbol_count();ScratchMark scratch=theory_scratch_mark();
+      theory_diagnose_terms("profile scopes",a,b);
+      theory_require(slots==theory_reserved_count() && symbols==theory_symbol_count() && scratch==theory_scratch_mark(),"scope diagnostics must be read-only");
+      for(unsigned i=0;i<42;++i)proof_profile_leave();
+      proof_profile_report(stdout);
+      return 0;
+    } else if (!strcmp(argv[1],"bad-proof-profile")) {
+      proof_profile_begin();proof_profile_enter("failed theorem phase");
+      fol_equal(a,b);
+    } else if (!strcmp(argv[1],"bad-proof-view"))
+      proof_fact_view(proof_refl(a));
+    else if (!strcmp(argv[1],"bad-proof-compose"))
+      bool_implication_transitive(logic_assume(a),logic_assume(b));
+    else if (!strcmp(argv[1],"bad-proof-compose-shape"))
+      bool_implication_transitive(proof_refl(a),logic_assume(b));
+    else if (!strcmp(argv[1],"bad-proof-apply"))
+      logic_apply(logic_from_truth(a,proof_equation(bool_and_projection(a,b,false))),logic_assume(a));
+    else if (!strcmp(argv[1],"bad-proof-rewrite"))
+      logic_rewrite(logic_assume(a),proof_refl(b));
+    else if (!strcmp(argv[1],"bad-proof-match")) {
+      FolFold fold;fol_fold_begin(&fold,boolean.Or);fol_equal(a,b);
+    } else if (!strcmp(argv[1],"bad-projection-value"))
       fun_projection_intro(graph,graph,b,false,member,equality);
     else if (!strcmp(argv[1],"bad-projection-member"))
       fun_projection_intro(a,a,b,false,member,equality);
@@ -185,6 +254,16 @@ int main(int argc, char **argv) {
     else theory_require(false,"unknown projection negative test option");
     return 0;
   }
+  ProofEquation identity=proof_equation_view(proof_refl(a));
+  equation(proof_equation_chain(identity,identity).theorem,a,a);
+  ProofGuardedEquality same=proof_guarded_from_equation(b,identity);
+  arrow(same.theorem,b,eq_value(a,a));
+  ProofFact reflexive=proof_fact_from_application(eq_reflexive(a));
+  ProofGuarded fact=proof_guarded_from_fact(b,reflexive);
+  arrow(proof_guarded_rewrite(fact,proof_equation_view(proof_refl(eq_value(a,a)))).theorem,b,eq_value(a,a));
+  theory_scratch_reset(outer);
+  named_graph_checks(a,b); /* Exercise first use before raw image-graph recipes exist. */
+  theory_scratch_reset(outer);
   projection_intro(graph,a,b,false); projection_intro(graph,a,b,true);
   projection_intro(X,Y,a,false); projection_intro(X,Y,a,true);
   projection_intro(graph,unary(boolean.P0,b),b,false);
@@ -199,7 +278,6 @@ int main(int argc, char **argv) {
                  "function proofs retain no intermediate theorems");
   theory_require(theory_scratch_mark()==outer,"function scratch released");
   product_lemmas(graph,a,b);product_lemmas(X,Y,boolean.False);
-  named_graph_checks(a,b);
   proof_recipes_end(); proof_constants_end(); proof_cache_end();
   theory_require(theory_scratch_mark()==0,"function optimization scopes released");
   printf("Passed %u graph-function and binder checks; no new axioms or retained intermediates.\n",checks);

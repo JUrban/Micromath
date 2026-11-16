@@ -808,8 +808,124 @@ static Theorem snoc_last(void) {
                   v));
 }
 
+static Theorem singleton_image(void) {
+  Theorem image=exact(logic_close(logic_and_right(logic_and_right(singleton_properties()))));
+  return eq_introduce(chain(proof_diagonal_congruence(require_function_image(state),singleton_def(X)),image));
+}
+static Theorem valid_length_at(Symbol x,Theorem valid) {
+  return equal_chain(under(get_thm(valid)->x,length_def(x)),
+                     map(require_function_domain(state),use("to-list-identity",x,x,valid)));
+}
+static Theorem length_valid(void) { return valid_length_at(X,logic_assume(valid(X))); }
+static Theorem snoc_old_value(void) {
+  Symbol v=unary(boolean.P0,Y),i=unary(boolean.P1,Y),g=set_in(i,len(X));
+  Theorem old=left_at(X,single(v),i,logic_assume(g));
+  return equal_chain(under(g,proof_congruence(require_graph_apply(state),opened(require_list_snoc(state),X,v),proof_refl(i))),old);
+}
+static Theorem snoc_characterization(void) {
+  Symbol l=boolean.P0,x=boolean.P1,f=Y,n=len(l),snoc=term(require_list_snoc(state),l,x);
+  Symbol challenge=definition_require(state,&list_challenge("list-snoc-characterization")->recipe);
+  Symbol guard=app(get_thm(opened(challenge,X,Y))->f,boolean.Impl).x;
+  Theorem given=logic_assume(guard),ff=logic_and_left(given),rest=logic_and_right(given),domain=logic_and_left(rest),old=logic_and_left(logic_and_right(rest)),last=logic_and_right(logic_and_right(rest));
+  Theorem sv=logic_from_truth(guard,truth("list-snoc-valid",l,x)),sf=logic_and_left(list_parts(snoc,sv));
+  Theorem sd=equal_chain(logic_eq_symmetry(valid_length_at(snoc,sv)),under(guard,eq_law("list-snoc-length",l,x)));
+  Theorem domains=equal_chain(domain,logic_eq_symmetry(sd)),law=fun_extensionality(f,snoc);
+  Symbol all=app(app(get_thm(law)->x,boolean.And).y,boolean.And).y,k=fol_witness(all,false),g=both(guard,set_in(k,fun_domain(f)));
+  Theorem member=logic_and_right(logic_assume(g));
+  member=fol_eq_rewrite_bounded(member,arg(sets.In,logic_weaken(g,domain),k,true),NULL);
+  Theorem nn=length_nat(l,g),fixed=use_truth(arithmetic("to-nat-identity",n,n),nn);
+  Theorem next=equal_chain(under(g,opened(require_natural_successor(state),n,n)),map(require_successor(state),fixed));
+  member=fol_eq_rewrite_bounded(member,arg(sets.In,next,k,true),NULL);
+  Theorem alternatives=fol_rewrite(member,exact(set_law("successor-membership",n,k))),branches[2];
+  Symbol h=both(g,set_in(k,n));
+  Theorem left=fol_apply_bounded(fol_all_eliminate(logic_weaken(h,old),k),logic_and_right(logic_assume(h)),NULL);
+  Theorem right=use("list-snoc-old-value",l,term(boolean.Pair,x,k),logic_and_right(logic_assume(h)));
+  branches[0]=equal_chain(left,logic_eq_symmetry(right));
+  h=both(g,eq_value(k,n));Theorem same=logic_and_right(logic_assume(h));
+  left=equal_chain(arg(require_graph_apply(state),same,f,true),logic_weaken(h,last));
+  right=equal_chain(arg(require_graph_apply(state),same,snoc,true),under(h,eq_law("list-snoc-last",l,x)));
+  branches[1]=equal_chain(left,logic_eq_symmetry(right));
+  Theorem values=logic_or_cases(alternatives,branches[0],branches[1]);
+  FolFold raw;fol_unfold_begin(&raw,require_graph_apply(state));
+  values=fol_all_intro(all,logic_curry(values));fol_fold_end(&raw);
+  return bool_implication_transitive(match(bool_implications_conjoin(bool_implications_conjoin(ff,sf),bool_implications_conjoin(domains,values)),get_thm(law)->x),law);
+}
+
+/* Function range as values over its domain. Keep named application at this
+ * boundary; the graph library itself has no dependency on list definitions. */
+static Theorem range_values(Symbol f,Theorem function) {
+  Theorem t=bool_implication_transitive(match(function,fun_function(f)),fun_range_evaluation(f));
+  FolFold raw;fol_unfold_begin(&raw,require_graph_apply(state));
+  t=match(t,eq_value(fun_image(f),set_image(fun_domain(f),at(ctx_lift(f),context.Bvar0))));
+  fol_fold_end(&raw);return t;
+}
+static Theorem snoc_image(void) {
+  Symbol f=term(require_list_snoc(state),X,Y),old=norm(X),n=len(X),next=unary(require_natural_successor(state),n),range=fun_image(f),before=fun_image(old),target=set_union2(before,set_singleton(Y));
+  Theorem fv=logic_from_truth(boolean.True,truth("list-snoc-valid",X,Y)),ff=logic_and_left(list_parts(f,fv));
+  Theorem of=logic_and_left(list_parts(old,logic_from_truth(boolean.True,truth("to-list-valid",X,X))));
+  Theorem domain=equal_chain(logic_eq_symmetry(valid_length_at(f,fv)),under(boolean.True,eq_law("list-snoc-length",X,Y)));
+  Theorem fixed=use_truth(arithmetic("to-nat-identity",n,n),length_nat(X,boolean.True));
+  Theorem successor=equal_chain(under(boolean.True,opened(require_natural_successor(state),n,n)),map(require_successor(state),fixed));
+  Theorem olddomain=under(boolean.True,chain(proof_symm(length_def(X)),proof_refl(n)));
+  Theorem fr=range_values(f,ff),orr=range_values(old,of),inclusions[2];
+  for(unsigned reverse=0;reverse<2;++reverse) {
+    Symbol a=reverse?target:range,b=reverse?range:target,z=set_subset_witness(a,b),g=both(boolean.True,set_in(z,a));
+    Theorem member=logic_and_right(logic_assume(g)),result;
+    if(!reverse) {
+      member=fol_eq_rewrite_bounded(member,arg(sets.In,logic_weaken(g,fr),z,true),NULL);
+      Symbol body=at(ctx_lift(f),context.Bvar0);member=fol_rewrite(member,set_image_membership(z,fun_domain(f),body));
+      Symbol k=fol_witness(get_thm(member)->y,true);Theorem parts=fol_exists_eliminate(member),inside=logic_and_left(parts),value=logic_and_right(parts);
+      inside=fol_eq_rewrite_bounded(inside,arg(sets.In,logic_weaken(g,equal_chain(domain,successor)),k,true),NULL);
+      Theorem cases=fol_rewrite(inside,exact(set_law("successor-membership",n,k))),branches[2];
+      Symbol h=both(g,set_in(k,n));
+      Theorem same=equal_chain(logic_weaken(h,value),use("list-snoc-old-value",X,term(boolean.Pair,Y,k),logic_and_right(logic_assume(h))));
+      Theorem ind=fol_eq_rewrite_bounded(logic_and_right(logic_assume(h)),arg(sets.In,logic_weaken(h,logic_eq_symmetry(olddomain)),k,true),NULL);
+      Theorem law=fun_apply_range(old,k),in=bool_implication_transitive(match(bool_implications_conjoin(logic_weaken(h,of),ind),get_thm(law)->x),law);
+      FolFold raw;fol_unfold_begin(&raw,require_graph_apply(state));in=match(in,set_in(at(old,k),before));fol_fold_end(&raw);
+      in=fol_eq_rewrite_bounded(in,arg(sets.In,logic_eq_symmetry(same),before,false),NULL);
+      branches[0]=logic_or_intro(in,set_in(z,set_singleton(Y)),false);
+      h=both(g,eq_value(k,n));same=equal_chain(logic_weaken(h,value),arg(require_graph_apply(state),logic_and_right(logic_assume(h)),f,true));
+      same=equal_chain(same,under(h,eq_law("list-snoc-last",X,Y)));
+      in=fol_rewrite_reverse(same,set_singleton_membership(z,Y));
+      branches[1]=logic_or_intro(in,set_in(z,before),true);
+      result=fol_rewrite_reverse(logic_or_cases(cases,branches[0],branches[1]),set_union2_membership(z,before,set_singleton(Y)));
+    } else {
+      Theorem cases=fol_rewrite(member,set_union2_membership(z,before,set_singleton(Y))),branches[2];
+      for(unsigned last=0;last<2;++last) {
+        Symbol h=both(g,set_in(z,last?set_singleton(Y):before)),k;Theorem same,inside;
+        if(!last) {
+          Theorem origin=fol_eq_rewrite_bounded(logic_and_right(logic_assume(h)),arg(sets.In,logic_weaken(h,orr),z,true),NULL);
+          origin=fol_rewrite(origin,set_image_membership(z,fun_domain(old),at(ctx_lift(old),context.Bvar0)));
+          k=fol_witness(get_thm(origin)->y,true);Theorem parts=fol_exists_eliminate(origin);
+          inside=fol_eq_rewrite_bounded(logic_and_left(parts),arg(sets.In,logic_weaken(h,olddomain),k,true),NULL);
+          same=equal_chain(logic_and_right(parts),logic_eq_symmetry(use("list-snoc-old-value",X,term(boolean.Pair,Y,k),inside)));
+          inside=logic_or_intro(inside,eq_value(k,n),false);
+        } else {
+          k=n;same=fol_rewrite(logic_and_right(logic_assume(h)),set_singleton_membership(z,Y));
+          same=equal_chain(same,under(h,proof_symm(eq_law("list-snoc-last",X,Y))));
+          inside=logic_or_intro(under(h,proof_refl(n)),set_in(n,n),true);
+        }
+        inside=fol_rewrite_reverse(inside,exact(set_law("successor-membership",n,k)));
+        inside=fol_eq_rewrite_bounded(inside,arg(sets.In,logic_weaken(h,logic_eq_symmetry(equal_chain(domain,successor))),k,true),NULL);
+        Theorem law=fun_apply_range(f,k),in=bool_implication_transitive(match(bool_implications_conjoin(logic_weaken(h,ff),inside),get_thm(law)->x),law);
+        FolFold raw;fol_unfold_begin(&raw,require_graph_apply(state));in=match(in,set_in(at(f,k),range));fol_fold_end(&raw);
+        branches[last]=fol_eq_rewrite_bounded(in,arg(sets.In,logic_eq_symmetry(same),range,false),NULL);
+      }
+      result=logic_or_cases(cases,branches[0],branches[1]);
+    }
+    inclusions[reverse]=set_subset_intro(a,b,logic_curry(result));
+  }
+  (void)next;
+  return logic_close(fol_rewrite(bool_implications_conjoin(inclusions[0],inclusions[1]),set_extensionality(range,target)));
+}
+
 typedef Theorem (*Derivation)(void);
 static Derivation derivation(const char *n) {
+  if (!strcmp(n,"list-snoc-image")) return snoc_image;
+  if (!strcmp(n,"list-singleton-image")) return singleton_image;
+  if (!strcmp(n,"list-length-valid")) return length_valid;
+  if (!strcmp(n,"list-snoc-old-value")) return snoc_old_value;
+  if (!strcmp(n,"list-snoc-characterization")) return snoc_characterization;
   if (!strcmp(n, "list-empty"))
     return empty_list;
   if (!strcmp(n, "to-list-valid"))
@@ -870,6 +986,15 @@ bool list_proof_available(const DefinitionChallenge *c) {
 }
 static void dependencies(const char *name) {
   const char *deps[12] = {0};
+  if (!strcmp(name,"list-length-valid")) deps[0]="to-list-identity";
+  if (!strcmp(name,"list-snoc-old-value")) deps[0]="list-concat-left-value";
+  if (!strcmp(name,"list-snoc-characterization") || !strcmp(name,"list-snoc-image")) {
+    deps[0]="list-length-valid";deps[1]="list-snoc-valid";deps[2]="list-snoc-length";deps[3]="list-snoc-old-value";deps[4]="list-snoc-last";
+    require_set_theory_theorem(state,set_theory_challenge("successor-membership"));
+    require_arithmetic_theorem(state,arithmetic_challenge("to-nat-identity"));
+    (void)fun_extensionality(X,Y);
+    if (!strcmp(name,"list-snoc-image")) { (void)fun_range_evaluation(X); deps[5]="to-list-valid"; }
+  }
   if (!strcmp(name, "list-concat-assoc")) {
     deps[0] = "list-concat-left-value";
     deps[1] = "list-concat-right-value";
@@ -1034,4 +1159,13 @@ Theorem list_equation(DefinitionState *s, const char *n, Symbol a, Symbol b) {
   Theorem t = eq_law(n, a, b);
   state = previous;
   return t;
+}
+
+Theorem list_function(DefinitionState *s,Symbol x,Theorem is_list) {
+  DefinitionState *previous=state;state=s;
+  Theorem t=logic_and_left(list_parts(x,is_list));state=previous;return t;
+}
+Theorem list_from_function(DefinitionState *s,Symbol x,Theorem function,Theorem natural_domain) {
+  DefinitionState *previous=state;state=s;
+  Theorem t=make_list(x,function,natural_domain);state=previous;return t;
 }

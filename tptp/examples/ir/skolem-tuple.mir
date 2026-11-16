@@ -1,0 +1,12 @@
+micromath_ir(1).
+signature(p,[],['$i','$i','$i'],'$o').
+signature(sK0,[],[],'$i').
+signature(sK1,[],[],'$i').
+signature(sK2,[],[],'$i').
+ir_step(f1,formula(?([:('$BOUND'(2),'$i'),:('$BOUND'(1),'$i'),:('$BOUND'(0),'$i')],p('$BOUND'(2),'$BOUND'(1),'$BOUND'(0)))),input(axiom,pos)).
+ir_step(sK0_def,formula(=>(?([:('$BOUND'(2),'$i'),:('$BOUND'(1),'$i'),:('$BOUND'(0),'$i')],p('$BOUND'(2),'$BOUND'(1),'$BOUND'(0))),?([:('$BOUND'(1),'$i'),:('$BOUND'(0),'$i')],p(sK0,'$BOUND'(1),'$BOUND'(0))))),skolem_def(sK0,[],?([:('$BOUND'(2),'$i'),:('$BOUND'(1),'$i'),:('$BOUND'(0),'$i')],p('$BOUND'(2),'$BOUND'(1),'$BOUND'(0))))).
+ir_step(sK1_def,formula(=>(?([:('$BOUND'(1),'$i'),:('$BOUND'(0),'$i')],p(sK0,'$BOUND'(1),'$BOUND'(0))),?([:('$BOUND'(0),'$i')],p(sK0,sK1,'$BOUND'(0))))),skolem_def(sK1,[],?([:('$BOUND'(1),'$i'),:('$BOUND'(0),'$i')],p(sK0,'$BOUND'(1),'$BOUND'(0))))).
+ir_step(sK2_def,formula(=>(?([:('$BOUND'(0),'$i')],p(sK0,sK1,'$BOUND'(0))),p(sK0,sK1,sK2))),skolem_def(sK2,[],?([:('$BOUND'(0),'$i')],p(sK0,sK1,'$BOUND'(0))))).
+ir_step(f2,formula(!([:('$BOUND'(2),'$i'),:('$BOUND'(1),'$i'),:('$BOUND'(0),'$i')],~(p('$BOUND'(2),'$BOUND'(1),'$BOUND'(0))))),input(axiom,neg)).
+ir_step(f3,clause([],[]),proof(let(h(0),?([:('$BOUND'(2),'$i'),:('$BOUND'(1),'$i'),:('$BOUND'(0),'$i')],p('$BOUND'(2),'$BOUND'(1),'$BOUND'(0))),app(f1,[],[]),let(h(1),?([:('$BOUND'(1),'$i'),:('$BOUND'(0),'$i')],p(sK0,'$BOUND'(1),'$BOUND'(0))),app(sK0_def,[],[h(0)]),let(h(2),?([:('$BOUND'(0),'$i')],p(sK0,sK1,'$BOUND'(0))),app(sK1_def,[],[h(1)]),let(h(3),p(sK0,sK1,sK2),app(sK2_def,[],[h(2)]),app(f2,[sK0,sK1,sK2],[h(3)]))))))).
+end(f3).

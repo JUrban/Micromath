@@ -1,0 +1,386 @@
+{
+  "date": "2026-11-09",
+  "scope": "Explicit translation context and responsibility-based replay modules.",
+  "baseline_binary_sha256": "e7f5b5cd8db523a79b10e236e123592f3caf58fa89a8870dd777e9e55156f4a4",
+  "binary_sha256": "047b90997051553927b3c80450f8752bead49f1c7ca7d6747d9da52dc988e705",
+  "changes": [
+    "Move 112 mutable translation globals into a run-owned Replay context, passed explicitly to ordinary stateful helpers.",
+    "Separate CLI, run lifetime/reporting, term compilation, formula conversion, signed clauses, evaluation, equality motives and record processing.",
+    "Isolate one scoped callback-context pointer for existing prover callbacks; reject nested runs and clear it on success or recoverable file-open failure.",
+    "Use one public AVATAR mode enum and preserve caller options while planning internally.",
+    "Validate balanced replay scopes at final release and share engine objects between CLI and API tests."
+  ],
+  "structure": {
+    "former_prove_ir_lines": 5415,
+    "files": {
+      "tptp/replay-callbacks.c": 63,
+      "tptp/replay-clauses.c": 529,
+      "tptp/replay-equality.c": 570,
+      "tptp/replay-eval.c": 1559,
+      "tptp/replay-formulas.c": 897,
+      "tptp/replay-internal.h": 338,
+      "tptp/replay-records.c": 772,
+      "tptp/replay-terms.c": 500,
+      "tptp/replay.c": 482,
+      "tptp/replay.h": 27,
+      "tptp/prove-ir.c": 80
+    },
+    "mutable_file_scope_state": [
+      "replay-callbacks.c: callback_replay"
+    ],
+    "backend_limit": "The process-global kernel/axiom loader still require a fresh process per challenge. The translation context does not make the prover reentrant. Invalid proofs remain fatal."
+  },
+  "validation": {
+    "make_check_exit": 0,
+    "full_corpus_checked": 11146,
+    "changed_step_counts": [],
+    "generated_steps": 3786834452,
+    "api_checks": "All five AVATAR modes, raw and optimized exports; repeated failed opens release callback scope; caller options unchanged.",
+    "benchmark_cases": [
+      {
+        "name": "HWV083-1",
+        "raw": {
+          "before": {
+            "steps": {
+              "Preparation": 3991998,
+              "Replay": 34104969,
+              "Certificate": 38096967
+            },
+            "median_generation_cpu_seconds": 28.48,
+            "median_check_cpu_seconds": 4.08,
+            "peak_rss_kib": 926912
+          },
+          "after": {
+            "steps": {
+              "Preparation": 3991998,
+              "Replay": 34104969,
+              "Certificate": 38096967
+            },
+            "median_generation_cpu_seconds": 26.9,
+            "median_check_cpu_seconds": 3.99,
+            "peak_rss_kib": 926652
+          }
+        },
+        "optimized": {
+          "before": {
+            "steps": {
+              "Preparation": 3991998,
+              "Replay": 34104969,
+              "Certificate": 15236792
+            },
+            "median_generation_cpu_seconds": 41.19,
+            "median_check_cpu_seconds": 1.67,
+            "peak_rss_kib": 3206076
+          },
+          "after": {
+            "steps": {
+              "Preparation": 3991998,
+              "Replay": 34104969,
+              "Certificate": 15236792
+            },
+            "median_generation_cpu_seconds": 39.12,
+            "median_check_cpu_seconds": 1.43,
+            "peak_rss_kib": 3206096
+          }
+        }
+      },
+      {
+        "name": "HWV059-1",
+        "raw": {
+          "before": {
+            "steps": {
+              "Preparation": 2267017,
+              "Replay": 2901766,
+              "Certificate": 5168783
+            },
+            "median_generation_cpu_seconds": 4.55,
+            "median_check_cpu_seconds": 0.58,
+            "peak_rss_kib": 108212
+          },
+          "after": {
+            "steps": {
+              "Preparation": 2267017,
+              "Replay": 2901766,
+              "Certificate": 5168783
+            },
+            "median_generation_cpu_seconds": 4.46,
+            "median_check_cpu_seconds": 0.58,
+            "peak_rss_kib": 108212
+          }
+        },
+        "optimized": {
+          "before": {
+            "steps": {
+              "Preparation": 2267017,
+              "Replay": 2901766,
+              "Certificate": 970396
+            },
+            "median_generation_cpu_seconds": 6.29,
+            "median_check_cpu_seconds": 0.12,
+            "peak_rss_kib": 252280
+          },
+          "after": {
+            "steps": {
+              "Preparation": 2267017,
+              "Replay": 2901766,
+              "Certificate": 970396
+            },
+            "median_generation_cpu_seconds": 6.18,
+            "median_check_cpu_seconds": 0.11,
+            "peak_rss_kib": 252284
+          }
+        }
+      },
+      {
+        "name": "ALG160+1",
+        "raw": {
+          "before": {
+            "steps": {
+              "Preparation": 116290,
+              "Replay": 2805927,
+              "Certificate": 2922217
+            },
+            "median_generation_cpu_seconds": 1.63,
+            "median_check_cpu_seconds": 0.29,
+            "peak_rss_kib": 93328
+          },
+          "after": {
+            "steps": {
+              "Preparation": 116290,
+              "Replay": 2805927,
+              "Certificate": 2922217
+            },
+            "median_generation_cpu_seconds": 1.61,
+            "median_check_cpu_seconds": 0.3,
+            "peak_rss_kib": 93328
+          }
+        },
+        "optimized": {
+          "before": {
+            "steps": {
+              "Preparation": 116290,
+              "Replay": 2805927,
+              "Certificate": 1064025
+            },
+            "median_generation_cpu_seconds": 2.75,
+            "median_check_cpu_seconds": 0.1,
+            "peak_rss_kib": 265588
+          },
+          "after": {
+            "steps": {
+              "Preparation": 116290,
+              "Replay": 2805927,
+              "Certificate": 1064025
+            },
+            "median_generation_cpu_seconds": 2.72,
+            "median_check_cpu_seconds": 0.1,
+            "peak_rss_kib": 265592
+          }
+        }
+      },
+      {
+        "name": "SWC032+1",
+        "raw": {
+          "before": {
+            "steps": {
+              "Preparation": 222787,
+              "Replay": 195311,
+              "Certificate": 418098
+            },
+            "median_generation_cpu_seconds": 0.28,
+            "median_check_cpu_seconds": 0.05,
+            "peak_rss_kib": 16128
+          },
+          "after": {
+            "steps": {
+              "Preparation": 222787,
+              "Replay": 195311,
+              "Certificate": 418098
+            },
+            "median_generation_cpu_seconds": 0.28,
+            "median_check_cpu_seconds": 0.06,
+            "peak_rss_kib": 16128
+          }
+        },
+        "optimized": {
+          "before": {
+            "steps": {
+              "Preparation": 222787,
+              "Replay": 195311,
+              "Certificate": 213180
+            },
+            "median_generation_cpu_seconds": 0.46,
+            "median_check_cpu_seconds": 0.03,
+            "peak_rss_kib": 43024
+          },
+          "after": {
+            "steps": {
+              "Preparation": 222787,
+              "Replay": 195311,
+              "Certificate": 213180
+            },
+            "median_generation_cpu_seconds": 0.45,
+            "median_check_cpu_seconds": 0.03,
+            "peak_rss_kib": 43028
+          }
+        }
+      },
+      {
+        "name": "NLP204+1",
+        "raw": {
+          "before": {
+            "steps": {
+              "Preparation": 374603,
+              "Replay": 481544,
+              "Certificate": 856147
+            },
+            "median_generation_cpu_seconds": 0.63,
+            "median_check_cpu_seconds": 0.1,
+            "peak_rss_kib": 32020
+          },
+          "after": {
+            "steps": {
+              "Preparation": 374603,
+              "Replay": 481544,
+              "Certificate": 856147
+            },
+            "median_generation_cpu_seconds": 0.63,
+            "median_check_cpu_seconds": 0.1,
+            "peak_rss_kib": 32148
+          }
+        },
+        "optimized": {
+          "before": {
+            "steps": {
+              "Preparation": 374603,
+              "Replay": 481544,
+              "Certificate": 397666
+            },
+            "median_generation_cpu_seconds": 0.99,
+            "median_check_cpu_seconds": 0.04,
+            "peak_rss_kib": 79456
+          },
+          "after": {
+            "steps": {
+              "Preparation": 374603,
+              "Replay": 481544,
+              "Certificate": 397666
+            },
+            "median_generation_cpu_seconds": 0.98,
+            "median_check_cpu_seconds": 0.03,
+            "peak_rss_kib": 79184
+          }
+        }
+      },
+      {
+        "name": "LCL652+1.001",
+        "raw": {
+          "before": {
+            "steps": {
+              "Preparation": 518337,
+              "Replay": 829456,
+              "Certificate": 1347793
+            },
+            "median_generation_cpu_seconds": 0.97,
+            "median_check_cpu_seconds": 0.15,
+            "peak_rss_kib": 35116
+          },
+          "after": {
+            "steps": {
+              "Preparation": 518337,
+              "Replay": 829456,
+              "Certificate": 1347793
+            },
+            "median_generation_cpu_seconds": 0.97,
+            "median_check_cpu_seconds": 0.15,
+            "peak_rss_kib": 34720
+          }
+        },
+        "optimized": {
+          "before": {
+            "steps": {
+              "Preparation": 518337,
+              "Replay": 829456,
+              "Certificate": 550794
+            },
+            "median_generation_cpu_seconds": 1.51,
+            "median_check_cpu_seconds": 0.05,
+            "peak_rss_kib": 111240
+          },
+          "after": {
+            "steps": {
+              "Preparation": 518337,
+              "Replay": 829456,
+              "Certificate": 550794
+            },
+            "median_generation_cpu_seconds": 1.56,
+            "median_check_cpu_seconds": 0.05,
+            "peak_rss_kib": 111280
+          }
+        }
+      },
+      {
+        "name": "SYO525+1.030",
+        "raw": {
+          "before": {
+            "steps": {
+              "Preparation": 404660,
+              "Replay": 1419434,
+              "Certificate": 1824094
+            },
+            "median_generation_cpu_seconds": 1.38,
+            "median_check_cpu_seconds": 0.21,
+            "peak_rss_kib": 88920
+          },
+          "after": {
+            "steps": {
+              "Preparation": 404660,
+              "Replay": 1419434,
+              "Certificate": 1824094
+            },
+            "median_generation_cpu_seconds": 1.38,
+            "median_check_cpu_seconds": 0.21,
+            "peak_rss_kib": 88924
+          }
+        },
+        "optimized": {
+          "before": {
+            "steps": {
+              "Preparation": 404660,
+              "Replay": 1419434,
+              "Certificate": 748358
+            },
+            "median_generation_cpu_seconds": 2.08,
+            "median_check_cpu_seconds": 0.08,
+            "peak_rss_kib": 188624
+          },
+          "after": {
+            "steps": {
+              "Preparation": 404660,
+              "Replay": 1419434,
+              "Certificate": 748358
+            },
+            "median_generation_cpu_seconds": 2.08,
+            "median_check_cpu_seconds": 0.07,
+            "peak_rss_kib": 188620
+          }
+        }
+      }
+    ],
+    "benchmark_checks": 84,
+    "cpu_seconds_before": {
+      "replay": 3100.93,
+      "check": 521.34
+    },
+    "cpu_seconds_after": {
+      "replay": 3203.15,
+      "check": 527.03
+    },
+    "certificate_identity": "Not relevant to acceptance.",
+    "note": "CPU measurements are on a shared server. Representative measurements alternate before/after binaries, with three runs in each export mode."
+  },
+  "artifacts": "build/tptp/replay-structure-2026-11-09",
+  "baseline_report": "build/tptp/translator-quality-2026-11-09/final/report.json",
+  "full_report": "build/tptp/replay-structure-2026-11-09/full/report.json",
+  "benchmark_report": "build/tptp/replay-structure-2026-11-09/benchmark/report.json"
+}

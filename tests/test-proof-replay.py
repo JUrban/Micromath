@@ -212,7 +212,7 @@ with tempfile.TemporaryDirectory(prefix="mini-logic-replay-") as directory:
     assert [name for _, name in tables[0][len(old_tables[0]):]] == [
         b"relation", b"function", b"inverse", b"injectiveFun", b"domain", b"funImage", b"challenge"]
     for mode in ["infix", "expanded"]:
-        printed = subprocess.run(["./print-dump", str(challenge), '--named', '--terms', 'classified' if mode=='raw' else 'expanded', '--names', 'infix' if mode=='infix' else 'all'],
+        printed = subprocess.run(["./print-dump", str(challenge), '--named', '--terms', 'expanded', '--names', 'infix' if mode=='infix' else 'all'],
                                  capture_output=True, check=True)
         assert not printed.stderr
         lines = printed.stdout.splitlines()
@@ -224,18 +224,18 @@ with tempfile.TemporaryDirectory(prefix="mini-logic-replay-") as directory:
         assert lines[-2] == b"def funImage = image X (p1 bvar0)"
         if mode == "infix":
             assert lines[-5] == b"def inverse = image X ((p1 bvar0), (p0 bvar0))"
-            assert lines[-4] == b"def injectiveFun = ((function X) && (function (inverse X)))"
+            assert lines[-4] == b"def injectiveFun = (function && (function inverse))"
             assert lines[-1].decode() == (
-                "def challenge = ((((injectiveFun X) && (injectiveFun Y)) && "
-                "(((domain X) ⊆ (funImage Y)) && ((domain Y) ⊆ (funImage X)))) => "
-                "(exists ((injectiveFun bvar0) && (((domain bvar0) = (ctxLift (domain X))) && "
-                "((funImage bvar0) = (ctxLift (domain Y)))))))")
+                "def challenge = (((injectiveFun && (injectiveFun Y)) && "
+                "((domain ⊆ (funImage Y)) && ((domain Y) ⊆ funImage))) => "
+                "(existsAnd (injectiveFun bvar0) (((domain bvar0) = (ctxLift domain)) && "
+                "((funImage bvar0) = (ctxLift (domain Y))))))")
         else:
             assert lines[-5] == b"def inverse = image X (pair (p1 bvar0) (p0 bvar0))"
-            assert lines[-4] == b"def injectiveFun = and (function X) (function (inverse X))"
+            assert lines[-4] == b"def injectiveFun = and function (function inverse)"
             assert lines[-1] == (
-                b"def challenge = implies (and (and (injectiveFun X) (injectiveFun Y)) "
-                b"(and (subset (domain X) (funImage Y)) (subset (domain Y) (funImage X)))) "
-                b"(exists (and (injectiveFun bvar0) (and (eq (domain bvar0) (ctxLift (domain X))) "
-                b"(eq (funImage bvar0) (ctxLift (domain Y))))))")
+                b"def challenge = implies (and (and injectiveFun (injectiveFun Y)) "
+                b"(and (subset domain (funImage Y)) (subset (domain Y) funImage))) "
+                b"(existsAnd (injectiveFun bvar0) (and (eq (domain bvar0) (ctxLift domain)) "
+                b"(eq (funImage bvar0) (ctxLift (domain Y)))))")
     print(f"Passed {checks} replay checks and definition-only challenge checks.")

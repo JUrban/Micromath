@@ -404,6 +404,46 @@ Theorem set_image_composition(Symbol a,Symbol first,Symbol second) {
   Symbol args[]={a,first,second};return proof_recipe_apply_many(&r,args);
 }
 
+/* A singleton index evaluates the body exactly once. */
+static Theorem iunion_singleton_member(Symbol z,void *data) {
+  Symbol *v=data,a=v[0],body=v[1],single=set_singleton(a),value=ctx_let(a,body);
+  Theorem law=set_iunion_membership(z,single,body);
+  Symbol left=get_thm(law)->out,right=set_in(z,value);
+  Theorem ex=logic_rewrite(logic_assume(left),law);Symbol k=fol_witness(get_thm(ex)->y,true);
+  Theorem parts=fol_exists_eliminate(ex);
+  Theorem same=logic_rewrite(logic_and_left(parts),set_singleton_membership(k,a));
+  same=bool_implication_transitive(same,eq_let_substitution(k,a,body));
+  Theorem member=aligned(logic_and_right(parts),set_in(z,ctx_let(k,body)));
+  Theorem forward=logic_eq_rewrite(member,logic_eq_argument(sets.In,same,z,true));
+  Theorem premise=bool_implications_conjoin(logic_from_truth(right,proof_symm(set_singleton_contains(a))),logic_assume(right));
+  Theorem backward=logic_rewrite_reverse(fol_exists_intro(get_thm(law)->f,a,premise),law);
+  return bool_implies_antisymm(forward,backward);
+}
+static Theorem iunion_singleton_derive(const Symbol *v) {
+  Symbol args[]={v[0],v[1]};return set_equal_membership(set_iunion(set_singleton(v[0]),v[1]),ctx_let(v[0],v[1]),iunion_singleton_member,args);
+}
+Theorem set_iunion_singleton(Symbol a,Symbol body) {
+  static const ProofRecipe r={.library=true,.name="indexed union singleton.v1",.arity=2,.equation=true,.derive_many=iunion_singleton_derive};
+  Symbol args[]={a,body};return proof_recipe_apply_many(&r,args);
+}
+
+/* Empty indexed unions need no intermediate image or bigunion. */
+static Theorem iunion_empty_member(Symbol z,void *data) {
+  Symbol body=*(Symbol *)data,u=set_iunion(boolean.False,body),guard=set_in(z,u);
+  Theorem exists=logic_rewrite(logic_assume(guard),set_iunion_membership(z,boolean.False,body));
+  Symbol w=fol_witness(get_thm(exists)->y,true);
+  Theorem forward=logic_rewrite(logic_and_left(fol_exists_eliminate(exists)),set_empty(w));
+  Theorem backward=logic_contradiction(logic_assume(boolean.False),logic_from_truth(boolean.False,boolean_tautology(not(boolean.False),0,NULL)),guard);
+  return proof_trans(bool_implies_antisymm(forward,backward),proof_symm(set_empty(z)));
+}
+static Theorem iunion_empty_derive(const Symbol *v) {
+  Symbol body=v[0];return set_equal_membership(set_iunion(boolean.False,body),boolean.False,iunion_empty_member,&body);
+}
+Theorem set_iunion_empty(Symbol body) {
+  static const ProofRecipe r={.library=true,.name="indexed union empty.v1",.arity=1,.equation=true,.derive_many=iunion_empty_derive};
+  Symbol args[]={body};return proof_recipe_apply_many(&r,args);
+}
+
 static Theorem bigunion_empty_member(Symbol z,void *data) {
   (void)data;Symbol u=set_bigunion(boolean.False),guard=set_in(z,u);
   Theorem law=proof_trans(proof_congruence(sets.In,proof_refl(z),set_definition(sets.Bigunion,boolean.False,boolean.False)),set_iunion_membership(z,boolean.False,context.Bvar0));
@@ -439,8 +479,41 @@ static Theorem bigunion_image_member(Symbol z,void *data) {
 }
 static Theorem bigunion_image_derive(const Symbol *v) {Symbol args[]={v[0],v[1]};return set_equal_membership(set_bigunion(set_image(v[0],v[1])),set_iunion(v[0],v[1]),bigunion_image_member,args);}
 Theorem set_bigunion_image(Symbol a,Symbol body) {
-  static const ProofRecipe r={.name="bigunion of an image.v1",.arity=2,.equation=true,.derive_many=bigunion_image_derive};
+  static const ProofRecipe r={.library=true,.name="bigunion of an image.v1",.arity=2,.equation=true,.derive_many=bigunion_image_derive};
   Symbol args[]={a,body};return proof_recipe_apply_many(&r,args);
+}
+
+static Theorem bigunion_union_member(Symbol z,void *data) {
+  Symbol *v=data,a=v[0],b=v[1],u=set_union2(a,b),ua=set_bigunion(a),ub=set_bigunion(b);
+  Symbol left=set_in(z,set_bigunion(u)),right=set_in(z,set_union2(ua,ub));
+  Theorem law=set_bigunion_membership(z,u),rlaw=set_union2_membership(z,ua,ub);
+  Theorem ex=logic_rewrite(logic_assume(left),law);Symbol w=fol_witness(get_thm(ex)->y,true);
+  Theorem parts=fol_exists_eliminate(ex),cases=logic_rewrite(logic_and_left(parts),set_union2_membership(w,a,b)),branches[2];
+  for(unsigned i=0;i<2;++i) {
+    Symbol s=i?b:a,g=and(left,set_in(w,s));
+    Theorem one=set_bigunion_membership(z,s);
+    Theorem fact=fol_exists_intro(get_thm(one)->f,w,bool_implications_conjoin(logic_and_right(logic_assume(g)),logic_weaken(g,logic_and_right(parts))));
+    fact=logic_rewrite_reverse(fact,one);
+    branches[i]=logic_or_intro(fact,set_in(z,i?ua:ub),i!=0);
+  }
+  Theorem forward=logic_rewrite_reverse(logic_or_cases(cases,branches[0],branches[1]),rlaw);
+  cases=logic_rewrite(logic_assume(right),rlaw);
+  for(unsigned i=0;i<2;++i) {
+    Symbol s=i?b:a,g=and(right,set_in(z,i?ub:ua));
+    ex=logic_rewrite(logic_and_right(logic_assume(g)),set_bigunion_membership(z,s));
+    w=fol_witness(get_thm(ex)->y,true);parts=fol_exists_eliminate(ex);
+    Theorem member=logic_rewrite_reverse(logic_or_intro(logic_and_left(parts),set_in(w,i?a:b),i!=0),set_union2_membership(w,a,b));
+    branches[i]=logic_rewrite_reverse(fol_exists_intro(get_thm(law)->f,w,bool_implications_conjoin(member,logic_and_right(parts))),law);
+  }
+  return bool_implies_antisymm(forward,logic_or_cases(cases,branches[0],branches[1]));
+}
+static Theorem bigunion_union_derive(const Symbol *v) {
+  Symbol args[]={v[0],v[1]};
+  return set_equal_membership(set_bigunion(set_union2(v[0],v[1])),set_union2(set_bigunion(v[0]),set_bigunion(v[1])),bigunion_union_member,args);
+}
+Theorem set_bigunion_union(Symbol a,Symbol b) {
+  static const ProofRecipe r={.library=true,.name="bigunion binary union.v1",.arity=2,.equation=true,.derive_many=bigunion_union_derive};
+  Symbol args[]={a,b};return proof_recipe_apply_many(&r,args);
 }
 
 /* The two set lattice operations share the same Boolean membership proof.
@@ -474,7 +547,8 @@ static Theorem lattice_equation(Symbol op,Symbol a,Symbol b,Symbol c,unsigned la
   if(law==0){d.left=term(op,a,b);d.right=term(op,b,a);}
   else if(law==1){d.left=term(op,term(op,a,b),c);d.right=term(op,a,term(op,b,c));}
   else if(law==2){d.left=term(op,a,a);d.right=a;}
-  else {Symbol other=op==sets.Union2?prover_intersection():sets.Union2;d.left=term(op,a,term(other,a,b));d.right=a;}
+  else if(law==3){Symbol other=op==sets.Union2?prover_intersection():sets.Union2;d.left=term(op,a,term(other,a,b));d.right=a;}
+  else {Symbol other=op==sets.Union2?prover_intersection():sets.Union2;d.left=term(op,term(other,a,b),c);d.right=term(other,term(op,a,c),term(op,b,c));}
   return set_equal_membership(d.left,d.right,lattice_member_equal,&d);
 }
 #define LATTICE_LAW(lawname,number,arity_) \
@@ -488,11 +562,13 @@ LATTICE_LAW(commutative,0,2)
 LATTICE_LAW(associative,1,3)
 LATTICE_LAW(idempotent,2,1)
 LATTICE_LAW(absorption,3,2)
+LATTICE_LAW(distributive,4,3)
 #undef LATTICE_LAW
 Theorem set_lattice_commutative(bool join,Symbol a,Symbol b){return lattice_commutative(join,a,b,Y);}
 Theorem set_lattice_associative(bool join,Symbol a,Symbol b,Symbol c){return lattice_associative(join,a,b,c);}
 Theorem set_lattice_idempotent(bool join,Symbol a){return lattice_idempotent(join,a,Y,Y);}
 Theorem set_lattice_absorption(bool join,Symbol a,Symbol b){return lattice_absorption(join,a,b,Y);}
+Theorem set_lattice_distributive(bool join,Symbol a,Symbol b,Symbol c){return lattice_distributive(join,a,b,c);}
 static Theorem lattice_selected_schema(Symbol op,Symbol a,Symbol b,Symbol unused) {
   (void)unused;bool join=op==sets.Union2;Symbol g=set_subset(a,b),value=term(op,a,b),selected=join?b:a;
   Symbol from[]={value,selected},to[]={selected,value};Theorem directions[2];
@@ -576,7 +652,11 @@ Theorem set_empty_subset(Symbol a) {
 }
 static Theorem nonempty_member_schema(Symbol a,Symbol unused,Symbol unused2) {
   (void)unused;(void)unused2;Symbol subset=set_subset(a,boolean.False),g=not(eq_value(a,boolean.False));
-  Theorem equation=proof_congruence(boolean.And,proof_refl(subset),proof_symm(proof_equation(set_empty_subset(a))));
+  Theorem empty=proof_equation(set_empty_subset(a));
+  Symbol empty_subset=set_subset(boolean.False,a);
+  if(get_thm(empty)->f!=empty_subset)
+    empty=proof_trans(empty,fol_equal(get_thm(empty)->f,empty_subset));
+  Theorem equation=proof_congruence(boolean.And,proof_refl(subset),proof_symm(empty));
   equation=proof_trans(equation,boolean_equation(and(subset,boolean.True),subset,1,&subset));
   equation=proof_trans(proof_symm(equation),set_extensionality(a,boolean.False));
   Theorem result=logic_rewrite_reverse(logic_assume(g),proof_diagonal_congruence(boolean.Not,equation));
@@ -631,6 +711,23 @@ Theorem set_union_monotone(Symbol a,Symbol b,Symbol c) {
   return proof_recipe_apply(&r,a,b,c);
 }
 
+static Theorem disjoint_intersections_schema(Symbol a,Symbol b,Symbol c) {
+  Symbol left=set_intersect2(a,c),right=set_intersect2(b,c),g=set_disjoint(a,b);
+  Theorem def=set_disjoint_definition(left,right);Symbol all=get_thm(def)->f,z=fol_witness(all,false);
+  Symbol h=and(g,set_in(z,left)),k=and(h,set_in(z,right));
+  Theorem first=logic_and_left(logic_rewrite(logic_extract(k,set_in(z,left)),set_intersection_membership(z,a,c)));
+  Theorem second=logic_and_left(logic_rewrite(logic_extract(k,set_in(z,right)),set_intersection_membership(z,b,c)));
+  Theorem absent=set_disjoint_member(a,b,z,logic_extract(k,g),first);
+  Theorem contradiction=logic_contradiction(second,absent,boolean.False);
+  Symbol m=set_in(z,right);
+  Theorem neg=logic_rewrite(logic_curry(contradiction),boolean_equation(term(boolean.Impl,m,boolean.False),not(m),1,&m));
+  return logic_rewrite_reverse(fol_all_intro(all,logic_curry(neg)),def);
+}
+Theorem set_disjoint_intersections(Symbol a,Symbol b,Symbol c) {
+  const ProofRecipe r={.name="disjoint intersections.v1",.arity=3,.derive=disjoint_intersections_schema};
+  return proof_recipe_apply(&r,a,b,c);
+}
+
 static Theorem disjoint_reverse(Symbol a,Symbol b) {
   Symbol g=set_disjoint(a,b);Theorem def=set_disjoint_definition(b,a);Symbol all=get_thm(def)->f,w=fol_witness(all,false);
   Symbol h=and(g,set_in(w,b)),k=and(h,set_in(w,a));
@@ -648,3 +745,292 @@ Theorem set_disjoint_symmetric(Symbol a,Symbol b) {
   return proof_recipe_apply(&r,a,b,Y);
 }
 
+static Theorem disjoint_difference_schema(Symbol a,Symbol b,Symbol unused) {
+  (void)unused;Symbol d=set_difference(b,a);Theorem def=set_disjoint_definition(a,d);
+  Symbol all=get_thm(def)->f,w=fol_witness(all,false),g=set_in(w,a),h=and(g,set_in(w,d));
+  Theorem denied=logic_and_right(logic_rewrite(logic_extract(h,set_in(w,d)),set_difference_membership(w,b,a)));
+  Theorem contradiction=logic_contradiction(logic_extract(h,g),denied,boolean.False);
+  Symbol m=set_in(w,d);
+  Theorem neg=logic_rewrite(logic_curry(contradiction),boolean_equation(term(boolean.Impl,m,boolean.False),not(m),1,&m));
+  return logic_close(logic_rewrite_reverse(fol_all_intro(all,logic_from_truth(boolean.True,proof_equation(neg))),def));
+}
+Theorem set_disjoint_difference(Symbol a,Symbol b) {
+  const ProofRecipe r={.library=true,.name="set disjoint from reverse difference.v1",.arity=3,.equation=true,.derive=disjoint_difference_schema};
+  return proof_recipe_apply(&r,a,b,Y);
+}
+static Theorem union_difference_member(Symbol w,void *data) {
+  Symbol *v=data,a=v[0],b=v[1],d=set_difference(b,a),atoms[]={set_in(w,a),set_in(w,b)};
+  Theorem left=proof_trans(set_union2_membership(w,a,d),proof_congruence(boolean.Or,proof_refl(atoms[0]),set_difference_membership(w,b,a)));
+  Symbol sum=term(boolean.Or,atoms[0],atoms[1]);
+  return proof_trans(proof_trans(left,boolean_equation(get_thm(left)->f,sum,2,atoms)),proof_symm(set_union2_membership(w,a,b)));
+}
+static Theorem union_difference_schema(Symbol a,Symbol b,Symbol unused) {
+  (void)unused;Symbol v[]={a,b};return set_equal_membership(set_union2(a,set_difference(b,a)),set_union2(a,b),union_difference_member,v);
+}
+Theorem set_union_difference(Symbol a,Symbol b) {
+  const ProofRecipe r={.library=true,.name="union absorbs reverse difference.v1",.arity=3,.equation=true,.derive=union_difference_schema};
+  return proof_recipe_apply(&r,a,b,Y);
+}
+static Theorem union_subset_schema(Symbol a,Symbol b,Symbol c) {
+  Symbol g=and(set_subset(a,c),set_subset(b,c)),u=set_union2(a,b),w=set_subset_witness(u,c),h=and(g,set_in(w,u));
+  Theorem cases=logic_rewrite(logic_extract(h,set_in(w,u)),set_union2_membership(w,a,b)),branches[2];
+  for(unsigned i=0;i<2;++i) {
+    Symbol side=i?b:a,k=and(h,set_in(w,side));
+    branches[i]=logic_apply(bool_implication_transitive(logic_extract(k,set_subset(side,c)),set_subset_eliminate(w,side,c)),logic_extract(k,set_in(w,side)));
+  }
+  return set_subset_intro(u,c,logic_curry(logic_or_cases(cases,branches[0],branches[1])));
+}
+Theorem set_union_subset(Symbol a,Symbol b,Symbol c) {
+  const ProofRecipe r={.library=true,.name="union of subsets.v1",.arity=3,.derive=union_subset_schema};
+  return proof_recipe_apply(&r,a,b,c);
+}
+Theorem set_bigunion_membership(Symbol w,Symbol family) {
+  Theorem def=set_definition(sets.Bigunion,family,family);ThmBody d=*get_thm(theory_node(get_thm(def)->f).definition);
+  return proof_trans(proof_congruence(sets.In,proof_refl(w),def),set_iunion_membership(w,d.x,d.y));
+}
+static Theorem bigunion_monotone_schema(Symbol a,Symbol b,Symbol unused) {
+  (void)unused;Symbol ua=set_bigunion(a),ub=set_bigunion(b),g=set_subset(a,b),w=set_subset_witness(ua,ub),h=and(g,set_in(w,ua));
+  Theorem ex=logic_rewrite(logic_extract(h,set_in(w,ua)),set_bigunion_membership(w,a));
+  Symbol u=fol_witness(get_thm(ex)->y,true);Theorem witness=fol_exists_eliminate(ex);
+  Theorem member=logic_apply(bool_implication_transitive(logic_extract(h,g),set_subset_eliminate(u,a,b)),logic_and_left(witness));
+  Theorem target=set_bigunion_membership(w,b);
+  member=logic_rewrite_reverse(fol_exists_intro(get_thm(target)->f,u,bool_implications_conjoin(member,logic_and_right(witness))),target);
+  return set_subset_intro(ua,ub,logic_curry(member));
+}
+Theorem set_bigunion_monotone(Symbol a,Symbol b) {
+  const ProofRecipe r={.library=true,.name="bigunion monotone.v1",.arity=3,.derive=bigunion_monotone_schema};
+  return proof_recipe_apply(&r,a,b,Y);
+}
+
+static Theorem bigunion_insert_member(Symbol z,void *data) {
+  Symbol *v=data,a=v[0],x=v[1],insert=join(a,x),ua=set_bigunion(a);
+  Symbol left=set_in(z,set_bigunion(insert)),right=set_in(z,set_union2(ua,x));
+  Theorem leftlaw=set_bigunion_membership(z,insert),rightlaw=set_union2_membership(z,ua,x);
+  Theorem ex=logic_rewrite(logic_assume(left),leftlaw);Symbol w=fol_witness(get_thm(ex)->y,true);Theorem at=fol_exists_eliminate(ex);
+  Theorem choices=logic_rewrite(logic_and_left(at),set_insert_membership(w,a,x)),cases[2];
+  Symbol h=and(left,set_in(w,a));Theorem law=set_bigunion_membership(z,a);
+  Theorem old=fol_exists_intro(get_thm(law)->f,w,bool_implications_conjoin(logic_extract(h,set_in(w,a)),logic_weaken(h,logic_and_right(at))));
+  old=logic_rewrite_reverse(old,law);
+  cases[0]=logic_or_intro(old,set_in(z,x),false);
+  h=and(left,eq_value(w,x));
+  Theorem fresh=logic_eq_rewrite(logic_weaken(h,logic_and_right(at)),logic_eq_argument(sets.In,logic_extract(h,eq_value(w,x)),z,true));
+  cases[1]=logic_or_intro(fresh,set_in(z,ua),true);
+  Theorem forward=logic_rewrite_reverse(logic_or_cases(choices,cases[0],cases[1]),rightlaw);
+  choices=logic_rewrite(logic_assume(right),rightlaw);
+  h=and(right,set_in(z,ua));ex=logic_rewrite(logic_extract(h,set_in(z,ua)),set_bigunion_membership(z,a));
+  w=fol_witness(get_thm(ex)->y,true);at=fol_exists_eliminate(ex);
+  Theorem member=logic_rewrite_reverse(logic_or_intro(logic_and_left(at),eq_value(w,x),false),set_insert_membership(w,a,x));
+  cases[0]=logic_rewrite_reverse(fol_exists_intro(get_thm(leftlaw)->f,w,bool_implications_conjoin(member,logic_and_right(at))),leftlaw);
+  h=and(right,set_in(z,x));
+  member=logic_from_truth(h,proof_equation(eq_reflexive(x)));
+  member=logic_rewrite_reverse(logic_or_intro(member,set_in(x,a),true),set_insert_membership(x,a,x));
+  cases[1]=logic_rewrite_reverse(fol_exists_intro(get_thm(leftlaw)->f,x,bool_implications_conjoin(member,logic_extract(h,set_in(z,x)))),leftlaw);
+  return bool_implies_antisymm(forward,logic_or_cases(choices,cases[0],cases[1]));
+}
+static Theorem bigunion_insert_derive(const Symbol *v) {
+  Symbol args[]={v[0],v[1]};
+  return set_equal_membership(set_bigunion(join(v[0],v[1])),set_union2(set_bigunion(v[0]),v[1]),bigunion_insert_member,args);
+}
+Theorem set_bigunion_insert(Symbol a,Symbol x) {
+  static const ProofRecipe r={.library=true,.name="bigunion insertion.v1",.arity=2,.equation=true,.derive_many=bigunion_insert_derive};
+  Symbol args[]={a,x};return proof_recipe_apply_many(&r,args);
+}
+
+static Theorem difference_intersection_member(Symbol z,void *data) {
+  Symbol *v=data,a=v[0],b=v[1],p=set_in(z,a),q=set_in(z,b);
+  Theorem left=proof_trans(set_difference_membership(z,a,set_intersect2(b,a)),
+    proof_congruence(boolean.And,proof_refl(p),proof_diagonal_congruence(boolean.Not,set_intersection_membership(z,b,a))));
+  Theorem right=set_difference_membership(z,a,b);Symbol atoms[]={p,q};
+  return proof_trans(proof_trans(left,boolean_equation(get_thm(left)->f,get_thm(right)->f,2,atoms)),proof_symm(right));
+}
+static Theorem difference_intersection_derive(const Symbol *v) {
+  Symbol data[]={v[0],v[1]};
+  return set_equal_membership(set_difference(v[0],set_intersect2(v[1],v[0])),set_difference(v[0],v[1]),difference_intersection_member,data);
+}
+Theorem set_difference_intersection(Symbol a,Symbol b) {
+  static const ProofRecipe recipe={.name="difference ignores intersection with minuend.v1",.arity=2,.equation=true,.derive_many=difference_intersection_derive};
+  Symbol v[]={a,b};return proof_recipe_apply_many(&recipe,v);
+}
+
+static Theorem difference_subset_schema(Symbol a,Symbol b,Symbol unused) {
+  (void)unused;
+  Symbol body=not(set_in(context.Bvar0,ctx_lift(b)));
+  return proof_equation(set_select_subset(a,body));
+}
+Theorem set_difference_subset(Symbol a,Symbol b) {
+  const ProofRecipe recipe={.library=true,.name="set difference is subset.v1",.arity=3,.equation=true,.derive=difference_subset_schema};
+  return proof_recipe_apply(&recipe,a,b,Y);
+}
+
+/* Indexed-union algebra keeps the body opaque at this interface. */
+static Theorem iunion_insert_derive(const Symbol *v) {
+  Symbol a=v[0],f=v[1],x=v[2],index=join(a,x),image=set_image(a,f);
+  Theorem t=proof_symm(set_bigunion_image(index,f));
+  t=proof_trans(t,proof_diagonal_congruence(sets.Bigunion,set_image_insert(a,f,x)));
+  t=proof_trans(t,set_bigunion_insert(image,ctx_let(x,f)));
+  return proof_trans(t,proof_congruence(sets.Union2,set_bigunion_image(a,f),proof_refl(ctx_let(x,f))));
+}
+Theorem set_iunion_insert(Symbol a,Symbol body,Symbol x) {
+  static const ProofRecipe r={.library=true,.name="indexed union insertion.v1",.arity=3,.equation=true,.derive_many=iunion_insert_derive};
+  Symbol v[]={a,body,x};return proof_recipe_apply_many(&r,v);
+}
+static Theorem iunion_congruence_derive(const Symbol *v) {
+  Symbol a=v[0],f=v[1],q=v[2];
+  Symbol guard=quant_all_implies(set_in(context.Bvar0,ctx_lift(a)),eq_value(f,q));
+  Symbol unions[]={set_iunion(a,f),set_iunion(a,q)},bodies[]={f,q};Theorem inclusions[2];
+  for(unsigned i=0;i<2;++i) {
+    Symbol left=unions[i],right=unions[1-i],w=set_subset_witness(left,right),h=and(guard,set_in(w,left));
+    Theorem law=set_iunion_membership(w,a,bodies[i]);
+    Theorem ex=logic_rewrite(logic_and_right(logic_assume(h)),law);
+    Symbol k=fol_witness(get_thm(ex)->y,true);Theorem parts=fol_exists_eliminate(ex),member=logic_and_left(parts);
+    Theorem same=logic_apply(fol_all_eliminate(logic_and_left(logic_assume(h)),k),member);
+    same=aligned(same,eq_value(ctx_let(k,f),ctx_let(k,q)));if(i)same=logic_eq_symmetry(same);
+    Theorem point=aligned(logic_and_right(parts),set_in(w,ctx_let(k,bodies[i])));
+    point=logic_eq_rewrite(point,logic_eq_argument(sets.In,same,w,true));
+    law=set_iunion_membership(w,a,bodies[1-i]);
+    Theorem result=fol_exists_intro(get_thm(law)->f,k,bool_implications_conjoin(member,point));
+    inclusions[i]=set_subset_intro(left,right,logic_curry(logic_rewrite_reverse(result,law)));
+  }
+  return logic_rewrite(bool_implications_conjoin(inclusions[0],inclusions[1]),set_extensionality(unions[0],unions[1]));
+}
+Theorem set_iunion_congruence(Symbol a,Symbol first,Symbol second) {
+  static const ProofRecipe r={.library=true,.name="indexed union restricted congruence.v1",.arity=3,.derive_many=iunion_congruence_derive};
+  Symbol v[]={a,first,second};return proof_recipe_apply_many(&r,v);
+}
+
+static Theorem disjoint_subset_schema(Symbol a,Symbol b,Symbol c) {
+  Symbol guard=and(set_disjoint(a,b),set_subset(c,b));
+  Theorem def=set_disjoint_definition(a,c);Symbol every=get_thm(def)->f,z=fol_witness(every,false);
+  Symbol h=and(guard,set_in(z,a)),local=and(h,set_in(z,c));
+  Theorem inB=logic_apply(bool_implication_transitive(logic_extract(local,set_subset(c,b)),set_subset_eliminate(z,c,b)),logic_extract(local,set_in(z,c)));
+  Theorem absent=set_disjoint_member(a,b,z,logic_extract(local,set_disjoint(a,b)),logic_extract(local,set_in(z,a)));
+  Theorem no=logic_contradiction(inB,absent,boolean.False);
+  Symbol member=set_in(z,c);
+  no=logic_rewrite(logic_curry(no),boolean_equation(term(boolean.Impl,member,boolean.False),not(member),1,&member));
+  Theorem all=fol_all_intro(every,logic_curry(no));
+  return logic_rewrite_reverse(all,def);
+}
+Theorem set_disjoint_subset(Symbol a,Symbol b,Symbol c) {
+  static const ProofRecipe r={.library=true,.name="disjointness inherited by subset.v1",.arity=3,.derive=disjoint_subset_schema};
+  return proof_recipe_apply(&r,a,b,c);
+}
+
+static Theorem union_singletons_member(Symbol z,void *data) {
+  Symbol *v=data;
+  Theorem t=proof_trans(set_union2_membership(z,set_singleton(v[0]),set_singleton(v[1])),
+    proof_congruence(boolean.Or,set_singleton_membership(z,v[0]),set_singleton_membership(z,v[1])));
+  return proof_trans(t,proof_symm(set_upair_membership(z,v[0],v[1])));
+}
+static Theorem union_singletons_derive(const Symbol *v) {
+  Symbol args[]={v[0],v[1]};
+  return set_equal_membership(set_union2(set_singleton(v[0]),set_singleton(v[1])),set_upair(v[0],v[1]),union_singletons_member,args);
+}
+Theorem set_union_singletons(Symbol a,Symbol b) {
+  static const ProofRecipe r={.name="union singletons.v1",.arity=2,.equation=true,.derive_many=union_singletons_derive};
+  Symbol v[]={a,b};return proof_recipe_apply_many(&r,v);
+}
+
+static Theorem upair_subset_derive(const Symbol *v) {
+  Symbol a=v[0],b=v[1],c=v[2],pair=set_upair(a,b),g=and(set_in(a,c),set_in(b,c));
+  Symbol z=set_subset_witness(pair,c),h=and(g,set_in(z,pair));
+  Theorem cases=logic_rewrite(logic_and_right(logic_assume(h)),set_upair_membership(z,a,b)),answers[2];
+  Symbol points[]={a,b};
+  for(unsigned i=0;i<2;++i){
+    Symbol branch=and(h,eq_value(z,points[i]));
+    Theorem same=logic_eq_symmetry(logic_and_right(logic_assume(branch)));
+    Theorem member=logic_extract(branch,set_in(points[i],c));
+    answers[i]=logic_eq_rewrite(member,logic_eq_argument(sets.In,same,c,false));
+  }
+  return set_subset_intro(pair,c,logic_curry(logic_or_cases(cases,answers[0],answers[1])));
+}
+Theorem set_upair_subset(Symbol a,Symbol b,Symbol c) {
+  static const ProofRecipe r={.name="unordered pair subset.v1",.arity=3,.derive_many=upair_subset_derive};
+  Symbol v[]={a,b,c};return proof_recipe_apply_many(&r,v);
+}
+
+/* Selection is a union of conditional singletons; reuse indexed-union algebra. */
+static Theorem select_insert_derive(const Symbol *v) {
+  Symbol a=v[0],p=v[1],x=v[2],selected=set_select(a,p),index=join(a,x),body=ite(p,set_singleton(context.Bvar0),boolean.False),c=ctx_let(x,p);
+  Theorem t=set_definition(prover_select(),index,p);
+  t=proof_trans(t,fol_equal(get_thm(t)->f,set_iunion(index,body)));
+  t=proof_trans(t,set_iunion_insert(a,body,x));
+  Theorem first=proof_symm(set_definition(prover_select(),a,p)),last=fol_value(x,body);
+  last=proof_trans(last,fol_equal(get_thm(last)->f,ite(c,set_singleton(x),boolean.False)));
+  t=proof_trans(t,proof_congruence(sets.Union2,first,last));
+  t=proof_trans(t,fol_ite_argument(sets.Union2,c,set_singleton(x),boolean.False,selected,true));
+  return proof_trans(t,ite_rewrite(proof_refl(c),proof_refl(join(selected,x)),set_union_empty_right(selected)));
+}
+Theorem set_select_insert(Symbol a,Symbol predicate,Symbol x) {
+  static const ProofRecipe r={.library=true,.name="set selection insertion.v1",.arity=3,.equation=true,.derive_many=select_insert_derive};
+  Symbol v[]={a,predicate,x};return proof_recipe_apply_many(&r,v);
+}
+
+static Theorem select_empty_derive(const Symbol *v) {
+  Theorem t=set_definition(prover_select(),boolean.False,v[0]);
+  ThmBody body=*get_thm(theory_node(get_thm(t)->f).definition);
+  theory_require(body.f==sets.Iunion,"empty selection indexed union");
+  return proof_trans(t,set_iunion_empty(body.y));
+}
+Theorem set_select_empty(Symbol predicate) {
+  static const ProofRecipe r={.library=true,.name="empty selection.v1",.arity=1,.equation=true,.derive_many=select_empty_derive};
+  Symbol v[]={predicate};return proof_recipe_apply_many(&r,v);
+}
+
+static Theorem difference_union_member(Symbol z,void *data) {
+  Symbol *v=data,a=v[0],b=v[1],c=v[2];
+  Theorem left=proof_trans(set_difference_membership(z,a,set_union2(b,c)),proof_congruence(boolean.And,proof_refl(set_in(z,a)),proof_diagonal_congruence(boolean.Not,set_union2_membership(z,b,c))));
+  Theorem right=proof_trans(set_difference_membership(z,set_difference(a,b),c),proof_congruence(boolean.And,set_difference_membership(z,a,b),proof_refl(not(set_in(z,c)))));
+  Symbol atoms[]={set_in(z,a),set_in(z,b),set_in(z,c)};
+  return proof_trans(proof_trans(left,boolean_equation(get_thm(left)->f,get_thm(right)->f,3,atoms)),proof_symm(right));
+}
+static Theorem difference_union_derive(const Symbol *v) {
+  Symbol data[]={v[0],v[1],v[2]};
+  return set_equal_membership(set_difference(v[0],set_union2(v[1],v[2])),set_difference(set_difference(v[0],v[1]),v[2]),difference_union_member,data);
+}
+Theorem set_difference_union(Symbol a,Symbol b,Symbol c) {
+  static const ProofRecipe r={.library=true,.name="difference of union.v1",.arity=3,.equation=true,.derive_many=difference_union_derive};
+  Symbol v[]={a,b,c};return proof_recipe_apply_many(&r,v);
+}
+
+static Theorem upair_exhaust_derive(const Symbol *v) {
+  Symbol a=v[0],b=v[1],x=v[2],y=v[3],source=set_upair(a,b),target=set_upair(x,y);
+  Symbol g=and(set_in(x,source),and(set_in(y,source),not(eq_value(x,y))));
+  Theorem given=logic_assume(g),rest=logic_and_right(given),cases[2];
+  cases[0]=logic_rewrite(logic_and_left(given),set_upair_membership(x,a,b));
+  cases[1]=logic_rewrite(logic_and_left(rest),set_upair_membership(y,a,b));
+  Symbol points[]={a,b};Theorem outer[2];
+  for(unsigned i=0;i<2;++i) {
+    Symbol h=and(g,eq_value(x,points[i]));Theorem inner[2];
+    for(unsigned j=0;j<2;++j) {
+      Symbol local=and(h,eq_value(y,points[j]));
+      Theorem first=logic_weaken(local,logic_and_right(logic_assume(h))),second=logic_and_right(logic_assume(local));
+      if(i==j)inner[j]=logic_contradiction(logic_eq_transitive(first,logic_eq_symmetry(second)),logic_weaken(local,logic_and_right(rest)),set_subset(source,target));
+      else {
+        Theorem same=fol_object_congruence(logic_eq_congruence(boolean.Pair,logic_eq_symmetry(first),logic_eq_symmetry(second)),set_upair(unary(boolean.P0,context.Bvar0),unary(boolean.P1,context.Bvar0)));
+        same=fol_align_conclusion_bounded(same,eq_value(set_upair(points[i],points[j]),target),NULL);
+        if(i)same=logic_eq_transitive(logic_from_truth(local,proof_equation(eq_introduce(set_upair_commutative(a,b)))),same);
+        inner[j]=logic_eq_rewrite(logic_from_truth(local,set_subset_reflexive(source)),fol_object_congruence(same,set_subset(ctx_lift(source),context.Bvar0)));
+      }
+    }
+    outer[i]=logic_or_cases(logic_weaken(h,cases[1]),inner[0],inner[1]);
+  }
+  return logic_or_cases(cases[0],outer[0],outer[1]);
+}
+Theorem set_upair_exhaust(Symbol a,Symbol b,Symbol x,Symbol y) {
+  static const ProofRecipe r={.library=true,.name="two distinct members exhaust a pair.v1",.arity=4,.derive_many=upair_exhaust_derive};
+  Symbol v[]={a,b,x,y};return proof_recipe_apply_many(&r,v);
+}
+
+/* Singleton evaluation is an image law, independent of finite sequences. */
+static Theorem image_singleton_derive(Symbol a,Symbol body,Symbol unused) {
+  (void)unused;
+  Theorem expanded=proof_congruence(sets.Image,proof_symm(proof_trans(set_lattice_commutative(true,boolean.False,set_singleton(a)),set_union_empty_right(set_singleton(a)))),proof_refl(body));
+  expanded=proof_trans(expanded,set_image_insert(boolean.False,body,a));
+  Symbol value=set_singleton(ctx_let(a,body));
+  expanded=proof_trans(expanded,proof_congruence(sets.Union2,set_image_empty(body),proof_refl(value)));
+  return proof_trans(expanded,proof_trans(set_lattice_commutative(true,boolean.False,value),set_union_empty_right(value)));
+}
+Theorem set_image_singleton(Symbol a,Symbol body) {
+  static const ProofRecipe r={.library=true,.name="singleton image evaluation.v1",.arity=2,.equation=true,.derive=image_singleton_derive};
+  return proof_recipe_apply(&r,a,body,Y);
+}

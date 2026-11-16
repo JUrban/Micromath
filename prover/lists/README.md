@@ -38,8 +38,10 @@ kernel equation for an unconditional equality theorem. The API is in
 [`theorems.h`](theorems.h).
 
 - `list-empty`, `to-list-valid`, `to-list-identity`, `to-list-idempotent`.
-- `list-length-natural`, `list-length-normalized`, `list-length-empty`.
-- `list-singleton-valid`, `list-singleton-length`, `list-singleton-value`.
+- `list-length-natural`, `list-length-normalized`, `list-length-empty`,
+  `list-length-valid`: length equals the domain under `isList`.
+- `list-singleton-valid`, `list-singleton-length`, `list-singleton-value`,
+  `list-singleton-image`.
 - `list-concat-valid`, `list-concat-length`, `list-concat-normalized`.
 - `list-concat-value`, `list-concat-left-value`, `list-concat-right-value`.
   These take X=(a,b), Y=i. The right-value law says that for i∈listLength(b),
@@ -50,6 +52,19 @@ kernel equation for an unconditional equality theorem. The API is in
   `list-cons-head`, `list-snoc-last`. Cons takes (element,list); snoc takes
   (list,element). Length increases by `natSucc`.
 
+- `list-snoc-old-value`: X is the list and Y=(value,index); an index in
+  `listLength(X)` retains its value from `toList(X)` after snoc.
+- `list-snoc-image`: its image is the old normalized list image union the
+  singleton of the appended value.
+- `list-snoc-characterization`: X=(list,value), Y is a candidate function.
+  Its domain and old/final values uniquely determine it as the snoc result.
+
+The C helpers `list_function` and `list_from_function` unpack/pack list
+validity while preserving the caller's guard. Indexing remains `graphApply`;
+there is no separate list application or extensionality operation.
+
+The set library provides `set_image_singleton`, and the function library
+`fun_graph_singleton`, for evaluating a binder over a singleton domain.
 The general graph library also supplies `fun_extensionality(g,h)`: functionality,
 equal domains, and equal values on that domain imply equal graphs. It is a
 checked reusable recipe, independent of the list module. Its proof uses edge
@@ -59,7 +74,8 @@ Associativity uses the existing disjoint translated-natural-interval theorem.
 It partitions an index into the first, second or third input, applies the
 prepared indexing laws, and finishes by graph extensionality. It does not unfold
 the construction of integers, use a new induction, or depend on geometric walks.
-The current walk library has not been migrated to lists.
+Consumers can work with concatenation as a monoid and use the shared function
+interface for indexing, images, and extensionality.
 
 ## Build and check
 
@@ -75,7 +91,7 @@ The builder accepts `-` for input/output. The prover has the standard
 `--save-state` support; named definitions, proofs and recipes are reused from
 loaded theory dumps. There are no extra list axioms.
 
-`make check-lists` verifies all 25 results in fresh, continuation and saved-result
+`make check-lists` verifies all 30 results in fresh, continuation and saved-result
 reuse modes using finitary axioms, and independently checks each certificate.
 To inspect a result or measure a local change:
 

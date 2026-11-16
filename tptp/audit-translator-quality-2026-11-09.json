@@ -1,0 +1,39 @@
+{
+  "date": "2026-11-09",
+  "scope": "Translator quality audit: correctness, coverage, design clarity and efficiency.",
+  "baseline_binary_sha256": "2fac15101e3aa0e11dea74e62a87e507cc6118e673555586f8a0e405ba826227",
+  "binary_sha256": "e7f5b5cd8db523a79b10e236e123592f3caf58fa89a8870dd777e9e55156f4a4",
+  "changes": [
+    "Consolidate storage and theorem ownership for preparation-specific domain facts and tuple conversions; preserve separate semantics and scopes.",
+    "Name recursive definition instantiation explicitly and document its equation contract.",
+    "Share definition/context head exposure between formula conversion paths while keeping Boolean and quantifier normalization policies distinct.",
+    "Extract IR planning, model preparation, proof replay and final state release from main without changing kernel operation order.",
+    "Document phase boundaries, representation contracts and proof ownership; correct stale parser depth documentation.",
+    "Separate read-only preprocessing options and borrowed selections from result statistics in both replay and reusable preprocessing."
+  ],
+  "validation": {
+    "make_check_exit": 0,
+    "full_corpus_checked": 11146,
+    "historical_import_failures_fixed": 73,
+    "historical_import_failure_cause": "duplicate formula labels",
+    "changed_step_counts": [],
+    "generated_steps": 3786834452,
+    "jobs": 16,
+    "memory_mib_per_job": 6144,
+    "timeout_seconds": 300,
+    "cpu_seconds_before": {
+      "replay": 3153.07,
+      "check": 532.32
+    },
+    "cpu_seconds_after": {
+      "replay": 3100.93,
+      "check": 521.34
+    },
+    "certificate_identity": "Not relevant to acceptance.",
+    "note": "Full-corpus timings are measurements on a shared server, not an isolated speed benchmark."
+  },
+  "artifacts": "build/tptp/translator-quality-2026-11-09",
+  "final_report": "build/tptp/translator-quality-2026-11-09/final/report.json",
+  "first_pass_report": "build/tptp/translator-quality-2026-11-09/full/report.json",
+  "baseline_report": "build/tptp/hwv059-conversions-2026-11-09/full/report.json"
+}

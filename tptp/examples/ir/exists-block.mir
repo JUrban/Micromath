@@ -1,0 +1,17 @@
+micromath_ir(1).
+signature(sK0,[],[],'$i').
+signature(sK1,[],[],'$i').
+signature(sK2,[],[],'$i').
+signature(a,[],['$i'],'$o').
+signature(p,[],['$i','$i','$i'],'$o').
+ir_step(f1,formula(?([:('$BOUND'(2),'$i')],&(a('$BOUND'(2)),?([:('$BOUND'(1),'$i'),:('$BOUND'(0),'$i')],p('$BOUND'(2),'$BOUND'(1),'$BOUND'(0)))))),input(axiom,pos)).
+ir_step(f3,formula(?([:('$BOUND'(2),'$i'),:('$BOUND'(1),'$i'),:('$BOUND'(0),'$i')],p('$BOUND'(2),'$BOUND'(1),'$BOUND'(0)))),proof(app('$dne',[?([:('$BOUND'(2),'$i'),:('$BOUND'(1),'$i'),:('$BOUND'(0),'$i')],p('$BOUND'(2),'$BOUND'(1),'$BOUND'(0)))],[lam(h(0),~(?([:('$BOUND'(2),'$i'),:('$BOUND'(1),'$i'),:('$BOUND'(0),'$i')],p('$BOUND'(2),'$BOUND'(1),'$BOUND'(0)))),let(h(1),?([:('$BOUND'(2),'$i')],&(a('$BOUND'(2)),?([:('$BOUND'(1),'$i'),:('$BOUND'(0),'$i')],p('$BOUND'(2),'$BOUND'(1),'$BOUND'(0))))),app(f1,[],[]),app('$ex',[],[h(1),lam('$VAR'(0),'$i',lam(h(2),'$inferred',app('$and',[],[h(2),lam(h(3),'$inferred',lam(h(4),'$inferred',app('$ex',[],[h(4),lam('$VAR'(1),'$i',lam(h(5),'$inferred',app('$ex',[],[h(5),lam('$VAR'(2),'$i',lam(h(6),'$inferred',let(h(7),!([:('$BOUND'(2),'$i'),:('$BOUND'(1),'$i'),:('$BOUND'(0),'$i')],~(p('$BOUND'(2),'$BOUND'(1),'$BOUND'(0)))),app('$nex',[],[h(0)]),let(h(8),~(p('$VAR'(0),'$VAR'(1),'$VAR'(2))),app(h(7),['$VAR'(0),'$VAR'(1),'$VAR'(2)],[]),app(h(8),[],[h(6)])))))])))])))])))])))]))).
+ir_step(sK0_def,formula(=>(?([:('$BOUND'(2),'$i'),:('$BOUND'(1),'$i'),:('$BOUND'(0),'$i')],p('$BOUND'(2),'$BOUND'(1),'$BOUND'(0))),?([:('$BOUND'(1),'$i'),:('$BOUND'(0),'$i')],p(sK0,'$BOUND'(1),'$BOUND'(0))))),skolem_def(sK0,[],?([:('$BOUND'(2),'$i'),:('$BOUND'(1),'$i'),:('$BOUND'(0),'$i')],p('$BOUND'(2),'$BOUND'(1),'$BOUND'(0))))).
+ir_step(sK1_def,formula(=>(?([:('$BOUND'(1),'$i'),:('$BOUND'(0),'$i')],p(sK0,'$BOUND'(1),'$BOUND'(0))),?([:('$BOUND'(0),'$i')],p(sK0,sK1,'$BOUND'(0))))),skolem_def(sK1,[],?([:('$BOUND'(1),'$i'),:('$BOUND'(0),'$i')],p(sK0,'$BOUND'(1),'$BOUND'(0))))).
+ir_step(sK2_def,formula(=>(?([:('$BOUND'(0),'$i')],p(sK0,sK1,'$BOUND'(0))),p(sK0,sK1,sK2))),skolem_def(sK2,[],?([:('$BOUND'(0),'$i')],p(sK0,sK1,'$BOUND'(0))))).
+ir_step(f4,clause([],[p(sK0,sK1,sK2)]),proof(lam(h(0),~(p(sK0,sK1,sK2)),let(h(1),?([:('$BOUND'(2),'$i'),:('$BOUND'(1),'$i'),:('$BOUND'(0),'$i')],p('$BOUND'(2),'$BOUND'(1),'$BOUND'(0))),app(f3,[],[]),let(h(2),?([:('$BOUND'(1),'$i'),:('$BOUND'(0),'$i')],p(sK0,'$BOUND'(1),'$BOUND'(0))),app(sK0_def,[],[h(1)]),let(h(3),?([:('$BOUND'(0),'$i')],p(sK0,sK1,'$BOUND'(0))),app(sK1_def,[],[h(2)]),let(h(4),p(sK0,sK1,sK2),app(sK2_def,[],[h(3)]),app(h(0),[],[h(4)])))))))).
+ir_step(f5,clause([],[p(sK0,sK1,sK2)]),proof(lam(h(0),~(p(sK0,sK1,sK2)),app(f4,[],[h(0)])))).
+ir_step(f2,clause([:('$VAR'(0),'$i'),:('$VAR'(1),'$i'),:('$VAR'(2),'$i')],[~(p('$VAR'(0),'$VAR'(1),'$VAR'(2)))]),input(axiom,neg)).
+ir_step(f6,clause([:('$VAR'(0),'$i'),:('$VAR'(1),'$i'),:('$VAR'(2),'$i')],[~(p('$VAR'(0),'$VAR'(1),'$VAR'(2)))]),proof(lam('$VAR'(0),'$i',lam('$VAR'(1),'$i',lam('$VAR'(2),'$i',lam(h(0),~(~(p('$VAR'(0),'$VAR'(1),'$VAR'(2)))),app(f2,['$VAR'(0),'$VAR'(1),'$VAR'(2)],[h(0)]))))))).
+ir_step(f7,clause([],[]),proof(app(f5,[],[lam(h(0),p(sK0,sK1,sK2),app(f6,[sK0,sK1,sK2],[lam(h(1),~(p(sK0,sK1,sK2)),app(h(1),[],[h(0)]))]))]))).
+end(f7).

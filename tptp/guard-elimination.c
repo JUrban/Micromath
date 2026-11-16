@@ -56,6 +56,29 @@ typedef struct {
   TptpPreprocessStats *stats;
 } Elimination;
 static Elimination *active;
+/* Nullary source predicates can coincide with roundBool of a projection.
+ * Keep these primitive templates transparent: treating one as an opaque
+ * constructor makes generic equality recipes depend on the source signature. */
+static bool primitive_source_alias(Symbol op) {
+  Theorem d=theory_node(op).definition;
+  if(d) {
+    ThmBody h=*get_thm(d);
+    if(h.f==conditional.RoundBool && h.x==h.y) {
+      Symbol selector=h.x;
+      for(;;) {
+        if(selector<=Y || selector==boolean.P0 || selector==boolean.P1)return true;
+        Theorem t=theory_node(selector).definition;if(!t)break;
+        ThmBody p=*get_thm(t);
+        if((p.f!=boolean.P0 && p.f!=boolean.P1) || p.x!=p.y)break;
+        selector=p.x;
+      }
+    }
+  }
+  return false;
+}
+static void source_constructor(Symbol op) {
+  if(!primitive_source_alias(op))proof_recipes_add_constructor(op);
+}
 static Symbol id(Elimination *e,const char *key) {
   Symbol s; theory_require(theorem_metadata_symbol_id(e->metadata,key,&s),key);return s;
 }
@@ -909,7 +932,7 @@ static void signature(Elimination *e) {
     free(next);
     e->decl=realloc(e->decl,(e->count+1)*sizeof(*e->decl));theory_require(e->decl!=NULL,"source signature");
     e->decl[e->count++]=d;
-    proof_recipes_add_constructor(d.original);proof_recipes_add_constructor(d.projected);
+    source_constructor(d.original);proof_recipes_add_constructor(d.projected);
   }
   e->folds=calloc(2*e->count+4+e->metadata->symbol_id_count,sizeof(*e->folds));theory_require(e->folds!=NULL,"model context laws");
   /* Source model data is only consumed by applying a function body to
@@ -921,7 +944,7 @@ static void signature(Elimination *e) {
    * each its own checked context law instead of reopening the guard tree. */
   for(size_t i=0;i<e->metadata->symbol_id_count;++i) {
     const char *key=e->metadata->symbol_ids[i].key;Symbol op=e->metadata->symbol_ids[i].value;
-    if(op==e->source_guard || op==e->conjecture)continue;
+    if(op==e->source_guard || op==e->conjecture || primitive_source_alias(op))continue;
     if(!tptp_preprocess_needed(e->options,op))continue;
     const char *arity=!strncmp(key,"tptp.function.",14)?key+14:
       !strncmp(key,"tptp.predicate.",15)?key+15:!strncmp(key,"tptp.object.",12)?key+12:NULL;
@@ -1379,7 +1402,7 @@ void tptp_eliminate_guards(TheoremMetadata *metadata,const TptpPreprocessOptions
   proof_recipes_add_constructor(e.inU);proof_recipes_add_constructor(e.toU);
   proof_recipes_add_constructor(e.source_guard);if(e.conjecture)proof_recipes_add_constructor(e.conjecture);
   for(size_t i=0;i<metadata->symbol_id_count;++i)if(!strncmp(metadata->symbol_ids[i].key,"tptp.",5) && strcmp(metadata->symbol_ids[i].key,"tptp.assumption"))
-    proof_recipes_add_constructor(metadata->symbol_ids[i].value);
+    source_constructor(metadata->symbol_ids[i].value);
   e.parse_limit=theory_symbol_count();
   e.formula_cache=calloc(e.parse_limit,sizeof(Node*));e.object_cache=calloc(e.parse_limit,sizeof(Node*));
   theory_require(e.formula_cache && e.object_cache,"parsed formula sharing");

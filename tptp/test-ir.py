@@ -198,6 +198,11 @@ def main():
         assert all(b < 3 * a for a, b in zip(closure_costs, closure_costs[1:])), closure_costs
         print(f'Nested closure preparation at depths 8/16/32: {closure_costs}')
         duplicate_source = 'cnf(a,axiom,unrelated).\n' + local_source
+        # Exercise deeper projection aliases too: unused nullary predicates
+        # must not make primitive rounding templates opaque to congruence.
+        duplicate_source_wide = ''.join(
+            f'cnf({"a" if i == 0 else "extra" + str(i)},axiom,unused{i}).\n'
+            for i in range(8)) + local_source
         object_source = local_source.replace('p(a)', 'p("object")').replace('f(a)', 'f("object")')
         object_ir = source.replace("signature(a,", "signature(object,").replace('p(a)', 'p(object)').replace('f(a)', 'f(object)').replace('[a]', '[object]')
         fresh_ir = source.replace('signature(a,', "signature(fresh,[],[],'$i').\nsignature(a,")
@@ -216,6 +221,7 @@ def main():
         for name, problem_text, ir_text in [
                 ('nested-boolean-input', wide_source, wide_ir),
                 ('repeated-source-label', duplicate_source, source),
+                ('repeated-source-label-wide', duplicate_source_wide, source),
                 ('distinct-object', object_source, object_ir),
                 ('unconstrained-fresh-symbol', local_source, fresh_ir)]:
             problem, ir_path = d / (name + '.p'), d / (name + '.mir')
@@ -226,7 +232,7 @@ def main():
             for flags in [[], ['--raw']]:
                 run('./tptp/prove-ir', challenge, ir_path, proof, *flags)
                 assert run('./check-solution', challenge, proof).stdout.strip() == 'challenge proven'
-            if name == 'repeated-source-label':
+            if name.startswith('repeated-source-label'):
                 ir_path.write_text(ir_text.replace('input(axiom,a)', 'input(axiom,c)'))
                 run('./tptp/prove-ir', challenge, ir_path, proof, ok=False)
         print('Repeated labels, distinct objects and unconstrained fresh symbols checked')

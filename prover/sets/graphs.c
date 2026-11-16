@@ -75,6 +75,17 @@ Theorem fun_apply_edge(Symbol graph,Symbol x) {
   static const ProofRecipe recipe={.name="graph application edge.v1",.arity=2,.derive_many=apply_edge_derive};
   const Symbol args[]={graph,x}; return proof_recipe_apply_many(&recipe,args);
 }
+static Theorem apply_range_derive(const Symbol *v) {
+  ScratchMark mark=theory_scratch_mark();
+  Symbol g=v[0],x=v[1],value=fun_apply(g,x),edge=pair(x,value);
+  Theorem member=fun_projection_member(g,edge,true,fun_apply_edge(g,x));
+  member=logic_rewrite(member,fol_equal(get_thm(member)->y,set_in(value,fun_image(g))));
+  return theory_scratch_return(mark,member);
+}
+Theorem fun_apply_range(Symbol graph,Symbol x) {
+  static const ProofRecipe recipe={.library=true,.name="graph application in image.v1",.arity=2,.derive_many=apply_range_derive};
+  const Symbol args[]={graph,x};return proof_recipe_apply_many(&recipe,args);
+}
 static Theorem apply_value_derive(const Symbol *v) {
   ScratchMark mark=theory_scratch_mark();
   Symbol g=v[0],x=v[1],y=v[2],edge=pair(x,y),guard=and(fun_function(g),set_in(edge,g));
@@ -887,7 +898,7 @@ static Theorem singleton_graph_derive(const Symbol *v) {
   return logic_close(bool_implications_conjoin(injection,bool_implications_conjoin(domain,image)));
 }
 Theorem fun_singleton_properties(Symbol a,Symbol b) {
-  static const ProofRecipe recipe={.name="singleton graph bijection.v1",.arity=2,.equation=true,.derive_many=singleton_graph_derive};
+  static const ProofRecipe recipe={.library=true,.name="singleton graph bijection.v1",.arity=2,.equation=true,.derive_many=singleton_graph_derive};
   const Symbol v[]={a,b};return proof_recipe_apply_many(&recipe,v);
 }
 
@@ -1052,8 +1063,25 @@ static Theorem graph_range_derive(Symbol op,Symbol a,Symbol body,Symbol unused) 
   return proof_trans(law,fol_equal(get_thm(law)->f,eq_value(fun_image(term(op,a,body)),set_image(a,body))));
 }
 Theorem fun_graph_range(DefinitionState *s,Symbol a,Symbol body) {
-  ProofRecipe r={.name="functionGraph range.v1",.arity=2,.equation=true,.parameter=function_graph_operator(s),.derive_for=graph_range_derive};
+  ProofRecipe r={.library=true,.name="functionGraph range.v1",.arity=2,.equation=true,.parameter=function_graph_operator(s),.derive_for=graph_range_derive};
   return proof_recipe_apply(&r,a,body,Y);
+}
+static Theorem graph_range_subset_derive(Symbol op,Symbol a,Symbol body,Symbol target) {
+  Symbol graph=term(op,a,body),range=fun_image(graph);
+  Symbol all=all_in(a,set_in(body,ctx_lift(target)));
+  Symbol z=set_subset_witness(range,target),guard=and(all,set_in(z,range));
+  Theorem equality=logic_from_truth(guard,graph_range_derive(op,a,body,Y));
+  Theorem member=logic_eq_rewrite(logic_and_right(logic_assume(guard)),logic_eq_argument(sets.In,equality,z,true));
+  Theorem origin=logic_rewrite(member,set_image_membership(z,a,body));
+  Symbol x=fol_witness(get_thm(origin)->y,true);origin=fol_exists_eliminate(origin);
+  Theorem value=logic_apply(fol_all_eliminate(logic_and_left(logic_assume(guard)),x),logic_and_left(origin));
+  Theorem transport=logic_eq_argument(sets.In,logic_eq_symmetry(logic_and_right(origin)),target,false);
+  value=logic_eq_rewrite(value,transport);
+  return set_subset_intro(range,target,logic_curry(value));
+}
+Theorem fun_graph_range_subset(DefinitionState *s,Symbol a,Symbol body,Symbol target) {
+  ProofRecipe r={.library=true,.name="functionGraph range inclusion.v1",.arity=3,.parameter=function_graph_operator(s),.derive_for=graph_range_subset_derive};
+  return proof_recipe_apply(&r,a,body,target);
 }
 Symbol fun_graph_injectivity_predicate(Symbol a,Symbol body) {
   Symbol x=p0(context.Bvar0),y=p1(context.Bvar0),shift=ctx_comp(body,ctx_keep(context.Tail));
@@ -1084,12 +1112,19 @@ static Theorem image_graph_injective_derive(const Symbol *v) {
   eq=logic_eq_transitive(logic_eq_transitive(px,cancel),logic_eq_symmetry(qy));
   Theorem injectivity=fol_all_intro(uq,logic_curry(logic_curry(eq)));
   Theorem conditions=bool_implications_conjoin(logic_and_left(function),bool_implications_conjoin(logic_and_right(function),injectivity));
-  return logic_rewrite_reverse(conditions,fun_injective_criteria(g));
+  /* A caller may keep functionGraph folded while this recipe uses its image
+   * representation. Align the proved criteria explicitly, including when the
+   * recipe is first prepared in that scope. */
+  return fol_rewrite_reverse(conditions,fun_injective_criteria(g));
 }
 static Theorem graph_injective_derive(Symbol op,Symbol a,Symbol body,Symbol unused) {
   (void)unused;static const ProofRecipe raw={.name="injective image graph from values.v1",.arity=2,.derive_many=image_graph_injective_derive};
+  /* The raw image proof must use one representation even when its first
+   * caller keeps functionGraph folded. Restore the caller's scope afterward. */
+  FolFold unfolded;fol_unfold_begin(&unfolded,op);
   Symbol args[]={a,body};Theorem law=proof_recipe_apply_many(&raw,args);
-  return logic_rewrite(law,fol_equal(get_thm(law)->y,fun_injective(term(op,a,body))));
+  Theorem result=logic_rewrite(law,fol_equal(get_thm(law)->y,fun_injective(term(op,a,body))));
+  fol_fold_end(&unfolded);return result;
 }
 Theorem fun_graph_injective(DefinitionState *s,Symbol a,Symbol body) {
   ProofRecipe r={.name="functionGraph injective from values.v1",.arity=2,.parameter=function_graph_operator(s),.derive_for=graph_injective_derive};
@@ -1134,6 +1169,52 @@ Theorem fun_graph_injectivity_union(Symbol a,Symbol b,Symbol body) {
   Symbol v[]={a,b,body};return proof_recipe_apply_many(&r,v);
 }
 
+/* A range interface for arbitrary function graphs, not just constructors. */
+static Theorem range_subset_derive(Symbol graph,Symbol target,Symbol unused) {
+  (void)unused;Symbol range=fun_image(graph),domain=fun_domain(graph);
+  Symbol every=all_in(domain,set_in(fun_apply(ctx_lift(graph),context.Bvar0),ctx_lift(target)));
+  Symbol premise=and(fun_function(graph),every),z=set_subset_witness(range,target),guard=and(premise,set_in(z,range));
+  Theorem given=logic_and_left(logic_assume(guard)),function=logic_and_left(given);Symbol e;
+  Theorem origin=fun_projection_witness(graph,z,true,logic_and_right(logic_assume(guard)),&e),member=logic_and_left(origin),same=logic_and_right(origin);
+  Theorem described=bool_implication_transitive(bool_implications_conjoin(function,member),fun_edge_description(graph,e));
+  Theorem projection=fol_object_congruence(described,p1(context.Bvar0));
+  Symbol value=fun_apply(graph,p0(e));projection=logic_rewrite(projection,fol_equal(get_thm(projection)->y,eq_value(p1(e),value)));
+  same=logic_eq_transitive(same,projection);
+  Theorem index=fun_projection_member(graph,e,false,member);
+  Theorem result=logic_apply(fol_all_eliminate(logic_and_right(given),p0(e)),index);
+  result=image_projection_match(result,set_in(value,target));
+  result=logic_eq_rewrite(result,logic_eq_argument(sets.In,logic_eq_symmetry(same),target,false));
+  return set_subset_intro(range,target,logic_curry(result));
+}
+Theorem fun_range_subset(Symbol graph,Symbol target) {
+  static const ProofRecipe recipe={.library=true,.name="function range inclusion by values.v1",.arity=2,.derive=range_subset_derive};
+  return proof_recipe_apply(&recipe,graph,target,Y);
+}
+
+/* Evaluation enumerates precisely the image of any function graph. */
+static Theorem range_evaluation_derive(Symbol graph,Symbol unused,Symbol unused2) {
+  (void)unused;(void)unused2;
+  Symbol domain=fun_domain(graph),range=fun_image(graph),body=fun_apply(ctx_lift(graph),context.Bvar0),target=set_image(domain,body),guard=fun_function(graph);
+  Theorem law=fun_range_subset(graph,target);Symbol every=all_in(domain,set_in(body,ctx_lift(target))),x=fol_witness(every,false);
+  Symbol local=and(guard,set_in(x,domain)),value=fun_apply(graph,x);
+  Theorem member=image_projection_match(logic_and_right(logic_assume(local)),set_in(x,domain)),imageLaw=set_image_membership(value,domain,body);
+  Theorem inside=fol_exists_intro(get_thm(imageLaw)->f,x,bool_implications_conjoin(member,refl(local,value)));
+  inside=logic_rewrite_reverse(inside,imageLaw);
+  Theorem all=fol_all_intro(every,logic_curry(inside));
+  Theorem forward=bool_implication_transitive(bool_implications_conjoin(logic_assume(guard),all),law);
+  Symbol z=set_subset_witness(target,range);local=and(guard,set_in(z,target));
+  Theorem origin=logic_rewrite(logic_and_right(logic_assume(local)),set_image_membership(z,domain,body));x=fol_witness(get_thm(origin)->y,true);origin=fol_exists_eliminate(origin);value=fun_apply(graph,x);
+  origin=image_projection_match(origin,and(set_in(x,domain),eq_value(z,value)));
+  member=bool_implication_transitive(bool_implications_conjoin(logic_and_left(logic_assume(local)),logic_and_left(origin)),fun_apply_range(graph,x));
+  member=logic_eq_rewrite(member,logic_eq_argument(sets.In,logic_eq_symmetry(logic_and_right(origin)),range,false));
+  Theorem backward=set_subset_intro(target,range,logic_curry(member));
+  return logic_rewrite(bool_implications_conjoin(forward,backward),set_extensionality(range,target));
+}
+Theorem fun_range_evaluation(Symbol graph) {
+  static const ProofRecipe r={.library=true,.name="function range by domain evaluation.v1",.arity=1,.derive=range_evaluation_derive};
+  return proof_recipe_apply(&r,graph,Y,Y);
+}
+
 /* Extensionality by actual graph edges, with no pair-surjectivity premise. */
 static Theorem graph_extensionality_derive(const Symbol *v) {
   Symbol a=v[0],b=v[1],values=all_in(fun_domain(a),eq_value(fun_apply(ctx_lift(a),context.Bvar0),fun_apply(ctx_lift(b),context.Bvar0)));
@@ -1157,4 +1238,19 @@ static Theorem graph_extensionality_derive(const Symbol *v) {
 Theorem fun_extensionality(Symbol a,Symbol b) {
   static const ProofRecipe recipe={.library=true,.name="graph extensionality.v1",.arity=2,.derive_many=graph_extensionality_derive};
   Symbol v[]={a,b};return proof_recipe_apply_many(&recipe,v);
+}
+
+/* The value at a singleton domain completely specifies this function. */
+static Theorem graph_singleton_derive(Symbol op,Symbol a,Symbol body,Symbol unused) {
+  (void)unused;
+  Symbol domain=set_singleton(a),entries=pair(context.Bvar0,body),graph=term(op,domain,body);
+  FolFold raw;fol_unfold_begin(&raw,op);
+  Theorem t=fol_equal(graph,set_image(domain,entries));
+  t=proof_trans(t,set_image_singleton(a,entries));
+  t=proof_trans(t,proof_diagonal_congruence(sets.Singleton,fol_value(a,entries)));
+  fol_fold_end(&raw);return t;
+}
+Theorem fun_graph_singleton(DefinitionState *s,Symbol a,Symbol body) {
+  const ProofRecipe r={.library=true,.name="functionGraph singleton evaluation.v1",.arity=2,.equation=true,.parameter=function_graph_operator(s),.derive_for=graph_singleton_derive};
+  return proof_recipe_apply(&r,a,body,Y);
 }

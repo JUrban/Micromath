@@ -1,0 +1,4003 @@
+{
+  "raw_corpus": "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09",
+  "corpus_count": 11146,
+  "checked_candidates": 16,
+  "unmeasured_count": 11130,
+  "largest_unmeasured_raw_steps": 9910681,
+  "export_upper_bound": "Generated instructions + 4: exporter selects/deduplicates declarations and facts, with at most a four-instruction final copy. Every tested optimized run reproduces its raw generated count.",
+  "maximum_export_confirmed": true,
+  "largest_generated": {
+    "name": "HWV083-1",
+    "previous": "micromath-replay-timeout",
+    "outcome": "checked",
+    "import": {
+      "command": [
+        "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/build-challenge",
+        "--include",
+        "/home/mirek/TPTP",
+        "build/tptp/full-casc-2026-11-09/axioms.umd",
+        "/home/mirek/TPTP/Problems/HWV/HWV083-1.p",
+        "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/HWV083-1/challenge.umd"
+      ],
+      "exit": 0,
+      "seconds": 0.1666,
+      "cpu": 11,
+      "memory_mib": 6144,
+      "timeout_seconds": 300,
+      "stdout_bytes": 0,
+      "stderr_bytes": 0,
+      "user_seconds": 0.09,
+      "system_seconds": 0.02,
+      "max_rss_kib": 17920
+    },
+    "replay": {
+      "command": [
+        "prlimit",
+        "--stack=67108864",
+        "--",
+        "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/prove-ir",
+        "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/HWV083-1/challenge.umd",
+        "build/tptp/full-casc-2026-11-09/cases/HWV083-1/casc/isinglass.out",
+        "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/HWV083-1/solution.ump",
+        "--raw",
+        "--costs",
+        "--proof-depth=16384"
+      ],
+      "exit": 0,
+      "seconds": 28.1741,
+      "cpu": 11,
+      "memory_mib": 6144,
+      "timeout_seconds": 300,
+      "stdout_bytes": 0,
+      "stderr_bytes": 2133516,
+      "user_seconds": 26.06,
+      "system_seconds": 1.7,
+      "max_rss_kib": 927320
+    },
+    "check": {
+      "command": [
+        "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/check-solution",
+        "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/HWV083-1/challenge.umd",
+        "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/HWV083-1/solution.ump"
+      ],
+      "exit": 0,
+      "seconds": 4.7167,
+      "cpu": 11,
+      "memory_mib": 6144,
+      "timeout_seconds": 300,
+      "stdout_bytes": 17,
+      "stderr_bytes": 0,
+      "user_seconds": 4.41,
+      "system_seconds": 0.25,
+      "max_rss_kib": 60032
+    },
+    "steps": {
+      "Preparation": 9279032,
+      "Replay": 34122778,
+      "Certificate": 43401810
+    },
+    "certificate_sha256": "a1fd9af61428f2af425370953d7b1f51357e1f5de8b141cc5548f38ab4b56f9c"
+  },
+  "largest_exported": "HWV083-1",
+  "cases": [
+    {
+      "name": "LCL656+1.015",
+      "raw_steps": {
+        "Preparation": 1715342,
+        "Replay": 16426931,
+        "Certificate": 18142273
+      },
+      "raw_seconds": 8.1682,
+      "outcome": "checked",
+      "import": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/build-challenge",
+          "--include",
+          "/home/mirek/TPTP",
+          "/home/mirek/Micromath/build/tptp/full-casc-2026-11-09/axioms.umd",
+          "/home/mirek/TPTP/Problems/LCL/LCL656+1.015.p",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/LCL656+1.015/challenge.umd"
+        ],
+        "exit": 0,
+        "seconds": 0.0377,
+        "cpu": 5,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 0,
+        "stderr_bytes": 0,
+        "user_seconds": 0.0,
+        "system_seconds": 0.0,
+        "max_rss_kib": 1792
+      },
+      "replay": {
+        "command": [
+          "env",
+          "MICROMATH_EXPORT_PROFILE=1",
+          "prlimit",
+          "--stack=67108864",
+          "--",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/prove-ir",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/LCL656+1.015/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/full-casc-2026-11-09/cases/LCL656+1.015/casc/isinglass.out",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/LCL656+1.015/solution.ump",
+          "--costs",
+          "--proof-depth=16384"
+        ],
+        "exit": 0,
+        "seconds": 12.2218,
+        "cpu": 5,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 0,
+        "stderr_bytes": 16533,
+        "user_seconds": 11.62,
+        "system_seconds": 0.57,
+        "max_rss_kib": 660264
+      },
+      "check": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/check-solution",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/LCL656+1.015/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/LCL656+1.015/solution.ump"
+        ],
+        "exit": 0,
+        "seconds": 0.1653,
+        "cpu": 5,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 17,
+        "stderr_bytes": 0,
+        "user_seconds": 0.13,
+        "system_seconds": 0.0,
+        "max_rss_kib": 1792
+      },
+      "steps": {
+        "Preparation": 1715342,
+        "Replay": 16426931,
+        "Certificate": 1633285
+      },
+      "isinglass_steps": 356,
+      "exports": [
+        {
+          "tag": 0,
+          "executed": 16427241,
+          "unique": 2868522,
+          "kept": 677850,
+          "duplicates": 13558719,
+          "unused_unique": 2190672,
+          "dup_refl": 3067265,
+          "dup_sub": 7907648,
+          "dup_projection": 2583806
+        },
+        {
+          "tag": 1,
+          "executed": 3840,
+          "unique": 2165,
+          "kept": 2030,
+          "duplicates": 1675,
+          "unused_unique": 135,
+          "dup_refl": 815,
+          "dup_sub": 646,
+          "dup_projection": 214
+        },
+        {
+          "tag": 2,
+          "executed": 1324421,
+          "unique": 811285,
+          "kept": 769927,
+          "duplicates": 513136,
+          "unused_unique": 41358,
+          "dup_refl": 154160,
+          "dup_sub": 241211,
+          "dup_projection": 117765
+        },
+        {
+          "tag": 5,
+          "executed": 18651,
+          "unique": 9800,
+          "kept": 9613,
+          "duplicates": 8851,
+          "unused_unique": 187,
+          "dup_refl": 2919,
+          "dup_sub": 3844,
+          "dup_projection": 2088
+        },
+        {
+          "tag": 6,
+          "executed": 368120,
+          "unique": 179597,
+          "kept": 173865,
+          "duplicates": 188523,
+          "unused_unique": 5732,
+          "dup_refl": 43601,
+          "dup_sub": 103914,
+          "dup_projection": 41008
+        }
+      ],
+      "certificate_bytes": 16675881,
+      "certificate_sha256": "5816ff0c8cadf914db1c2d5f151602c154c39d9883d354fe85b94c09a7e7be81"
+    },
+    {
+      "name": "NUM376+1.025",
+      "raw_steps": {
+        "Preparation": 2317888,
+        "Replay": 14774377,
+        "Certificate": 17092265
+      },
+      "raw_seconds": 11.3192,
+      "outcome": "checked",
+      "import": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/build-challenge",
+          "--include",
+          "/home/mirek/TPTP",
+          "/home/mirek/Micromath/build/tptp/full-casc-2026-11-09/axioms.umd",
+          "/home/mirek/TPTP/Problems/NUM/NUM376+1.025.p",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/NUM376+1.025/challenge.umd"
+        ],
+        "exit": 0,
+        "seconds": 0.0358,
+        "cpu": 7,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 0,
+        "stderr_bytes": 0,
+        "user_seconds": 0.01,
+        "system_seconds": 0.0,
+        "max_rss_kib": 2688
+      },
+      "replay": {
+        "command": [
+          "env",
+          "MICROMATH_EXPORT_PROFILE=1",
+          "prlimit",
+          "--stack=67108864",
+          "--",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/prove-ir",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/NUM376+1.025/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/full-casc-2026-11-09/cases/NUM376+1.025/casc/isinglass.out",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/NUM376+1.025/solution.ump",
+          "--costs",
+          "--proof-depth=16384"
+        ],
+        "exit": 0,
+        "seconds": 15.3712,
+        "cpu": 7,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 0,
+        "stderr_bytes": 353548,
+        "user_seconds": 13.79,
+        "system_seconds": 1.45,
+        "max_rss_kib": 1700164
+      },
+      "check": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/check-solution",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/NUM376+1.025/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/NUM376+1.025/solution.ump"
+        ],
+        "exit": 0,
+        "seconds": 0.7159,
+        "cpu": 7,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 17,
+        "stderr_bytes": 0,
+        "user_seconds": 0.66,
+        "system_seconds": 0.03,
+        "max_rss_kib": 1792
+      },
+      "steps": {
+        "Preparation": 2317888,
+        "Replay": 14774377,
+        "Certificate": 7375880
+      },
+      "isinglass_steps": 10188,
+      "exports": [
+        {
+          "tag": 0,
+          "executed": 14774687,
+          "unique": 6605805,
+          "kept": 5971275,
+          "duplicates": 8168882,
+          "unused_unique": 634530,
+          "dup_refl": 4906834,
+          "dup_sub": 2064308,
+          "dup_projection": 1197740
+        },
+        {
+          "tag": 1,
+          "executed": 3228,
+          "unique": 2188,
+          "kept": 2055,
+          "duplicates": 1040,
+          "unused_unique": 133,
+          "dup_refl": 379,
+          "dup_sub": 426,
+          "dup_projection": 235
+        },
+        {
+          "tag": 2,
+          "executed": 2284101,
+          "unique": 1405770,
+          "kept": 1386816,
+          "duplicates": 878331,
+          "unused_unique": 18954,
+          "dup_refl": 217618,
+          "dup_sub": 444593,
+          "dup_projection": 216120
+        },
+        {
+          "tag": 4,
+          "executed": 522,
+          "unique": 221,
+          "kept": 3,
+          "duplicates": 301,
+          "unused_unique": 218,
+          "dup_refl": 58,
+          "dup_sub": 136,
+          "dup_projection": 107
+        },
+        {
+          "tag": 5,
+          "executed": 17726,
+          "unique": 9675,
+          "kept": 9488,
+          "duplicates": 8051,
+          "unused_unique": 187,
+          "dup_refl": 2738,
+          "dup_sub": 3395,
+          "dup_projection": 1918
+        },
+        {
+          "tag": 6,
+          "executed": 12001,
+          "unique": 6919,
+          "kept": 6243,
+          "duplicates": 5082,
+          "unused_unique": 676,
+          "dup_refl": 1327,
+          "dup_sub": 2463,
+          "dup_projection": 1292
+        }
+      ],
+      "certificate_bytes": 90602027,
+      "certificate_sha256": "8c760b9780da5f40920bb15db5d044300c39d0355f38d391f507c0eeb637d2fa"
+    },
+    {
+      "name": "NUM375+1.025",
+      "raw_steps": {
+        "Preparation": 2320616,
+        "Replay": 14868467,
+        "Certificate": 17189083
+      },
+      "raw_seconds": 11.3696,
+      "outcome": "checked",
+      "import": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/build-challenge",
+          "--include",
+          "/home/mirek/TPTP",
+          "/home/mirek/Micromath/build/tptp/full-casc-2026-11-09/axioms.umd",
+          "/home/mirek/TPTP/Problems/NUM/NUM375+1.025.p",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/NUM375+1.025/challenge.umd"
+        ],
+        "exit": 0,
+        "seconds": 0.0346,
+        "cpu": 6,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 0,
+        "stderr_bytes": 0,
+        "user_seconds": 0.01,
+        "system_seconds": 0.01,
+        "max_rss_kib": 2688
+      },
+      "replay": {
+        "command": [
+          "env",
+          "MICROMATH_EXPORT_PROFILE=1",
+          "prlimit",
+          "--stack=67108864",
+          "--",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/prove-ir",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/NUM375+1.025/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/full-casc-2026-11-09/cases/NUM375+1.025/casc/isinglass.out",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/NUM375+1.025/solution.ump",
+          "--costs",
+          "--proof-depth=16384"
+        ],
+        "exit": 0,
+        "seconds": 15.6228,
+        "cpu": 6,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 0,
+        "stderr_bytes": 323357,
+        "user_seconds": 14.0,
+        "system_seconds": 1.47,
+        "max_rss_kib": 1715628
+      },
+      "check": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/check-solution",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/NUM375+1.025/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/NUM375+1.025/solution.ump"
+        ],
+        "exit": 0,
+        "seconds": 0.767,
+        "cpu": 6,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 17,
+        "stderr_bytes": 0,
+        "user_seconds": 0.69,
+        "system_seconds": 0.03,
+        "max_rss_kib": 2688
+      },
+      "steps": {
+        "Preparation": 2320616,
+        "Replay": 14868467,
+        "Certificate": 7351743
+      },
+      "isinglass_steps": 9036,
+      "exports": [
+        {
+          "tag": 0,
+          "executed": 14868777,
+          "unique": 6569353,
+          "kept": 5937793,
+          "duplicates": 8299424,
+          "unused_unique": 631560,
+          "dup_refl": 5227094,
+          "dup_sub": 1962403,
+          "dup_projection": 1109927
+        },
+        {
+          "tag": 1,
+          "executed": 3228,
+          "unique": 2188,
+          "kept": 2074,
+          "duplicates": 1040,
+          "unused_unique": 114,
+          "dup_refl": 379,
+          "dup_sub": 426,
+          "dup_projection": 235
+        },
+        {
+          "tag": 2,
+          "executed": 2286573,
+          "unique": 1415334,
+          "kept": 1396025,
+          "duplicates": 871239,
+          "unused_unique": 19309,
+          "dup_refl": 217382,
+          "dup_sub": 438886,
+          "dup_projection": 214971
+        },
+        {
+          "tag": 4,
+          "executed": 522,
+          "unique": 221,
+          "kept": 27,
+          "duplicates": 301,
+          "unused_unique": 194,
+          "dup_refl": 58,
+          "dup_sub": 136,
+          "dup_projection": 107
+        },
+        {
+          "tag": 5,
+          "executed": 17966,
+          "unique": 9776,
+          "kept": 9587,
+          "duplicates": 8190,
+          "unused_unique": 189,
+          "dup_refl": 2777,
+          "dup_sub": 3465,
+          "dup_projection": 1948
+        },
+        {
+          "tag": 6,
+          "executed": 12017,
+          "unique": 6913,
+          "kept": 6237,
+          "duplicates": 5104,
+          "unused_unique": 676,
+          "dup_refl": 1327,
+          "dup_sub": 2477,
+          "dup_projection": 1300
+        }
+      ],
+      "certificate_bytes": 90841420,
+      "certificate_sha256": "0d99eaeaadaa16cf2bb2ee00e196bde3dff5cf05bebbf77f0dca99a800af4c05"
+    },
+    {
+      "name": "ALG035+1",
+      "raw_steps": {
+        "Preparation": 834329,
+        "Replay": 17727710,
+        "Certificate": 18562039
+      },
+      "raw_seconds": 10.0059,
+      "outcome": "checked",
+      "import": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/build-challenge",
+          "--include",
+          "/home/mirek/TPTP",
+          "/home/mirek/Micromath/build/tptp/full-casc-2026-11-09/axioms.umd",
+          "/home/mirek/TPTP/Problems/ALG/ALG035+1.p",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/ALG035+1/challenge.umd"
+        ],
+        "exit": 0,
+        "seconds": 0.0693,
+        "cpu": 3,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 0,
+        "stderr_bytes": 0,
+        "user_seconds": 0.02,
+        "system_seconds": 0.01,
+        "max_rss_kib": 7168
+      },
+      "replay": {
+        "command": [
+          "env",
+          "MICROMATH_EXPORT_PROFILE=1",
+          "prlimit",
+          "--stack=67108864",
+          "--",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/prove-ir",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/ALG035+1/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/full-casc-2026-11-09/cases/ALG035+1/casc/isinglass.out",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/ALG035+1/solution.ump",
+          "--costs",
+          "--proof-depth=16384"
+        ],
+        "exit": 0,
+        "seconds": 16.0133,
+        "cpu": 3,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 0,
+        "stderr_bytes": 868861,
+        "user_seconds": 14.36,
+        "system_seconds": 1.51,
+        "max_rss_kib": 1790380
+      },
+      "check": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/check-solution",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/ALG035+1/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/ALG035+1/solution.ump"
+        ],
+        "exit": 0,
+        "seconds": 0.7652,
+        "cpu": 3,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 17,
+        "stderr_bytes": 0,
+        "user_seconds": 0.68,
+        "system_seconds": 0.04,
+        "max_rss_kib": 1792
+      },
+      "steps": {
+        "Preparation": 834329,
+        "Replay": 17727710,
+        "Certificate": 7716197
+      },
+      "isinglass_steps": 20151,
+      "exports": [
+        {
+          "tag": 0,
+          "executed": 17728020,
+          "unique": 9809575,
+          "kept": 7163882,
+          "duplicates": 7918445,
+          "unused_unique": 2645693,
+          "dup_refl": 3970171,
+          "dup_sub": 2178852,
+          "dup_projection": 1769422
+        },
+        {
+          "tag": 1,
+          "executed": 5894,
+          "unique": 5018,
+          "kept": 3982,
+          "duplicates": 876,
+          "unused_unique": 1036,
+          "dup_refl": 352,
+          "dup_sub": 330,
+          "dup_projection": 194
+        },
+        {
+          "tag": 2,
+          "executed": 813847,
+          "unique": 549045,
+          "kept": 541514,
+          "duplicates": 264802,
+          "unused_unique": 7531,
+          "dup_refl": 77125,
+          "dup_sub": 118184,
+          "dup_projection": 69493
+        },
+        {
+          "tag": 4,
+          "executed": 162,
+          "unique": 75,
+          "kept": 0,
+          "duplicates": 87,
+          "unused_unique": 75,
+          "dup_refl": 18,
+          "dup_sub": 39,
+          "dup_projection": 30
+        },
+        {
+          "tag": 5,
+          "executed": 12575,
+          "unique": 6562,
+          "kept": 5773,
+          "duplicates": 6013,
+          "unused_unique": 789,
+          "dup_refl": 1795,
+          "dup_sub": 2711,
+          "dup_projection": 1507
+        },
+        {
+          "tag": 6,
+          "executed": 1541,
+          "unique": 1057,
+          "kept": 1046,
+          "duplicates": 484,
+          "unused_unique": 11,
+          "dup_refl": 142,
+          "dup_sub": 204,
+          "dup_projection": 138
+        }
+      ],
+      "certificate_bytes": 94883339,
+      "certificate_sha256": "686d61fbb7c4109518631d9ae869e0bc6e6bcffdc7266dd3838b1ca768514bfd"
+    },
+    {
+      "name": "LCL656+1.020",
+      "raw_steps": {
+        "Preparation": 2334542,
+        "Replay": 26699563,
+        "Certificate": 29034105
+      },
+      "raw_seconds": 14.22,
+      "outcome": "checked",
+      "import": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/build-challenge",
+          "--include",
+          "/home/mirek/TPTP",
+          "/home/mirek/Micromath/build/tptp/full-casc-2026-11-09/axioms.umd",
+          "/home/mirek/TPTP/Problems/LCL/LCL656+1.020.p",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/LCL656+1.020/challenge.umd"
+        ],
+        "exit": 0,
+        "seconds": 0.0413,
+        "cpu": 1,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 0,
+        "stderr_bytes": 0,
+        "user_seconds": 0.0,
+        "system_seconds": 0.01,
+        "max_rss_kib": 1792
+      },
+      "replay": {
+        "command": [
+          "env",
+          "MICROMATH_EXPORT_PROFILE=1",
+          "prlimit",
+          "--stack=67108864",
+          "--",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/prove-ir",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/LCL656+1.020/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/full-casc-2026-11-09/cases/LCL656+1.020/casc/isinglass.out",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/LCL656+1.020/solution.ump",
+          "--costs",
+          "--proof-depth=16384"
+        ],
+        "exit": 0,
+        "seconds": 21.2263,
+        "cpu": 1,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 0,
+        "stderr_bytes": 21085,
+        "user_seconds": 20.33,
+        "system_seconds": 0.77,
+        "max_rss_kib": 905796
+      },
+      "check": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/check-solution",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/LCL656+1.020/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/LCL656+1.020/solution.ump"
+        ],
+        "exit": 0,
+        "seconds": 0.2158,
+        "cpu": 1,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 17,
+        "stderr_bytes": 0,
+        "user_seconds": 0.18,
+        "system_seconds": 0.01,
+        "max_rss_kib": 1792
+      },
+      "steps": {
+        "Preparation": 2334542,
+        "Replay": 26699563,
+        "Certificate": 2273803
+      },
+      "isinglass_steps": 460,
+      "exports": [
+        {
+          "tag": 0,
+          "executed": 26699873,
+          "unique": 4326041,
+          "kept": 983712,
+          "duplicates": 22373832,
+          "unused_unique": 3342329,
+          "dup_refl": 4986515,
+          "dup_sub": 13123889,
+          "dup_projection": 4263428
+        },
+        {
+          "tag": 1,
+          "executed": 4270,
+          "unique": 2345,
+          "kept": 2200,
+          "duplicates": 1925,
+          "unused_unique": 145,
+          "dup_refl": 955,
+          "dup_sub": 746,
+          "dup_projection": 224
+        },
+        {
+          "tag": 2,
+          "executed": 1826273,
+          "unique": 1109014,
+          "kept": 1049331,
+          "duplicates": 717259,
+          "unused_unique": 59683,
+          "dup_refl": 210802,
+          "dup_sub": 339231,
+          "dup_projection": 167226
+        },
+        {
+          "tag": 5,
+          "executed": 18651,
+          "unique": 9800,
+          "kept": 9613,
+          "duplicates": 8851,
+          "unused_unique": 187,
+          "dup_refl": 2919,
+          "dup_sub": 3844,
+          "dup_projection": 2088
+        },
+        {
+          "tag": 6,
+          "executed": 485038,
+          "unique": 236317,
+          "kept": 228947,
+          "duplicates": 248721,
+          "unused_unique": 7370,
+          "dup_refl": 57443,
+          "dup_sub": 137175,
+          "dup_projection": 54103
+        }
+      ],
+      "certificate_bytes": 23231385,
+      "certificate_sha256": "820c557a683c5a60c29c50bbdcc7699bc1ed428bdd93d527c72353ab12ec65a4"
+    },
+    {
+      "name": "SWV418-1.820",
+      "raw_steps": {
+        "Preparation": 860584,
+        "Replay": 20357866,
+        "Certificate": 21218450
+      },
+      "raw_seconds": 18.925,
+      "outcome": "checked",
+      "import": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/build-challenge",
+          "--include",
+          "/home/mirek/TPTP",
+          "/home/mirek/Micromath/build/tptp/full-casc-2026-11-09/axioms.umd",
+          "/home/mirek/TPTP/Problems/SWV/SWV418-1.820.p",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/SWV418-1.820/challenge.umd"
+        ],
+        "exit": 0,
+        "seconds": 0.0408,
+        "cpu": 2,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 0,
+        "stderr_bytes": 0,
+        "user_seconds": 0.01,
+        "system_seconds": 0.01,
+        "max_rss_kib": 4480
+      },
+      "replay": {
+        "command": [
+          "env",
+          "MICROMATH_EXPORT_PROFILE=1",
+          "prlimit",
+          "--stack=67108864",
+          "--",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/prove-ir",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/SWV418-1.820/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/full-casc-2026-11-09/cases/SWV418-1.820/casc/isinglass.out",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/SWV418-1.820/solution.ump",
+          "--costs",
+          "--proof-depth=16384"
+        ],
+        "exit": 0,
+        "seconds": 23.8258,
+        "cpu": 2,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 0,
+        "stderr_bytes": 2896094,
+        "user_seconds": 21.47,
+        "system_seconds": 2.22,
+        "max_rss_kib": 2369996
+      },
+      "check": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/check-solution",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/SWV418-1.820/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/SWV418-1.820/solution.ump"
+        ],
+        "exit": 0,
+        "seconds": 0.8167,
+        "cpu": 2,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 17,
+        "stderr_bytes": 0,
+        "user_seconds": 0.74,
+        "system_seconds": 0.02,
+        "max_rss_kib": 3584
+      },
+      "steps": {
+        "Preparation": 860584,
+        "Replay": 20357866,
+        "Certificate": 8103402
+      },
+      "isinglass_steps": 69694,
+      "exports": [
+        {
+          "tag": 0,
+          "executed": 20358176,
+          "unique": 11221284,
+          "kept": 7484351,
+          "duplicates": 9136892,
+          "unused_unique": 3736933,
+          "dup_refl": 4886752,
+          "dup_sub": 2271885,
+          "dup_projection": 1978255
+        },
+        {
+          "tag": 1,
+          "executed": 40270,
+          "unique": 30943,
+          "kept": 28185,
+          "duplicates": 9327,
+          "unused_unique": 2758,
+          "dup_refl": 522,
+          "dup_sub": 6928,
+          "dup_projection": 1877
+        },
+        {
+          "tag": 2,
+          "executed": 774706,
+          "unique": 585734,
+          "kept": 577219,
+          "duplicates": 188972,
+          "unused_unique": 8515,
+          "dup_refl": 82259,
+          "dup_sub": 57642,
+          "dup_projection": 49071
+        },
+        {
+          "tag": 3,
+          "executed": 6395,
+          "unique": 3400,
+          "kept": 0,
+          "duplicates": 2995,
+          "unused_unique": 3400,
+          "dup_refl": 2619,
+          "dup_sub": 292,
+          "dup_projection": 84
+        },
+        {
+          "tag": 4,
+          "executed": 14814,
+          "unique": 5761,
+          "kept": 0,
+          "duplicates": 9053,
+          "unused_unique": 5761,
+          "dup_refl": 1646,
+          "dup_sub": 4115,
+          "dup_projection": 3292
+        },
+        {
+          "tag": 5,
+          "executed": 11364,
+          "unique": 6296,
+          "kept": 6175,
+          "duplicates": 5068,
+          "unused_unique": 121,
+          "dup_refl": 1589,
+          "dup_sub": 2195,
+          "dup_projection": 1284
+        },
+        {
+          "tag": 6,
+          "executed": 12725,
+          "unique": 7532,
+          "kept": 7472,
+          "duplicates": 5193,
+          "unused_unique": 60,
+          "dup_refl": 1214,
+          "dup_sub": 2692,
+          "dup_projection": 1287
+        }
+      ],
+      "certificate_bytes": 106424229,
+      "certificate_sha256": "25941fdbdfacb88208404a74e3fbb42b700cb116a25436ffea46a297955379a2"
+    },
+    {
+      "name": "LCL664+1.010",
+      "raw_steps": {
+        "Preparation": 12942623,
+        "Replay": 5471622,
+        "Certificate": 18414245
+      },
+      "raw_seconds": 31.275,
+      "outcome": "checked",
+      "import": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/build-challenge",
+          "--include",
+          "/home/mirek/TPTP",
+          "/home/mirek/Micromath/build/tptp/full-casc-2026-11-09/axioms.umd",
+          "/home/mirek/TPTP/Problems/LCL/LCL664+1.010.p",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/LCL664+1.010/challenge.umd"
+        ],
+        "exit": 0,
+        "seconds": 0.0377,
+        "cpu": 4,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 0,
+        "stderr_bytes": 0,
+        "user_seconds": 0.0,
+        "system_seconds": 0.01,
+        "max_rss_kib": 1792
+      },
+      "replay": {
+        "command": [
+          "env",
+          "MICROMATH_EXPORT_PROFILE=1",
+          "prlimit",
+          "--stack=67108864",
+          "--",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/prove-ir",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/LCL664+1.010/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/full-casc-2026-11-09/cases/LCL664+1.010/casc/isinglass.out",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/LCL664+1.010/solution.ump",
+          "--costs",
+          "--proof-depth=16384"
+        ],
+        "exit": 0,
+        "seconds": 33.1286,
+        "cpu": 4,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 0,
+        "stderr_bytes": 12042,
+        "user_seconds": 31.49,
+        "system_seconds": 1.6,
+        "max_rss_kib": 1807688
+      },
+      "check": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/check-solution",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/LCL664+1.010/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/LCL664+1.010/solution.ump"
+        ],
+        "exit": 0,
+        "seconds": 0.9671,
+        "cpu": 4,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 17,
+        "stderr_bytes": 0,
+        "user_seconds": 0.9,
+        "system_seconds": 0.03,
+        "max_rss_kib": 1792
+      },
+      "steps": {
+        "Preparation": 12942623,
+        "Replay": 5471622,
+        "Certificate": 9484627
+      },
+      "isinglass_steps": 278,
+      "exports": [
+        {
+          "tag": 0,
+          "executed": 5471932,
+          "unique": 2364077,
+          "kept": 2229105,
+          "duplicates": 3107855,
+          "unused_unique": 134972,
+          "dup_refl": 881586,
+          "dup_sub": 1543356,
+          "dup_projection": 682913
+        },
+        {
+          "tag": 1,
+          "executed": 5000,
+          "unique": 2650,
+          "kept": 2176,
+          "duplicates": 2350,
+          "unused_unique": 474,
+          "dup_refl": 1193,
+          "dup_sub": 916,
+          "dup_projection": 241
+        },
+        {
+          "tag": 2,
+          "executed": 10356821,
+          "unique": 6471230,
+          "kept": 6056967,
+          "duplicates": 3885591,
+          "unused_unique": 414263,
+          "dup_refl": 1301056,
+          "dup_sub": 1696587,
+          "dup_projection": 887948
+        },
+        {
+          "tag": 5,
+          "executed": 17156,
+          "unique": 9609,
+          "kept": 9428,
+          "duplicates": 7547,
+          "unused_unique": 181,
+          "dup_refl": 2661,
+          "dup_sub": 3094,
+          "dup_projection": 1792
+        },
+        {
+          "tag": 6,
+          "executed": 2563336,
+          "unique": 1220329,
+          "kept": 1186951,
+          "duplicates": 1343007,
+          "unused_unique": 33378,
+          "dup_refl": 335096,
+          "dup_sub": 705256,
+          "dup_projection": 302655
+        }
+      ],
+      "certificate_bytes": 110063151,
+      "certificate_sha256": "7daf6e1466308673952dc9f035cc5bf6a158a9bc488be076ab96722afcb4329a"
+    },
+    {
+      "name": "HWV083-1",
+      "raw_steps": {
+        "Preparation": 9279032,
+        "Replay": 34122778,
+        "Certificate": 43401810
+      },
+      "raw_seconds": 28.1741,
+      "outcome": "checked",
+      "import": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/build-challenge",
+          "--include",
+          "/home/mirek/TPTP",
+          "/home/mirek/Micromath/build/tptp/full-casc-2026-11-09/axioms.umd",
+          "/home/mirek/TPTP/Problems/HWV/HWV083-1.p",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/HWV083-1/challenge.umd"
+        ],
+        "exit": 0,
+        "seconds": 0.124,
+        "cpu": 0,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 0,
+        "stderr_bytes": 0,
+        "user_seconds": 0.08,
+        "system_seconds": 0.01,
+        "max_rss_kib": 17920
+      },
+      "replay": {
+        "command": [
+          "env",
+          "MICROMATH_EXPORT_PROFILE=1",
+          "prlimit",
+          "--stack=67108864",
+          "--",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/prove-ir",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/HWV083-1/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/full-casc-2026-11-09/cases/HWV083-1/casc/isinglass.out",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/HWV083-1/solution.ump",
+          "--costs",
+          "--proof-depth=16384"
+        ],
+        "exit": 0,
+        "seconds": 37.2784,
+        "cpu": 0,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 0,
+        "stderr_bytes": 2134528,
+        "user_seconds": 34.19,
+        "system_seconds": 2.85,
+        "max_rss_kib": 3207288
+      },
+      "check": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/check-solution",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/HWV083-1/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/HWV083-1/solution.ump"
+        ],
+        "exit": 0,
+        "seconds": 1.4674,
+        "cpu": 0,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 17,
+        "stderr_bytes": 0,
+        "user_seconds": 1.34,
+        "system_seconds": 0.08,
+        "max_rss_kib": 3584
+      },
+      "steps": {
+        "Preparation": 9279032,
+        "Replay": 34122778,
+        "Certificate": 15330146
+      },
+      "isinglass_steps": 39276,
+      "exports": [
+        {
+          "tag": 0,
+          "executed": 34123088,
+          "unique": 15799224,
+          "kept": 13409254,
+          "duplicates": 18323864,
+          "unused_unique": 2389970,
+          "dup_refl": 6408884,
+          "dup_sub": 7963095,
+          "dup_projection": 3951885
+        },
+        {
+          "tag": 1,
+          "executed": 162531,
+          "unique": 62284,
+          "kept": 61140,
+          "duplicates": 100247,
+          "unused_unique": 1144,
+          "dup_refl": 35250,
+          "dup_sub": 53409,
+          "dup_projection": 11588
+        },
+        {
+          "tag": 2,
+          "executed": 8128071,
+          "unique": 1355085,
+          "kept": 1330873,
+          "duplicates": 6772986,
+          "unused_unique": 24212,
+          "dup_refl": 1041801,
+          "dup_sub": 4449035,
+          "dup_projection": 1282150
+        },
+        {
+          "tag": 3,
+          "executed": 154242,
+          "unique": 13360,
+          "kept": 0,
+          "duplicates": 140882,
+          "unused_unique": 13360,
+          "dup_refl": 16696,
+          "dup_sub": 114172,
+          "dup_projection": 10014
+        },
+        {
+          "tag": 4,
+          "executed": 36,
+          "unique": 14,
+          "kept": 14,
+          "duplicates": 22,
+          "unused_unique": 0,
+          "dup_refl": 4,
+          "dup_sub": 10,
+          "dup_projection": 8
+        },
+        {
+          "tag": 5,
+          "executed": 11000,
+          "unique": 6178,
+          "kept": 6060,
+          "duplicates": 4822,
+          "unused_unique": 118,
+          "dup_refl": 1528,
+          "dup_sub": 2064,
+          "dup_projection": 1230
+        },
+        {
+          "tag": 6,
+          "executed": 822842,
+          "unique": 525154,
+          "kept": 522805,
+          "duplicates": 297688,
+          "unused_unique": 2349,
+          "dup_refl": 65704,
+          "dup_sub": 163081,
+          "dup_projection": 68903
+        }
+      ],
+      "certificate_bytes": 209972993,
+      "certificate_sha256": "7a2b7eb8197cd05c0c18c3e190e802ebefa8390ddf6185822d6ecf0adf4e5232"
+    },
+    {
+      "name": "HWV059-1",
+      "raw_steps": {
+        "Preparation": 10363034,
+        "Replay": 2899901,
+        "Certificate": 13262935
+      },
+      "raw_seconds": 5.8744,
+      "outcome": "checked",
+      "import": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/build-challenge",
+          "--include",
+          "/home/mirek/TPTP",
+          "/home/mirek/Micromath/build/tptp/full-casc-2026-11-09/axioms.umd",
+          "/home/mirek/TPTP/Problems/HWV/HWV059-1.p",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/HWV059-1/challenge.umd"
+        ],
+        "exit": 0,
+        "seconds": 0.9204,
+        "cpu": 3,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 0,
+        "stderr_bytes": 0,
+        "user_seconds": 0.78,
+        "system_seconds": 0.07,
+        "max_rss_kib": 100352
+      },
+      "replay": {
+        "command": [
+          "env",
+          "MICROMATH_EXPORT_PROFILE=1",
+          "prlimit",
+          "--stack=67108864",
+          "--",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/prove-ir",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/HWV059-1/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/full-casc-2026-11-09/cases/HWV059-1/casc/isinglass.out",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/HWV059-1/solution.ump",
+          "--costs",
+          "--proof-depth=16384"
+        ],
+        "exit": 0,
+        "seconds": 7.1167,
+        "cpu": 3,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 0,
+        "stderr_bytes": 79715,
+        "user_seconds": 6.83,
+        "system_seconds": 0.23,
+        "max_rss_kib": 252040
+      },
+      "check": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/check-solution",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/HWV059-1/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/HWV059-1/solution.ump"
+        ],
+        "exit": 0,
+        "seconds": 0.1151,
+        "cpu": 3,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 17,
+        "stderr_bytes": 0,
+        "user_seconds": 0.09,
+        "system_seconds": 0.01,
+        "max_rss_kib": 1792
+      },
+      "steps": {
+        "Preparation": 10363034,
+        "Replay": 2899901,
+        "Certificate": 982775
+      },
+      "isinglass_steps": 1344,
+      "exports": [
+        {
+          "tag": 0,
+          "executed": 2900211,
+          "unique": 580850,
+          "kept": 467056,
+          "duplicates": 2319361,
+          "unused_unique": 113794,
+          "dup_refl": 244745,
+          "dup_sub": 1529253,
+          "dup_projection": 545363
+        },
+        {
+          "tag": 1,
+          "executed": 441031,
+          "unique": 29833,
+          "kept": 23898,
+          "duplicates": 411198,
+          "unused_unique": 5935,
+          "dup_refl": 136200,
+          "dup_sub": 227498,
+          "dup_projection": 47500
+        },
+        {
+          "tag": 2,
+          "executed": 9413180,
+          "unique": 297235,
+          "kept": 271230,
+          "duplicates": 9115945,
+          "unused_unique": 26005,
+          "dup_refl": 1200972,
+          "dup_sub": 6209391,
+          "dup_projection": 1705582
+        },
+        {
+          "tag": 3,
+          "executed": 159499,
+          "unique": 1800,
+          "kept": 0,
+          "duplicates": 157699,
+          "unused_unique": 1800,
+          "dup_refl": 2246,
+          "dup_sub": 154109,
+          "dup_projection": 1344
+        },
+        {
+          "tag": 4,
+          "executed": 36,
+          "unique": 14,
+          "kept": 0,
+          "duplicates": 22,
+          "unused_unique": 14,
+          "dup_refl": 4,
+          "dup_sub": 10,
+          "dup_projection": 8
+        },
+        {
+          "tag": 5,
+          "executed": 10999,
+          "unique": 6177,
+          "kept": 6058,
+          "duplicates": 4822,
+          "unused_unique": 119,
+          "dup_refl": 1528,
+          "dup_sub": 2064,
+          "dup_projection": 1230
+        },
+        {
+          "tag": 6,
+          "executed": 337979,
+          "unique": 215670,
+          "kept": 214533,
+          "duplicates": 122309,
+          "unused_unique": 1137,
+          "dup_refl": 27057,
+          "dup_sub": 66919,
+          "dup_projection": 28333
+        }
+      ],
+      "certificate_bytes": 13156593,
+      "certificate_sha256": "91a08ae34e7f93891e4363503e1f33cb4755adb42166c82e06ac74410112d43d"
+    },
+    {
+      "name": "SYN850-1",
+      "raw_steps": {
+        "Preparation": 1196684,
+        "Replay": 8782033,
+        "Certificate": 9978717
+      },
+      "raw_seconds": 4.7182,
+      "outcome": "checked",
+      "import": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/build-challenge",
+          "--include",
+          "/home/mirek/TPTP",
+          "/home/mirek/Micromath/build/tptp/full-casc-2026-11-09/axioms.umd",
+          "/home/mirek/TPTP/Problems/SYN/SYN850-1.p",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/SYN850-1/challenge.umd"
+        ],
+        "exit": 0,
+        "seconds": 0.7212,
+        "cpu": 0,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 0,
+        "stderr_bytes": 0,
+        "user_seconds": 0.6,
+        "system_seconds": 0.09,
+        "max_rss_kib": 111104
+      },
+      "replay": {
+        "command": [
+          "env",
+          "MICROMATH_EXPORT_PROFILE=1",
+          "prlimit",
+          "--stack=67108864",
+          "--",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/prove-ir",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/SYN850-1/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/full-casc-2026-11-09/cases/SYN850-1/casc/isinglass.out",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/SYN850-1/solution.ump",
+          "--costs",
+          "--proof-depth=16384"
+        ],
+        "exit": 0,
+        "seconds": 7.4205,
+        "cpu": 0,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 0,
+        "stderr_bytes": 91022,
+        "user_seconds": 6.8,
+        "system_seconds": 0.56,
+        "max_rss_kib": 595356
+      },
+      "check": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/check-solution",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/SYN850-1/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/SYN850-1/solution.ump"
+        ],
+        "exit": 0,
+        "seconds": 0.3242,
+        "cpu": 0,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 17,
+        "stderr_bytes": 0,
+        "user_seconds": 0.27,
+        "system_seconds": 0.02,
+        "max_rss_kib": 2688
+      },
+      "steps": {
+        "Preparation": 1196684,
+        "Replay": 8782033,
+        "Certificate": 2522661
+      },
+      "isinglass_steps": 2536,
+      "exports": [
+        {
+          "tag": 0,
+          "executed": 8782343,
+          "unique": 3453641,
+          "kept": 2126729,
+          "duplicates": 5328702,
+          "unused_unique": 1326912,
+          "dup_refl": 1174510,
+          "dup_sub": 2918352,
+          "dup_projection": 1235840
+        },
+        {
+          "tag": 1,
+          "executed": 34543,
+          "unique": 11160,
+          "kept": 10847,
+          "duplicates": 23383,
+          "unused_unique": 313,
+          "dup_refl": 7824,
+          "dup_sub": 12329,
+          "dup_projection": 3230
+        },
+        {
+          "tag": 2,
+          "executed": 1052432,
+          "unique": 347160,
+          "kept": 328346,
+          "duplicates": 705272,
+          "unused_unique": 18814,
+          "dup_refl": 103597,
+          "dup_sub": 457182,
+          "dup_projection": 144493
+        },
+        {
+          "tag": 3,
+          "executed": 19323,
+          "unique": 372,
+          "kept": 0,
+          "duplicates": 18951,
+          "unused_unique": 372,
+          "dup_refl": 464,
+          "dup_sub": 18211,
+          "dup_projection": 276
+        },
+        {
+          "tag": 4,
+          "executed": 288,
+          "unique": 112,
+          "kept": 112,
+          "duplicates": 176,
+          "unused_unique": 0,
+          "dup_refl": 32,
+          "dup_sub": 80,
+          "dup_projection": 64
+        },
+        {
+          "tag": 5,
+          "executed": 11121,
+          "unique": 6244,
+          "kept": 6128,
+          "duplicates": 4877,
+          "unused_unique": 116,
+          "dup_refl": 1547,
+          "dup_sub": 2087,
+          "dup_projection": 1243
+        },
+        {
+          "tag": 6,
+          "executed": 78667,
+          "unique": 50790,
+          "kept": 50499,
+          "duplicates": 27877,
+          "unused_unique": 291,
+          "dup_refl": 6274,
+          "dup_sub": 14989,
+          "dup_projection": 6614
+        }
+      ],
+      "certificate_bytes": 34608782,
+      "certificate_sha256": "a84445a656dae7f06825102d36e6935a2553e0a92dffc62ceb196942aca121bf"
+    },
+    {
+      "name": "SYN862-1",
+      "raw_steps": {
+        "Preparation": 1193746,
+        "Replay": 9189789,
+        "Certificate": 10383535
+      },
+      "raw_seconds": 5.0673,
+      "outcome": "checked",
+      "import": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/build-challenge",
+          "--include",
+          "/home/mirek/TPTP",
+          "/home/mirek/Micromath/build/tptp/full-casc-2026-11-09/axioms.umd",
+          "/home/mirek/TPTP/Problems/SYN/SYN862-1.p",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/SYN862-1/challenge.umd"
+        ],
+        "exit": 0,
+        "seconds": 0.7262,
+        "cpu": 4,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 0,
+        "stderr_bytes": 0,
+        "user_seconds": 0.6,
+        "system_seconds": 0.09,
+        "max_rss_kib": 113792
+      },
+      "replay": {
+        "command": [
+          "env",
+          "MICROMATH_EXPORT_PROFILE=1",
+          "prlimit",
+          "--stack=67108864",
+          "--",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/prove-ir",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/SYN862-1/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/full-casc-2026-11-09/cases/SYN862-1/casc/isinglass.out",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/SYN862-1/solution.ump",
+          "--costs",
+          "--proof-depth=16384"
+        ],
+        "exit": 0,
+        "seconds": 7.7709,
+        "cpu": 4,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 0,
+        "stderr_bytes": 82327,
+        "user_seconds": 7.19,
+        "system_seconds": 0.53,
+        "max_rss_kib": 613568
+      },
+      "check": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/check-solution",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/SYN862-1/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/SYN862-1/solution.ump"
+        ],
+        "exit": 0,
+        "seconds": 0.3162,
+        "cpu": 4,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 17,
+        "stderr_bytes": 0,
+        "user_seconds": 0.26,
+        "system_seconds": 0.01,
+        "max_rss_kib": 2688
+      },
+      "steps": {
+        "Preparation": 1193746,
+        "Replay": 9189789,
+        "Certificate": 2691025
+      },
+      "isinglass_steps": 2303,
+      "exports": [
+        {
+          "tag": 0,
+          "executed": 9190099,
+          "unique": 3540125,
+          "kept": 2235474,
+          "duplicates": 5649974,
+          "unused_unique": 1304651,
+          "dup_refl": 1238431,
+          "dup_sub": 3113578,
+          "dup_projection": 1297965
+        },
+        {
+          "tag": 1,
+          "executed": 35183,
+          "unique": 12128,
+          "kept": 11781,
+          "duplicates": 23055,
+          "unused_unique": 347,
+          "dup_refl": 7851,
+          "dup_sub": 11936,
+          "dup_projection": 3268
+        },
+        {
+          "tag": 2,
+          "executed": 1057570,
+          "unique": 416944,
+          "kept": 391648,
+          "duplicates": 640626,
+          "unused_unique": 25296,
+          "dup_refl": 99089,
+          "dup_sub": 403525,
+          "dup_projection": 138012
+        },
+        {
+          "tag": 3,
+          "executed": 18166,
+          "unique": 324,
+          "kept": 0,
+          "duplicates": 17842,
+          "unused_unique": 324,
+          "dup_refl": 404,
+          "dup_sub": 17198,
+          "dup_projection": 240
+        },
+        {
+          "tag": 4,
+          "executed": 216,
+          "unique": 84,
+          "kept": 84,
+          "duplicates": 132,
+          "unused_unique": 0,
+          "dup_refl": 24,
+          "dup_sub": 60,
+          "dup_projection": 48
+        },
+        {
+          "tag": 5,
+          "executed": 11121,
+          "unique": 6244,
+          "kept": 6128,
+          "duplicates": 4877,
+          "unused_unique": 116,
+          "dup_refl": 1547,
+          "dup_sub": 2087,
+          "dup_projection": 1243
+        },
+        {
+          "tag": 6,
+          "executed": 71180,
+          "unique": 46168,
+          "kept": 45910,
+          "duplicates": 25012,
+          "unused_unique": 258,
+          "dup_refl": 5660,
+          "dup_sub": 13393,
+          "dup_projection": 5959
+        }
+      ],
+      "certificate_bytes": 37027730,
+      "certificate_sha256": "61c637574ccb0eaab45af9f3f02c147634234731f17373a55e6a68283397f440"
+    },
+    {
+      "name": "SYN861-1",
+      "raw_steps": {
+        "Preparation": 1275262,
+        "Replay": 9433309,
+        "Certificate": 10708571
+      },
+      "raw_seconds": 5.2183,
+      "outcome": "checked",
+      "import": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/build-challenge",
+          "--include",
+          "/home/mirek/TPTP",
+          "/home/mirek/Micromath/build/tptp/full-casc-2026-11-09/axioms.umd",
+          "/home/mirek/TPTP/Problems/SYN/SYN861-1.p",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/SYN861-1/challenge.umd"
+        ],
+        "exit": 0,
+        "seconds": 0.7218,
+        "cpu": 2,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 0,
+        "stderr_bytes": 0,
+        "user_seconds": 0.61,
+        "system_seconds": 0.08,
+        "max_rss_kib": 113792
+      },
+      "replay": {
+        "command": [
+          "env",
+          "MICROMATH_EXPORT_PROFILE=1",
+          "prlimit",
+          "--stack=67108864",
+          "--",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/prove-ir",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/SYN861-1/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/full-casc-2026-11-09/cases/SYN861-1/casc/isinglass.out",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/SYN861-1/solution.ump",
+          "--costs",
+          "--proof-depth=16384"
+        ],
+        "exit": 0,
+        "seconds": 8.3714,
+        "cpu": 2,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 0,
+        "stderr_bytes": 95519,
+        "user_seconds": 7.7,
+        "system_seconds": 0.64,
+        "max_rss_kib": 779416
+      },
+      "check": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/check-solution",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/SYN861-1/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/SYN861-1/solution.ump"
+        ],
+        "exit": 0,
+        "seconds": 0.316,
+        "cpu": 2,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 17,
+        "stderr_bytes": 0,
+        "user_seconds": 0.26,
+        "system_seconds": 0.01,
+        "max_rss_kib": 2688
+      },
+      "steps": {
+        "Preparation": 1275262,
+        "Replay": 9433309,
+        "Certificate": 2747326
+      },
+      "isinglass_steps": 2672,
+      "exports": [
+        {
+          "tag": 0,
+          "executed": 9433619,
+          "unique": 3733133,
+          "kept": 2314081,
+          "duplicates": 5700486,
+          "unused_unique": 1419052,
+          "dup_refl": 1244087,
+          "dup_sub": 3128628,
+          "dup_projection": 1327771
+        },
+        {
+          "tag": 1,
+          "executed": 35229,
+          "unique": 11826,
+          "kept": 11497,
+          "duplicates": 23403,
+          "unused_unique": 329,
+          "dup_refl": 7884,
+          "dup_sub": 12256,
+          "dup_projection": 3263
+        },
+        {
+          "tag": 2,
+          "executed": 1129000,
+          "unique": 386592,
+          "kept": 364947,
+          "duplicates": 742408,
+          "unused_unique": 21645,
+          "dup_refl": 110039,
+          "dup_sub": 478862,
+          "dup_projection": 153507
+        },
+        {
+          "tag": 3,
+          "executed": 20520,
+          "unique": 388,
+          "kept": 0,
+          "duplicates": 20132,
+          "unused_unique": 388,
+          "dup_refl": 484,
+          "dup_sub": 19360,
+          "dup_projection": 288
+        },
+        {
+          "tag": 4,
+          "executed": 306,
+          "unique": 119,
+          "kept": 119,
+          "duplicates": 187,
+          "unused_unique": 0,
+          "dup_refl": 34,
+          "dup_sub": 85,
+          "dup_projection": 68
+        },
+        {
+          "tag": 5,
+          "executed": 11121,
+          "unique": 6244,
+          "kept": 6128,
+          "duplicates": 4877,
+          "unused_unique": 116,
+          "dup_refl": 1547,
+          "dup_sub": 2087,
+          "dup_projection": 1243
+        },
+        {
+          "tag": 6,
+          "executed": 78776,
+          "unique": 50847,
+          "kept": 50554,
+          "duplicates": 27929,
+          "unused_unique": 293,
+          "dup_refl": 6284,
+          "dup_sub": 15017,
+          "dup_projection": 6628
+        }
+      ],
+      "certificate_bytes": 37696172,
+      "certificate_sha256": "fa81acc53e339ed53646bd944838c2a085280e297f78e245b0f5ac6fd25b456b"
+    },
+    {
+      "name": "SYN866-1",
+      "raw_steps": {
+        "Preparation": 1362578,
+        "Replay": 10847254,
+        "Certificate": 12209832
+      },
+      "raw_seconds": 6.1181,
+      "outcome": "checked",
+      "import": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/build-challenge",
+          "--include",
+          "/home/mirek/TPTP",
+          "/home/mirek/Micromath/build/tptp/full-casc-2026-11-09/axioms.umd",
+          "/home/mirek/TPTP/Problems/SYN/SYN866-1.p",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/SYN866-1/challenge.umd"
+        ],
+        "exit": 0,
+        "seconds": 0.7229,
+        "cpu": 1,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 0,
+        "stderr_bytes": 0,
+        "user_seconds": 0.6,
+        "system_seconds": 0.08,
+        "max_rss_kib": 110208
+      },
+      "replay": {
+        "command": [
+          "env",
+          "MICROMATH_EXPORT_PROFILE=1",
+          "prlimit",
+          "--stack=67108864",
+          "--",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/prove-ir",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/SYN866-1/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/full-casc-2026-11-09/cases/SYN866-1/casc/isinglass.out",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/SYN866-1/solution.ump",
+          "--costs",
+          "--proof-depth=16384"
+        ],
+        "exit": 0,
+        "seconds": 9.8209,
+        "cpu": 1,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 0,
+        "stderr_bytes": 99603,
+        "user_seconds": 9.0,
+        "system_seconds": 0.71,
+        "max_rss_kib": 835072
+      },
+      "check": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/check-solution",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/SYN866-1/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/SYN866-1/solution.ump"
+        ],
+        "exit": 0,
+        "seconds": 0.3162,
+        "cpu": 1,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 17,
+        "stderr_bytes": 0,
+        "user_seconds": 0.28,
+        "system_seconds": 0.01,
+        "max_rss_kib": 2688
+      },
+      "steps": {
+        "Preparation": 1362578,
+        "Replay": 10847254,
+        "Certificate": 2963437
+      },
+      "isinglass_steps": 2813,
+      "exports": [
+        {
+          "tag": 0,
+          "executed": 10847564,
+          "unique": 4099327,
+          "kept": 2511149,
+          "duplicates": 6748237,
+          "unused_unique": 1588178,
+          "dup_refl": 1452677,
+          "dup_sub": 3739635,
+          "dup_projection": 1555925
+        },
+        {
+          "tag": 1,
+          "executed": 36904,
+          "unique": 11863,
+          "kept": 11527,
+          "duplicates": 25041,
+          "unused_unique": 336,
+          "dup_refl": 8416,
+          "dup_sub": 13142,
+          "dup_projection": 3483
+        },
+        {
+          "tag": 2,
+          "executed": 1213992,
+          "unique": 407767,
+          "kept": 384682,
+          "duplicates": 806225,
+          "unused_unique": 23085,
+          "dup_refl": 118132,
+          "dup_sub": 521468,
+          "dup_projection": 166625
+        },
+        {
+          "tag": 3,
+          "executed": 22298,
+          "unique": 388,
+          "kept": 0,
+          "duplicates": 21910,
+          "unused_unique": 388,
+          "dup_refl": 484,
+          "dup_sub": 21138,
+          "dup_projection": 288
+        },
+        {
+          "tag": 4,
+          "executed": 288,
+          "unique": 112,
+          "kept": 112,
+          "duplicates": 176,
+          "unused_unique": 0,
+          "dup_refl": 32,
+          "dup_sub": 80,
+          "dup_projection": 64
+        },
+        {
+          "tag": 5,
+          "executed": 11121,
+          "unique": 6244,
+          "kept": 6128,
+          "duplicates": 4877,
+          "unused_unique": 116,
+          "dup_refl": 1547,
+          "dup_sub": 2087,
+          "dup_projection": 1243
+        },
+        {
+          "tag": 6,
+          "executed": 77665,
+          "unique": 50127,
+          "kept": 49839,
+          "duplicates": 27538,
+          "unused_unique": 288,
+          "dup_refl": 6201,
+          "dup_sub": 14800,
+          "dup_projection": 6537
+        }
+      ],
+      "certificate_bytes": 40702814,
+      "certificate_sha256": "5e8822696190bc5aa581102ede3af0ce4edf78e17de10239ac0ccd6a49ddbaf2"
+    },
+    {
+      "name": "ALG196+1",
+      "raw_steps": {
+        "Preparation": 5929773,
+        "Replay": 9468463,
+        "Certificate": 15398236
+      },
+      "raw_seconds": 6.3687,
+      "outcome": "checked",
+      "import": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/build-challenge",
+          "--include",
+          "/home/mirek/TPTP",
+          "/home/mirek/Micromath/build/tptp/full-casc-2026-11-09/axioms.umd",
+          "/home/mirek/TPTP/Problems/ALG/ALG196+1.p",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/ALG196+1/challenge.umd"
+        ],
+        "exit": 0,
+        "seconds": 0.0712,
+        "cpu": 6,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 0,
+        "stderr_bytes": 0,
+        "user_seconds": 0.04,
+        "system_seconds": 0.01,
+        "max_rss_kib": 10752
+      },
+      "replay": {
+        "command": [
+          "env",
+          "MICROMATH_EXPORT_PROFILE=1",
+          "prlimit",
+          "--stack=67108864",
+          "--",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/prove-ir",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/ALG196+1/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/full-casc-2026-11-09/cases/ALG196+1/basic/isinglass.out",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/ALG196+1/solution.ump",
+          "--costs",
+          "--proof-depth=16384"
+        ],
+        "exit": 0,
+        "seconds": 10.3708,
+        "cpu": 6,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 0,
+        "stderr_bytes": 102932,
+        "user_seconds": 9.13,
+        "system_seconds": 1.18,
+        "max_rss_kib": 1397816
+      },
+      "check": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/check-solution",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/ALG196+1/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/ALG196+1/solution.ump"
+        ],
+        "exit": 0,
+        "seconds": 0.666,
+        "cpu": 6,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 17,
+        "stderr_bytes": 0,
+        "user_seconds": 0.58,
+        "system_seconds": 0.03,
+        "max_rss_kib": 3584
+      },
+      "steps": {
+        "Preparation": 5929773,
+        "Replay": 9468463,
+        "Certificate": 6308718
+      },
+      "isinglass_steps": 2998,
+      "exports": [
+        {
+          "tag": 0,
+          "executed": 9468773,
+          "unique": 3556457,
+          "kept": 2651698,
+          "duplicates": 5912316,
+          "unused_unique": 904759,
+          "dup_refl": 3883359,
+          "dup_sub": 1201603,
+          "dup_projection": 827354
+        },
+        {
+          "tag": 1,
+          "executed": 6331,
+          "unique": 4210,
+          "kept": 2273,
+          "duplicates": 2121,
+          "unused_unique": 1937,
+          "dup_refl": 1037,
+          "dup_sub": 827,
+          "dup_projection": 257
+        },
+        {
+          "tag": 2,
+          "executed": 5886531,
+          "unique": 3683255,
+          "kept": 3633286,
+          "duplicates": 2203276,
+          "unused_unique": 49969,
+          "dup_refl": 595861,
+          "dup_sub": 1053795,
+          "dup_projection": 553620
+        },
+        {
+          "tag": 4,
+          "executed": 1044,
+          "unique": 670,
+          "kept": 0,
+          "duplicates": 374,
+          "unused_unique": 670,
+          "dup_refl": 116,
+          "dup_sub": 158,
+          "dup_projection": 100
+        },
+        {
+          "tag": 5,
+          "executed": 11498,
+          "unique": 6223,
+          "kept": 5429,
+          "duplicates": 5275,
+          "unused_unique": 794,
+          "dup_refl": 1631,
+          "dup_sub": 2324,
+          "dup_projection": 1320
+        },
+        {
+          "tag": 6,
+          "executed": 24059,
+          "unique": 16211,
+          "kept": 16032,
+          "duplicates": 7848,
+          "unused_unique": 179,
+          "dup_refl": 1948,
+          "dup_sub": 3958,
+          "dup_projection": 1942
+        }
+      ],
+      "certificate_bytes": 85745647,
+      "certificate_sha256": "176b886987ba2326328c1cd1f0bc4391e1b318711b4922d7b6c9b65d7d2098f6"
+    },
+    {
+      "name": "SWV418-1.580",
+      "raw_steps": {
+        "Preparation": 627518,
+        "Replay": 14855131,
+        "Certificate": 15482649
+      },
+      "raw_seconds": 12.6207,
+      "outcome": "checked",
+      "import": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/build-challenge",
+          "--include",
+          "/home/mirek/TPTP",
+          "/home/mirek/Micromath/build/tptp/full-casc-2026-11-09/axioms.umd",
+          "/home/mirek/TPTP/Problems/SWV/SWV418-1.580.p",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/SWV418-1.580/challenge.umd"
+        ],
+        "exit": 0,
+        "seconds": 0.0423,
+        "cpu": 7,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 0,
+        "stderr_bytes": 0,
+        "user_seconds": 0.01,
+        "system_seconds": 0.01,
+        "max_rss_kib": 4480
+      },
+      "replay": {
+        "command": [
+          "env",
+          "MICROMATH_EXPORT_PROFILE=1",
+          "prlimit",
+          "--stack=67108864",
+          "--",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/prove-ir",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/SWV418-1.580/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/full-casc-2026-11-09/cases/SWV418-1.580/casc/isinglass.out",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/SWV418-1.580/solution.ump",
+          "--costs",
+          "--proof-depth=16384"
+        ],
+        "exit": 0,
+        "seconds": 16.5703,
+        "cpu": 7,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 0,
+        "stderr_bytes": 1505646,
+        "user_seconds": 15.06,
+        "system_seconds": 1.44,
+        "max_rss_kib": 1716528
+      },
+      "check": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/check-solution",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/SWV418-1.580/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/SWV418-1.580/solution.ump"
+        ],
+        "exit": 0,
+        "seconds": 0.5658,
+        "cpu": 7,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 17,
+        "stderr_bytes": 0,
+        "user_seconds": 0.52,
+        "system_seconds": 0.02,
+        "max_rss_kib": 1792
+      },
+      "steps": {
+        "Preparation": 627518,
+        "Replay": 14855131,
+        "Certificate": 5767001
+      },
+      "isinglass_steps": 32535,
+      "exports": [
+        {
+          "tag": 0,
+          "executed": 14855441,
+          "unique": 7980159,
+          "kept": 5319325,
+          "duplicates": 6875282,
+          "unused_unique": 2660834,
+          "dup_refl": 3695372,
+          "dup_sub": 1756603,
+          "dup_projection": 1423307
+        },
+        {
+          "tag": 1,
+          "executed": 29230,
+          "unique": 22543,
+          "kept": 20505,
+          "duplicates": 6687,
+          "unused_unique": 2038,
+          "dup_refl": 522,
+          "dup_sub": 4768,
+          "dup_projection": 1397
+        },
+        {
+          "tag": 2,
+          "executed": 558706,
+          "unique": 419654,
+          "kept": 413539,
+          "duplicates": 139052,
+          "unused_unique": 6115,
+          "dup_refl": 59459,
+          "dup_sub": 43722,
+          "dup_projection": 35871
+        },
+        {
+          "tag": 3,
+          "executed": 4715,
+          "unique": 2440,
+          "kept": 0,
+          "duplicates": 2275,
+          "unused_unique": 2440,
+          "dup_refl": 1899,
+          "dup_sub": 292,
+          "dup_projection": 84
+        },
+        {
+          "tag": 4,
+          "executed": 10494,
+          "unique": 4081,
+          "kept": 0,
+          "duplicates": 6413,
+          "unused_unique": 4081,
+          "dup_refl": 1166,
+          "dup_sub": 2915,
+          "dup_projection": 2332
+        },
+        {
+          "tag": 5,
+          "executed": 11364,
+          "unique": 6296,
+          "kept": 6175,
+          "duplicates": 5068,
+          "unused_unique": 121,
+          "dup_refl": 1589,
+          "dup_sub": 2195,
+          "dup_projection": 1284
+        },
+        {
+          "tag": 6,
+          "executed": 12699,
+          "unique": 7517,
+          "kept": 7457,
+          "duplicates": 5182,
+          "unused_unique": 60,
+          "dup_refl": 1213,
+          "dup_sub": 2684,
+          "dup_projection": 1285
+        }
+      ],
+      "certificate_bytes": 69790149,
+      "certificate_sha256": "7d276050ab1e9b34b209c78c9d734097bca1ec12f131b22c474493ab15c9fd64"
+    },
+    {
+      "name": "SWV418-1.700",
+      "raw_steps": {
+        "Preparation": 744053,
+        "Replay": 15968230,
+        "Certificate": 16712283
+      },
+      "raw_seconds": 13.0726,
+      "outcome": "checked",
+      "import": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/build-challenge",
+          "--include",
+          "/home/mirek/TPTP",
+          "/home/mirek/Micromath/build/tptp/full-casc-2026-11-09/axioms.umd",
+          "/home/mirek/TPTP/Problems/SWV/SWV418-1.700.p",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/SWV418-1.700/challenge.umd"
+        ],
+        "exit": 0,
+        "seconds": 0.0412,
+        "cpu": 5,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 0,
+        "stderr_bytes": 0,
+        "user_seconds": 0.01,
+        "system_seconds": 0.01,
+        "max_rss_kib": 4480
+      },
+      "replay": {
+        "command": [
+          "env",
+          "MICROMATH_EXPORT_PROFILE=1",
+          "prlimit",
+          "--stack=67108864",
+          "--",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/prove-ir",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/SWV418-1.700/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/full-casc-2026-11-09/cases/SWV418-1.700/casc/isinglass.out",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/SWV418-1.700/solution.ump",
+          "--costs",
+          "--proof-depth=16384"
+        ],
+        "exit": 0,
+        "seconds": 17.509,
+        "cpu": 5,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 0,
+        "stderr_bytes": 2493190,
+        "user_seconds": 15.82,
+        "system_seconds": 1.62,
+        "max_rss_kib": 1851952
+      },
+      "check": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/tools/check-solution",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/SWV418-1.700/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/export-largest-2026-11-09/SWV418-1.700/solution.ump"
+        ],
+        "exit": 0,
+        "seconds": 0.6159,
+        "cpu": 5,
+        "memory_mib": 12288,
+        "timeout_seconds": 600,
+        "stdout_bytes": 17,
+        "stderr_bytes": 0,
+        "user_seconds": 0.55,
+        "system_seconds": 0.03,
+        "max_rss_kib": 2688
+      },
+      "steps": {
+        "Preparation": 744053,
+        "Replay": 15968230,
+        "Certificate": 6367356
+      },
+      "isinglass_steps": 59554,
+      "exports": [
+        {
+          "tag": 0,
+          "executed": 15968540,
+          "unique": 8773367,
+          "kept": 5833985,
+          "duplicates": 7195173,
+          "unused_unique": 2939382,
+          "dup_refl": 3809765,
+          "dup_sub": 1815940,
+          "dup_projection": 1569468
+        },
+        {
+          "tag": 1,
+          "executed": 34750,
+          "unique": 26743,
+          "kept": 24345,
+          "duplicates": 8007,
+          "unused_unique": 2398,
+          "dup_refl": 522,
+          "dup_sub": 5848,
+          "dup_projection": 1637
+        },
+        {
+          "tag": 2,
+          "executed": 666706,
+          "unique": 502694,
+          "kept": 495379,
+          "duplicates": 164012,
+          "unused_unique": 7315,
+          "dup_refl": 70859,
+          "dup_sub": 50682,
+          "dup_projection": 42471
+        },
+        {
+          "tag": 3,
+          "executed": 5555,
+          "unique": 2920,
+          "kept": 0,
+          "duplicates": 2635,
+          "unused_unique": 2920,
+          "dup_refl": 2259,
+          "dup_sub": 292,
+          "dup_projection": 84
+        },
+        {
+          "tag": 4,
+          "executed": 12654,
+          "unique": 4921,
+          "kept": 0,
+          "duplicates": 7733,
+          "unused_unique": 4921,
+          "dup_refl": 1406,
+          "dup_sub": 3515,
+          "dup_projection": 2812
+        },
+        {
+          "tag": 5,
+          "executed": 11364,
+          "unique": 6296,
+          "kept": 6175,
+          "duplicates": 5068,
+          "unused_unique": 121,
+          "dup_refl": 1589,
+          "dup_sub": 2195,
+          "dup_projection": 1284
+        },
+        {
+          "tag": 6,
+          "executed": 12714,
+          "unique": 7532,
+          "kept": 7472,
+          "duplicates": 5182,
+          "unused_unique": 60,
+          "dup_refl": 1213,
+          "dup_sub": 2684,
+          "dup_projection": 1285
+        }
+      ],
+      "certificate_bytes": 80383464,
+      "certificate_sha256": "173aa4b2bc19bdfcaa60291931c29ec21f922f450a1c9f1eb04bbd7698d1546e"
+    }
+  ],
+  "binaries": {
+    "build-challenge": "01370432b5546df5129d894c7964c5655271da59910cde9d388fc461d8fd9df7",
+    "check-solution": "a24b9a149a73fd8aa39918c6d147b248169795aa3845b7263bb3e41f1c356c96",
+    "prove-ir": "fbf6b654307182776f06719739e2600a1bcb19e7b65ea1aa8509e94db5795260"
+  },
+  "date": "2026-11-09",
+  "scope": "Current binary, same 11,146 saved CASC-first translations; ranking by kernel instructions, not certificate bytes. No prover implementation changes.",
+  "raw_ranking": [
+    {
+      "name": "HWV083-1",
+      "previous": "micromath-replay-timeout",
+      "outcome": "checked",
+      "import": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/build-challenge",
+          "--include",
+          "/home/mirek/TPTP",
+          "build/tptp/full-casc-2026-11-09/axioms.umd",
+          "/home/mirek/TPTP/Problems/HWV/HWV083-1.p",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/HWV083-1/challenge.umd"
+        ],
+        "exit": 0,
+        "seconds": 0.1666,
+        "cpu": 11,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 0,
+        "stderr_bytes": 0,
+        "user_seconds": 0.09,
+        "system_seconds": 0.02,
+        "max_rss_kib": 17920
+      },
+      "replay": {
+        "command": [
+          "prlimit",
+          "--stack=67108864",
+          "--",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/prove-ir",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/HWV083-1/challenge.umd",
+          "build/tptp/full-casc-2026-11-09/cases/HWV083-1/casc/isinglass.out",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/HWV083-1/solution.ump",
+          "--raw",
+          "--costs",
+          "--proof-depth=16384"
+        ],
+        "exit": 0,
+        "seconds": 28.1741,
+        "cpu": 11,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 0,
+        "stderr_bytes": 2133516,
+        "user_seconds": 26.06,
+        "system_seconds": 1.7,
+        "max_rss_kib": 927320
+      },
+      "check": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/check-solution",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/HWV083-1/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/HWV083-1/solution.ump"
+        ],
+        "exit": 0,
+        "seconds": 4.7167,
+        "cpu": 11,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 17,
+        "stderr_bytes": 0,
+        "user_seconds": 4.41,
+        "system_seconds": 0.25,
+        "max_rss_kib": 60032
+      },
+      "steps": {
+        "Preparation": 9279032,
+        "Replay": 34122778,
+        "Certificate": 43401810
+      },
+      "certificate_sha256": "a1fd9af61428f2af425370953d7b1f51357e1f5de8b141cc5548f38ab4b56f9c"
+    },
+    {
+      "name": "LCL656+1.020",
+      "previous": "micromath-replay-failed",
+      "outcome": "checked",
+      "import": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/build-challenge",
+          "--include",
+          "/home/mirek/TPTP",
+          "build/tptp/full-casc-2026-11-09/axioms.umd",
+          "/home/mirek/TPTP/Problems/LCL/LCL656+1.020.p",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/LCL656+1.020/challenge.umd"
+        ],
+        "exit": 0,
+        "seconds": 0.0325,
+        "cpu": 18,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 0,
+        "stderr_bytes": 0,
+        "user_seconds": 0.0,
+        "system_seconds": 0.0,
+        "max_rss_kib": 1792
+      },
+      "replay": {
+        "command": [
+          "prlimit",
+          "--stack=67108864",
+          "--",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/prove-ir",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/LCL656+1.020/challenge.umd",
+          "build/tptp/full-casc-2026-11-09/cases/LCL656+1.020/casc/isinglass.out",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/LCL656+1.020/solution.ump",
+          "--raw",
+          "--costs",
+          "--proof-depth=16384"
+        ],
+        "exit": 0,
+        "seconds": 14.22,
+        "cpu": 18,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 0,
+        "stderr_bytes": 20355,
+        "user_seconds": 13.51,
+        "system_seconds": 0.63,
+        "max_rss_kib": 239240
+      },
+      "check": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/check-solution",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/LCL656+1.020/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/LCL656+1.020/solution.ump"
+        ],
+        "exit": 0,
+        "seconds": 3.1671,
+        "cpu": 18,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 17,
+        "stderr_bytes": 0,
+        "user_seconds": 2.95,
+        "system_seconds": 0.16,
+        "max_rss_kib": 40320
+      },
+      "steps": {
+        "Preparation": 2334542,
+        "Replay": 26699563,
+        "Certificate": 29034105
+      },
+      "certificate_sha256": "a879c8769f5582f50bca3a9eda1e58a9abb2c4c33bb1483cc8890591f12ba63b"
+    },
+    {
+      "name": "SWV418-1.820",
+      "previous": "checked",
+      "outcome": "checked",
+      "import": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/build-challenge",
+          "--include",
+          "/home/mirek/TPTP",
+          "build/tptp/full-casc-2026-11-09/axioms.umd",
+          "/home/mirek/TPTP/Problems/SWV/SWV418-1.820.p",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/SWV418-1.820/challenge.umd"
+        ],
+        "exit": 0,
+        "seconds": 0.065,
+        "cpu": 21,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 0,
+        "stderr_bytes": 0,
+        "user_seconds": 0.02,
+        "system_seconds": 0.01,
+        "max_rss_kib": 4480
+      },
+      "replay": {
+        "command": [
+          "prlimit",
+          "--stack=67108864",
+          "--",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/prove-ir",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/SWV418-1.820/challenge.umd",
+          "build/tptp/full-casc-2026-11-09/cases/SWV418-1.820/casc/isinglass.out",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/SWV418-1.820/solution.ump",
+          "--raw",
+          "--costs",
+          "--proof-depth=16384"
+        ],
+        "exit": 0,
+        "seconds": 18.925,
+        "cpu": 21,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 0,
+        "stderr_bytes": 2895112,
+        "user_seconds": 17.38,
+        "system_seconds": 1.5,
+        "max_rss_kib": 1086656
+      },
+      "check": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/check-solution",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/SWV418-1.820/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/SWV418-1.820/solution.ump"
+        ],
+        "exit": 0,
+        "seconds": 2.1669,
+        "cpu": 21,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 17,
+        "stderr_bytes": 0,
+        "user_seconds": 1.97,
+        "system_seconds": 0.14,
+        "max_rss_kib": 48384
+      },
+      "steps": {
+        "Preparation": 860584,
+        "Replay": 20357866,
+        "Certificate": 21218450
+      },
+      "certificate_sha256": "f854878b6de1f145b1f31cd45e8e02131cdd87510a205f0edbf78c7f68c9ed95"
+    },
+    {
+      "name": "ALG035+1",
+      "previous": "checked",
+      "outcome": "checked",
+      "import": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/build-challenge",
+          "--include",
+          "/home/mirek/TPTP",
+          "build/tptp/full-casc-2026-11-09/axioms.umd",
+          "/home/mirek/TPTP/Problems/ALG/ALG035+1.p",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/ALG035+1/challenge.umd"
+        ],
+        "exit": 0,
+        "seconds": 0.0653,
+        "cpu": 8,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 0,
+        "stderr_bytes": 0,
+        "user_seconds": 0.02,
+        "system_seconds": 0.01,
+        "max_rss_kib": 7168
+      },
+      "replay": {
+        "command": [
+          "prlimit",
+          "--stack=67108864",
+          "--",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/prove-ir",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/ALG035+1/challenge.umd",
+          "build/tptp/full-casc-2026-11-09/cases/ALG035+1/casc/isinglass.out",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/ALG035+1/solution.ump",
+          "--raw",
+          "--costs",
+          "--proof-depth=16384"
+        ],
+        "exit": 0,
+        "seconds": 10.0059,
+        "cpu": 8,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 0,
+        "stderr_bytes": 868035,
+        "user_seconds": 9.14,
+        "system_seconds": 0.83,
+        "max_rss_kib": 630596
+      },
+      "check": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/check-solution",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/ALG035+1/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/ALG035+1/solution.ump"
+        ],
+        "exit": 0,
+        "seconds": 1.8672,
+        "cpu": 8,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 17,
+        "stderr_bytes": 0,
+        "user_seconds": 1.71,
+        "system_seconds": 0.09,
+        "max_rss_kib": 29568
+      },
+      "steps": {
+        "Preparation": 834329,
+        "Replay": 17727710,
+        "Certificate": 18562039
+      },
+      "certificate_sha256": "289d816cf83c3fb056c9fa5ff2461d9e16a6134cc4377cb426132ce13af36762"
+    },
+    {
+      "name": "LCL664+1.010",
+      "previous": "checked",
+      "outcome": "checked",
+      "import": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/build-challenge",
+          "--include",
+          "/home/mirek/TPTP",
+          "build/tptp/full-casc-2026-11-09/axioms.umd",
+          "/home/mirek/TPTP/Problems/LCL/LCL664+1.010.p",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/LCL664+1.010/challenge.umd"
+        ],
+        "exit": 0,
+        "seconds": 0.0331,
+        "cpu": 14,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 0,
+        "stderr_bytes": 0,
+        "user_seconds": 0.01,
+        "system_seconds": 0.01,
+        "max_rss_kib": 1792
+      },
+      "replay": {
+        "command": [
+          "prlimit",
+          "--stack=67108864",
+          "--",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/prove-ir",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/LCL664+1.010/challenge.umd",
+          "build/tptp/full-casc-2026-11-09/cases/LCL664+1.010/casc/isinglass.out",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/LCL664+1.010/solution.ump",
+          "--raw",
+          "--costs",
+          "--proof-depth=16384"
+        ],
+        "exit": 0,
+        "seconds": 31.275,
+        "cpu": 14,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 0,
+        "stderr_bytes": 11304,
+        "user_seconds": 30.18,
+        "system_seconds": 0.97,
+        "max_rss_kib": 632264
+      },
+      "check": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/check-solution",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/LCL664+1.010/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/LCL664+1.010/solution.ump"
+        ],
+        "exit": 0,
+        "seconds": 2.1155,
+        "cpu": 14,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 17,
+        "stderr_bytes": 0,
+        "user_seconds": 1.92,
+        "system_seconds": 0.14,
+        "max_rss_kib": 84224
+      },
+      "steps": {
+        "Preparation": 12942623,
+        "Replay": 5471622,
+        "Certificate": 18414245
+      },
+      "certificate_sha256": "8ddacec5ee5eb22e250b16a77aff10dd23f5d1f6ec8472db36fa8dec5441cd54"
+    },
+    {
+      "name": "LCL656+1.015",
+      "previous": "micromath-replay-failed",
+      "outcome": "checked",
+      "import": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/build-challenge",
+          "--include",
+          "/home/mirek/TPTP",
+          "build/tptp/full-casc-2026-11-09/axioms.umd",
+          "/home/mirek/TPTP/Problems/LCL/LCL656+1.015.p",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/LCL656+1.015/challenge.umd"
+        ],
+        "exit": 0,
+        "seconds": 0.0326,
+        "cpu": 13,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 0,
+        "stderr_bytes": 0,
+        "user_seconds": 0.0,
+        "system_seconds": 0.01,
+        "max_rss_kib": 1792
+      },
+      "replay": {
+        "command": [
+          "prlimit",
+          "--stack=67108864",
+          "--",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/prove-ir",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/LCL656+1.015/challenge.umd",
+          "build/tptp/full-casc-2026-11-09/cases/LCL656+1.015/casc/isinglass.out",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/LCL656+1.015/solution.ump",
+          "--raw",
+          "--costs",
+          "--proof-depth=16384"
+        ],
+        "exit": 0,
+        "seconds": 8.1682,
+        "cpu": 13,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 0,
+        "stderr_bytes": 15806,
+        "user_seconds": 7.64,
+        "system_seconds": 0.47,
+        "max_rss_kib": 226524
+      },
+      "check": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/check-solution",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/LCL656+1.015/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/LCL656+1.015/solution.ump"
+        ],
+        "exit": 0,
+        "seconds": 2.002,
+        "cpu": 13,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 17,
+        "stderr_bytes": 0,
+        "user_seconds": 1.87,
+        "system_seconds": 0.08,
+        "max_rss_kib": 31360
+      },
+      "steps": {
+        "Preparation": 1715342,
+        "Replay": 16426931,
+        "Certificate": 18142273
+      },
+      "certificate_sha256": "f457131168e03af36abcaef789bd2867e1813a80d560ef726b252d9bd4267c58"
+    },
+    {
+      "name": "NUM375+1.025",
+      "previous": "micromath-replay-failed",
+      "outcome": "checked",
+      "import": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/build-challenge",
+          "--include",
+          "/home/mirek/TPTP",
+          "build/tptp/full-casc-2026-11-09/axioms.umd",
+          "/home/mirek/TPTP/Problems/NUM/NUM375+1.025.p",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/NUM375+1.025/challenge.umd"
+        ],
+        "exit": 0,
+        "seconds": 0.0166,
+        "cpu": 15,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 0,
+        "stderr_bytes": 0,
+        "user_seconds": 0.0,
+        "system_seconds": 0.0,
+        "max_rss_kib": 2688
+      },
+      "replay": {
+        "command": [
+          "prlimit",
+          "--stack=67108864",
+          "--",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/prove-ir",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/NUM375+1.025/challenge.umd",
+          "build/tptp/full-casc-2026-11-09/cases/NUM375+1.025/casc/isinglass.out",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/NUM375+1.025/solution.ump",
+          "--raw",
+          "--costs",
+          "--proof-depth=16384"
+        ],
+        "exit": 0,
+        "seconds": 11.3696,
+        "cpu": 15,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 0,
+        "stderr_bytes": 322514,
+        "user_seconds": 10.15,
+        "system_seconds": 1.15,
+        "max_rss_kib": 914736
+      },
+      "check": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/check-solution",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/NUM375+1.025/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/NUM375+1.025/solution.ump"
+        ],
+        "exit": 0,
+        "seconds": 1.7162,
+        "cpu": 15,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 17,
+        "stderr_bytes": 0,
+        "user_seconds": 1.55,
+        "system_seconds": 0.13,
+        "max_rss_kib": 60032
+      },
+      "steps": {
+        "Preparation": 2320616,
+        "Replay": 14868467,
+        "Certificate": 17189083
+      },
+      "certificate_sha256": "cc5a5f7daa7ae87303d04acbfd267de7b41a5720fa6208291bae91edd2549616"
+    },
+    {
+      "name": "NUM376+1.025",
+      "previous": "micromath-replay-failed",
+      "outcome": "checked",
+      "import": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/build-challenge",
+          "--include",
+          "/home/mirek/TPTP",
+          "build/tptp/full-casc-2026-11-09/axioms.umd",
+          "/home/mirek/TPTP/Problems/NUM/NUM376+1.025.p",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/NUM376+1.025/challenge.umd"
+        ],
+        "exit": 0,
+        "seconds": 0.0332,
+        "cpu": 16,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 0,
+        "stderr_bytes": 0,
+        "user_seconds": 0.0,
+        "system_seconds": 0.01,
+        "max_rss_kib": 2688
+      },
+      "replay": {
+        "command": [
+          "prlimit",
+          "--stack=67108864",
+          "--",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/prove-ir",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/NUM376+1.025/challenge.umd",
+          "build/tptp/full-casc-2026-11-09/cases/NUM376+1.025/casc/isinglass.out",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/NUM376+1.025/solution.ump",
+          "--raw",
+          "--costs",
+          "--proof-depth=16384"
+        ],
+        "exit": 0,
+        "seconds": 11.3192,
+        "cpu": 16,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 0,
+        "stderr_bytes": 352706,
+        "user_seconds": 10.15,
+        "system_seconds": 1.08,
+        "max_rss_kib": 869100
+      },
+      "check": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/check-solution",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/NUM376+1.025/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/NUM376+1.025/solution.ump"
+        ],
+        "exit": 0,
+        "seconds": 1.7159,
+        "cpu": 16,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 17,
+        "stderr_bytes": 0,
+        "user_seconds": 1.58,
+        "system_seconds": 0.12,
+        "max_rss_kib": 59136
+      },
+      "steps": {
+        "Preparation": 2317888,
+        "Replay": 14774377,
+        "Certificate": 17092265
+      },
+      "certificate_sha256": "c3baf2b93f57a7b2c0ba72f9c68c2f67b7323a1ff1a465d50064341e815c05f9"
+    },
+    {
+      "name": "SWV418-1.700",
+      "previous": "checked",
+      "outcome": "checked",
+      "import": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/build-challenge",
+          "--include",
+          "/home/mirek/TPTP",
+          "build/tptp/full-casc-2026-11-09/axioms.umd",
+          "/home/mirek/TPTP/Problems/SWV/SWV418-1.700.p",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/SWV418-1.700/challenge.umd"
+        ],
+        "exit": 0,
+        "seconds": 0.0651,
+        "cpu": 23,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 0,
+        "stderr_bytes": 0,
+        "user_seconds": 0.01,
+        "system_seconds": 0.01,
+        "max_rss_kib": 4480
+      },
+      "replay": {
+        "command": [
+          "prlimit",
+          "--stack=67108864",
+          "--",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/prove-ir",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/SWV418-1.700/challenge.umd",
+          "build/tptp/full-casc-2026-11-09/cases/SWV418-1.700/casc/isinglass.out",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/SWV418-1.700/solution.ump",
+          "--raw",
+          "--costs",
+          "--proof-depth=16384"
+        ],
+        "exit": 0,
+        "seconds": 13.0726,
+        "cpu": 23,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 0,
+        "stderr_bytes": 2492209,
+        "user_seconds": 12.01,
+        "system_seconds": 0.97,
+        "max_rss_kib": 726212
+      },
+      "check": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/check-solution",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/SWV418-1.700/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/SWV418-1.700/solution.ump"
+        ],
+        "exit": 0,
+        "seconds": 1.8172,
+        "cpu": 23,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 17,
+        "stderr_bytes": 0,
+        "user_seconds": 1.67,
+        "system_seconds": 0.1,
+        "max_rss_kib": 42112
+      },
+      "steps": {
+        "Preparation": 744053,
+        "Replay": 15968230,
+        "Certificate": 16712283
+      },
+      "certificate_sha256": "ad89cd104ac2da61c1bd898c71d8180ac008415f00ffd52d6f5d6b9a91c8085b"
+    },
+    {
+      "name": "SWV418-1.580",
+      "previous": "checked",
+      "outcome": "checked",
+      "import": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/build-challenge",
+          "--include",
+          "/home/mirek/TPTP",
+          "build/tptp/full-casc-2026-11-09/axioms.umd",
+          "/home/mirek/TPTP/Problems/SWV/SWV418-1.580.p",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/SWV418-1.580/challenge.umd"
+        ],
+        "exit": 0,
+        "seconds": 0.0656,
+        "cpu": 22,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 0,
+        "stderr_bytes": 0,
+        "user_seconds": 0.01,
+        "system_seconds": 0.01,
+        "max_rss_kib": 4480
+      },
+      "replay": {
+        "command": [
+          "prlimit",
+          "--stack=67108864",
+          "--",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/prove-ir",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/SWV418-1.580/challenge.umd",
+          "build/tptp/full-casc-2026-11-09/cases/SWV418-1.580/casc/isinglass.out",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/SWV418-1.580/solution.ump",
+          "--raw",
+          "--costs",
+          "--proof-depth=16384"
+        ],
+        "exit": 0,
+        "seconds": 12.6207,
+        "cpu": 22,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 0,
+        "stderr_bytes": 1504665,
+        "user_seconds": 11.75,
+        "system_seconds": 0.8,
+        "max_rss_kib": 604972
+      },
+      "check": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/check-solution",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/SWV418-1.580/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/SWV418-1.580/solution.ump"
+        ],
+        "exit": 0,
+        "seconds": 1.6161,
+        "cpu": 22,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 17,
+        "stderr_bytes": 0,
+        "user_seconds": 1.49,
+        "system_seconds": 0.08,
+        "max_rss_kib": 23296
+      },
+      "steps": {
+        "Preparation": 627518,
+        "Replay": 14855131,
+        "Certificate": 15482649
+      },
+      "certificate_sha256": "8afed080e44689f1b9004f16866dd56944978ff16022b66f0e444c20eea0cdcb"
+    },
+    {
+      "name": "ALG196+1",
+      "previous": "micromath-replay-failed",
+      "outcome": "checked",
+      "import": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/build-challenge",
+          "--include",
+          "/home/mirek/TPTP",
+          "build/tptp/full-casc-2026-11-09/axioms.umd",
+          "/home/mirek/TPTP/Problems/ALG/ALG196+1.p",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/ALG196+1/challenge.umd"
+        ],
+        "exit": 0,
+        "seconds": 0.0652,
+        "cpu": 19,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 0,
+        "stderr_bytes": 0,
+        "user_seconds": 0.03,
+        "system_seconds": 0.01,
+        "max_rss_kib": 10752
+      },
+      "replay": {
+        "command": [
+          "prlimit",
+          "--stack=67108864",
+          "--",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/prove-ir",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/ALG196+1/challenge.umd",
+          "build/tptp/full-casc-2026-11-09/cases/ALG196+1/basic/isinglass.out",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/ALG196+1/solution.ump",
+          "--raw",
+          "--costs",
+          "--proof-depth=16384"
+        ],
+        "exit": 0,
+        "seconds": 6.3687,
+        "cpu": 19,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 0,
+        "stderr_bytes": 102084,
+        "user_seconds": 5.6,
+        "system_seconds": 0.72,
+        "max_rss_kib": 619516
+      },
+      "check": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/check-solution",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/ALG196+1/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/ALG196+1/solution.ump"
+        ],
+        "exit": 0,
+        "seconds": 1.7185,
+        "cpu": 19,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 17,
+        "stderr_bytes": 0,
+        "user_seconds": 1.53,
+        "system_seconds": 0.16,
+        "max_rss_kib": 132608
+      },
+      "steps": {
+        "Preparation": 5929773,
+        "Replay": 9468463,
+        "Certificate": 15398236
+      },
+      "certificate_sha256": "7c79690cfb149efa1b8c158a4e60ee51b3e1adad4041b0196904b62ff827a929"
+    },
+    {
+      "name": "HWV059-1",
+      "previous": "checked",
+      "outcome": "checked",
+      "import": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/build-challenge",
+          "--include",
+          "/home/mirek/TPTP",
+          "build/tptp/full-casc-2026-11-09/axioms.umd",
+          "/home/mirek/TPTP/Problems/HWV/HWV059-1.p",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/HWV059-1/challenge.umd"
+        ],
+        "exit": 0,
+        "seconds": 1.0167,
+        "cpu": 22,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 0,
+        "stderr_bytes": 0,
+        "user_seconds": 0.92,
+        "system_seconds": 0.08,
+        "max_rss_kib": 100352
+      },
+      "replay": {
+        "command": [
+          "prlimit",
+          "--stack=67108864",
+          "--",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/prove-ir",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/HWV059-1/challenge.umd",
+          "build/tptp/full-casc-2026-11-09/cases/HWV059-1/casc/isinglass.out",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/HWV059-1/solution.ump",
+          "--raw",
+          "--costs",
+          "--proof-depth=16384"
+        ],
+        "exit": 0,
+        "seconds": 5.8744,
+        "cpu": 22,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 0,
+        "stderr_bytes": 78719,
+        "user_seconds": 5.55,
+        "system_seconds": 0.31,
+        "max_rss_kib": 106468
+      },
+      "check": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/check-solution",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/HWV059-1/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/HWV059-1/solution.ump"
+        ],
+        "exit": 0,
+        "seconds": 1.5014,
+        "cpu": 22,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 17,
+        "stderr_bytes": 0,
+        "user_seconds": 1.39,
+        "system_seconds": 0.07,
+        "max_rss_kib": 8960
+      },
+      "steps": {
+        "Preparation": 10363034,
+        "Replay": 2899901,
+        "Certificate": 13262935
+      },
+      "certificate_sha256": "ade8416e3a34b29746be87d4b4cde331f59c6ebb74b64e0db5dd1795729118c9"
+    },
+    {
+      "name": "SYN866-1",
+      "previous": "checked",
+      "outcome": "checked",
+      "import": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/build-challenge",
+          "--include",
+          "/home/mirek/TPTP",
+          "build/tptp/full-casc-2026-11-09/axioms.umd",
+          "/home/mirek/TPTP/Problems/SYN/SYN866-1.p",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/SYN866-1/challenge.umd"
+        ],
+        "exit": 0,
+        "seconds": 0.8162,
+        "cpu": 21,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 0,
+        "stderr_bytes": 0,
+        "user_seconds": 0.69,
+        "system_seconds": 0.08,
+        "max_rss_kib": 110208
+      },
+      "replay": {
+        "command": [
+          "prlimit",
+          "--stack=67108864",
+          "--",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/prove-ir",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/SYN866-1/challenge.umd",
+          "build/tptp/full-casc-2026-11-09/cases/SYN866-1/casc/isinglass.out",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/SYN866-1/solution.ump",
+          "--raw",
+          "--costs",
+          "--proof-depth=16384"
+        ],
+        "exit": 0,
+        "seconds": 6.1181,
+        "cpu": 21,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 0,
+        "stderr_bytes": 98619,
+        "user_seconds": 5.6,
+        "system_seconds": 0.47,
+        "max_rss_kib": 294128
+      },
+      "check": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/check-solution",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/SYN866-1/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/SYN866-1/solution.ump"
+        ],
+        "exit": 0,
+        "seconds": 1.3163,
+        "cpu": 21,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 17,
+        "stderr_bytes": 0,
+        "user_seconds": 1.24,
+        "system_seconds": 0.05,
+        "max_rss_kib": 24192
+      },
+      "steps": {
+        "Preparation": 1362578,
+        "Replay": 10847254,
+        "Certificate": 12209832
+      },
+      "certificate_sha256": "95688004d561cfbf207fb8c13d2d9c1578fbc8d198914d644bcfaf5523feadd7"
+    },
+    {
+      "name": "SYN861-1",
+      "previous": "checked",
+      "outcome": "checked",
+      "import": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/build-challenge",
+          "--include",
+          "/home/mirek/TPTP",
+          "build/tptp/full-casc-2026-11-09/axioms.umd",
+          "/home/mirek/TPTP/Problems/SYN/SYN861-1.p",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/SYN861-1/challenge.umd"
+        ],
+        "exit": 0,
+        "seconds": 0.7659,
+        "cpu": 15,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 0,
+        "stderr_bytes": 0,
+        "user_seconds": 0.63,
+        "system_seconds": 0.11,
+        "max_rss_kib": 113792
+      },
+      "replay": {
+        "command": [
+          "prlimit",
+          "--stack=67108864",
+          "--",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/prove-ir",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/SYN861-1/challenge.umd",
+          "build/tptp/full-casc-2026-11-09/cases/SYN861-1/casc/isinglass.out",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/SYN861-1/solution.ump",
+          "--raw",
+          "--costs",
+          "--proof-depth=16384"
+        ],
+        "exit": 0,
+        "seconds": 5.2183,
+        "cpu": 15,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 0,
+        "stderr_bytes": 94536,
+        "user_seconds": 4.82,
+        "system_seconds": 0.34,
+        "max_rss_kib": 206504
+      },
+      "check": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/check-solution",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/SYN861-1/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/SYN861-1/solution.ump"
+        ],
+        "exit": 0,
+        "seconds": 1.1166,
+        "cpu": 15,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 17,
+        "stderr_bytes": 0,
+        "user_seconds": 1.03,
+        "system_seconds": 0.06,
+        "max_rss_kib": 25088
+      },
+      "steps": {
+        "Preparation": 1275262,
+        "Replay": 9433309,
+        "Certificate": 10708571
+      },
+      "certificate_sha256": "5742176d75dc6598a0a32bc46111b95f0d868e79ea929dfa05974f93e06274b7"
+    },
+    {
+      "name": "SYN862-1",
+      "previous": "checked",
+      "outcome": "checked",
+      "import": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/build-challenge",
+          "--include",
+          "/home/mirek/TPTP",
+          "build/tptp/full-casc-2026-11-09/axioms.umd",
+          "/home/mirek/TPTP/Problems/SYN/SYN862-1.p",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/SYN862-1/challenge.umd"
+        ],
+        "exit": 0,
+        "seconds": 0.8163,
+        "cpu": 14,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 0,
+        "stderr_bytes": 0,
+        "user_seconds": 0.67,
+        "system_seconds": 0.09,
+        "max_rss_kib": 113792
+      },
+      "replay": {
+        "command": [
+          "prlimit",
+          "--stack=67108864",
+          "--",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/prove-ir",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/SYN862-1/challenge.umd",
+          "build/tptp/full-casc-2026-11-09/cases/SYN862-1/casc/isinglass.out",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/SYN862-1/solution.ump",
+          "--raw",
+          "--costs",
+          "--proof-depth=16384"
+        ],
+        "exit": 0,
+        "seconds": 5.0673,
+        "cpu": 14,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 0,
+        "stderr_bytes": 81347,
+        "user_seconds": 4.71,
+        "system_seconds": 0.34,
+        "max_rss_kib": 184684
+      },
+      "check": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/check-solution",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/SYN862-1/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/SYN862-1/solution.ump"
+        ],
+        "exit": 0,
+        "seconds": 1.1164,
+        "cpu": 14,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 17,
+        "stderr_bytes": 0,
+        "user_seconds": 1.0,
+        "system_seconds": 0.07,
+        "max_rss_kib": 25088
+      },
+      "steps": {
+        "Preparation": 1193746,
+        "Replay": 9189789,
+        "Certificate": 10383535
+      },
+      "certificate_sha256": "237cf6a9905cb44135654170a459c760329e894223a16afd4531c8f9561568c8"
+    },
+    {
+      "name": "SYN850-1",
+      "previous": "checked",
+      "outcome": "checked",
+      "import": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/build-challenge",
+          "--include",
+          "/home/mirek/TPTP",
+          "build/tptp/full-casc-2026-11-09/axioms.umd",
+          "/home/mirek/TPTP/Problems/SYN/SYN850-1.p",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/SYN850-1/challenge.umd"
+        ],
+        "exit": 0,
+        "seconds": 0.766,
+        "cpu": 8,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 0,
+        "stderr_bytes": 0,
+        "user_seconds": 0.63,
+        "system_seconds": 0.1,
+        "max_rss_kib": 111104
+      },
+      "replay": {
+        "command": [
+          "prlimit",
+          "--stack=67108864",
+          "--",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/prove-ir",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/SYN850-1/challenge.umd",
+          "build/tptp/full-casc-2026-11-09/cases/SYN850-1/casc/isinglass.out",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/SYN850-1/solution.ump",
+          "--raw",
+          "--costs",
+          "--proof-depth=16384"
+        ],
+        "exit": 0,
+        "seconds": 4.7182,
+        "cpu": 8,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 0,
+        "stderr_bytes": 90038,
+        "user_seconds": 4.39,
+        "system_seconds": 0.3,
+        "max_rss_kib": 176628
+      },
+      "check": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/check-solution",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/SYN850-1/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/SYN850-1/solution.ump"
+        ],
+        "exit": 0,
+        "seconds": 1.1166,
+        "cpu": 8,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 17,
+        "stderr_bytes": 0,
+        "user_seconds": 1.04,
+        "system_seconds": 0.05,
+        "max_rss_kib": 16128
+      },
+      "steps": {
+        "Preparation": 1196684,
+        "Replay": 8782033,
+        "Certificate": 9978717
+      },
+      "certificate_sha256": "3d94433116c561771aa9a22f49ae32f955e94f4a3ec8039d60dcda1c69245228"
+    },
+    {
+      "name": "LCL674+1.020",
+      "previous": "micromath-replay-failed",
+      "outcome": "checked",
+      "import": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/build-challenge",
+          "--include",
+          "/home/mirek/TPTP",
+          "build/tptp/full-casc-2026-11-09/axioms.umd",
+          "/home/mirek/TPTP/Problems/LCL/LCL674+1.020.p",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/LCL674+1.020/challenge.umd"
+        ],
+        "exit": 0,
+        "seconds": 0.0323,
+        "cpu": 8,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 0,
+        "stderr_bytes": 0,
+        "user_seconds": 0.0,
+        "system_seconds": 0.0,
+        "max_rss_kib": 1792
+      },
+      "replay": {
+        "command": [
+          "prlimit",
+          "--stack=67108864",
+          "--",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/prove-ir",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/LCL674+1.020/challenge.umd",
+          "build/tptp/full-casc-2026-11-09/cases/LCL674+1.020/casc/isinglass.out",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/LCL674+1.020/solution.ump",
+          "--raw",
+          "--costs",
+          "--proof-depth=16384"
+        ],
+        "exit": 0,
+        "seconds": 4.5023,
+        "cpu": 8,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 0,
+        "stderr_bytes": 12949,
+        "user_seconds": 4.07,
+        "system_seconds": 0.39,
+        "max_rss_kib": 231556
+      },
+      "check": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/check-solution",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/LCL674+1.020/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/LCL674+1.020/solution.ump"
+        ],
+        "exit": 0,
+        "seconds": 1.1152,
+        "cpu": 8,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 17,
+        "stderr_bytes": 0,
+        "user_seconds": 1.02,
+        "system_seconds": 0.06,
+        "max_rss_kib": 34944
+      },
+      "steps": {
+        "Preparation": 1500221,
+        "Replay": 8410460,
+        "Certificate": 9910681
+      },
+      "certificate_sha256": "6ea2c708a9b8a1c79a32ecb9e275ba167bedf412571f93be055363c35b78ff5b"
+    },
+    {
+      "name": "HWV047+2",
+      "previous": "checked",
+      "outcome": "checked",
+      "import": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/build-challenge",
+          "--include",
+          "/home/mirek/TPTP",
+          "build/tptp/full-casc-2026-11-09/axioms.umd",
+          "/home/mirek/TPTP/Problems/HWV/HWV047+2.p",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/HWV047+2/challenge.umd"
+        ],
+        "exit": 0,
+        "seconds": 0.0328,
+        "cpu": 8,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 0,
+        "stderr_bytes": 0,
+        "user_seconds": 0.0,
+        "system_seconds": 0.0,
+        "max_rss_kib": 2688
+      },
+      "replay": {
+        "command": [
+          "prlimit",
+          "--stack=67108864",
+          "--",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/prove-ir",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/HWV047+2/challenge.umd",
+          "build/tptp/full-casc-2026-11-09/cases/HWV047+2/casc/isinglass.out",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/HWV047+2/solution.ump",
+          "--raw",
+          "--costs",
+          "--proof-depth=16384"
+        ],
+        "exit": 0,
+        "seconds": 5.2666,
+        "cpu": 8,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 0,
+        "stderr_bytes": 794666,
+        "user_seconds": 4.71,
+        "system_seconds": 0.5,
+        "max_rss_kib": 345164
+      },
+      "check": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/check-solution",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/HWV047+2/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/HWV047+2/solution.ump"
+        ],
+        "exit": 0,
+        "seconds": 1.115,
+        "cpu": 8,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 17,
+        "stderr_bytes": 0,
+        "user_seconds": 0.98,
+        "system_seconds": 0.08,
+        "max_rss_kib": 41216
+      },
+      "steps": {
+        "Preparation": 1613824,
+        "Replay": 8216862,
+        "Certificate": 9830686
+      },
+      "certificate_sha256": "36f599d8a97a84eb6cbada02121391d0d5bfd4d9479886ef83b21e9b98979f8a"
+    },
+    {
+      "name": "SYN813-1",
+      "previous": "checked",
+      "outcome": "checked",
+      "import": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/build-challenge",
+          "--include",
+          "/home/mirek/TPTP",
+          "build/tptp/full-casc-2026-11-09/axioms.umd",
+          "/home/mirek/TPTP/Problems/SYN/SYN813-1.p",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/SYN813-1/challenge.umd"
+        ],
+        "exit": 0,
+        "seconds": 0.1174,
+        "cpu": 11,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 0,
+        "stderr_bytes": 0,
+        "user_seconds": 0.06,
+        "system_seconds": 0.01,
+        "max_rss_kib": 11648
+      },
+      "replay": {
+        "command": [
+          "prlimit",
+          "--stack=67108864",
+          "--",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/prove-ir",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/SYN813-1/challenge.umd",
+          "build/tptp/full-casc-2026-11-09/cases/SYN813-1/casc/isinglass.out",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/SYN813-1/solution.ump",
+          "--raw",
+          "--costs",
+          "--proof-depth=16384"
+        ],
+        "exit": 0,
+        "seconds": 4.4182,
+        "cpu": 11,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 0,
+        "stderr_bytes": 160311,
+        "user_seconds": 4.03,
+        "system_seconds": 0.36,
+        "max_rss_kib": 207164
+      },
+      "check": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/check-solution",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/SYN813-1/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/SYN813-1/solution.ump"
+        ],
+        "exit": 0,
+        "seconds": 1.0657,
+        "cpu": 11,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 17,
+        "stderr_bytes": 0,
+        "user_seconds": 0.98,
+        "system_seconds": 0.06,
+        "max_rss_kib": 22400
+      },
+      "steps": {
+        "Preparation": 1560771,
+        "Replay": 8242889,
+        "Certificate": 9803660
+      },
+      "certificate_sha256": "13750ef3952ad0074e97bf92056a39b6fe9f2ef89d98a71b112df1ea83b52119"
+    },
+    {
+      "name": "HWV058-1",
+      "previous": "checked",
+      "outcome": "checked",
+      "import": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/build-challenge",
+          "--include",
+          "/home/mirek/TPTP",
+          "build/tptp/full-casc-2026-11-09/axioms.umd",
+          "/home/mirek/TPTP/Problems/HWV/HWV058-1.p",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/HWV058-1/challenge.umd"
+        ],
+        "exit": 0,
+        "seconds": 1.1148,
+        "cpu": 12,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 0,
+        "stderr_bytes": 0,
+        "user_seconds": 0.97,
+        "system_seconds": 0.09,
+        "max_rss_kib": 109312
+      },
+      "replay": {
+        "command": [
+          "prlimit",
+          "--stack=67108864",
+          "--",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/prove-ir",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/HWV058-1/challenge.umd",
+          "build/tptp/full-casc-2026-11-09/cases/HWV058-1/casc/isinglass.out",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/HWV058-1/solution.ump",
+          "--raw",
+          "--costs",
+          "--proof-depth=16384"
+        ],
+        "exit": 0,
+        "seconds": 4.0021,
+        "cpu": 12,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 0,
+        "stderr_bytes": 59077,
+        "user_seconds": 3.77,
+        "system_seconds": 0.22,
+        "max_rss_kib": 96860
+      },
+      "check": {
+        "command": [
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/tools/check-solution",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/HWV058-1/challenge.umd",
+          "/home/mirek/Micromath/build/tptp/replay-environment-validation-2026-11-09/HWV058-1/solution.ump"
+        ],
+        "exit": 0,
+        "seconds": 1.0336,
+        "cpu": 12,
+        "memory_mib": 6144,
+        "timeout_seconds": 300,
+        "stdout_bytes": 17,
+        "stderr_bytes": 0,
+        "user_seconds": 0.97,
+        "system_seconds": 0.05,
+        "max_rss_kib": 7168
+      },
+      "steps": {
+        "Preparation": 7978448,
+        "Replay": 1678716,
+        "Certificate": 9657164
+      },
+      "certificate_sha256": "0e5952e669ff1a055c5f49182a49d631ebf271516ccf534cd0af81363d3784b8"
+    }
+  ],
+  "opportunities": [
+    {
+      "name": "LCL656+1.020",
+      "priority": 1,
+      "target": "Specialized Boolean/definition conversion, starting with f556_D",
+      "largest_record_generated_steps": 11067640,
+      "replay_duplicate_steps": 22373832,
+      "replay_unused_unique_steps": 3342329,
+      "evidence": "Current cost log and export profile; earlier lemma profile identifies change -> formula_equal -> equal. Reprofile before implementation.",
+      "ir_record_bytes": 2296
+    },
+    {
+      "name": "HWV059-1",
+      "priority": 2,
+      "target": "Specific reuse in input formula preparation",
+      "formula_preparation_generated_steps": 9413180,
+      "formula_preparation_duplicate_steps": 9115945,
+      "formula_preparation_exported_steps": 271230,
+      "evidence": "Current export categories, tag 2. Identify the shared preparation concepts before choosing lemmas/memoization."
+    },
+    {
+      "name": "LCL664+1.010",
+      "priority": 3,
+      "target": "Shorter nested formula preparation/transport proofs",
+      "formula_preparation_exported_steps": 6056967,
+      "evidence": "Current export profile retains substantial preparation work, so deduplication alone cannot remove it."
+    },
+    {
+      "name": "HWV083-1",
+      "priority": 4,
+      "target": "Repeated clause/AVATAR schemas across many small inferences",
+      "isinglass_records": 39276,
+      "largest_record_generated_steps": 18074,
+      "evidence": "Current full-corpus cost log; 34,122,778 replay steps are distributed over many records."
+    }
+  ]
+}

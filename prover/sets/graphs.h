@@ -17,6 +17,13 @@ Symbol fun_apply(Symbol graph, Symbol x);
 Symbol fun_restrict(Symbol graph, Symbol domain);
 Theorem fun_apply_edge(Symbol graph, Symbol x);
 /* function(g) && x in domain(g) -> pair(x,apply(g,x)) in g. */
+/* function(g) && x in domain(g) -> apply(g,x) in image(g). */
+Theorem fun_apply_range(Symbol graph,Symbol x);
+/* function(g) && all x in domain(g): apply(g,x) in target
+ * -> image(g) subset target. */
+Theorem fun_range_subset(Symbol graph,Symbol target);
+/* function(g) -> image(g)=image(domain(g), b. apply(g,b)). */
+Theorem fun_range_evaluation(Symbol graph);
 Theorem fun_apply_value(Symbol graph, Symbol x, Symbol y);
 /* function(g) && pair(x,y) in g -> eq(apply(g,x),y). */
 Theorem fun_edge_description(Symbol graph, Symbol edge);
@@ -43,6 +50,9 @@ Theorem fun_restrict_equal(Symbol graph, Symbol other, Symbol domain);
  *  all x in a. eq(apply(g,x),apply(h,x))) -> eq(restrict(g,a),restrict(h,a)). */
 Theorem fun_restrict_nested(Symbol graph, Symbol inner, Symbol outer);
 /* subset(a,b) -> eq(restrict(restrict(g,b),a),restrict(g,a)). */
+/* (function(g) && function(h)) && (domain(g)=domain(h) &&
+ * all x in domain(g). apply(g,x)=apply(h,x)) -> g=h. */
+Theorem fun_extensionality(Symbol g,Symbol h);
 Theorem fun_subset_domain(Symbol g, Symbol h);
 Theorem fun_subset_value(Symbol g, Symbol h, Symbol x);
 /* function(h) && (subset(g,h) && in(x,domain(g))) -> eq(apply(g,x),apply(h,x)). */
@@ -115,12 +125,13 @@ Theorem fun_graph_membership(DefinitionState *,Symbol domain,Symbol body,Symbol 
 Theorem fun_graph_witness(DefinitionState *,Symbol domain,Symbol body,Symbol edge,Theorem member,Symbol *index);
 Theorem fun_graph_identity_range(DefinitionState *,Symbol domain);
 Theorem fun_graph_range(DefinitionState *,Symbol domain,Symbol body);
+/* all x in domain: body(x) in target -> image(functionGraph(domain,body)) subset target. */
+Theorem fun_graph_range_subset(DefinitionState *,Symbol domain,Symbol body,Symbol target);
 /* all paired x,y in domain: body(x)=body(y) -> x=y. */
 Symbol fun_graph_injectivity_predicate(Symbol domain,Symbol body);
 Theorem fun_graph_injective(DefinitionState *,Symbol domain,Symbol body);
 /* Injectivity on A and B, plus disjoint images, gives injectivity on A union B. */
 Theorem fun_graph_injectivity_union(Symbol a,Symbol b,Symbol body);
-/* (function(g) && function(h)) && (domain(g)=domain(h) &&
- * all x in domain(g). apply(g,x)=apply(h,x)) -> g=h. */
-Theorem fun_extensionality(Symbol g,Symbol h);
+/* functionGraph({a},body) = {pair(a,let(a,body))}. */
+Theorem fun_graph_singleton(DefinitionState *,Symbol a,Symbol body);
 #endif

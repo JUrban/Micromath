@@ -15,6 +15,8 @@
 #define IN(x, y) A(o.in, x, y)
 #define PAIR(x, y) A(o.pair, x, y)
 #define ITE(c, a, b) A(o.ite, c, PAIR(a, b))
+#define P0(x) U(o.p0,x)
+#define P1(x) U(o.p1,x)
 #define V0 U(o.p0, R(X))
 #define V1 U(o.p1, R(X))
 #define ZERO R(o.zero)
@@ -216,10 +218,34 @@ static Symbol snoc_last(DefinitionState *s) {
          len = require_list_length(s);
   return E(EQ(A(at, R(c), U(len, R(X))), R(Y)));
 }
+/* Function application and extensionality remain the function interface. */
+static Symbol singleton_image(DefinitionState *s) {
+  Operations o=operations(s);Symbol single=require_list_singleton(s),image=require_function_image(s),set_single=definition_symbol(s,"set.Singleton");
+  return E(EQ(U(image,U(single,R(X))),U(set_single,R(X))));
+}
+static Symbol length_valid(DefinitionState *s) {
+  Operations o=operations(s);Symbol valid=require_is_list(s),len=require_list_length(s),domain=require_function_domain(s);
+  return E(IMP(U(valid,R(X)),EQ(U(len,R(X)),U(domain,R(X)))));
+}
+static Symbol snoc_old_value(DefinitionState *s) {
+  Operations o=operations(s);Symbol snoc=require_list_snoc(s),len=require_list_length(s),at=require_graph_apply(s),t=require_to_list(s);
+  return E(IMP(IN(P1(R(Y)),U(len,R(X))),EQ(A(at,A(snoc,R(X),P0(R(Y))),P1(R(Y))),A(at,U(t,R(X)),P1(R(Y))))));
+}
+static Symbol snoc_characterization(DefinitionState *s) {
+  Operations o=operations(s);Symbol snoc=require_list_snoc(s),len=require_list_length(s),at=require_graph_apply(s),t=require_to_list(s),fn=require_function(s),domain=require_function_domain(s),next=require_natural_successor(s),all=definition_symbol(s,"quant.AllImpl");
+  const DefinitionExpr *n=U(len,V0),*old=A(all,IN(B,L(n)),EQ(A(at,L(R(Y)),B),A(at,L(U(t,V0)),B)));
+  const DefinitionExpr *premise=AND(U(fn,R(Y)),AND(EQ(U(domain,R(Y)),U(next,n)),AND(old,EQ(A(at,R(Y),n),V1))));
+  return E(IMP(premise,EQ(R(Y),A(snoc,V0,V1))));
+}
 #define CHALLENGE(name, desc, arity, body)                                     \
   {                                                                            \
     name, desc, { "challenge.lists." name ".v1", NULL, arity, 0, body, NULL }  \
   }
+static Symbol snoc_image(DefinitionState *s) {
+  Symbol snoc=require_list_snoc(s),range=require_function_image(s),to=require_to_list(s),join=definition_symbol(s,"set.Union2"),single=definition_symbol(s,"set.Singleton");
+  Operations o=operations(s);
+  return E(EQ(U(range,A(snoc,R(X),R(Y))),A(join,U(range,U(to,R(X))),U(single,R(Y)))));
+}
 static const DefinitionChallenge challenges[] = {
     CHALLENGE("list-empty", "Zero is the empty list", 0, empty),
     CHALLENGE("to-list-valid", "Normalization always gives a list", 1, valid),
@@ -265,7 +291,12 @@ static const DefinitionChallenge challenges[] = {
     CHALLENGE("list-snoc-length", "Snoc increments length", 2, snoc_length),
     CHALLENGE("list-cons-head", "Cons places its input at zero", 2, cons_head),
     CHALLENGE("list-snoc-last", "Snoc places its input after the old list", 2,
-              snoc_last)};
+              snoc_last),
+    CHALLENGE("list-snoc-image", "Snoc adds exactly one value to the image of the normalized list", 2, snoc_image),
+    CHALLENGE("list-singleton-image", "The singleton image is its element singleton", 1, singleton_image),
+    CHALLENGE("list-length-valid", "Length is the domain of a valid list", 1, length_valid),
+    CHALLENGE("list-snoc-old-value", "Snoc preserves old values; Y=(value,index)", 2, snoc_old_value),
+    CHALLENGE("list-snoc-characterization", "The prescribed domain and values uniquely determine snoc; X=(list,value)", 2, snoc_characterization)};
 const DefinitionChallenge *list_challenges(size_t *n) {
   *n = sizeof(challenges) / sizeof(*challenges);
   return challenges;
