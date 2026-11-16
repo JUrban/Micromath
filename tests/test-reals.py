@@ -4,8 +4,11 @@ Keep rational and context preparation separate from their small corollaries.
 import json
 import re
 import subprocess
+import tempfile
 from pathlib import Path
-out=Path('build/reals/check');out.mkdir(parents=True,exist_ok=True)
+report_dir=Path('build/reals/check');report_dir.mkdir(parents=True,exist_ok=True)
+workspace=tempfile.TemporaryDirectory(prefix='reals-proofs-')
+out=Path(workspace.name)
 
 def run(*args):
     p=subprocess.run(list(map(str,args)),capture_output=True)
@@ -14,7 +17,10 @@ def run(*args):
 
 def prove(name,state,kind='real',stem=None):
     stem=stem or name
-    challenge,proof,saved=(out/(stem+s) for s in ('.umd','.ump','-theory.umd'))
+    challenge,proof=out/'challenge.umd',out/'proof.ump'
+    # Two checkpoints suffice: retain the input until the new state and its
+    # reuse certificate have both passed the independent checker.
+    saved=out/('state-1.umd' if state==out/'state-0.umd' else 'state-0.umd')
     run('./definitions/build-'+kind+'-challenge',name,state,challenge)
     prover={'real':'reals','rational':'rationals','universe':'universes','rank':'ranks'}[kind]
     result=run('./prover/prove-'+prover,challenge,proof,'--save-state',saved)
@@ -108,6 +114,10 @@ for name in lattice:
 # keeping its before/after costs comparable (including shared helper setup).
 for name in ['real-sup-maximum','real-sup-pair','real-sup-monotone','real-sup-over-image','real-sup-rational-approximation','real-sup-upper-characterization']:
     state=prove(name,state)
+# Extend the explicit dependency-ordered core with any newly registered
+# theorems, exercising their ordinary on-demand prerequisite getters as well.
+for name in sorted(implemented-report.keys()):
+    state=prove(name,state)
 # Fresh derivations must not rely on the preparation order above.
 for name in sorted(implemented):
     prove(name,base if name == 'real-set-in-universe' else minimal,stem='fresh-'+name)
@@ -133,5 +143,7 @@ catalog={line.split()[0] for line in run('./definitions/build-real-challenge','-
 assert implemented == catalog, (catalog-implemented,implemented-catalog)
 assert implemented <= report.keys(), implemented-report.keys()
 assert {'fresh-'+name for name in implemented} <= report.keys()
-(out/'costs.json').write_text(json.dumps(report,indent=2)+'\n')
+(report_dir/'costs.json').write_text(json.dumps(report,indent=2)+'\n')
 print(json.dumps(report,indent=2))
+
+workspace.cleanup()

@@ -4,9 +4,12 @@ Fresh checks ensure the incremental library order is not a hidden dependency.
 import json
 import re
 import subprocess
+import tempfile
 from pathlib import Path
 
-out=Path('build/complex/check');out.mkdir(parents=True,exist_ok=True)
+report_dir=Path('build/complex/check');report_dir.mkdir(parents=True,exist_ok=True)
+workspace=tempfile.TemporaryDirectory(prefix='complex-proofs-')
+out=Path(workspace.name)
 report={}
 def run(*args):
     p=subprocess.run(list(map(str,args)),capture_output=True)
@@ -15,7 +18,10 @@ def run(*args):
 
 def prove(name,state,kind='complex',stem=None):
     stem=stem or name
-    challenge,proof,saved=(out/(stem+s) for s in ('.umd','.ump','-theory.umd'))
+    challenge,proof=out/'challenge.umd',out/'proof.ump'
+    # Two checkpoints suffice: retain the input until the new state and its
+    # reuse certificate have both passed the independent checker.
+    saved=out/('state-1.umd' if state==out/'state-0.umd' else 'state-0.umd')
     run('./definitions/build-'+kind+'-challenge',name,state,challenge)
     prover='complex' if kind=='complex' else 'reals'
     result=run('./prover/prove-'+prover,challenge,proof,'--save-state',saved)
@@ -66,5 +72,7 @@ for spec in ['w','V']:
 rejected=out/'rejected-carrier.umd';rejected.unlink(missing_ok=True)
 p=subprocess.run(['./definitions/build-complex-challenge',carrier,str(base),str(rejected)],capture_output=True)
 assert p.returncode and not rejected.exists() and b'at least two universes' in p.stderr,p.stderr
-(out/'costs.json').write_text(json.dumps(report,indent=2)+'\n')
+(report_dir/'costs.json').write_text(json.dumps(report,indent=2)+'\n')
 print(json.dumps(report,indent=2))
+
+workspace.cleanup()

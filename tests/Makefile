@@ -75,7 +75,7 @@ build/tests/test-logic: $(COMMON) build/tests/test-logic.o
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
-build/tests/test-theory: build/kernel.o build/prover/core/theory.o build/tests/test-theory.o
+build/tests/test-theory: build/kernel.o build/prover/core/theory.o build/prover/core/profile.o build/tests/test-theory.o
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
