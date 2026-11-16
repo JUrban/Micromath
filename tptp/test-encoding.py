@@ -324,13 +324,15 @@ fof(truth,axiom,($true & ~$false)).
         def body(d):
             return d.definitions[d.ids["tptp.formula.61"]][1]
 
+        # A nullary predicate at X is the symbol itself: unary application
+        # to X does not allocate a redundant node.
         negated = build("fof(a,axiom," + "~" * depth + "p).", "deep-not", deep=True)
         current = body(negated)
         for _ in range(depth):
             op, left, right = negated.definitions[current]
             assert op == negated.ids["bool.Not"] and left == right
             current = left
-        assert negated.definitions[current] == (negated.ids["tptp.predicate.0.70"], 0, 0)
+        assert current == negated.ids["tptp.predicate.0.70"]
 
         nested = "f(" * depth + "X" + ")" * depth
         terms = build("cnf(a,axiom,p(" + nested + ")).", "deep-term", deep=True)
@@ -349,8 +351,8 @@ fof(truth,axiom,($true & ~$false)).
         for _ in range(depth):
             op, left, current = disjoined.definitions[current]
             assert op == disjoined.ids["bool.Or"]
-            assert disjoined.definitions[left] == (disjoined.ids["tptp.predicate.0.70"], 0, 0)
-        assert disjoined.definitions[current] == (disjoined.ids["tptp.predicate.0.71"], 0, 0)
+            assert left == disjoined.ids["tptp.predicate.0.70"]
+        assert current == disjoined.ids["tptp.predicate.0.71"]
 
         binders = 10_000
         prefix = "![X]:?[X]:" * (binders // 2)
