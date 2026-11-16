@@ -12,6 +12,18 @@ Theorem arithmetic_equal(DefinitionState *,Symbol first,Symbol second,Symbol ope
 Theorem arithmetic_evaluate(DefinitionState *,Symbol witness,Symbol body,Symbol operation);
 Theorem arithmetic_exists_intro(DefinitionState *,Symbol quantified,Symbol witness,Theorem at_witness,Symbol operation);
 Theorem arithmetic_exists_eliminate(DefinitionState *,Theorem guarded,Symbol operation);
+/* Expose intSub(a,b) as intAdd(a,intNeg(b)), without expanding operands. */
+Theorem arithmetic_difference_as_sum(DefinitionState *,Symbol a,Symbol b);
+/* natural(n) && natural(k) && !(n<k) implies natural(n-k) && !(n<n-k). */
+Theorem arithmetic_natural_difference_bounds(DefinitionState *,Symbol n,Symbol k);
+/* n-(n-k) = toInt(k), without hypotheses. */
+Theorem arithmetic_reflection_twice(DefinitionState *,Symbol n,Symbol k);
+/* (n-(k+1))+1 = n-k. */
+Theorem arithmetic_reflection_step(DefinitionState *,Symbol n,Symbol k);
+/* (n+k)-n = toInt(k). */
+Theorem arithmetic_translation_cancel(DefinitionState *,Symbol n,Symbol k);
+/* k+(n-k) = toInt(n). */
+Theorem arithmetic_difference_restore(DefinitionState *,Symbol n,Symbol k);
 /* Connect the set-theoretic one to successor arithmetic. */
 Theorem arithmetic_successor_zero(DefinitionState *);
 /* Under natural(n), ordSucc(n) = intAdd(n,1). */

@@ -281,7 +281,7 @@ static Theorem subset_value_derive(const Symbol *v) {
   return theory_scratch_return(mark,logic_eq_symmetry(result));
 }
 Theorem fun_subset_value(Symbol g,Symbol h,Symbol x) {
-  static const ProofRecipe recipe={.name="subgraph application.v1",.arity=3,.derive_many=subset_value_derive};
+  static const ProofRecipe recipe={.library=true,.name="subgraph application.v1",.arity=3,.derive_many=subset_value_derive};
   const Symbol args[]={g,h,x}; return proof_recipe_apply_many(&recipe,args);
 }
 static Theorem restrict_subgraph_derive(const Symbol *v) {
@@ -458,7 +458,7 @@ static Theorem insert_projections_derive(const Symbol *v) {
     logic_from_truth(boolean.True,proof_equation(eq_introduce(image)))));
 }
 Theorem fun_insert_projections(Symbol g,Symbol x,Symbol y) {
-  static const ProofRecipe r={.name="graph insertion projections.v1",.arity=3,.equation=true,.derive_many=insert_projections_derive};
+  static const ProofRecipe r={.library=true,.name="graph insertion projections.v1",.arity=3,.equation=true,.derive_many=insert_projections_derive};
   Symbol v[]={g,x,y};return proof_recipe_apply_many(&r,v);
 }
 static Theorem restrict_image_derive(const Symbol *v) {
@@ -951,7 +951,7 @@ static Theorem graph_function_derive(Symbol op,Symbol a,Symbol body,Symbol unuse
   return proof_trans(law,fol_equal(get_thm(law)->f,fun_function(term(op,a,body))));
 }
 Theorem fun_graph_function(DefinitionState *s,Symbol a,Symbol body) {
-  ProofRecipe recipe={.name="functionGraph functionality.v1",.arity=2,.equation=true,
+  ProofRecipe recipe={.library=true,.name="functionGraph functionality.v1",.arity=2,.equation=true,
     .parameter=function_graph_operator(s),.derive_for=graph_function_derive};
   return proof_recipe_apply(&recipe,a,body,Y);
 }
@@ -961,17 +961,35 @@ static Theorem graph_domain_derive(Symbol op,Symbol a,Symbol body,Symbol unused)
   return proof_trans(law,fol_equal(get_thm(law)->f,eq_value(fun_domain(term(op,a,body)),a)));
 }
 Theorem fun_graph_domain(DefinitionState *s,Symbol a,Symbol body) {
-  ProofRecipe recipe={.name="functionGraph domain.v1",.arity=2,.equation=true,
+  ProofRecipe recipe={.library=true,.name="functionGraph domain.v1",.arity=2,.equation=true,
     .parameter=function_graph_operator(s),.derive_for=graph_domain_derive};
   return proof_recipe_apply(&recipe,a,body,Y);
 }
 static Theorem graph_value_derive(Symbol op,Symbol a,Symbol body,Symbol x) {
+  /* A fresh raw-image recipe may evaluate a generic image back to the named
+     graph under the caller's fold. Keep its representation consistent while
+     deriving it, then restore the named interface for the explicit bridge. */
+  FolFold rawGraph;fol_unfold_begin(&rawGraph,op);
   Theorem law=fun_image_value(a,body,x);
-  Symbol goal=eq_value(fun_apply(term(op,a,body),x),ctx_let(x,body));
-  return logic_rewrite(law,fol_equal(get_thm(law)->y,goal));
+  fol_fold_end(&rawGraph);
+  /* Explicitly lift the definition through the application body. FOL matching
+     must not unfold a constructor which the caller deliberately keeps folded. */
+  Theorem definition=theory_node(op).definition;ThmBody d=*get_thm(definition);
+  Theorem left=proof_template_substitute(d.x,a,body),right=proof_template_substitute(d.y,a,body);
+  Theorem application=proof_app(d.f,get_thm(left)->out,get_thm(right)->out),substituted=theory_scratch_reserve(1);
+  theory_require(rule_substitute2(definition,left,right,application,substituted),"functionGraph application definition");
+  Theorem expansion=proof_equation_symm(substituted);
+  Symbol raw=set_image(a,pair(context.Bvar0,body));
+  expansion=proof_trans(expansion,fol_equal(get_thm(expansion)->f,raw));
+  Theorem lifted=proof_diagonal_congruence(context.Lift,expansion);
+  Theorem membership=proof_congruence(sets.In,proof_refl(pair(ctx_lift(x),context.Bvar0)),lifted);
+  Theorem value=proof_diagonal_congruence(quantifiers.Choice,membership);
+  Theorem rewrite=proof_congruence(equality_axioms.Eq,proof_symm(value),proof_refl(ctx_let(x,body)));
+  law=logic_rewrite(law,fol_equal(get_thm(law)->y,get_thm(rewrite)->out));
+  return logic_rewrite(law,rewrite);
 }
 Theorem fun_graph_value(DefinitionState *s,Symbol a,Symbol body,Symbol x) {
-  ProofRecipe recipe={.name="functionGraph application.v1",.arity=3,
+  ProofRecipe recipe={.library=true,.name="functionGraph application.v1",.arity=3,
     .parameter=function_graph_operator(s),.derive_for=graph_value_derive};
   return proof_recipe_apply(&recipe,a,body,x);
 }
@@ -1114,4 +1132,29 @@ static Theorem injectivity_union_derive(const Symbol *v) {
 Theorem fun_graph_injectivity_union(Symbol a,Symbol b,Symbol body) {
   static const ProofRecipe r={.name="injectivity on disjoint image union.v1",.arity=3,.derive_many=injectivity_union_derive};
   Symbol v[]={a,b,body};return proof_recipe_apply_many(&r,v);
+}
+
+/* Extensionality by actual graph edges, with no pair-surjectivity premise. */
+static Theorem graph_extensionality_derive(const Symbol *v) {
+  Symbol a=v[0],b=v[1],values=all_in(fun_domain(a),eq_value(fun_apply(ctx_lift(a),context.Bvar0),fun_apply(ctx_lift(b),context.Bvar0)));
+  Symbol guard=and(and(fun_function(a),fun_function(b)),and(eq_value(fun_domain(a),fun_domain(b)),values));
+  Theorem given=logic_assume(guard),functions=logic_and_left(given),rest=logic_and_right(given),domains=logic_and_left(rest),all=logic_and_right(rest),subsets[2];
+  for(unsigned side=0;side<2;++side){
+    Symbol from=side?b:a,to=side?a:b,e=set_subset_witness(from,to),x=p0(e),g=and(guard,set_in(e,from));
+    Theorem member=logic_and_right(logic_assume(g)),ff=logic_weaken(g,side?logic_and_right(functions):logic_and_left(functions)),ft=logic_weaken(g,side?logic_and_left(functions):logic_and_right(functions));
+    Theorem dm=fun_projection_member(from,e,false,member),de=logic_weaken(g,side?logic_eq_symmetry(domains):domains);
+    Theorem dt=logic_eq_rewrite(dm,logic_eq_argument(sets.In,de,x,true));
+    Theorem value=fol_apply_bounded(fol_all_eliminate(logic_weaken(g,all),x),side?dt:dm,NULL);if(side)value=logic_eq_symmetry(value);
+    value=fol_align_conclusion(value,eq_value(fun_apply(from,x),fun_apply(to,x)));
+    Theorem shape=bool_implication_transitive(bool_implications_conjoin(ff,member),fun_edge_description(from,e));
+    Theorem pairEq=logic_eq_argument(boolean.Pair,value,x,true);shape=fol_align_conclusion(shape,eq_value(e,pair(x,fun_apply(from,x))));shape=logic_eq_transitive(shape,pairEq);
+    Theorem target=bool_implication_transitive(bool_implications_conjoin(ft,dt),fun_apply_edge(to,x));
+    target=logic_eq_rewrite(target,logic_eq_argument(sets.In,logic_eq_symmetry(shape),to,false));
+    subsets[side]=set_subset_intro(from,to,logic_curry(target));
+  }
+  return logic_rewrite(bool_implications_conjoin(subsets[0],subsets[1]),set_extensionality(a,b));
+}
+Theorem fun_extensionality(Symbol a,Symbol b) {
+  static const ProofRecipe recipe={.library=true,.name="graph extensionality.v1",.arity=2,.derive_many=graph_extensionality_derive};
+  Symbol v[]={a,b};return proof_recipe_apply_many(&recipe,v);
 }

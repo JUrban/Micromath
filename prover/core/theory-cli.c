@@ -99,7 +99,7 @@ int theory_prover_main(int argc,char **argv,
   ProofFile proof_file;
   FILE *out = proof_file_open(&proof_file,argv[2],true);
   if (!out) return EXIT_FAILURE;
-  if (profile) proof_profile_begin();
+  if (profile) { proof_profile_begin();proof_profile_target(challenge); }
   if (sample) proof_profile_sample(sample);
   setvbuf(out,NULL,_IOFBF,1024*1024);
   theory_require(raw ? record_proof_begin_raw(out) : record_proof_begin(out), "begin proof export");

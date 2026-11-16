@@ -260,6 +260,7 @@ static Theorem binary_step_evaluate(Symbol op,Symbol n,Symbol old,Symbol extra) 
   return proof_recipe_apply(&r,n,old,extra);
 }
 static Theorem exact_arithmetic(const char *name,Symbol a,Symbol b);
+static Theorem normalized_count(Symbol op,Symbol a,Symbol b);
 static Theorem normalized_argument_raw(Symbol op,Symbol a,Symbol b,bool second) {
   Symbol value=second?b:a;
   Theorem idempotence=exact_arithmetic("to-int-idempotent",value,value);
@@ -586,11 +587,7 @@ static Theorem iteration_closed(Symbol op,const char *base,const char *step_law,
   Theorem closed=expression_closed(value);
   second=logic_eq_rewrite(logic_from_truth(right,closed),logic_eq_symmetry(named_congruence(integer,second)));
   Theorem result=logic_close(logic_or_cases(logic_from_truth(boolean.True,proof_equation(cases)),first,second));
-  Theorem id=align(arith_law("to-nat-idempotent",Y,Y),eq_value(un(to_nat,n),n));
-  id=eq_eliminate(proof_as_application(id,equality_axioms.Eq,un(to_nat,n),n));
-  Theorem a=opened(op,X,n),b=opened(op,X,Y);
-  a=proof_trans(a,simplify(get_thm(a)->f,1,&id));
-  a=proof_trans(a,proof_symm(b));
+  Theorem a=normalized_count(op,X,Y);
   result=proof_trans(result,proof_congruence(integer,a,a));
   arithmetic_folds_end(&scopes);
   return result;
@@ -727,7 +724,17 @@ static Theorem normalized_unary_derive(Symbol op,Symbol x,Symbol unused,Symbol u
 static Theorem normalized_unary(Symbol op,Symbol x) {
   const ProofRecipe r={.name="arithmetic normalize unary input.v1",.arity=1,.equation=true,
     .parameter=op,.derive_for=normalized_unary_derive};
-  return proof_recipe_apply(&r,x,Y,Y);
+  Theorem result=proof_recipe_apply(&r,x,Y,Y);
+  Symbol input=un(op,un(to_int,x)),output=un(op,x);
+  /* Unary metadata may have been established after the recipe was built.
+   * Its callers need the current canonical nodes for exact rewriting. */
+  if(get_thm(result)->out!=input || get_thm(result)->f!=output) {
+    ArithmeticFolds folds;arithmetic_folds_begin(&folds,op);
+    result=proof_trans(fol_equal(input,get_thm(result)->out),result);
+    result=proof_trans(result,fol_equal(get_thm(result)->f,output));
+    arithmetic_folds_end(&folds);
+  }
+  return result;
 }
 static Theorem add_zero_left(void) {
   Symbol op=require_integer_add(state),iteration=require_integer_nat_add(state),minus=require_integer_neg(state);
@@ -905,7 +912,16 @@ static Theorem known_integer_normalized(Symbol value) {
   bool diagonal=h.x==h.y;
   const ProofRecipe r={.name="arithmetic closed result normalization.v1",.arity=diagonal?1:2,.equation=true,
     .parameter=h.f,.derive_for=diagonal?known_integer_unary_normalized_derive:known_integer_normalized_derive};
-  return proof_recipe_apply(&r,h.x,h.y,Y);
+  Theorem result=proof_recipe_apply(&r,h.x,h.y,Y);
+  /* A recipe can retain an explicit unary application from an earlier
+   * definition order.  Promise normalization of the caller's exact node,
+   * not merely an equivalent alias of it. */
+  Symbol input=un(to_int,value);
+  if(get_thm(result)->out!=input)
+    result=proof_trans(fol_equal(input,get_thm(result)->out),result);
+  if(get_thm(result)->f!=value)
+    result=proof_trans(result,fol_equal(get_thm(result)->f,value));
+  return result;
 }
 /* The opposite cancellation follows by conjugating Prev(Succ(x)) with the
  * involution. All normalization is exact equality, without another sign split. */
@@ -986,7 +1002,15 @@ static Theorem normalized_count(Symbol op,Symbol a,Symbol b) {
   Symbol n=un(to_nat,b);
   Theorem id=exact_arithmetic("to-nat-idempotent",b,b);
   Theorem first=opened(op,a,n),second=opened(op,a,b);
-  return proof_trans(proof_trans(first,simplify(get_thm(first)->f,1,&id)),proof_symm(second));
+  first=proof_trans(first,simplify(get_thm(first)->f,1,&id));
+  /* A shared body may also be the folded operator itself. Align that boundary
+   * explicitly; a loaded theory need not have the same allocation history. */
+  if(get_thm(first)->f!=get_thm(second)->f) {
+    FolFold raw;fol_unfold_begin(&raw,op);
+    first=proof_trans(first,fol_equal(get_thm(first)->f,get_thm(second)->f));
+    fol_fold_end(&raw);
+  }
+  return proof_trans(first,proof_symm(second));
 }
 static Theorem natural_add_step_at_raw(Symbol a,Symbol n,Theorem number) {
   Symbol op=require_integer_nat_add(state),succ=require_successor(state);
@@ -1022,7 +1046,19 @@ static Theorem add_successor_left(void) {
   Theorem first=exact_arithmetic("int-nat-add-zero",un(next,X),un(next,X));
   first=proof_trans(first,known_integer_normalized(un(next,X)));
   Theorem second=exact_arithmetic("int-nat-add-zero",X,X);
-  second=proof_trans(proof_congruence(next,second,second),normalized_unary(next,X));
+  second=proof_congruence(next,second,second);
+  Theorem normalization=normalized_unary(next,X);
+  if(get_thm(second)->f!=get_thm(normalization)->out) {
+    FolFold raw;fol_unfold_begin(&raw,next);
+    second=proof_trans(second,fol_equal(get_thm(second)->f,get_thm(normalization)->out));
+    fol_fold_end(&raw);
+  }
+  second=proof_trans(second,normalization);
+  if(get_thm(first)->f!=get_thm(second)->f) {
+    FolFold raw;fol_unfold_begin(&raw,next);
+    first=proof_trans(first,fol_equal(get_thm(first)->f,get_thm(second)->f));
+    fol_fold_end(&raw);
+  }
   Theorem base=eq_introduce(proof_trans(first,proof_symm(second)));
   Symbol predicate=eq_value(term(op,ctx_lift(un(next,X)),context.Bvar0),un(next,term(op,ctx_lift(X),context.Bvar0)));
   Theorem all=natural_induction(predicate,proof_equation(base),add_successor_left_step,op);
@@ -1052,12 +1088,17 @@ static Theorem add_successor_left(void) {
 #include "prover/arithmetic/order-multiplication.inc"
 #include "prover/arithmetic/numerals.inc"
 #include "prover/arithmetic/magnitude.inc"
+#include "prover/arithmetic/reflection.inc"
 
 Theorem arithmetic_normalize_inputs(DefinitionState *definitions,Symbol op,Symbol x,Symbol y,bool binary) {
   arithmetic_prepare(definitions);
   if(!binary) return op==to_nat?positive_normalized(x):normalized_unary(op,x);
   Theorem first=normalized_argument(op,x,un(to_int,y),false);
   return proof_trans(first,normalized_argument(op,x,y,true));
+}
+Theorem arithmetic_difference_as_sum(DefinitionState *definitions,Symbol a,Symbol b) {
+  arithmetic_prepare(definitions);
+  return difference_as_sum(a,b);
 }
 Theorem arithmetic_successor_zero(DefinitionState *definitions) {
   arithmetic_prepare(definitions);

@@ -97,7 +97,16 @@ static Theorem positive_negative(Symbol x) {
   return proof_recipe_apply(&r,x,Y,Y);
 }
 /* Normalize additive expressions below P as well as above it. */
+static Theorem positive_group_normal_body(Symbol value);
 static Theorem positive_group_normal(Symbol value) {
+  Theorem t=positive_group_normal_body(value);
+  /* Saved definitions may contain explicit unary applications where current
+   * term construction uses the operation itself. Preserve the input node. */
+  if(get_thm(t)->out!=value)
+    t=proof_trans(fol_equal(value,get_thm(t)->out),t);
+  return t;
+}
+static Theorem positive_group_normal_body(Symbol value) {
   ThmBody h;Symbol add=require_integer_add(state),minus=require_integer_neg(state),sub=require_integer_sub(state);
   if (group_head(value,to_nat,&h)) {
     Theorem inside=positive_group_normal(h.x),t=proof_congruence(to_nat,inside,inside);

@@ -24,7 +24,13 @@ static Theorem add_predecessor_left(void) {
   Theorem folded=proof_symm(opened(op,p,Y));
   translated=proof_trans(translated,simplify(get_thm(translated)->f,1,&folded));
   Theorem cancelled=proof_congruence(op,exact_arithmetic("int-succ-prev",X,X),proof_refl(Y));
-  cancelled=proof_trans(cancelled,normalized_argument(op,X,Y,false));
+  Theorem normalization=normalized_argument(op,X,Y,false);
+  if(get_thm(cancelled)->f!=get_thm(normalization)->out) {
+    FolFold raw;fol_unfold_begin(&raw,op);
+    cancelled=proof_trans(cancelled,fol_equal(get_thm(cancelled)->f,get_thm(normalization)->out));
+    fol_fold_end(&raw);
+  }
+  cancelled=proof_trans(cancelled,normalization);
   translated=proof_trans(proof_symm(cancelled),translated);
   translated=proof_congruence(prev,translated,translated);
   translated=proof_trans(translated,exact_arithmetic("int-prev-succ",value,value));

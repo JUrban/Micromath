@@ -222,6 +222,18 @@ PROFILE_PROOF(ctx_normalize, (Symbol body, Symbol env), (body, env)) {
   Theorem result=proof_cache_get(key);
   if (result) return result;
   result=normalize_uncached(body,env);
+  /* Imported unary applications can predate the unary registration. The
+   * fast rules use the canonical application, but callers compose equations
+   * about the original node. Preserve that exact left endpoint. */
+  Symbol requested=ctx_comp(body,env);
+  if(get_thm(result)->out!=requested) {
+    Theorem definition=theory_node(body).definition;
+    theory_require(definition!=0,"context normalization input alias definition");
+    Theorem bridge=proof_congruence(context.Comp,proof_equation(definition),proof_refl(env));
+    theory_require(get_thm(bridge)->out==requested && get_thm(bridge)->f==get_thm(result)->out,
+                   "context normalization input alias alignment");
+    result=proof_trans(bridge,result);
+  }
   proof_cache_put(key,result,started);
   return result;
 }

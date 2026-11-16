@@ -108,10 +108,29 @@ Theorem arithmetic_natural_successor_add(DefinitionState *definitions,Theorem nu
   arithmetic_prepare(definitions);
   Symbol n=app(get_thm(number)->y,nat).x,next=require_successor(state),add=require_integer_add(state);
   Symbol rhs=eq_value(un(next,X),term(add,X,boolean.True));
-  Theorem law=lemma_require("lemma.natural.successor-add-one.v1",
+  const char *key="lemma.natural.successor-add-one.v1";
+  Theorem law=lemma_find(key,NULL);
+  if(!law)law=lemma_require(key,
     (ThmBody){boolean.True,boolean.Impl,un(nat,X),rhs},natural_successor_add_build,NULL);
-  law=proof_template_instantiate(proof_equation(law),n,Y);
+  law=proof_equation(law);
+  Symbol formula=term(boolean.Impl,un(nat,X),rhs);
+  if(get_thm(law)->f!=formula) {
+    /* Loaded unary applications can predate canonical argument elision.
+     * Check and prove their equality; the metadata name is not evidence. */
+    ArithmeticFolds folds;arithmetic_folds_begin(&folds,add);
+    law=proof_trans(law,fol_equal(get_thm(law)->f,formula));
+    arithmetic_folds_end(&folds);
+  }
+  law=proof_template_instantiate(law,n,Y);
   rhs=eq_value(un(next,n),term(add,n,boolean.True));
+  formula=term(boolean.Impl,un(nat,n),rhs);
+  if(get_thm(law)->f!=formula) {
+    ArithmeticFolds folds;arithmetic_folds_begin(&folds,add);
+    FolFold raw;fol_unfold_begin(&raw,next);
+    law=proof_trans(law,fol_equal(get_thm(law)->f,formula));
+    fol_fold_end(&raw);
+    arithmetic_folds_end(&folds);
+  }
   return bool_implication_transitive(number,proof_as_application(law,boolean.Impl,un(nat,n),rhs));
 }
 

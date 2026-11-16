@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "prover/core/theory.h"
+#include "prover/core/profile.h"
 
 /* Symbol numbers never change, but dead metadata pages need not stay resident.
  * Small pages also keep isolated surviving conflict terms inexpensive. */
@@ -667,4 +668,96 @@ Theorem theory_define(Symbol f, Symbol x, Symbol y) {
   definitions[slot] = t;
   ++definition_count;
   return t;
+}
+
+/* Failure-only rendering deliberately does not depend on the dump printer. */
+static void diagnostic_symbol(Symbol s) {
+  fprintf(stderr,"s%llu",(unsigned long long)s);
+  if(s>=symbol_count)return;
+  const char *name=theory_node(s).name;
+  if(!name)return;
+  fputs("[\"",stderr);
+  unsigned i=0;
+  for(;name[i] && i<64;++i){
+    unsigned char c=(unsigned char)name[i];
+    if(c<' ' || c>=127 || c=='"' || c=='\\')fprintf(stderr,"\\x%02x",c);
+    else fputc(c,stderr);
+  }
+  if(name[i])fputs("...",stderr);
+  fputs("\"]",stderr);
+}
+static void diagnostic_term(Symbol s,unsigned depth,unsigned *budget) {
+  if(!*budget){fputs("...",stderr);return;}--*budget;
+  diagnostic_symbol(s);
+  if(!depth || s>=symbol_count)return;
+  Theorem d=theory_node(s).definition;if(!d)return;
+  ThmBody h=*get_thm(d);fputc('(',stderr);
+  diagnostic_symbol(h.f);fputc(' ',stderr);
+  diagnostic_term(h.x,depth-1,budget);fputc(' ',stderr);
+  diagnostic_term(h.y,depth-1,budget);fputc(')',stderr);
+}
+static TheoryBudget *active_budget;
+void theory_budget_begin(TheoryBudget *b,const char *label,Symbol first,Symbol second,
+                         uint64_t steps,uint64_t unfolds) {
+  theory_require(b && label,"proof budget scope and label");
+  theory_require(!steps || recording,"kernel-call budget requires active proof recording");
+  for(TheoryBudget *p=active_budget;p;p=p->previous)
+    theory_require(p!=b,"proof budget scope already active");
+  *b=(TheoryBudget){.label=label,.first=first,.second=second,
+    .step_limit=steps,.unfold_limit=unfolds,.previous=active_budget};
+  active_budget=b;
+}
+void theory_budget_end(TheoryBudget *b) {
+  theory_require(b && active_budget==b,"proof budget scopes close in LIFO order");
+  active_budget=b->previous;
+}
+static void budget_exhausted(const TheoryBudget *b,const char *kind) {
+  fprintf(stderr,"Proof budget exhausted (%s): %.120s\n"
+    "  kernel calls: %llu (limit %llu); definition unfoldings: %llu (limit %llu)\n",
+    kind,b->label,(unsigned long long)b->steps,(unsigned long long)b->step_limit,
+    (unsigned long long)b->unfolds,(unsigned long long)b->unfold_limit);
+  unsigned fuel=24;fputs("  first: ",stderr);diagnostic_term(b->first,3,&fuel);
+  fuel=24;fputs("\n  second: ",stderr);diagnostic_term(b->second,3,&fuel);
+  fputs("\n  recent unfolded definitions (oldest first):",stderr);
+  uint64_t start=b->unfolds>8?b->unfolds-8:0;
+  for(uint64_t i=start;i<b->unfolds;++i){fputc(' ',stderr);diagnostic_symbol(b->recent[i%8]);}
+  fputc('\n',stderr);proof_profile_diagnose(stderr);
+  fputs("Check missing folds or a small conversion lemma; no proof fallback was attempted.\n",stderr);
+  exit(EXIT_FAILURE);
+}
+void theory_budget_step(void) {
+  for(TheoryBudget *b=active_budget;b;b=b->previous) {
+    ++b->steps;
+    if(b->step_limit && b->steps>b->step_limit)budget_exhausted(b,"kernel calls");
+  }
+}
+void theory_budget_unfold(Symbol op) {
+  for(TheoryBudget *b=active_budget;b;b=b->previous) {
+    b->recent[b->unfolds%8]=op;++b->unfolds;
+    if(b->unfold_limit && b->unfolds>b->unfold_limit)budget_exhausted(b,"definition unfoldings");
+  }
+}
+void theory_diagnose_terms(const char *op,Symbol expected,Symbol actual) {
+  proof_profile_diagnose(stderr);
+  fprintf(stderr,"Proof mismatch: %s\n  expected: ",op);unsigned budget=24;
+  diagnostic_term(expected,3,&budget);fputs("\n  actual:   ",stderr);budget=24;
+  diagnostic_term(actual,3,&budget);fputs("\n  structural difference: root",stderr);
+  for(unsigned i=0;i<12 && expected!=actual;++i){
+    if(expected>=symbol_count || actual>=symbol_count)break;
+    Theorem da=theory_node(expected).definition,db=theory_node(actual).definition;
+    if(!da || !db)break;
+    ThmBody a=*get_thm(da),b=*get_thm(db);
+    if(a.f!=b.f){fputs(".f",stderr);expected=a.f;actual=b.f;break;}
+    if(a.x!=b.x){fputs(".x",stderr);expected=a.x;actual=b.x;}
+    else if(a.y!=b.y){fputs(".y",stderr);expected=a.y;actual=b.y;}
+    else break;
+  }
+  fputs(": ",stderr);diagnostic_symbol(expected);fputs(" vs ",stderr);diagnostic_symbol(actual);fputc('\n',stderr);
+}
+void theory_diagnose_theorem(const char *op,Theorem t) {
+  proof_profile_diagnose(stderr);
+  ThmBody h=*get_thm(t);
+  fprintf(stderr,"Proof shape: %s; theorem %llu = {%llu,%llu,%llu,%llu}\n",op,
+    (unsigned long long)t,(unsigned long long)h.out,(unsigned long long)h.f,
+    (unsigned long long)h.x,(unsigned long long)h.y);
 }

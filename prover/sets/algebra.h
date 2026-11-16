@@ -58,4 +58,5 @@ Theorem set_nonempty_member(Symbol a);
 Theorem set_member_nonempty(Symbol a,Symbol element,Theorem member);
 /* guard -> in(z,a), guard -> not(in(z,b)) give guard -> not(subset(a,b)). */
 Theorem set_subset_refute(Symbol a,Symbol b,Symbol z,Theorem member,Theorem absent);
+Theorem set_disjoint_symmetric(Symbol a,Symbol b); /* disjoint(a,b)=disjoint(b,a) */
 #endif

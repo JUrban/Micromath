@@ -71,3 +71,6 @@ __pycache__/
 /prover/prove-reals
 
 /prover/prove-complex
+
+/definitions/build-list-challenge
+/prover/prove-lists

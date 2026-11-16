@@ -29,6 +29,8 @@ PROFILE_PROOF(logic_assume, (Symbol formula), (formula)) {
 PROFILE_PROOF(logic_from_truth, (Symbol guard, Theorem truth), (guard, truth)) {
   ScratchMark mark = theory_scratch_mark();
   ThmBody h = *get_thm(truth);
+  if(!(h.out == boolean.True && h.x == X && h.y == Y))
+    theory_diagnose_theorem("logic_from_truth expects {true,formula,X,Y}; use proof_equation for application-shaped facts",truth);
   theory_require(h.out == boolean.True && h.x == X && h.y == Y, "expected True=formula(X,Y)");
   Theorem value = proof_trans(proof_expand(boolean.Impl, guard, boolean.True),
                               bool_or_true(unary(boolean.Not, guard)));
@@ -47,6 +49,8 @@ PROFILE_PROOF(logic_close, (Theorem guarded), (guarded)) {
 PROFILE_PROOF(logic_rewrite, (Theorem guarded, Theorem equality), (guarded, equality)) {
   ScratchMark mark = theory_scratch_mark();
   ThmBody h = guarded_body(guarded), e = *get_thm(equality);
+  if(e.out!=h.y)theory_diagnose_terms("logic_rewrite: equality left endpoint",h.y,e.out);
+  if(e.x!=X || e.y!=Y)theory_diagnose_theorem("logic_rewrite expects an equation in X,Y",equality);
   theory_require(e.out == h.y && e.x == X && e.y == Y, "guarded rewrite mismatch");
   return theory_scratch_return(mark, proof_rewrite_arguments(guarded, proof_refl(h.x), equality));
 }
@@ -56,6 +60,8 @@ PROFILE_PROOF(logic_rewrite, (Theorem guarded, Theorem equality), (guarded, equa
 PROFILE_PROOF(logic_rewrite_reverse, (Theorem guarded, Theorem equality), (guarded,equality)) {
   ScratchMark mark=theory_scratch_mark();
   ThmBody h=guarded_body(guarded), e=*get_thm(equality);
+  if(e.f!=h.y)theory_diagnose_terms("logic_rewrite_reverse: equality right endpoint",h.y,e.f);
+  if(e.x!=X || e.y!=Y)theory_diagnose_theorem("logic_rewrite_reverse expects an equation in X,Y",equality);
   theory_require(e.f==h.y && e.x==X && e.y==Y,"reverse guarded rewrite mismatch");
   if (e.out==e.f) return guarded;
   Theorem guard=proof_refl(h.x), out=proof_refl(h.out), result=theory_scratch_reserve(1);
@@ -102,6 +108,8 @@ PROFILE_PROOF(logic_uncurry, (Theorem guarded), (guarded)) {
 static Theorem logic_apply_direct(Theorem implication,Theorem argument) {
   ScratchMark mark = theory_scratch_mark();
   ThmBody p = guarded_body(implication), a = guarded_body(argument), inner = application(p.y, boolean.Impl);
+  if(p.x!=a.x)theory_diagnose_terms("logic_apply: common guard",p.x,a.x);
+  if(inner.x!=a.y)theory_diagnose_terms("logic_apply: antecedent",inner.x,a.y);
   theory_require(p.x == a.x && inner.x == a.y, "guarded application mismatch");
   /* C -> A gives the exact equality C && A = C. Uncurry the other
    * premise and rewrite that antecedent directly, without composing arrows. */
@@ -126,6 +134,8 @@ PROFILE_PROOF(logic_apply, (Theorem implication, Theorem argument), (implication
   if (!proof_recipe_shared(&r)) return logic_apply_direct(implication,argument);
   ScratchMark mark=theory_scratch_mark();
   ThmBody p=guarded_body(implication),a=guarded_body(argument),inner=application(p.y,boolean.Impl);
+  if(p.x!=a.x)theory_diagnose_terms("logic_apply: common guard",p.x,a.x);
+  if(inner.x!=a.y)theory_diagnose_terms("logic_apply: antecedent",inner.x,a.y);
   theory_require(p.x==a.x && inner.x==a.y,"guarded application mismatch");
   if (inner.x==inner.y) return argument;
   Symbol goal=term(boolean.Impl,p.x,inner.y);
@@ -325,7 +335,10 @@ static Theorem extract_meet(Symbol guard, Symbol wanted) {
 
 PROFILE_PROOF(logic_extract, (Symbol guard, Symbol conjunct), (guard, conjunct)) {
   ScratchMark mark=theory_scratch_mark();
-  theory_require(contains_conjunct(guard,conjunct),"requested assumption is not in the explicit guard");
+  if(!contains_conjunct(guard,conjunct)) {
+    theory_diagnose_terms("logic_extract: requested conjunct and actual guard",conjunct,guard);
+    theory_require(false,"requested assumption is not in the explicit guard");
+  }
   if (guard==conjunct) return logic_assume(guard);
   ThmBody h=application(guard,boolean.And);
   if (conjunct==h.x || conjunct==h.y)
@@ -416,8 +429,12 @@ PROFILE_PROOF(logic_or_cases, (Theorem disjunction, Theorem first_case, Theorem 
   ScratchMark mark = theory_scratch_mark();
   ThmBody h = guarded_body(disjunction), a = guarded_body(first_case), b = guarded_body(second_case);
   ThmBody alternatives = application(h.y, boolean.Or);
-  theory_require(a.x == term(boolean.And, h.x, alternatives.x) &&
-                 b.x == term(boolean.And, h.x, alternatives.y) && a.y == b.y,
+  Symbol first_guard=term(boolean.And,h.x,alternatives.x);
+  Symbol second_guard=term(boolean.And,h.x,alternatives.y);
+  if(a.x!=first_guard)theory_diagnose_terms("disjunction cases: first guard",first_guard,a.x);
+  if(b.x!=second_guard)theory_diagnose_terms("disjunction cases: second guard",second_guard,b.x);
+  if(a.y!=b.y)theory_diagnose_terms("disjunction cases: common conclusion",a.y,b.y);
+  theory_require(a.x == first_guard && b.x == second_guard && a.y == b.y,
                  "disjunction cases must preserve their exact guards and common conclusion");
   Theorem together = bool_implications_conjoin(disjunction,
     bool_implications_conjoin(logic_curry(first_case), logic_curry(second_case)));

@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include "prover/core/lemma-store.h"
 #include "prover/core/theory.h"
+#include "prover/core/profile.h"
 
 static TheoremMetadata *state;
 static bool saving;
@@ -58,9 +59,12 @@ Theorem lemma_find(const char *key, const ThmBody *expected) {
   Required *found=required_capacity ? required[required_slot(key,required_capacity)] : NULL;
   for (Required *r=found;r;r=r->next) if (!strcmp(r->key,key) && r->theorem) {
     theory_require(!expected || !memcmp(get_thm(r->theorem),expected,sizeof(*expected)),"named lemma statement");
+    proof_profile_lemma_hit(key,0);
     return r->theorem;
   }
-  return lemma_store_lookup(key,expected);
+  Theorem t=lemma_store_lookup(key,expected);
+  if(t)proof_profile_lemma_hit(key,1);
+  return t;
 }
 void lemma_store_publish(const char *key, Theorem t) {
   if (!state || !saving) return;
@@ -76,6 +80,7 @@ Theorem lemma_require(const char *key, ThmBody expected,
   for (Required *r=found;r;r=r->next) if (!strcmp(r->key,key)) {
     theory_require(r->theorem!=0,"recursive named lemma");
     theory_require(!memcmp(get_thm(r->theorem),&expected,sizeof(expected)),"named lemma statement");
+    proof_profile_lemma_hit(key,0);
     lemma_store_publish(key,r->theorem);
     return r->theorem;
   }
@@ -88,11 +93,13 @@ Theorem lemma_require(const char *key, ThmBody expected,
   Theorem t=lemma_store_lookup(key,&expected);
   if (!t) {
     ScratchMark mark=theory_scratch_mark();
+    proof_profile_lemma_begin(key,expected.f);
     t=build(data);
     theory_require(t && !memcmp(get_thm(t),&expected,sizeof(expected)),"derived lemma statement");
     theory_retain(t);
     theory_scratch_reset(mark);
-  } else theory_retain(t);
+    proof_profile_lemma_end();
+  } else { proof_profile_lemma_hit(key,1);theory_retain(t); }
   r->theorem=t;
   lemma_store_publish(key,t);
   return t;

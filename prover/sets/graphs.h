@@ -120,4 +120,7 @@ Symbol fun_graph_injectivity_predicate(Symbol domain,Symbol body);
 Theorem fun_graph_injective(DefinitionState *,Symbol domain,Symbol body);
 /* Injectivity on A and B, plus disjoint images, gives injectivity on A union B. */
 Theorem fun_graph_injectivity_union(Symbol a,Symbol b,Symbol body);
+/* (function(g) && function(h)) && (domain(g)=domain(h) &&
+ * all x in domain(g). apply(g,x)=apply(h,x)) -> g=h. */
+Theorem fun_extensionality(Symbol g,Symbol h);
 #endif

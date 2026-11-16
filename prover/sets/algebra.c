@@ -630,3 +630,21 @@ Theorem set_union_monotone(Symbol a,Symbol b,Symbol c) {
   const ProofRecipe r={.name="set union monotone.v1",.arity=3,.derive=union_monotone_schema};
   return proof_recipe_apply(&r,a,b,c);
 }
+
+static Theorem disjoint_reverse(Symbol a,Symbol b) {
+  Symbol g=set_disjoint(a,b);Theorem def=set_disjoint_definition(b,a);Symbol all=get_thm(def)->f,w=fol_witness(all,false);
+  Symbol h=and(g,set_in(w,b)),k=and(h,set_in(w,a));
+  Theorem absent=set_disjoint_member(a,b,w,logic_extract(k,g),logic_extract(k,set_in(w,a)));
+  Theorem contradiction=logic_contradiction(logic_extract(k,set_in(w,b)),absent,boolean.False);
+  Symbol m=set_in(w,a);
+  Theorem neg=logic_rewrite(logic_curry(contradiction),boolean_equation(term(boolean.Impl,m,boolean.False),not(m),1,&m));
+  return logic_rewrite_reverse(fol_all_intro(all,logic_curry(neg)),def);
+}
+static Theorem disjoint_symmetric_schema(Symbol a,Symbol b,Symbol unused) {
+  (void)unused;return bool_implies_antisymm(disjoint_reverse(a,b),disjoint_reverse(b,a));
+}
+Theorem set_disjoint_symmetric(Symbol a,Symbol b) {
+  const ProofRecipe r={.name="disjoint symmetry.v1",.arity=3,.equation=true,.derive=disjoint_symmetric_schema};
+  return proof_recipe_apply(&r,a,b,Y);
+}
+

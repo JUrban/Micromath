@@ -100,6 +100,8 @@ static Theorem ite_congruence_derive(Symbol f, Symbol c, Symbol a, Symbol b, Sym
     return theory_scratch_return(mark, pointwise_ite_congruence(f, c, a, b, d, e));
 
   Theorem definition = theory_node(f).definition;
+  if (!definition)
+    theory_diagnose_terms("ite propagation: unsupported operation", f, f);
   theory_require(definition != 0, "ite propagation needs a pointwise operation or a supported definition");
   ThmBody body = *get_thm(definition);
   /* f = g(u,v): propagate through u and v, then through g. Unfold only

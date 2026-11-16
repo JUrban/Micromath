@@ -12,6 +12,7 @@ static void emit(unsigned op, const uint64_t *args, size_t n, const size_t *sour
   if (!output) return;
   ++input_steps;
   proof_profile_step(op);
+  theory_budget_step();
   if (!raw) { proof_export_record(op,args,sources); return; }
   if (!proof_stream_write(output, op, args, n)) {
     fputs("Could not export proof\n", stderr);

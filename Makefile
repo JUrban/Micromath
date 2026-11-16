@@ -12,6 +12,7 @@ DEFINITIONS = $(DEFINITION_CORE) build/definitions/functions.o build/definitions
 
 PROGRAMS += definitions/build-universe-challenge prover/prove-universes definitions/build-number-sets
 PROGRAMS += definitions/build-real-challenge definitions/build-complex-challenge prover/prove-reals prover/prove-complex
+PROGRAMS += definitions/build-list-challenge prover/prove-lists
 PROGRAMS += definitions/build-cardinal-challenge
 PROGRAMS += prover/prove-cardinals definitions/build-rank-challenge prover/prove-ranks
 
@@ -37,8 +38,11 @@ RECORD_FLAGS = $(foreach call,$(RECORD_CALLS),-Wl,--wrap=$(call))
 .PHONY: all clean
 all: $(PROGRAMS)
 
+# Track actual compilation options, including per-family debug builds.
+include tools/build-flags.mk
+
 # Keep object/dependency files out of the source directories.
-build/%.o: %.c
+build/%.o: %.c build/.compile-flags
 	@mkdir -p $(@D)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
 
@@ -142,7 +146,7 @@ clean:
 	rm -f $(PROGRAMS)
 
 # The same printer core is exercised directly by the C regression tests.
-build/print-dump-library.o: print-dump.c print-dump.h theorem-dump.h
+build/print-dump-library.o: print-dump.c print-dump.h theorem-dump.h build/.compile-flags
 	@mkdir -p $(@D)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -DPRINT_DUMP_LIBRARY -MMD -MP -c $< -o $@
 
@@ -174,13 +178,13 @@ smt/prove-lra: $(COMMON) $(DEFINITIONS) build/prover/sets/theorems.o build/prove
 	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -lgmp -o $@
 
 # The two arithmetic domains share the SMT parser and challenge builder.
-build/smt/build-lia-challenge.o: smt/build-lra-challenge.c
+build/smt/build-lia-challenge.o: smt/build-lra-challenge.c build/.compile-flags
 	@mkdir -p $(@D)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -DMICROMATH_LIA -MMD -MP -c $< -o $@
 smt/build-lia-challenge: build/kernel.o build/theorem-dump.o build/snapshot.o $(DEFINITIONS) build/smt/lra-encoding.o build/smt/build-lia-challenge.o
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
-build/smt/prove-lia.o: smt/prove-lra.c
+build/smt/prove-lia.o: smt/prove-lra.c build/.compile-flags
 	@mkdir -p $(@D)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -DMICROMATH_LIA -MMD -MP -c $< -o $@
 smt/prove-lia: $(COMMON) $(DEFINITIONS) build/prover/sets/theorems.o build/prover/arithmetic/theorems.o build/smt/lra-encoding.o build/smt/lia-certificate.o build/smt/lia-normalize.o build/smt/linear-normalize.o build/smt/lia-conflicts.o build/smt/assumptions.o build/smt/lra-boolean.o build/smt/linear-bridges.o build/smt/prove-lia.o build/sat/clauses.o build/sat/proving-clauses.o build/sat/equality.o $(SAT_LRAT) build/proof-stream.o build/prover/core/export.o build/prover/core/record.o build/proof-file.o
@@ -232,3 +236,13 @@ check: check-reals
 check-complex: build-axioms definitions/build-complex-challenge prover/prove-complex definitions/build-real-challenge prover/prove-reals check-solution
 	python3 tests/test-complex.py
 check: check-complex
+
+# Finite lists require finitary sets and integer addition, not topology/universes.
+definitions/build-list-challenge: build/kernel.o build/theorem-dump.o build/snapshot.o $(DEFINITION_CORE) build/definitions/functions.o build/definitions/set-theory.o build/definitions/arithmetic.o build/definitions/lists.o build/definitions/challenge-cli.o build/definitions/build-list-challenge.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
+prover/prove-lists: $(COMMON) $(DEFINITIONS) build/definitions/lists.o build/prover/sets/theorems.o build/prover/arithmetic/theorems.o build/prover/lists/theorems.o build/proof-stream.o build/proof-file.o build/prover/core/export.o build/prover/core/record.o build/prover/core/theory-cli.o build/prover/prove-lists.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
+
+.PHONY: check-lists
+check-lists: definitions/build-list-challenge prover/prove-lists build-axioms print-dump check-solution
+	python3 tests/test-lists.py

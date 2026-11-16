@@ -667,7 +667,9 @@ static Theorem apply_recipe(const ProofRecipe *recipe,const Symbol *arguments,
         theory_require(strcmp(p->key,key)!=0,"recursive library recipe");
       LibraryBuild current={key,library_building};library_building=&current;
       proof_profile_enter("library recipe build");observe_build(recipe,true);
+      proof_profile_lemma_prepare(key);
       Theorem built=derive_formal(recipe);
+      proof_profile_lemma_end();
       loaded=lemma_require(key,*get_thm(built),library_template_existing,&built);
       ++stats.builds;observe_build(recipe,false);proof_profile_leave();
       library_building=current.previous;
@@ -738,7 +740,9 @@ Theorem proof_recipe_library_template(const ProofRecipe *recipe) {
   if(!key) return proof_recipe_template(recipe);
   Theorem result=lemma_find(key,NULL);
   if(!result) {
+    proof_profile_lemma_prepare(key);
     Theorem built=proof_recipe_template(recipe);
+    proof_profile_lemma_end();
     result=lemma_require(key,*get_thm(built),library_template_existing,&built);
   }
   free(key);return result;

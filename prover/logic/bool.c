@@ -237,6 +237,7 @@ PROFILE_STATIC_PROOF(substitute_in, (Substitution *in, Symbol s), (in,s)) {
       uint64_t started=proof_cache_stats().requests;
       result=proof_cache_get(key);
       if (!result) {
+        theory_budget_unfold(s);
         ThmBody b=*get_thm(node.definition);
         Theorem u=substitute_in(in,b.x), v=b.x==b.y ? u : substitute_in(in,b.y);
         Theorem applied=substitution_app(in,b.f,get_thm(u)->out,get_thm(v)->out);
@@ -374,6 +375,10 @@ PROFILE_PROOF(proof_as_application, (Theorem equality, Symbol f, Symbol x, Symbo
   ScratchMark mark = theory_scratch_mark();
   ThmBody h = *get_thm(equality);
   Theorem application = proof_app(f, x, y);
+  if(h.x!=X || h.y!=Y)
+    theory_diagnose_theorem("proof_as_application expects an equation in X,Y",equality);
+  if(h.f!=get_thm(application)->out)
+    theory_diagnose_terms("proof_as_application: right endpoint",get_thm(application)->out,h.f);
   theory_require(h.x == X && h.y == Y && h.f == get_thm(application)->out,
                  "application conversion requires matching equality");
   if (f == h.f && x == X && y == Y) return theory_scratch_return(mark, equality);
@@ -403,6 +408,7 @@ PROFILE_PROOF(proof_expand_once, (Symbol f, Symbol x, Symbol y), (f, x, y)) {
   ScratchMark mark = theory_scratch_mark();
   Theorem definition = theory_node(f).definition;
   theory_require(definition != 0, "single-step expansion needs a definition");
+  theory_budget_unfold(f);
   ThmBody body = *get_thm(definition);
   Theorem u = proof_app(body.x, x, y);
   Theorem v = body.x == body.y ? u : proof_app(body.y, x, y);
@@ -711,6 +717,12 @@ static Theorem implication_chain_meet(Symbol a,Symbol b,Symbol c) {
 Theorem bool_implication_transitive(Theorem first, Theorem second) {
   ScratchMark mark = theory_scratch_mark();
   ThmBody p = *get_thm(first), q = *get_thm(second);
+  if(p.out!=boolean.True || q.out!=boolean.True || p.f!=boolean.Impl || q.f!=boolean.Impl) {
+    theory_diagnose_theorem("implication composition: first",first);
+    theory_diagnose_theorem("implication composition: second",second);
+  }
+  if(p.out==boolean.True && q.out==boolean.True && p.f==boolean.Impl && q.f==boolean.Impl && p.y!=q.x)
+    theory_diagnose_terms("implication composition: middle formula",q.x,p.y);
   theory_require(p.out == boolean.True && q.out == boolean.True &&
                  p.f == boolean.Impl && q.f == boolean.Impl && p.y == q.x,
                  "implication composition needs a matching middle formula");

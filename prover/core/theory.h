@@ -18,6 +18,29 @@ typedef struct {
  * Failures terminate even in NDEBUG builds. Do not retain get_thm() pointers
  * across kernel calls. Names supplied to theory_opaque must outlive the theory. */
 void theory_require(bool ok, const char *operation);
+/* Bounded read-only diagnostics: no definitions, proofs, or normalization.
+ * Names are escaped; raw IDs remain authoritative. Structural difference is
+ * not a claim that the terms are mathematically unequal. */
+void theory_diagnose_terms(const char *operation, Symbol expected, Symbol actual);
+void theory_diagnose_theorem(const char *operation, Theorem actual);
+/* Optional fail-fast development guard. Zero disables that limit. Kernel-call
+ * limits require active proof recording (the --wrap adapter supplies ticks).
+ * Unfold limits count actual recursive definition substitutions and explicit
+ * single-step expansions, including unnamed nodes. They work without recording.
+ * Nested scopes count inclusive work; close in LIFO order. No rollback or
+ * unproved fallback: exhaustion terminates generation. Labels must outlive scope. */
+typedef struct TheoryBudget {
+  const char *label;
+  Symbol first, second, recent[8];
+  uint64_t steps, unfolds, step_limit, unfold_limit;
+  struct TheoryBudget *previous;
+} TheoryBudget;
+void theory_budget_begin(TheoryBudget *, const char *label, Symbol first, Symbol second,
+                         uint64_t steps, uint64_t unfolds);
+void theory_budget_end(TheoryBudget *);
+/* Instrumentation hooks, not proof operations. */
+void theory_budget_step(void);
+void theory_budget_unfold(Symbol operation);
 /* Protect a consecutive block. Unlike scratch, reserved slots survive resets.
  * Free-list selection/coalescing is constant-time; marking a block is linear
  * in its size, with amortized table growth. No address ordering is promised. */

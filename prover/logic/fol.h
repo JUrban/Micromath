@@ -14,6 +14,7 @@ typedef struct FolFold {
   struct FolFold *previous, *previous_operation;
   unsigned binders;
   bool function_data;
+  bool unfold;
 } FolFold;
 /* Prove and remember f(X,Y)=f(X,X), using its definition. */
 Theorem fol_prove_unary(Symbol operation);
@@ -21,6 +22,10 @@ Theorem fol_prove_unary(Symbol operation);
  * This does not assert context independence; that still needs a context law. */
 Theorem fol_prove_constant(Symbol operation);
 void fol_fold_begin(FolFold *, Symbol operation);
+/* Temporarily expand this one definition, restoring any enclosing fold on
+ * fol_fold_end. For deriving a raw representation lemma beneath a named
+ * interface; all conversions still require ordinary kernel equations. */
+void fol_unfold_begin(FolFold *, Symbol operation);
 /* Bits 1/2 mark arguments binding one context item. Transport rebases these
  * bodies instead of composing them directly with the environment. An
  * incorrect mask fails to prove the required law; it grants no assumption. */
@@ -35,6 +40,17 @@ void fol_fold_model_begin(FolFold *, Symbol operation, bool second);
  * is checked from the definition; it is not valid for arbitrary binders. */
 void fol_fold_function_data_begin(FolFold *, Symbol operation);
 void fol_fold_end(FolFold *);
+/* A proof-side expression interface, not trusted metadata. arity=-1 leaves
+ * substitution laws alone; 0/1 proves constant/unary laws from the definition.
+ * All requested laws are prepared before ANY fold in the group is installed.
+ * Load mathematical prerequisites before beginning the group. */
+typedef struct {
+  Symbol operation;
+  unsigned binders;
+  int arity;
+} FolOperator;
+void fol_operators_begin(FolFold *storage, size_t count, const FolOperator *);
+void fol_operators_end(FolFold *storage, size_t count);
 /* Prove the registered transport shape, including at the identity environment. */
 Theorem fol_fold_context(Symbol operation,Symbol first,Symbol second,Symbol environment);
 
@@ -100,6 +116,32 @@ Theorem fol_match_with(Symbol first, Symbol second, const FolMatchOptions *);
  * A failed attempt may emit valid unused proof steps, but no assumptions.
  * A successful result is the exact kernel equality first = second(X,Y). */
 Theorem fol_equal(Symbol first, Symbol second);
+/* Explicit checked alignment of a guarded proof. Identical nodes return the
+ * input unchanged; otherwise use fol_equal with the current fold scopes and
+ * budgets. No weakening, Boolean equivalence search, or guard removal occurs.
+ * Nonconvertible expressions fail with the normal comparison diagnostics. */
+Theorem fol_align_conclusion(Theorem guarded, Symbol conclusion);
+Theorem fol_align_guard(Theorem guarded, Symbol guard);
+/* Opt-in application boundary: only fol_match_with, never the broader
+ * fol_equal fallback. NULL options selects 256 matching visits with binders.
+ * Active folds and explicit boundaries are respected. Failure diagnoses the
+ * endpoints and stops; guards must already agree (no implicit weakening).
+ * Matching visits are not a hard limit on generated kernel calls.
+ * Identical conclusions return the input theorem without scratch work. */
+Theorem fol_align_conclusion_bounded(Theorem, Symbol, const FolMatchOptions *);
+/* Convert a closed kernel equation to an application theorem after bounded
+ * definitional endpoint matching. No change of the left endpoint, guard, or
+ * logical content. This is the named/expanded boundary for old library laws. */
+Theorem fol_as_application_bounded(Theorem, Symbol f, Symbol x, Symbol y,
+                                   const FolMatchOptions *);
+Theorem fol_apply_bounded(Theorem guarded_implication, Theorem premise,
+                          const FolMatchOptions *);
+Theorem fol_eq_rewrite_bounded(Theorem premise, Theorem guarded_equality,
+                               const FolMatchOptions *);
+/* Align the conclusion to the selected endpoint, then consume an ordinary
+ * kernel equation {left,right,X,Y}. These are not object-eq rewrites. */
+Theorem fol_rewrite(Theorem guarded, Theorem equation);
+Theorem fol_rewrite_reverse(Theorem guarded, Theorem equation);
 /* First try a planned exact equality of the bodies and lift by congruence.
  * Otherwise compare at ONE common counterexample to pointwise equality of
  * their rounded bodies, then lift with a shared lemma.

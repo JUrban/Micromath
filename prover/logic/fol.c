@@ -3,11 +3,42 @@
 #include "prover/core/load-axioms.h"
 #include <string.h>
 #include <stdlib.h>
+#include <stdio.h>
+#include <errno.h>
 #include "prover/core/profile.h"
 #include "prover/logic/fol.h"
+#include "prover/logic/proof-view.h"
 #include "prover/sets/context.h"
 #include "prover/core/cache.h"
 #include "prover/core/recipes.h"
+
+/* Opt-in budgets for each public comparison/evaluation. Parent scopes retain
+ * all nested work, including lazy transport-law preparation. */
+static bool fol_budget(TheoryBudget *scope,const char *name,Symbol a,Symbol b) {
+  static bool initialized;
+  static uint64_t limits[2];
+  if(!initialized) {
+    const char *names[]={"MICROMATH_FOL_STEP_LIMIT","MICROMATH_FOL_UNFOLD_LIMIT"};
+    for(unsigned i=0;i<2;++i) {
+      const char *value=getenv(names[i]);if(!value)continue;
+      theory_require(*value && strspn(value,"0123456789")==strlen(value),names[i]);
+      errno=0;char *end;unsigned long long n=strtoull(value,&end,10);
+      theory_require(!errno && !*end && n<=UINT64_MAX,names[i]);limits[i]=n;
+    }
+    initialized=true;
+  }
+  if(!limits[0] && !limits[1])return false;
+  theory_budget_begin(scope,name,a,b,limits[0],limits[1]);return true;
+}
+#define BUDGETED_FOL(name, args, call, first, second) \
+  static Theorem name##_budget_body args; \
+  PROFILE_PROOF(name,args,call) { \
+    TheoryBudget scope; bool active=fol_budget(&scope,#name,first,second); \
+    Theorem result=name##_budget_body call; \
+    if(active)theory_budget_end(&scope); \
+    return result; \
+  } \
+  static Theorem name##_budget_body args
 
 static Theorem unary_arguments(Symbol s) {
   TheoryNode node=theory_node(s);
@@ -115,6 +146,11 @@ void fol_fold_binder_begin(FolFold *scope, Symbol operation,unsigned binders) {
   theory_require(binders<4,"folding binder mask");
   fold_begin(scope,operation,binders);
 }
+void fol_unfold_begin(FolFold *scope, Symbol operation) {
+  FolFold *previous=fold_lookup(operation,1);
+  fold_begin(scope,operation,previous?previous->binders:0);
+  scope->unfold=true;
+}
 void fol_fold_function_data_begin(FolFold *scope,Symbol operation) {
   fold_begin(scope,operation,2);
   scope->function_data=true;
@@ -142,6 +178,27 @@ void fol_fold_end(FolFold *scope) {
   fold_remove((uintptr_t)scope,2);
   if(!folds){free(fold_index);fold_index=NULL;fold_capacity=fold_used=fold_tombs=0;}
 }
+void fol_operators_begin(FolFold *storage,size_t count,const FolOperator *ops) {
+  theory_require(!count || (storage && ops),"operator group storage");
+  /* Validate the entire descriptor before touching the fold stack. */
+  for(size_t i=0;i<count;++i) {
+    theory_require(ops[i].operation>Y && theory_node(ops[i].operation).definition,
+                   "defined operator interface");
+    theory_require(ops[i].binders<4 && ops[i].arity>=-1 && ops[i].arity<=2,
+                   "operator interface signature");
+  }
+  for(size_t i=0;i<count;++i) {
+    if(ops[i].arity==0)fol_prove_constant(ops[i].operation);
+    else if(ops[i].arity==1)fol_prove_unary(ops[i].operation);
+  }
+  for(size_t i=0;i<count;++i) {
+    proof_recipes_add_constructor(ops[i].operation);
+    fol_fold_binder_begin(storage+i,ops[i].operation,ops[i].binders);
+  }
+}
+void fol_operators_end(FolFold *storage,size_t count) {
+  while(count)fol_fold_end(storage+--count);
+}
 /* While deriving a context law, process each named definition dependency
  * through its own law. Context maps have their own substitution rules. */
 static bool context_dependency(Symbol operation,SymbolSyntax *syntax) {
@@ -150,7 +207,9 @@ static bool context_dependency(Symbol operation,SymbolSyntax *syntax) {
     theory_node(operation).definition && prover_library_syntax(operation,syntax);
 }
 static bool folded(Symbol operation) {
-  if ((!deriving_fold || operation<deriving_fold) && fold_lookup(operation,1))return true;
+  FolFold *scope=fold_lookup(operation,1);
+  if(scope && scope->unfold)return false;
+  if ((!deriving_fold || operation<deriving_fold) && scope)return true;
   SymbolSyntax syntax;return context_dependency(operation,&syntax);
 }
 static unsigned folded_binders(Symbol operation) {
@@ -323,7 +382,10 @@ static Theorem environment_find(EnvironmentMemo *m,Symbol source) {
 }
 static void environment_save(EnvironmentMemo *m,Symbol source,Theorem result) {
   if(!result || theory_is_reserved(result))return;
-  theory_require(get_thm(result)->out==source,"environment reduction source");
+  if(get_thm(result)->out!=source) {
+    theory_diagnose_terms("environment reduction source",source,get_thm(result)->out);
+    theory_require(false,"environment reduction source");
+  }
   if(m->environment_count>=m->environment_capacity/2) {
     size_t next=m->environment_capacity?m->environment_capacity*2:64;
     theory_require(next>m->environment_capacity && next<=SIZE_MAX/sizeof(EnvironmentReduction),"environment reduction capacity");
@@ -526,7 +588,7 @@ static Theorem evaluate_in_uncached(Symbol formula, Symbol env) {
     return theory_scratch_return(mark,proof_trans(result,
       proof_congruence(h.f,first,proof_refl(quant_rebase(h.y,env)))));
   }
-  if (connective(h.f) || h.f == equality_axioms.Eq || (sets.In && h.f==sets.In) || h.f==conditional.Ite || h.f==boolean.Pair) {
+  if (connective(h.f) || h.f == equality_axioms.Eq || (sets.In && h.f==sets.In) || h.f==conditional.Ite || h.f==boolean.Pair || h.f==boolean.P0 || h.f==boolean.P1) {
     Theorem result = ctx_congruence(h.f, h.x, h.y, env);
     Theorem first = evaluate_in(h.x, env), second = h.x == h.y ? first : evaluate_in(h.y, env);
     return theory_scratch_return(mark, proof_trans(result, proof_congruence(h.f, first, second)));
@@ -608,7 +670,7 @@ static Theorem evaluate_uncached(Symbol witness, Symbol body) {
   return theory_scratch_return(mark,proof_trans(result,evaluate_rounded_in(original,env)));
 }
 
-PROFILE_PROOF(fol_compose, (Symbol formula, Symbol environment), (formula,environment)) {
+BUDGETED_FOL(fol_compose, (Symbol formula, Symbol environment), (formula,environment),formula,environment) {
   ScratchMark mark=theory_scratch_mark();
   EvaluationMemo memo={0},*previous=evaluation_memo;evaluation_memo=&memo;
   Theorem result=evaluation_end(&memo,previous,evaluate_in(formula,environment));
@@ -625,11 +687,11 @@ static Theorem evaluate_cached(Symbol witness,Symbol body) {
   return result;
 }
 
-PROFILE_PROOF(fol_evaluate, (Symbol witness, Symbol body), (witness, body)) {
+BUDGETED_FOL(fol_evaluate, (Symbol witness, Symbol body), (witness, body),witness,body) {
   EvaluationMemo memo={0},*previous=evaluation_memo;evaluation_memo=&memo;
   return evaluation_end(&memo,previous,evaluate_cached(witness,body));
 }
-Theorem fol_evaluate_using(Symbol witness,Symbol body,size_t count,const Theorem *values) {
+BUDGETED_FOL(fol_evaluate_using,(Symbol witness,Symbol body,size_t count,const Theorem *values),(witness,body,count,values),witness,body) {
   theory_require(!count || values,"evaluation value proofs");
   EvaluationMemo memo={0},*previous=evaluation_memo;evaluation_memo=&memo;
   for(size_t i=0;i<count;++i) {
@@ -656,7 +718,7 @@ static void evaluate_both(Symbol witness,Symbol first,Symbol second,Theorem *lef
   *right=evaluation_end(&memo,previous,*right);
 }
 
-PROFILE_PROOF(fol_value, (Symbol witness, Symbol body), (witness,body)) {
+BUDGETED_FOL(fol_value, (Symbol witness, Symbol body), (witness,body),witness,body) {
   ScratchMark mark=theory_scratch_mark();
   Theorem result=proof_expand(context.Let,witness,body);
   EvaluationMemo memo={0},*previous=evaluation_memo;evaluation_memo=&memo;
@@ -757,7 +819,11 @@ static bool match_boundary(Symbol s, const Match *m) {
     quantifiers.Exists,quantifiers.AllImpl,quantifiers.ExistsAnd,sets.In,
     sets.Upair,sets.Iunion,sets.Powerset,sets.Subset,sets.Singleton,sets.Bigunion,
     sets.Image,sets.Union2,sets.IsTransitiveSet};
-  if (s<=Y || folded(s) || match_guarded(s,m) || prover_library_constructor(s)) return true;
+  /* An explicit local unfold also overrides registration as a named library
+   * constructor. Caller-supplied boundaries and kernel primitives still win. */
+  FolFold *scope=fold_lookup(s,1);
+  if (s<=Y || folded(s) || match_guarded(s,m) ||
+      (prover_library_constructor(s) && !(scope && scope->unfold))) return true;
   for (size_t i=0;i<sizeof(ops)/sizeof(*ops);++i) if (s==ops[i]) return true;
   return false;
 }
@@ -771,6 +837,20 @@ static bool match_application(Symbol s, ThmBody *h, const Match *m) {
   if (!d) return false;
   *h=*get_thm(d);
   return true;
+}
+/* Proof construction may register a projection simplification while a
+ * reduction is in flight. Reattach the stored application equation when
+ * its now-canonical call is the source (or already the result) of the step. */
+static Theorem match_retain_source(Symbol source,Theorem result) {
+  if(!result || get_thm(result)->out==source)return result;
+  Theorem def=theory_node(source).definition;
+  if(def) {
+    Theorem alias=proof_equation(def);
+    if(get_thm(alias)->f==get_thm(result)->f)return alias;
+    if(get_thm(alias)->f==get_thm(result)->out)return proof_trans(alias,result);
+  }
+  theory_diagnose_terms("head reduction source",source,get_thm(result)->out);
+  theory_require(false,"head reduction source");return 0;
 }
 static Theorem match_head(Symbol s, Match *m);
 /* Expose just the environment head needed by a blocked projection/lift.
@@ -808,7 +888,8 @@ static Theorem match_context_step(Symbol body, Symbol env, Match *m) {
     return definition_context(body,X,theory_node(body).unary?X:Y,env,binders);
   }
   if (!match_application(body,&h,m)) return 0;
-  if(body!=h.f && h.x==X && (h.y==Y || (h.y==X && theory_node(h.f).unary))) {
+  if(body!=h.f && (term(h.f,h.x,h.y)!=body ||
+      (h.x==X && (h.y==Y || (h.y==X && theory_node(h.f).unary))))) {
     Theorem definition=theory_node(body).definition;
     if(definition) return proof_congruence(context.Comp,proof_equation(definition),proof_refl(env));
   }
@@ -842,16 +923,16 @@ static Theorem match_context(Symbol body,Symbol env,Match *m) {
   Symbol source=ctx_comp(body,env);
   Theorem result=environment_find(&m->environments,source);
   if(result)return result;
-  result=match_context_step(body,env,m);
+  result=match_retain_source(source,match_context_step(body,env,m));
   environment_save(&m->environments,source,result);
   return result;
 }
 static Theorem match_head_uncached(Symbol s, Match *m);
 static Theorem match_head(Symbol s,Match *m) {
-  if(!m->memo_heads)return match_head_uncached(s,m);
+  if(!m->memo_heads)return match_retain_source(s,match_head_uncached(s,m));
   Theorem result=environment_find(&m->heads,s);
   if(result)return result;
-  result=match_head_uncached(s,m);
+  result=match_retain_source(s,match_head_uncached(s,m));
   environment_save(&m->heads,s,result);
   return result;
 }
@@ -860,12 +941,27 @@ static Theorem match_head_uncached(Symbol s, Match *m) {
   --m->fuel;
   ThmBody h;
   if (!match_application(s,&h,m) || match_guarded(h.f,m)) return 0;
-  /* Imported definitions can retain an application that becomes a diagonal
-   * alias after the operator's unary law has been proved. First bridge that
-   * alias: unfolding the canonical call directly would have the wrong LHS. */
-  if (s!=h.f && h.x==X && (h.y==Y || (h.y==X && theory_node(h.f).unary))) {
+  /* Imported definitions can retain calls now simplified by the application
+   * builder (unary aliases or projections of a newly defined pair). Bridge
+   * to the canonical call before unfolding: the reduction must start at s. */
+  if (s!=h.f) {
     Theorem d=theory_node(s).definition;
-    if (d) return proof_equation(d);
+    if (d && term(h.f,h.x,h.y)!=s) return proof_equation(d);
+  }
+  /* A blocked object projection needs only the operand's pair head, just
+   * like a blocked context projection. Never normalize the pair's fields. */
+  if ((h.f==boolean.P0 || h.f==boolean.P1) && h.x==h.y) {
+    Theorem operand=match_environment_head(h.x,m);
+    if(operand) {
+      Theorem step=proof_diagonal_congruence(h.f,operand);
+      /* Preparing the operand equality can itself canonicalize this call. */
+      if(get_thm(step)->out!=s) {
+        Theorem def=theory_node(s).definition;
+        theory_require(def!=0,"projection application definition");
+        step=proof_trans(proof_equation(def),step);
+      }
+      return step;
+    }
   }
   if (h.f==conditional.Ite && h.y==term(boolean.Pair,boolean.True,boolean.False)) {
     ThmBody inner;
@@ -1012,7 +1108,7 @@ static Theorem match_uncached(Symbol a, Symbol b, Match *m) {
   theory_scratch_reset(mark);
   return 0;
 }
-PROFILE_PROOF(fol_match, (Symbol first, Symbol second), (first,second)) {
+BUDGETED_FOL(fol_match, (Symbol first, Symbol second), (first,second),first,second) {
   static const FolMatchOptions options={.work_limit=2048};
   return fol_match_with(first,second,&options);
 }
@@ -1098,7 +1194,8 @@ static Symbol planned_context(Symbol body,Symbol env,EqualPlanner *p) {
   unsigned mask;
   if(available_context(body,&mask))return term(body,rebase_argument(X,env,mask,false),rebase_argument(theory_node(body).unary?X:Y,env,mask,true));
   if(!match_application(body,&h,m))return 0;
-  if(body!=h.f && h.x==X && (h.y==Y || (h.y==X && theory_node(h.f).unary)))
+  if(body!=h.f && (term(h.f,h.x,h.y)!=body ||
+      (h.x==X && (h.y==Y || (h.y==X && theory_node(h.f).unary)))))
     return ctx_comp(term(h.f,h.x,h.y),env);
   if(available_context(h.f,&mask))return term(h.f,rebase_argument(h.x,env,mask,false),rebase_argument(h.y,env,mask,true));
   if(h.f==context.Lift && pair && stack.x==context.Bvar0) {
@@ -1121,6 +1218,10 @@ static Symbol planned_head_uncached(Symbol s,EqualPlanner *p) {
   --m->fuel;
   ThmBody h;if(!match_application(s,&h,m))return 0;
   if(s!=h.f && h.x==X && (h.y==Y || (h.y==X && theory_node(h.f).unary)))return term(h.f,h.x,h.y);
+  if((h.f==boolean.P0 || h.f==boolean.P1) && h.x==h.y) {
+    Symbol operand=planned_environment_head(h.x,p);
+    if(operand)return term(h.f,operand,operand);
+  }
   if(h.f==conditional.Ite && h.y==term(boolean.Pair,boolean.True,boolean.False)) {
     ThmBody inner;
     if(match_application(h.x,&inner,m) && inner.f==conditional.Ite && inner.y==h.y)return h.x;
@@ -1361,11 +1462,17 @@ static Theorem equal_uncached(Symbol first, Symbol second) {
   Match m={.fuel=expected.work_limit,.options=&expected,.binders=true};
   matched=match_end(&m,match_lazy(first,second,&m));
   if (matched) return theory_scratch_return(mark,matched);
+  theory_diagnose_terms("fol_equal (structural view; matching already failed)",first,second);
+  fputs("  active folds (newest first, at most 16):",stderr);
+  unsigned shown=0;
+  for(FolFold *scope=folds;scope && shown<16;scope=scope->previous,++shown)
+    fprintf(stderr," s%llu/binders=%u",(unsigned long long)scope->operation,scope->binders);
+  fputc('\n',stderr);
   theory_require(false,!m.fuel ? "first-order matching budget exhausted" : "binder comparison has different atoms or connectives");
   return 0;
 }
 
-PROFILE_PROOF(fol_equal, (Symbol first, Symbol second), (first, second)) {
+BUDGETED_FOL(fol_equal, (Symbol first, Symbol second), (first, second),first,second) {
   /* Recursive inclusive totals count a kernel step at every comparison
    * depth. This additional outer scope measures the actual union of work. */
   static unsigned depth;
@@ -1379,6 +1486,89 @@ PROFILE_PROOF(fol_equal, (Symbol first, Symbol second), (first, second)) {
   if (!--depth) proof_profile_leave();
   proof_cache_put(key,result,started);
   return result;
+}
+
+static Theorem align_guarded(Theorem guarded,Symbol target,bool guard) {
+  proof_guarded_view(guarded);
+  ThmBody h=*get_thm(guarded);
+  Symbol source=guard?h.x:h.y;
+  if(source==target)return guarded;
+  ScratchMark mark=theory_scratch_mark();
+  Theorem conversion=fol_equal(source,target);
+  Theorem result=guard?logic_change_guard(guarded,conversion):logic_rewrite(guarded,conversion);
+  return theory_scratch_return(mark,result);
+}
+Theorem fol_align_conclusion(Theorem guarded,Symbol conclusion) {
+  return align_guarded(guarded,conclusion,false);
+}
+Theorem fol_align_guard(Theorem guarded,Symbol guard) {
+  return align_guarded(guarded,guard,true);
+}
+Theorem fol_align_conclusion_bounded(Theorem guarded,Symbol target,const FolMatchOptions *options) {
+  static const FolMatchOptions defaults={.work_limit=256,.binders=true};
+  proof_guarded_view(guarded);
+  Symbol source=get_thm(guarded)->y;
+  if(source==target)return guarded;
+  ScratchMark mark=theory_scratch_mark();
+  if(!options)options=&defaults;
+  Theorem conversion=fol_match_with(source,target,options);
+  if(!conversion){
+    theory_diagnose_terms("bounded conclusion alignment",source,target);
+    fprintf(stderr,"  matching visit limit: %u; explicit boundaries: %zu; no fol_equal fallback\n",
+      options->work_limit,options->boundary_count);
+    theory_require(false,"bounded alignment needs an explicit conversion or matching premise");
+  }
+  return theory_scratch_return(mark,logic_rewrite(guarded,conversion));
+}
+Theorem fol_as_application_bounded(Theorem equation,Symbol f,Symbol x,Symbol y,
+                                   const FolMatchOptions *options) {
+  static const FolMatchOptions defaults={.work_limit=256,.binders=true};
+  proof_equation_view(equation);
+  ScratchMark mark=theory_scratch_mark();
+  Symbol source=get_thm(equation)->f,target=term(f,x,y);
+  if(source!=target) {
+    Theorem conversion=fol_match_with(source,target,options?options:&defaults);
+    if(!conversion) {
+      theory_diagnose_terms("bounded application endpoint",source,target);
+      theory_require(false,"application endpoint needs an explicit conversion");
+    }
+    equation=proof_trans(equation,conversion);
+  }
+  return theory_scratch_return(mark,proof_as_application(equation,f,x,y));
+}
+static void bounded_guards(Theorem law,Theorem premise) {
+  proof_guarded_view(law);proof_guarded_view(premise);
+  Symbol expected=get_thm(law)->x,actual=get_thm(premise)->x;
+  if(expected!=actual)theory_diagnose_terms("bounded application guard",expected,actual);
+  theory_require(expected==actual,"bounded application does not weaken or align guards");
+}
+Theorem fol_apply_bounded(Theorem law,Theorem premise,const FolMatchOptions *options) {
+  bounded_guards(law,premise);
+  ThmBody implication=app(get_thm(law)->y,boolean.Impl);
+  ScratchMark mark=theory_scratch_mark();
+  Theorem aligned=fol_align_conclusion_bounded(premise,implication.x,options);
+  return theory_scratch_return(mark,logic_apply(law,aligned));
+}
+Theorem fol_eq_rewrite_bounded(Theorem premise,Theorem equality,const FolMatchOptions *options) {
+  bounded_guards(equality,premise);
+  ThmBody equation=app(get_thm(equality)->y,equality_axioms.Eq);
+  ScratchMark mark=theory_scratch_mark();
+  Theorem aligned=fol_align_conclusion_bounded(premise,equation.x,options);
+  return theory_scratch_return(mark,logic_eq_rewrite(aligned,equality));
+}
+static Theorem aligned_rewrite(Theorem guarded,Theorem equation,bool reverse) {
+  proof_equation_view(equation);
+  ThmBody e=*get_thm(equation);
+  ScratchMark mark=theory_scratch_mark();
+  Theorem aligned=fol_align_conclusion(guarded,reverse?e.f:e.out);
+  Theorem result=reverse?logic_rewrite_reverse(aligned,equation):logic_rewrite(aligned,equation);
+  return theory_scratch_return(mark,result);
+}
+Theorem fol_rewrite(Theorem guarded,Theorem equation) {
+  return aligned_rewrite(guarded,equation,false);
+}
+Theorem fol_rewrite_reverse(Theorem guarded,Theorem equation) {
+  return aligned_rewrite(guarded,equation,true);
 }
 
 Theorem fol_all_conjunction(Symbol first, Symbol second) {
