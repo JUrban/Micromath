@@ -205,7 +205,11 @@ int main(int argc, char **argv) {
   proof_recipes_end();
   theory_require(theory_scratch_mark()==outer,"reference scope releases scratch");
 
-  proof_recipes_begin_standard(64,true);
+  /* This combined suite currently prepares 107 recipes, including nested
+   * helpers. Keep it on the sharing path; table exhaustion is tested below
+   * with capacity one, independently of the no-new-reservations assertion. */
+  enum { suite_recipe_capacity=128 };
+  proof_recipes_begin_standard(suite_recipe_capacity,true);
   start=record_proof_input_steps();
   for (unsigned i=0;i<2;++i) for (unsigned kind=0;kind<kinds;++kind) {
     ScratchMark mark=theory_scratch_mark();
@@ -213,6 +217,8 @@ int main(int argc, char **argv) {
     theory_scratch_reset(mark);
   }
   uint64_t shared=record_proof_input_steps()-start;
+  theory_require(proof_recipes_stats().builds<suite_recipe_capacity,
+                 "mathematical recipe suite fits the sharing table");
   theory_require(shared<direct,"mathematical schemas reduce derivation work");
   size_t reserved=theory_reserved_count();
   uint64_t builds=proof_recipes_stats().builds;
