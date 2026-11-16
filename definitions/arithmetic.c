@@ -1,5 +1,6 @@
 #include <string.h>
 #include "arithmetic.h"
+#include "auxiliary.h"
 /* Negative integers are singleton(n), n a positive natural. No infinity,
  * universe, literal, or arithmetic axioms are used. All operation inputs are
  * normalized; bodies of naturalRecursion receive (index,previous value). */
@@ -47,6 +48,40 @@ static Operations operations(DefinitionState *s) {
 #define Less(x,y) A(sLess,x,y)
 #define Min(x,y) A(sMin,x,y)
 #define Max(x,y) A(sMax,x,y)
+/* Rounded parity of the normalized natural input. The outer rounding makes
+ * the Boolean interface unconditional without a separate induction theorem. */
+static Symbol build_NatParity(DefinitionState *s) {
+  Operations o=operations(s);Symbol rec=require_natural_recursion(s),normalize=require_to_nat(s),round=definition_symbol(s,"ite.RoundBool");
+  return definition_expression(s,U(round,A(rec,PAIR(ZERO,U(normalize,R(X))),NOT(P1(B)))));
+}
+Symbol require_natural_parity(DefinitionState *s) {
+  static const DefinitionRecipe r={"definition.arithmetic.natParity.v1","natParity",1,0,build_NatParity,NULL};
+  return definition_require(s,&r);
+}
+static Symbol challenge_nat_parity_zero(DefinitionState *s) {
+  Operations o=operations(s);Symbol parity=require_natural_parity(s);
+  return definition_expression(s,EQ(U(parity,ZERO),ZERO));
+}
+static Symbol challenge_nat_parity_normalize(DefinitionState *s) {
+  Operations o=operations(s);Symbol parity=require_natural_parity(s),normalize=require_to_nat(s);
+  return definition_expression(s,EQ(U(parity,U(normalize,R(X))),U(parity,R(X))));
+}
+static Symbol challenge_nat_parity_step(DefinitionState *s) {
+  Operations o=operations(s);Symbol parity=require_natural_parity(s),next=require_natural_successor(s);
+  return definition_expression(s,EQ(U(parity,U(next,R(X))),NOT(U(parity,R(X)))));
+}
+static Symbol challenge_nat_parity_two_steps(DefinitionState *s) {
+  Operations o=operations(s);Symbol parity=require_natural_parity(s),next=require_natural_successor(s);
+  return definition_expression(s,EQ(U(parity,U(next,U(next,R(X)))),U(parity,R(X))));
+}
+static Symbol challenge_nat_parity_add(DefinitionState *s) {
+  Operations o=operations(s);Symbol parity=require_natural_parity(s),add=require_integer_add(s),normalize=require_to_nat(s),xor=require_xor(s);
+  return definition_expression(s,EQ(U(parity,A(add,U(normalize,R(X)),U(normalize,R(Y)))),A(xor,U(parity,R(X)),U(parity,R(Y)))));
+}
+static Symbol challenge_nat_parity_rounded(DefinitionState *s) {
+  Operations o=operations(s);Symbol parity=require_natural_parity(s),round=definition_symbol(s,"ite.RoundBool");
+  return definition_expression(s,EQ(U(round,U(parity,R(X))),U(parity,R(X))));
+}
 static Symbol build_Int(DefinitionState *s) {
   Operations o=operations(s);
   Symbol sNat=require_natural(s);
@@ -903,6 +938,12 @@ static Symbol challenge_positive_mul(DefinitionState *s) {
   return definition_expression(s,EQ(ToNat(Mul(R(X),ToNat(R(Y)))),Mul(ToNat(R(X)),ToNat(R(Y)))));
 }
 static const DefinitionChallenge challenges[]={
+  {"nat-parity-zero","Zero has even parity",{"challenge.arithmetic.nat-parity-zero.v1",NULL,1,0,challenge_nat_parity_zero,NULL}},
+  {"nat-parity-normalize","Parity depends only on the normalized natural input",{"challenge.arithmetic.nat-parity-normalize.v1",NULL,1,0,challenge_nat_parity_normalize,NULL}},
+  {"nat-parity-step","Natural successor toggles parity",{"challenge.arithmetic.nat-parity-step.v1",NULL,1,0,challenge_nat_parity_step,NULL}},
+  {"nat-parity-two-steps","Two natural successors preserve parity",{"challenge.arithmetic.nat-parity-two-steps.v1",NULL,1,0,challenge_nat_parity_two_steps,NULL}},
+  {"nat-parity-add","Parity of a natural sum is exclusive-or of the parities",{"challenge.arithmetic.nat-parity-add.v1",NULL,2,0,challenge_nat_parity_add,NULL}},
+  {"nat-parity-rounded","Natural parity is a rounded Boolean",{"challenge.arithmetic.nat-parity-rounded.v1",NULL,1,0,challenge_nat_parity_rounded,NULL}},
   {"int-add-cancel-left","Addition cancels on normalized arguments",{"challenge.arithmetic.int-add-cancel-left.v1",NULL,2,0,challenge_int_add_cancel_left,NULL}},
   {"natural-add-interval","A translated natural interval completes an initial segment",{"challenge.arithmetic.natural-add-interval.v1",NULL,2,0,challenge_natural_add_interval,NULL}},
   {"int-positive-part-mul","Positive part commutes with natural scaling",{"challenge.arithmetic.int-positive-part-mul.v1",NULL,2,0,challenge_positive_mul,NULL}},

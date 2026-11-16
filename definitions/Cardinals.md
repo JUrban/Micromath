@@ -569,3 +569,127 @@ its disjoint complement, apply finite-disjoint-union, and use the existing
 natural-addition interval theorem. Neither proof adds another induction.
 These bounds are used in the indexed-universe domain proofs; the cardinal
 proof suite independently checks and reloads them from the finitary foundation.
+
+## Finite families and predicate closure
+
+`finite-union-closure` takes a finite family X and a binder predicate Y. If Y
+holds on the empty set, is closed under binary union, and holds on every member
+of X, then Y holds on bigunion(X). Predicate applications are Boolean-rounded,
+so no Boolean-valuedness assumption on Y is required. The two sets in the binary
+closure hypothesis are quantified as one pair.
+
+This is proved once from finite-set induction and the general set equation
+`bigunion(A union {x}) = bigunion(A) union x`. Topology specializes it for
+neighborhood separation and boundedness; those proofs supply the empty and
+binary-union premises instead of repeating induction. It is available from the
+finitary fragment and can be stored and retrieved as a named cardinal theorem.
+
+
+### Finite parity under disjoint union
+
+`finite-parity-disjoint-union` states that for disjoint finite sets X and Y,
+`setParity(union2(X,Y)) = xor(setParity(X),setParity(Y))`.
+It uses the cardinality addition law and the arithmetic theorem
+`natParity(intAdd(toNat(X),toNat(Y))) = xor(natParity(X),natParity(Y))`.
+The latter is proved by natural induction; the set theorem only transports
+that equation and the known naturalness of finite cardinalities. Both are
+available in the finitary fragment and reusable from saved theories.
+
+
+### Symmetric difference and parity equality
+
+`require_symmetric_difference` loads the definition of `X △ Y` as the union
+of `X minus Y` and `Y minus X`. The membership theorem states that membership
+is XOR, without a finiteness premise. For finite inputs,
+`finite-parity-symmetric-difference` provides both finite closure and
+`setParity(X △ Y) = xor(setParity(X),setParity(Y))`.
+`finite-parity-equality` then gives the proposition equality
+`eq(setParity(X),setParity(Y)) = not(setParity(X △ Y))`.
+These reuse finite disjoint-union parity and Boolean cancellation, and require
+only the finitary fragment. Roundedness of set parity is used explicitly for
+the final equality-predicate characterization.
+
+
+### Parity of small sets
+
+`set-parity-singleton` states `setParity(singleton X) = true`.
+`set-parity-distinct-pair` states
+`not(eq(X,Y)) -> eq(setParity(upair(X,Y)),false)`.
+Both reuse finite insertion parity. The distinctness premise is essential:
+a pair with equal entries is a singleton. These are reusable finitary
+lemmas for cancelling two distinct changes in a finite set.
+
+
+### Finite-sequence parity support
+
+`finite-parity-conditional-insert` proves, for finite `A` and `x` outside `A`,
+`setParity(ite(C,union2(A,singleton(x)),A)) = xor(setParity(A),roundBool(C))`.
+The variables are packed as `X=(A,x), Y=C`. It transports the existing
+insertion parity law through the binder-aware `ite` interface, then applies
+a two-atom Boolean equation. No case split or new axiom is used.
+
+The named `sequenceChanges(n,F)` selects the indices below `toNat(n)` at
+which `roundBool(graphApply(F,k))` and
+`roundBool(graphApply(F,natSucc(k)))` differ.
+`sequence-changes-membership` exposes precisely that bounded predicate.
+No function-typing or Boolean-valuedness premise is required; graph application
+is total and its values are rounded explicitly.
+
+
+### Change-index successor step
+
+`sequence-changes-step` states that for natural `n`, `sequenceChanges(succ(n),F)`
+is the old selected prefix with `n` inserted conditionally on the XOR of the
+rounded values of `F` at `n` and `natSucc(n)`. Its proof uses the reusable
+`set_select_insert` equation; the latter holds for an arbitrary set and
+predicate without a freshness premise.
+
+
+`sequence-changes-zero` proves that the empty prefix has no change indices.
+`sequence-changes-bounds` proves that for natural `n`, its selected change
+indices form a finite set not containing `n`. Together with the successor
+decomposition these supply the set-theoretic premises for parity induction.
+
+
+### Telescoping and closed sequences
+
+`sequence-changes-parity` proves, for natural `n`,
+
+```
+setParity(sequenceChanges(n,F)) =
+  xor(roundBool(graphApply(F,0)), roundBool(graphApply(F,n))).
+```
+
+Natural induction uses the prefix successor equation, conditional insertion
+parity, and `(a xor b) xor (b xor c) = a xor c`. The value at `n` is included
+as an endpoint, while change indices range strictly below `n`. The theorem
+also covers `n = 0` and requires no typing assumption about the graph `F`.
+
+`sequence-changes-closed` specializes this to equal **rounded** endpoint
+values: the change set has parity `false`. It does not require equality of
+the original graph values. Both are finitary theorems; a cyclic polygon
+application must separately establish the endpoint/index correspondence.
+
+
+### Cyclic changes with a separate closing edge
+
+`cycleChanges(n,F)` adds index `n` to `sequenceChanges(n,F)` precisely when
+the rounded endpoint values at `0` and `n` differ. Its definition is
+`ite(closingDifference, union2(sequenceChanges(n,F),singleton(n)), sequenceChanges(n,F))`.
+This matches a polygon stored as an open vertex walk with a separate closing
+edge, without creating a second graph containing a duplicated initial vertex.
+
+`cycle-changes-membership` gives the exact membership equation: a prefix change,
+or equality with the closing index together with the closing difference.
+`cycle-changes-parity` states that for natural `n` the resulting set has parity
+`false`, using the telescoping theorem and conditional insertion parity.
+Both results are finitary and require no functionality premise about `F`.
+
+### Strict finite cardinality
+
+`finite-proper-subset-cardinality` states
+`finite(Y) && subset(X,Y) && X != Y => in(card(X),card(Y))`.
+It is proved in the finitary fragment from removing one missing point,
+cardinality monotonicity, and ordinal comparison. It is suitable for
+membership-minimality arguments using `minimum-value`, without converting
+finite cardinalities to integers.

@@ -21,6 +21,11 @@ Symbol require_injects_into(DefinitionState *);
 /* finite(X) = natural(card(X)); natCard(X) = toNat(card(X)). */
 Symbol require_finite(DefinitionState *);
 Symbol require_nat_cardinality(DefinitionState *);
+/* Parity of normalized cardinality; false on infinite sets. */
+Symbol require_set_parity(DefinitionState *);
+/* Indices below toNat(X) where rounded graph values Y(k), Y(k+1) differ. */
+Symbol require_sequence_changes(DefinitionState *);
+Symbol require_cycle_changes(DefinitionState *);
 
 const DefinitionChallenge *cardinal_challenges(size_t *);
 const DefinitionChallenge *cardinal_challenge(const char *);

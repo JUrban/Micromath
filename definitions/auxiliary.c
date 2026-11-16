@@ -26,6 +26,14 @@ static Symbol build_intersection(DefinitionState *s) {
   Symbol predicate=definition_term(s,definition_symbol(s,"set.In"),definition_symbol(s,"context.Bvar0"),lifted);
   return definition_term(s,select,X,predicate);
 }
+static Symbol build_symmetric_difference(DefinitionState *s) {
+  Symbol select=require_select(s),lift=definition_symbol(s,"context.Lift"),member=definition_symbol(s,"set.In"),neg=definition_symbol(s,"bool.Not"),bvar=definition_symbol(s,"context.Bvar0");
+  Symbol lx=definition_unary(s,lift,X),ly=definition_unary(s,lift,Y);
+  Symbol inx=definition_term(s,member,bvar,lx),iny=definition_term(s,member,bvar,ly);
+  Symbol notx=definition_unary(s,neg,inx),noty=definition_unary(s,neg,iny);
+  Symbol left=definition_term(s,select,X,noty),right=definition_term(s,select,Y,notx);
+  return definition_term(s,definition_symbol(s,"set.Union2"),left,right);
+}
 /* Preserve the original stable keys: the definitions have not changed. */
 #define GETTER(function, key, name, arity, bind, build, infix) \
   Symbol function(DefinitionState *s) { \
@@ -37,3 +45,5 @@ GETTER(require_iff,"bool.Iff","iff",2,0,build_iff," <=> ")
 GETTER(require_ctx_keep,"context.Keep","ctxKeep",1,0,build_keep,NULL)
 GETTER(require_select,"set.Select","select",2,2,build_select,NULL)
 GETTER(require_intersection,"set.Intersect2","intersect2",2,0,build_intersection," ∩ ")
+
+GETTER(require_symmetric_difference,"set.SymmetricDifference","symmetricDifference",2,0,build_symmetric_difference," △ ")

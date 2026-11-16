@@ -1,6 +1,7 @@
 #ifndef MICROMATH_ARITHMETIC_DEFINITIONS_H
 #define MICROMATH_ARITHMETIC_DEFINITIONS_H
 #include "set-theory.h"
+Symbol require_natural_parity(DefinitionState *);
 Symbol require_integer(DefinitionState *);
 Symbol require_to_int(DefinitionState *);
 Symbol require_negative_natural(DefinitionState *);

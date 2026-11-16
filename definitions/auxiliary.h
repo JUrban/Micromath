@@ -6,4 +6,5 @@ Symbol require_iff(DefinitionState *);
 Symbol require_ctx_keep(DefinitionState *);
 Symbol require_select(DefinitionState *);
 Symbol require_intersection(DefinitionState *);
+Symbol require_symmetric_difference(DefinitionState *);
 #endif

@@ -4,6 +4,7 @@
 #include "prover/arithmetic/numerals.h"
 #include <string.h>
 #include "prover/arithmetic/theorems.h"
+#include "definitions/auxiliary.h"
 #include "prover/sets/theorems.h"
 #include "prover/sets/algebra.h"
 #include "prover/logic/boolean-prover.h"
@@ -1082,6 +1083,7 @@ static Theorem add_successor_left(void) {
 #include "prover/arithmetic/multiplication.inc"
 #include "prover/arithmetic/group-normalize.inc"
 #include "prover/arithmetic/positive-part.inc"
+#include "prover/arithmetic/parity.inc"
 #include "prover/arithmetic/order.inc"
 #include "prover/arithmetic/order-translation.inc"
 #include "prover/arithmetic/order-signs.inc"
@@ -1183,6 +1185,12 @@ static Theorem ordered_ring(void) {
   return ordered_ring_part(names,count);
 }
 static Theorem derive(const char *name) {
+  if (!strcmp(name,"nat-parity-zero")) return parity_zero();
+  if (!strcmp(name,"nat-parity-normalize")) return parity_normalize();
+  if (!strcmp(name,"nat-parity-step")) return parity_step();
+  if (!strcmp(name,"nat-parity-two-steps")) return parity_two_steps();
+  if (!strcmp(name,"nat-parity-add")) return parity_add();
+  if (!strcmp(name,"nat-parity-rounded")) return parity_rounded();
   if (!strcmp(name,"int-add-cancel-left")) return addition_cancel_left();
   if (!strcmp(name,"natural-add-interval")) return natural_add_interval();
   if (!strcmp(name,"int-mul-comm")) return multiplication_commutative();
@@ -1307,6 +1315,7 @@ static Theorem derive(const char *name) {
 }
 bool arithmetic_proof_available(const DefinitionChallenge *c) {
   static const char *completed[]={
+    "nat-parity-zero", "nat-parity-normalize", "nat-parity-step", "nat-parity-two-steps", "nat-parity-rounded", "nat-parity-add",
     "int-add-cancel-left",
     "natural-add-interval",
     "int-positive-part-mul",
