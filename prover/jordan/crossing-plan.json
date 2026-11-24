@@ -1,0 +1,591 @@
+{
+  "family": "topology",
+  "target": "grid-k33-obstruction",
+  "nodes": {
+    "polygon-crossing-obstruction": {
+      "theorem": "polygon-crossing-obstruction",
+      "requires": [
+        "auxiliary-polygon",
+        "attachment-side-transfer",
+        "grid-crosscut-interior-connected",
+        "connected-union-separator-crossing",
+        "grid-crosscut-interior-disjoint"
+      ],
+      "contract": "prover/jordan/Crossing.md"
+    },
+    "auxiliary-polygon": {
+      "requires": [
+        "two-arcs-grid-polygon"
+      ],
+      "contract": "prover/jordan/Crossing.md",
+      "theorem": "polygon-crosscut-auxiliary"
+    },
+    "attachment-side-transfer": {
+      "requires": [
+        "auxiliary-polygon",
+        "grid-polygon-jordan",
+        "framed-grid-boundary-components",
+        "grid-vertex-south-north-transfer",
+        "grid-vertex-east-west-transfer",
+        "grid-vertex-south-east-transfer",
+        "grid-vertex-east-north-transfer",
+        "grid-vertex-north-west-transfer",
+        "grid-vertex-west-south-transfer",
+        "grid-crosscut-opposite-component",
+        "two-polygons-common-grid",
+        "edge-representation-interface",
+        "polygon-crosscut-star-transfer",
+        "polygon-crosscut-auxiliary-contained"
+      ],
+      "contract": "prover/jordan/Crossing.md"
+    },
+    "grid-crosscut-arc": {
+      "theorem": "grid-crosscut-arc",
+      "requires": [],
+      "contract": "prover/jordan/Crossing.md"
+    },
+    "grid-crosscut-interior-disjoint": {
+      "theorem": "grid-crosscut-interior-disjoint",
+      "requires": [],
+      "contract": "prover/jordan/Crossing.md"
+    },
+    "grid-polygon-jordan": {
+      "theorem": "grid-polygon-jordan",
+      "requires": [],
+      "contract": "prover/jordan/Crossing.md"
+    },
+    "two-arcs-grid-polygon": {
+      "theorem": "two-arcs-grid-polygon",
+      "requires": [
+        "grid-cycle-cut"
+      ],
+      "contract": "prover/jordan/Crossing.md"
+    },
+    "grid-cycle-cut": {
+      "theorem": "grid-cycle-cut",
+      "requires": [
+        "slice-zero-trace"
+      ],
+      "contract": "prover/jordan/Crossing.md"
+    },
+    "slice-zero-trace": {
+      "theorem": "slice-zero-trace",
+      "requires": [],
+      "contract": "prover/jordan/Crossing.md"
+    },
+    "grid-crosscut-interior-connected": {
+      "theorem": "grid-crosscut-interior-connected",
+      "requires": [
+        "walk-arc-interior-connected",
+        "grid-crosscut-arc"
+      ],
+      "contract": "prover/jordan/Crossing.md"
+    },
+    "walk-arc-interior-connected": {
+      "theorem": "walk-arc-interior-connected",
+      "requires": [
+        "arc-interior-connected",
+        "walk-arc-interior-equality"
+      ],
+      "contract": "prover/jordan/Crossing.md"
+    },
+    "arc-interior-connected": {
+      "theorem": "arc-interior-connected",
+      "requires": [],
+      "contract": "prover/jordan/Crossing.md"
+    },
+    "arc-interior-nonempty": {
+      "theorem": "arc-interior-nonempty",
+      "requires": [],
+      "contract": "prover/jordan/Crossing.md"
+    },
+    "walk-arc-interior-equality": {
+      "theorem": "walk-arc-interior-equality",
+      "requires": [],
+      "contract": "prover/jordan/Crossing.md"
+    },
+    "grid-crosscut-interior-nonempty": {
+      "theorem": "grid-crosscut-interior-nonempty",
+      "requires": [
+        "arc-interior-nonempty",
+        "walk-arc-interior-equality",
+        "grid-crosscut-arc"
+      ],
+      "contract": "prover/jordan/Crossing.md"
+    },
+    "grid-crosscut-side": {
+      "theorem": "grid-crosscut-side",
+      "requires": [
+        "grid-crosscut-interior-connected",
+        "grid-crosscut-interior-nonempty",
+        "grid-crosscut-interior-disjoint"
+      ],
+      "contract": "prover/jordan/Crossing.md"
+    },
+    "connected-union-separator-crossing": {
+      "theorem": "connected-union-separator-crossing",
+      "requires": [],
+      "contract": "prover/jordan/Crossing.md"
+    },
+    "grid-k33-obstruction": {
+      "requires": [
+        "polygon-crossing-obstruction",
+        "grid-k33-crossing-reduction"
+      ],
+      "contract": "prover/jordan/Crossing.md",
+      "theorem": "grid-k33-obstruction"
+    },
+    "grid-k33-crossing-reduction": {
+      "theorem": "grid-k33-crossing-reduction",
+      "requires": [
+        "three-crosscuts-share-side"
+      ],
+      "contract": "prover/jordan/Crossing.md"
+    },
+    "three-crosscuts-share-side": {
+      "theorem": "three-crosscuts-share-side",
+      "requires": [
+        "grid-crosscut-side",
+        "grid-polygon-at-most-two"
+      ],
+      "contract": "prover/jordan/Crossing.md"
+    },
+    "grid-polygon-at-most-two": {
+      "theorem": "grid-polygon-at-most-two",
+      "requires": [],
+      "contract": "prover/jordan/Crossing.md"
+    },
+    "framed-grid-boundary-components": {
+      "theorem": "framed-grid-boundary-components",
+      "requires": [],
+      "contract": "prover/jordan/Crossing.md"
+    },
+    "grid-vertex-south-north-transfer": {
+      "theorem": "grid-vertex-south-north-transfer",
+      "requires": [],
+      "contract": "prover/jordan/Crossing.md"
+    },
+    "grid-vertex-east-west-transfer": {
+      "theorem": "grid-vertex-east-west-transfer",
+      "requires": [],
+      "contract": "prover/jordan/Crossing.md"
+    },
+    "grid-vertex-south-east-transfer": {
+      "theorem": "grid-vertex-south-east-transfer",
+      "requires": [],
+      "contract": "prover/jordan/Crossing.md"
+    },
+    "grid-vertex-east-north-transfer": {
+      "theorem": "grid-vertex-east-north-transfer",
+      "requires": [],
+      "contract": "prover/jordan/Crossing.md"
+    },
+    "grid-vertex-north-west-transfer": {
+      "theorem": "grid-vertex-north-west-transfer",
+      "requires": [],
+      "contract": "prover/jordan/Crossing.md"
+    },
+    "grid-vertex-west-south-transfer": {
+      "theorem": "grid-vertex-west-south-transfer",
+      "requires": [],
+      "contract": "prover/jordan/Crossing.md"
+    },
+    "grid-crosscut-opposite-component": {
+      "theorem": "grid-crosscut-opposite-component",
+      "requires": [],
+      "contract": "prover/jordan/Crossing.md"
+    },
+    "grid-polygon-restrict": {
+      "theorem": "grid-polygon-restrict",
+      "requires": [],
+      "contract": "prover/jordan/Crossing.md"
+    },
+    "two-polygons-common-grid": {
+      "theorem": "two-polygons-common-grid",
+      "requires": [
+        "grid-polygon-restrict"
+      ],
+      "contract": "prover/jordan/Crossing.md"
+    },
+    "edge-representation-interface": {
+      "requires": [
+        "walk-edge-set-support",
+        "polygon-edge-set-support",
+        "walk-edge-set-finite",
+        "polygon-edge-set-finite",
+        "edge-set-support-union",
+        "edge-set-polygon-jordan",
+        "polygon-edge-set-typed",
+        "edge-star-union",
+        "grid-edge-set-incidence",
+        "polygon-crosscut-edge-separator",
+        "nontrivial-walk-edge-set-support",
+        "structural-edge-representation-interface"
+      ],
+      "contract": "prover/jordan/EdgeSets.md"
+    },
+    "walk-edge-set-support": {
+      "theorem": "walk-edge-set-support",
+      "requires": [],
+      "contract": "prover/jordan/EdgeSets.md"
+    },
+    "polygon-edge-set-support": {
+      "theorem": "polygon-edge-set-support",
+      "requires": [],
+      "contract": "prover/jordan/EdgeSets.md"
+    },
+    "walk-edge-set-finite": {
+      "theorem": "walk-edge-set-finite",
+      "requires": [],
+      "contract": "prover/jordan/EdgeSets.md"
+    },
+    "polygon-edge-set-finite": {
+      "theorem": "polygon-edge-set-finite",
+      "requires": [],
+      "contract": "prover/jordan/EdgeSets.md"
+    },
+    "edge-set-support-union": {
+      "theorem": "edge-set-support-union",
+      "requires": [],
+      "contract": "prover/jordan/EdgeSets.md"
+    },
+    "edge-set-polygon-jordan": {
+      "theorem": "edge-set-polygon-jordan",
+      "requires": [
+        "grid-polygon-jordan",
+        "polygon-edge-set-support"
+      ],
+      "contract": "prover/jordan/EdgeSets.md"
+    },
+    "polygon-edge-set-typed": {
+      "theorem": "polygon-edge-set-typed",
+      "requires": [],
+      "contract": "prover/jordan/EdgeSets.md"
+    },
+    "edge-star-union": {
+      "theorem": "edge-star-union",
+      "requires": [],
+      "contract": "prover/jordan/EdgeSets.md"
+    },
+    "grid-edge-set-incidence": {
+      "theorem": "grid-edge-set-incidence",
+      "requires": [],
+      "contract": "prover/jordan/EdgeSets.md"
+    },
+    "polygon-crosscut-edge-separator": {
+      "theorem": "polygon-crosscut-edge-separator",
+      "requires": [
+        "auxiliary-polygon",
+        "polygon-edge-set-support",
+        "polygon-edge-set-finite",
+        "edge-set-polygon-jordan"
+      ],
+      "contract": "prover/jordan/EdgeSets.md"
+    },
+    "nontrivial-walk-edge-set-support": {
+      "theorem": "nontrivial-walk-edge-set-support",
+      "requires": [
+        "walk-edge-set-support"
+      ],
+      "contract": "prover/jordan/EdgeSets.md"
+    },
+    "grid-edge-endpoints-selected": {
+      "theorem": "grid-edge-endpoints-selected",
+      "requires": [],
+      "contract": "prover/jordan/EdgeSets.md"
+    },
+    "grid-edge-vertices-finite": {
+      "theorem": "grid-edge-vertices-finite",
+      "requires": [],
+      "contract": "prover/jordan/EdgeSets.md"
+    },
+    "polygon-edge-family": {
+      "theorem": "polygon-edge-family",
+      "requires": [],
+      "contract": "prover/jordan/EdgeSets.md"
+    },
+    "grid-edge-vertices-member": {
+      "theorem": "grid-edge-vertices-member",
+      "requires": [
+        "grid-edge-endpoints-selected",
+        "grid-edge-set-incidence"
+      ],
+      "contract": "prover/jordan/EdgeSets.md"
+    },
+    "append-walk-simple": {
+      "theorem": "append-walk-simple",
+      "requires": [],
+      "contract": "prover/jordan/EdgeSets.md"
+    },
+    "append-walk-vertex-image": {
+      "theorem": "append-walk-vertex-image",
+      "requires": [],
+      "contract": "prover/jordan/EdgeSets.md"
+    },
+    "zero-walk-simple": {
+      "theorem": "zero-walk-simple",
+      "requires": [],
+      "contract": "prover/jordan/EdgeSets.md"
+    },
+    "zero-walk-vertex-image": {
+      "theorem": "zero-walk-vertex-image",
+      "requires": [],
+      "contract": "prover/jordan/EdgeSets.md"
+    },
+    "grid-edge-path-append": {
+      "theorem": "grid-edge-path-append",
+      "requires": [
+        "append-walk-simple",
+        "append-walk-vertex-image"
+      ],
+      "contract": "prover/jordan/EdgeSets.md"
+    },
+    "grid-edge-path-exists": {
+      "theorem": "grid-edge-path-exists",
+      "requires": [
+        "grid-edge-endpoints-selected",
+        "grid-edge-path-append",
+        "zero-walk-simple",
+        "zero-walk-vertex-image"
+      ],
+      "contract": "prover/jordan/EdgeSets.md"
+    },
+    "grid-edge-maximal-path": {
+      "theorem": "grid-edge-maximal-path",
+      "requires": [
+        "grid-edge-vertices-finite",
+        "grid-edge-vertices-member",
+        "grid-edge-path-append"
+      ],
+      "contract": "prover/jordan/EdgeSets.md"
+    },
+    "grid-edge-star-neighbor": {
+      "theorem": "grid-edge-star-neighbor",
+      "requires": [],
+      "contract": "prover/jordan/EdgeSets.md"
+    },
+    "grid-edge-star-other": {
+      "theorem": "grid-edge-star-other",
+      "requires": [],
+      "contract": "prover/jordan/EdgeSets.md"
+    },
+    "polygon-edge-set-contained": {
+      "theorem": "polygon-edge-set-contained",
+      "requires": [],
+      "contract": "prover/jordan/EdgeSets.md"
+    },
+    "grid-edge-path-cycle-suffix": {
+      "theorem": "grid-edge-path-cycle-suffix",
+      "requires": [
+        "polygon-edge-set-contained"
+      ],
+      "contract": "prover/jordan/EdgeSets.md"
+    },
+    "grid-edge-path-other-end": {
+      "theorem": "grid-edge-path-other-end",
+      "requires": [
+        "grid-edge-star-other",
+        "grid-edge-star-neighbor"
+      ],
+      "contract": "prover/jordan/EdgeSets.md"
+    },
+    "grid-edge-cycle-contained": {
+      "theorem": "grid-edge-cycle-contained",
+      "requires": [
+        "grid-edge-path-exists",
+        "grid-edge-maximal-path",
+        "grid-edge-path-other-end",
+        "grid-edge-path-cycle-suffix"
+      ],
+      "contract": "prover/jordan/EdgeSets.md"
+    },
+    "grid-edge-trace-equality": {
+      "theorem": "grid-edge-trace-equality",
+      "requires": [],
+      "contract": "prover/jordan/EdgeSets.md"
+    },
+    "polygon-edge-trace-injective": {
+      "theorem": "polygon-edge-trace-injective",
+      "requires": [
+        "grid-edge-trace-equality"
+      ],
+      "contract": "prover/jordan/EdgeSets.md"
+    },
+    "polygon-star-at-index": {
+      "theorem": "polygon-star-at-index",
+      "requires": [
+        "polygon-edge-trace-injective"
+      ],
+      "contract": "prover/jordan/EdgeSets.md"
+    },
+    "polygon-support-grid-index": {
+      "theorem": "polygon-support-grid-index",
+      "requires": [],
+      "contract": "prover/jordan/EdgeSets.md"
+    },
+    "polygon-edge-degree-two": {
+      "theorem": "polygon-edge-degree-two",
+      "requires": [
+        "polygon-star-at-index",
+        "polygon-support-grid-index"
+      ],
+      "contract": "prover/jordan/EdgeSets.md"
+    },
+    "grid-edge-degree-two-substar": {
+      "theorem": "grid-edge-degree-two-substar",
+      "requires": [],
+      "contract": "prover/jordan/EdgeSets.md"
+    },
+    "grid-edge-common-vertex": {
+      "theorem": "grid-edge-common-vertex",
+      "requires": [],
+      "contract": "prover/jordan/EdgeSets.md"
+    },
+    "grid-edge-cycle-saturated": {
+      "theorem": "grid-edge-cycle-saturated",
+      "requires": [
+        "polygon-edge-degree-two",
+        "grid-edge-degree-two-substar",
+        "grid-edge-common-vertex"
+      ],
+      "contract": "prover/jordan/EdgeSets.md"
+    },
+    "grid-edge-cycle-traversal": {
+      "theorem": "grid-edge-cycle-traversal",
+      "requires": [
+        "grid-edge-cycle-contained",
+        "grid-edge-cycle-saturated"
+      ],
+      "contract": "prover/jordan/EdgeSets.md"
+    },
+    "structural-edge-set-jordan": {
+      "theorem": "structural-edge-set-jordan",
+      "requires": [
+        "grid-edge-cycle-traversal",
+        "edge-set-polygon-jordan"
+      ],
+      "contract": "prover/jordan/EdgeSets.md"
+    },
+    "polygon-edge-connected": {
+      "theorem": "polygon-edge-connected",
+      "requires": [],
+      "contract": "prover/jordan/EdgeSets.md"
+    },
+    "polygon-edge-cycle": {
+      "theorem": "polygon-edge-cycle",
+      "requires": [
+        "polygon-edge-set-finite",
+        "polygon-edge-family",
+        "polygon-edge-connected",
+        "polygon-edge-degree-two"
+      ],
+      "contract": "prover/jordan/EdgeSets.md"
+    },
+    "structural-edge-representation-interface": {
+      "requires": [
+        "grid-edge-cycle-traversal",
+        "polygon-edge-cycle",
+        "structural-edge-set-jordan"
+      ],
+      "contract": "prover/jordan/EdgeSets.md"
+    },
+    "edge-star-monotone": {
+      "theorem": "edge-star-monotone",
+      "requires": [],
+      "contract": "prover/jordan/Crossing.md"
+    },
+    "edge-star-empty": {
+      "theorem": "edge-star-empty",
+      "requires": [],
+      "contract": "prover/jordan/Crossing.md"
+    },
+    "grid-edge-degree-two-local": {
+      "theorem": "grid-edge-degree-two-local",
+      "requires": [],
+      "contract": "prover/jordan/Crossing.md"
+    },
+    "grid-edge-degree-two-away": {
+      "theorem": "grid-edge-degree-two-away",
+      "requires": [
+        "edge-star-monotone",
+        "edge-star-empty",
+        "edge-star-union",
+        "grid-edge-degree-two-local"
+      ],
+      "contract": "prover/jordan/Crossing.md"
+    },
+    "grid-crosscut-boundary-star": {
+      "theorem": "grid-crosscut-boundary-star",
+      "requires": [
+        "walk-edge-set-support",
+        "edge-star-empty"
+      ],
+      "contract": "prover/jordan/Crossing.md"
+    },
+    "edge-star-support": {
+      "theorem": "edge-star-support",
+      "requires": [],
+      "contract": "prover/jordan/Crossing.md"
+    },
+    "polygon-crosscut-star-transfer": {
+      "theorem": "polygon-crosscut-star-transfer",
+      "requires": [
+        "polygon-edge-degree-two",
+        "polygon-edge-set-support",
+        "edge-star-support",
+        "grid-crosscut-boundary-star",
+        "grid-edge-degree-two-away"
+      ],
+      "contract": "prover/jordan/Crossing.md"
+    },
+    "grid-edge-interior-nonempty": {
+      "theorem": "grid-edge-interior-nonempty",
+      "requires": [],
+      "contract": "prover/jordan/Crossing.md"
+    },
+    "same-edge-trace": {
+      "theorem": "same-edge-trace",
+      "requires": [],
+      "contract": "prover/jordan/Crossing.md"
+    },
+    "grid-edge-support-reflection": {
+      "theorem": "grid-edge-support-reflection",
+      "requires": [
+        "grid-edge-endpoints-selected",
+        "grid-edge-interior-nonempty",
+        "same-edge-trace"
+      ],
+      "contract": "prover/jordan/Crossing.md"
+    },
+    "grid-edge-family-union": {
+      "theorem": "grid-edge-family-union",
+      "requires": [],
+      "contract": "prover/jordan/Crossing.md"
+    },
+    "walk-edge-family": {
+      "theorem": "walk-edge-family",
+      "requires": [],
+      "contract": "prover/jordan/Crossing.md"
+    },
+    "polygon-crosscut-edge-containment": {
+      "theorem": "polygon-crosscut-edge-containment",
+      "requires": [
+        "grid-edge-support-reflection",
+        "grid-edge-family-union",
+        "walk-edge-family",
+        "polygon-edge-family",
+        "polygon-edge-set-support",
+        "nontrivial-walk-edge-set-support"
+      ],
+      "contract": "prover/jordan/Crossing.md"
+    },
+    "polygon-crosscut-auxiliary-contained": {
+      "theorem": "polygon-crosscut-auxiliary-contained",
+      "requires": [
+        "auxiliary-polygon",
+        "polygon-crosscut-edge-containment"
+      ],
+      "contract": "prover/jordan/Crossing.md"
+    }
+  }
+}

@@ -61,6 +61,20 @@ The graph helpers extend the existing `function` and `domain` definitions:
   Its step body receives (predecessor, previous value). The predecessor of a
   nonzero natural n is bigunion(n).
 
+The finitary closure library also provides `tc-members`, `tc-successor`, and
+`tc-induction`. They characterize transitive closure as the union of rooted
+member closures, identify rooted closure with closure plus the root, and derive
+induction over all transitive descendants from ordinary membership induction.
+These are useful for set-coded structures whose children lie several membership
+links below their parents. They do not assume ranks or universes.
+
+`descendantRecursionSolution(g,F)` is the corresponding local-solution
+predicate with history restricted to `tc(x)` rather than `x`. The same proof
+engine establishes `tc-recursion-agreement`, `tc-recursion-union`,
+`tc-recursion-extension`, `tc-recursion-existence`, and `tc-recursion-domain`.
+The exact-domain result supplies a solution on `tc(succ(root))`; `tc-singleton`
+identifies that set with `tc({root})`. These statements remain finitary.
+
 Recursion uses set-sized graphs built with the existing ordered `pair`.
 Nothing requires a set-theoretic representation of that pair, universes, or
 an infinity axiom. Temporary binder contexts are explicitly erased before
@@ -963,6 +977,9 @@ another challenge preserves earlier definitions and changes the challenge role.
 is the given set and then explicitly repacks its two projections. On the range
 of the encoding, both coordinates are unique; no eta law for the opaque logical
 pair is needed. Outside the range its result is unspecified.
+The shared set-only decoding/injectivity proofs are in `prover/sets/pairs.c`;
+`kuratowski-descendants` in the finitary set-theory catalogue proves that both
+coordinates lie in the encoding's transitive closure.
 
 `definitions/rationals.c` uses the following raw fraction encoding:
 

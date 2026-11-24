@@ -942,17 +942,17 @@ static Theorem succ_prev(void) {
 typedef Theorem (*NaturalStep)(Symbol,Theorem,Theorem);
 /* Apply weak induction to a body with explicit bvar0/ctxLift binding. The
  * callback receives only guarded theorems for n being natural and P(n). */
-static Theorem natural_induction(Symbol predicate,Theorem base,NaturalStep step,Symbol fold_op) {
+static Theorem natural_induction_with_rounding(Symbol predicate,Theorem base,NaturalStep step,Symbol fold_op,bool keep_rounds) {
   Theorem induction=set_law("nat-weak-induction",predicate,predicate);
   ThmBody law=app(get_thm(induction)->f,boolean.Impl),premise=app(law.x,boolean.And);
   ArithmeticFolds scopes; arithmetic_folds_begin(&scopes,fold_op);
   Theorem zero=proof_trans(ite_round_definition(ctx_let(boolean.False,predicate)),fol_evaluate(boolean.False,predicate));
-  zero=proof_trans(zero,remove_rounds(get_thm(zero)->f));
+  if(!keep_rounds)zero=proof_trans(zero,remove_rounds(get_thm(zero)->f));
   base=align(base,get_thm(zero)->f);
   base=proof_trans(base,proof_symm(zero));
   Symbol n=fol_witness(premise.y,false);
   Theorem evaluated=fol_evaluate(n,fol_body(premise.y,false));
-  Theorem rounded=remove_rounds(get_thm(evaluated)->f);
+  Theorem rounded=keep_rounds?proof_refl(get_thm(evaluated)->f):remove_rounds(get_thm(evaluated)->f);
   ThmBody outer=app(get_thm(rounded)->f,boolean.Impl),inner=app(outer.y,boolean.Impl);
   Symbol guard=and(outer.x,inner.x);
   Theorem next=step(n,logic_extract(guard,outer.x),logic_extract(guard,inner.x));
@@ -964,6 +964,12 @@ static Theorem natural_induction(Symbol predicate,Theorem base,NaturalStep step,
   Theorem result=bool_apply_implication(proof_as_application(induction,boolean.Impl,law.x,law.y),assumptions);
   arithmetic_folds_end(&scopes);
   return result;
+}
+static Theorem natural_induction(Symbol predicate,Theorem base,NaturalStep step,Symbol fold_op) {
+  return natural_induction_with_rounding(predicate,base,step,fold_op,false);
+}
+Theorem arithmetic_natural_induction_rounded(DefinitionState *s,Symbol predicate,Theorem base,ArithmeticNaturalStep step,Symbol fold_operation) {
+  arithmetic_prepare(s);return natural_induction_with_rounding(predicate,base,step,fold_operation,true);
 }
 Theorem arithmetic_natural_induction(DefinitionState *s,Symbol predicate,Theorem base,ArithmeticNaturalStep step,Symbol fold_operation) {
   arithmetic_prepare(s);return natural_induction(predicate,base,step,fold_operation);
@@ -1083,6 +1089,7 @@ static Theorem add_successor_left(void) {
 #include "prover/arithmetic/multiplication.inc"
 #include "prover/arithmetic/group-normalize.inc"
 #include "prover/arithmetic/positive-part.inc"
+#include "prover/arithmetic/recursion.inc"
 #include "prover/arithmetic/parity.inc"
 #include "prover/arithmetic/order.inc"
 #include "prover/arithmetic/order-translation.inc"
@@ -1192,6 +1199,8 @@ static Theorem derive(const char *name) {
   if (!strcmp(name,"nat-parity-add")) return parity_add();
   if (!strcmp(name,"nat-parity-rounded")) return parity_rounded();
   if (!strcmp(name,"int-add-cancel-left")) return addition_cancel_left();
+  if (!strcmp(name,"natural-add-remainder")) return natural_add_remainder();
+  if (!strcmp(name,"natural-add-membership")) return natural_add_membership();
   if (!strcmp(name,"natural-add-interval")) return natural_add_interval();
   if (!strcmp(name,"int-mul-comm")) return multiplication_commutative();
   if (!strcmp(name,"int-mul-assoc")) return multiplication_associative();
@@ -1201,6 +1210,8 @@ static Theorem derive(const char *name) {
   if (!strcmp(name,"int-mul-succ-right")) return multiplication_successor_right();
   if (!strcmp(name,"int-mul-prev-left")) return multiplication_predecessor(false);
   if (!strcmp(name,"int-mul-prev-right")) return multiplication_predecessor(true);
+  if (!strcmp(name,"nat-recursion-congruence")) return recursion_congruence();
+  if (!strcmp(name,"nat-recursion-split")) return recursion_split();
   if (!strcmp(name,"nat-recursion-normalized-step")) return eq_introduce(normalized_recursion(boolean.P0,boolean.P1,Y));
   if (!strcmp(name,"int-mul-one-left")) return multiplication_one_left();
   if (!strcmp(name,"int-nat-mul-one-left")) return natural_mul_one();
@@ -1317,6 +1328,8 @@ bool arithmetic_proof_available(const DefinitionChallenge *c) {
   static const char *completed[]={
     "nat-parity-zero", "nat-parity-normalize", "nat-parity-step", "nat-parity-two-steps", "nat-parity-rounded", "nat-parity-add",
     "int-add-cancel-left",
+    "natural-add-remainder",
+    "natural-add-membership",
     "natural-add-interval",
     "int-positive-part-mul",
     "int-positive-part-add",
@@ -1434,6 +1447,8 @@ bool arithmetic_proof_available(const DefinitionChallenge *c) {
     "int-nat-mul-one-left",
     "int-mul-natural",
     "int-mul-negative",
+    "nat-recursion-congruence",
+    "nat-recursion-split",
     "nat-recursion-normalized-step",
     "int-pow-zero",
     "int-min-closed",
@@ -1451,7 +1466,7 @@ static Theorem build(void *data) {
   Request *r=data;arithmetic_prepare(r->state);
   proof_profile_enter(r->challenge->name);
   Theorem proof=proof_equation(derive(r->challenge->name));
-  bool interval=!strcmp(r->challenge->name,"natural-add-interval");
+  bool interval=!strcmp(r->challenge->name,"natural-add-remainder")||!strcmp(r->challenge->name,"natural-add-interval")||!strcmp(r->challenge->name,"natural-add-membership");
   ArithmeticFolds interval_scopes;FolFold interval_disjoint;
   if(interval){arithmetic_folds_begin(&interval_scopes,require_integer_add(state));fol_fold_begin(&interval_disjoint,sets.Disjoint);}
   Theorem statement=opened(r->symbol,X,Y);
@@ -1503,6 +1518,80 @@ Theorem arithmetic_minimum_positive_scale(DefinitionState *definitions,Symbol a,
 Theorem arithmetic_minimum_cases(DefinitionState *definitions,Symbol a,Symbol b) {
   arithmetic_prepare(definitions);
   return minimum_total(a,b);
+}
+
+
+/* Endpoint selection is a consequence of the lattice laws, not a second
+ * definition of order. Keep the case split here, outside range consumers. */
+static Theorem maximum_endpoint_law(const char *name,Symbol a,Symbol b) {
+  Symbol max=require_integer_max(state),min=require_integer_min(state);
+  bool comm=!strcmp(name,"int-max-comm");
+  Theorem t=exact_arithmetic(name,a,b);
+  Symbol left=term(max,a,comm?b:term(min,a,b)),right=comm?term(max,b,a):un(to_int,a);
+  t=proof_trans(fol_equal(left,get_thm(t)->out),t);
+  return proof_trans(t,fol_equal(get_thm(t)->f,right));
+}
+static Theorem maximum_normalized_second(Symbol a,Symbol b) {
+  Symbol max=require_integer_max(state),min=require_integer_min(state),minus=require_integer_neg(state);
+  Theorem t=opened(max,a,un(to_int,b));
+  Theorem inside=proof_congruence(min,proof_refl(un(minus,a)),normalized_unary(minus,b));
+  Theorem rewrite=negate_equation(inside);
+  t=proof_trans(t,fol_equal(get_thm(t)->f,get_thm(rewrite)->out));
+  t=proof_trans(t,rewrite);
+  Theorem right=opened(max,a,b);
+  t=proof_trans(t,fol_equal(get_thm(t)->f,get_thm(right)->f));
+  return proof_trans(t,proof_symm(right));
+}
+static Theorem extremum_selection_derive(Symbol op,Symbol a,Symbol b,Symbol unused) {
+  (void)unused;
+  Symbol min=require_integer_min(state),max=require_integer_max(state);
+  Symbol c=term(require_integer_less(state),a,b),nc=neg(c);
+  Symbol na=un(to_int,a),nb=un(to_int,b);
+  Theorem yes=minimum_selected(a,b,logic_assume(c),true);
+  Theorem no=minimum_selected(a,b,logic_assume(nc),false);
+  if(op==max) {
+    /* max(b,min(b,a))=N(b), and max(a,min(a,b))=N(a). */
+    Theorem comm=minimum_law("int-min-comm",b,a);
+    Theorem inner=logic_eq_transitive(guarded_exact(c,comm),yes);
+    Theorem first=argument_second(max,inner,b);
+    first=logic_eq_transitive(first,guarded_exact(c,maximum_normalized_second(b,a)));
+    first=logic_eq_transitive(first,guarded_exact(c,maximum_endpoint_law("int-max-comm",b,a)));
+    yes=logic_eq_transitive(logic_eq_symmetry(first),guarded_exact(c,maximum_endpoint_law("int-max-absorption",b,a)));
+    Theorem second=argument_second(max,no,a);
+    second=logic_eq_transitive(second,guarded_exact(nc,maximum_normalized_second(a,b)));
+    no=logic_eq_transitive(logic_eq_symmetry(second),guarded_exact(nc,maximum_endpoint_law("int-max-absorption",a,b)));
+  } else theory_require(op==min,"integer extremum selection operation");
+  Symbol left=op==min?na:nb,right=op==min?nb:na;
+  yes=logic_eq_transitive(yes,logic_eq_symmetry(selected(c,c,left,right,true)));
+  no=logic_eq_transitive(no,logic_eq_symmetry(selected(nc,c,left,right,false)));
+  return positive_exact(both_cases(c,yes,no));
+}
+Theorem arithmetic_extremum_selection(DefinitionState *definitions,Symbol a,Symbol b,bool maximum) {
+  arithmetic_prepare(definitions);
+  const ProofRecipe recipe={.library=true,.name="integer extremum selection.v1",.arity=2,.equation=true,
+    .parameter=maximum?require_integer_max(state):require_integer_min(state),.derive_for=extremum_selection_derive};
+  return proof_recipe_apply(&recipe,a,b,Y);
+}
+
+
+static Theorem natural_extremum_selection_derive(Symbol op,Symbol a,Symbol b,Symbol unused) {
+  (void)unused;
+  Symbol x=un(to_nat,a),y=un(to_nat,b);
+  Theorem nx=logic_from_truth(boolean.True,align(arith_law("to-nat-closed",a,a),un(nat,x)));
+  Theorem ny=logic_from_truth(boolean.True,align(arith_law("to-nat-closed",b,b),un(nat,y)));
+  Theorem comparison=positive_exact(logic_close(natural_less_comparison(nx,ny)));
+  Theorem ix=known_integer_normalized(x),iy=known_integer_normalized(y);
+  Theorem t=arithmetic_extremum_selection(state,x,y,op==require_integer_max(state));
+  Theorem rewrite=ite_rewrite(comparison,op==require_integer_min(state)?ix:iy,
+                                        op==require_integer_min(state)?iy:ix);
+  t=proof_trans(t,fol_equal(get_thm(t)->f,get_thm(rewrite)->out));
+  return proof_trans(t,rewrite);
+}
+Theorem arithmetic_natural_extremum_selection(DefinitionState *definitions,Symbol a,Symbol b,bool maximum) {
+  arithmetic_prepare(definitions);
+  const ProofRecipe recipe={.library=true,.name="natural extremum membership selection.v1",.arity=2,.equation=true,
+    .parameter=maximum?require_integer_max(state):require_integer_min(state),.derive_for=natural_extremum_selection_derive};
+  return proof_recipe_apply(&recipe,a,b,Y);
 }
 
 #include "linear.h"

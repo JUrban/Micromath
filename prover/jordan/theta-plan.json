@@ -1,0 +1,281 @@
+{
+  "family": "topology",
+  "target": "grid-k33-obstruction",
+  "nodes": {
+    "grid-k33-obstruction": {
+      "requires": [
+        "three-arcs-grid-connected-obstruction",
+        "k33-three-path-adapter"
+      ],
+      "contract": "prover/jordan/Plan.md#immediate-k33-plan-three-paths-without-a-face-theory",
+      "theorem": "grid-k33-obstruction"
+    },
+    "three-path-separating-cycle": {
+      "requires": [
+        "three-cycle-crosscut-obstruction",
+        "three-arcs-grid-separators",
+        "grid-edge-midpoint-interior",
+        "grid-polygon-jordan"
+      ],
+      "contract": "prover/jordan/Plan.md#immediate-k33-plan-three-paths-without-a-face-theory",
+      "theorem": "three-arcs-grid-separation"
+    },
+    "k33-three-path-adapter": {
+      "requires": [
+        "simple-grid-slice-vertex",
+        "one-edge-grid-walk"
+      ],
+      "contract": "prover/jordan/Plan.md#immediate-k33-plan-three-paths-without-a-face-theory",
+      "theorem": "grid-k33-three-arcs"
+    },
+    "grid-polygon-jordan": {
+      "requires": [],
+      "contract": "prover/jordan/Plan.md#immediate-k33-plan-three-paths-without-a-face-theory",
+      "theorem": "grid-polygon-jordan"
+    },
+    "polygon-edge-parity": {
+      "requires": [
+        "polygon-edge-crossings",
+        "polygon-edge-trace-injective"
+      ],
+      "contract": "prover/jordan/Plan.md#immediate-k33-plan-three-paths-without-a-face-theory",
+      "theorem": "polygon-edge-parity"
+    },
+    "polygon-edge-trace-injective": {
+      "requires": [],
+      "contract": "prover/jordan/Plan.md#immediate-k33-plan-three-paths-without-a-face-theory",
+      "theorem": "polygon-edge-trace-injective"
+    },
+    "polygon-edge-crossings": {
+      "requires": [
+        "grid-edge-selected-crossing"
+      ],
+      "contract": "prover/jordan/Plan.md#immediate-k33-plan-three-paths-without-a-face-theory",
+      "theorem": "polygon-edge-crossings"
+    },
+    "grid-edge-selected-crossing": {
+      "requires": [
+        "ray-crossing-same-edge"
+      ],
+      "contract": "prover/jordan/Plan.md#immediate-k33-plan-three-paths-without-a-face-theory",
+      "theorem": "grid-edge-selected-crossing"
+    },
+    "ray-crossing-same-edge": {
+      "requires": [],
+      "contract": "prover/jordan/Plan.md#immediate-k33-plan-three-paths-without-a-face-theory",
+      "theorem": "ray-crossing-same-edge"
+    },
+    "edge-parity-three-paths": {
+      "requires": [
+        "edge-parity-union"
+      ],
+      "contract": "prover/jordan/Plan.md#immediate-k33-plan-three-paths-without-a-face-theory",
+      "theorem": "edge-parity-three-paths"
+    },
+    "edge-parity-union": {
+      "requires": [
+        "edge-crossings-finite",
+        "edge-crossings-union"
+      ],
+      "contract": "prover/jordan/Plan.md#immediate-k33-plan-three-paths-without-a-face-theory",
+      "theorem": "edge-parity-union"
+    },
+    "edge-crossings-finite": {
+      "requires": [],
+      "contract": "prover/jordan/Plan.md#immediate-k33-plan-three-paths-without-a-face-theory",
+      "theorem": "edge-crossings-finite"
+    },
+    "edge-crossings-union": {
+      "requires": [],
+      "contract": "prover/jordan/Plan.md#immediate-k33-plan-three-paths-without-a-face-theory",
+      "theorem": "edge-crossings-union"
+    },
+    "three-cycle-crosscut-obstruction": {
+      "requires": [
+        "edge-parity-three-paths",
+        "polygon-edge-parity",
+        "polygon-component-trap",
+        "polygon-opposite-parity-point",
+        "grid-crosscut-opposite-component"
+      ],
+      "contract": "prover/jordan/Plan.md#immediate-k33-plan-three-paths-without-a-face-theory",
+      "theorem": "three-cycle-crosscut-obstruction"
+    },
+    "polygon-component-trap": {
+      "requires": [
+        "polygon-edge-component-closure",
+        "closure-component"
+      ],
+      "contract": "prover/jordan/Plan.md#immediate-k33-plan-three-paths-without-a-face-theory",
+      "theorem": "polygon-component-trap"
+    },
+    "polygon-edge-component-closure": {
+      "requires": [
+        "grid-point-label-closure",
+        "framed-grid-boundary-components"
+      ],
+      "contract": "prover/jordan/Plan.md#immediate-k33-plan-three-paths-without-a-face-theory",
+      "theorem": "polygon-edge-component-closure"
+    },
+    "grid-point-label-closure": {
+      "requires": [],
+      "contract": "prover/jordan/Plan.md#immediate-k33-plan-three-paths-without-a-face-theory",
+      "theorem": "grid-point-label-closure"
+    },
+    "framed-grid-boundary-components": {
+      "requires": [],
+      "contract": "prover/jordan/Plan.md#immediate-k33-plan-three-paths-without-a-face-theory",
+      "theorem": "framed-grid-boundary-components"
+    },
+    "closure-component": {
+      "requires": [],
+      "contract": "prover/jordan/Plan.md#immediate-k33-plan-three-paths-without-a-face-theory",
+      "theorem": "closure-component"
+    },
+    "grid-crosscut-opposite-component": {
+      "requires": [],
+      "contract": "prover/jordan/Plan.md#immediate-k33-plan-three-paths-without-a-face-theory",
+      "theorem": "grid-crosscut-opposite-component"
+    },
+    "polygon-opposite-parity-point": {
+      "requires": [
+        "grid-polygon-parity-witness"
+      ],
+      "contract": "prover/jordan/Plan.md#immediate-k33-plan-three-paths-without-a-face-theory",
+      "theorem": "polygon-opposite-parity-point"
+    },
+    "grid-polygon-parity-witness": {
+      "requires": [],
+      "contract": "prover/jordan/Plan.md#immediate-k33-plan-three-paths-without-a-face-theory",
+      "theorem": "grid-polygon-parity-witness"
+    },
+    "grid-edge-support-equality": {
+      "requires": [
+        "grid-edge-support-reflection"
+      ],
+      "contract": "prover/jordan/Plan.md#immediate-k33-plan-three-paths-without-a-face-theory",
+      "theorem": "grid-edge-support-equality"
+    },
+    "two-arcs-grid-polygon-edges": {
+      "requires": [
+        "two-arcs-grid-polygon",
+        "grid-edge-support-equality"
+      ],
+      "contract": "prover/jordan/Plan.md#immediate-k33-plan-three-paths-without-a-face-theory",
+      "theorem": "two-arcs-grid-polygon-edges"
+    },
+    "reverse-walk-edge-set": {
+      "requires": [
+        "grid-edge-support-equality"
+      ],
+      "contract": "prover/jordan/Plan.md#immediate-k33-plan-three-paths-without-a-face-theory",
+      "theorem": "reverse-walk-edge-set"
+    },
+    "three-arcs-grid-polygons": {
+      "requires": [
+        "two-arcs-grid-polygon-edges",
+        "reverse-walk-edge-set"
+      ],
+      "contract": "prover/jordan/Plan.md#immediate-k33-plan-three-paths-without-a-face-theory",
+      "theorem": "three-arcs-grid-polygons"
+    },
+    "grid-edge-families-apart": {
+      "requires": [],
+      "contract": "prover/jordan/Plan.md#immediate-k33-plan-three-paths-without-a-face-theory",
+      "theorem": "grid-edge-families-apart"
+    },
+    "nontrivial-grid-walk-endpoints": {
+      "requires": [],
+      "contract": "prover/jordan/Plan.md#immediate-k33-plan-three-paths-without-a-face-theory",
+      "theorem": "nontrivial-grid-walk-endpoints"
+    },
+    "simple-walk-endpoints-distinct": {
+      "requires": [],
+      "contract": "prover/jordan/Plan.md#immediate-k33-plan-three-paths-without-a-face-theory",
+      "theorem": "simple-walk-endpoints-distinct"
+    },
+    "three-arcs-grid-separators": {
+      "requires": [
+        "three-arcs-grid-polygons",
+        "grid-edge-families-apart",
+        "nontrivial-grid-walk-endpoints",
+        "simple-walk-endpoints-distinct"
+      ],
+      "contract": "prover/jordan/Plan.md#immediate-k33-plan-three-paths-without-a-face-theory",
+      "theorem": "three-arcs-grid-separators"
+    },
+    "grid-edge-support-reflection": {
+      "requires": [],
+      "contract": "prover/jordan/Plan.md#immediate-k33-plan-three-paths-without-a-face-theory",
+      "theorem": "grid-edge-support-reflection"
+    },
+    "two-arcs-grid-polygon": {
+      "requires": [],
+      "contract": "prover/jordan/Plan.md#immediate-k33-plan-three-paths-without-a-face-theory",
+      "theorem": "two-arcs-grid-polygon"
+    },
+    "three-arcs-grid-connected-obstruction": {
+      "requires": [
+        "three-path-separating-cycle"
+      ],
+      "contract": "prover/jordan/Plan.md#immediate-k33-plan-three-paths-without-a-face-theory",
+      "theorem": "three-arcs-grid-connected-obstruction"
+    },
+    "simple-grid-prefix-vertex": {
+      "requires": [],
+      "contract": "prover/jordan/Plan.md#immediate-k33-plan-three-paths-without-a-face-theory",
+      "theorem": "simple-grid-prefix-vertex"
+    },
+    "grid-edge-midpoint-interior": {
+      "requires": [],
+      "contract": "prover/jordan/Plan.md#immediate-k33-plan-three-paths-without-a-face-theory",
+      "theorem": "grid-edge-midpoint-interior"
+    },
+    "prefix-trace-monotone": {
+      "requires": [],
+      "contract": "prover/jordan/Plan.md#immediate-k33-plan-three-paths-without-a-face-theory",
+      "theorem": "prefix-trace-monotone"
+    },
+    "slice-walk-trace-formula": {
+      "requires": [],
+      "contract": "prover/jordan/Plan.md#immediate-k33-plan-three-paths-without-a-face-theory",
+      "theorem": "slice-walk-trace-formula"
+    },
+    "simple-grid-prefix-slice-intersection": {
+      "requires": [
+        "prefix-trace-monotone",
+        "slice-walk-trace-formula",
+        "simple-grid-prefix-vertex"
+      ],
+      "contract": "prover/jordan/Plan.md#immediate-k33-plan-three-paths-without-a-face-theory",
+      "theorem": "simple-grid-prefix-slice-intersection"
+    },
+    "walk-prefix-vertex": {
+      "requires": [],
+      "contract": "prover/jordan/Plan.md#immediate-k33-plan-three-paths-without-a-face-theory",
+      "theorem": "walk-prefix-vertex"
+    },
+    "slice-walk-prefix-containment": {
+      "requires": [
+        "walk-prefix-vertex",
+        "slice-walk-trace-formula"
+      ],
+      "contract": "prover/jordan/Plan.md#immediate-k33-plan-three-paths-without-a-face-theory",
+      "theorem": "slice-walk-prefix-containment"
+    },
+    "simple-grid-slice-vertex": {
+      "requires": [
+        "simple-grid-prefix-slice-intersection",
+        "slice-walk-prefix-containment",
+        "walk-prefix-vertex"
+      ],
+      "contract": "prover/jordan/Plan.md#immediate-k33-plan-three-paths-without-a-face-theory",
+      "theorem": "simple-grid-slice-vertex"
+    },
+    "one-edge-grid-walk": {
+      "requires": [],
+      "contract": "prover/jordan/Plan.md#immediate-k33-plan-three-paths-without-a-face-theory",
+      "theorem": "one-edge-grid-walk"
+    }
+  }
+}

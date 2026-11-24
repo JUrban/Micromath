@@ -4,6 +4,18 @@
 #include "prover/logic/bool.h"
 #include "prover/core/profile.h"
 
+Theorem proof_constant_definition(Symbol symbol) {
+  TheoryNode n=theory_node(symbol);if(n.constant)return n.constant;
+  if(!n.definition)return 0;
+  ThmBody d=*get_thm(n.definition);
+  Theorem a=proof_constant_definition(d.x);if(!a)return 0;
+  Theorem b=d.x==d.y?a:proof_constant_definition(d.y);if(!b)return 0;
+  Theorem result=theory_reserve(2);
+  theory_require(rule_substitute2(n.definition,a,b,n.definition,result)&&
+                 rule_substitute2(n.definition,a+1,b+1,n.definition,result+1),"closed definition constancy");
+  theory_constant(symbol,result);return result;
+}
+
 typedef struct { Symbol symbol; bool valid; } Entry;
 static Entry *entries;
 static size_t capacity, known_size;

@@ -248,6 +248,16 @@ static ProofRecipe context_recipe(Symbol op,unsigned binders) {
     .parameter=op,.derive_for=folded_context_derive};
 }
 static Theorem definition_context(Symbol op,Symbol a,Symbol b,Symbol env,unsigned binders) {
+  /* Automatically discovered dependencies need the same proved arity laws
+   * for constants as explicit fol_operators_begin entries. Otherwise a closed definition
+   * retains spurious X/Y applications after transport and cannot match its
+   * bare occurrence inside a binder. Metadata requests a proof, not a rule. */
+  SymbolSyntax syntax;
+  if(prover_library_syntax(op,&syntax)) {
+    if(syntax.arity==0 && !theory_node(op).constant)fol_prove_constant(op);
+    /* Unary views are established by explicit interfaces. Changing them
+     * during transport can invalidate terms already constructed by callers. */
+  }
   ProofRecipe recipe=context_recipe(op,binders);
   proof_recipe_library_template(&recipe);
   return proof_recipe_apply(&recipe,a,b,env);
@@ -1016,11 +1026,21 @@ static Theorem match_lazy(Symbol a,Symbol b,Match *m) {
 static Theorem match_callback(Symbol a,Symbol b,void *data) {
   return match_lazy(a,b,data);
 }
-typedef struct { ThmBody first,second;Match *match; } ImageMatch;
+typedef struct { ThmBody first,second;Match *match; } SetBodyMatch;
 static Theorem match_image_membership(Symbol z,void *data) {
-  ImageMatch *p=data;
+  SetBodyMatch *p=data;
   Theorem left=set_image_membership(z,p->first.x,p->first.y);
   Theorem right=set_image_membership(z,p->second.x,p->second.y);
+  Theorem same=match_lazy(get_thm(left)->f,get_thm(right)->f,p->match);
+  return same?proof_trans(proof_trans(left,same),proof_symm(right)):0;
+}
+static Theorem match_select_membership(Symbol z,void *data) {
+  SetBodyMatch *p=data;
+  Theorem left=set_select_membership(z,p->first.x,p->first.y);
+  Theorem right=set_select_membership(z,p->second.x,p->second.y);
+  Theorem lv=fol_evaluate(z,p->first.y),rv=fol_evaluate(z,p->second.y);
+  left=proof_trans(left,proof_congruence(boolean.And,proof_refl(set_in(z,p->first.x)),lv));
+  right=proof_trans(right,proof_congruence(boolean.And,proof_refl(set_in(z,p->second.x)),rv));
   Theorem same=match_lazy(get_thm(left)->f,get_thm(right)->f,p->match);
   return same?proof_trans(proof_trans(left,same),proof_symm(right)):0;
 }
@@ -1072,8 +1092,16 @@ static Theorem match_uncached(Symbol a, Symbol b, Match *m) {
    * binding. Compare their membership existentials instead of requiring
    * equality on environments which are not pairs. */
   if(ax && by && sets.Image && x.f==sets.Image && y.f==sets.Image && m->binders && m->fuel) {
-    ImageMatch image={x,y,m};
+    SetBodyMatch image={x,y,m};
     Theorem result=set_equal_membership(a,b,match_image_membership,&image);
+    if(result)return theory_scratch_return(mark,result);
+    theory_scratch_reset(mark);
+  }
+  /* Selection predicates are compared at an element, where rebasing and
+   * context lifts reduce. No equality on non-pair contexts is required. */
+  if(ax && by && x.f==y.f && prover_library_matches(x.f,LIB_SELECT) && m->binders && m->fuel) {
+    SetBodyMatch selection={x,y,m};
+    Theorem result=set_equal_membership(a,b,match_select_membership,&selection);
     if(result)return theory_scratch_return(mark,result);
     theory_scratch_reset(mark);
   }

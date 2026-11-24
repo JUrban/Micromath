@@ -50,6 +50,10 @@ Theorem arithmetic_positive_disjoint(DefinitionState *,Symbol x);
 Theorem arithmetic_minimum_positive_scale(DefinitionState *,Symbol a,Symbol b,Symbol c);
 /* True = eq(min(a,b),toInt(a)) or eq(min(a,b),toInt(b)). */
 Theorem arithmetic_minimum_cases(DefinitionState *,Symbol a,Symbol b);
+/* min/max(a,b) = ite(less(a,b),N(a)/N(b),N(b)/N(a)). */
+Theorem arithmetic_extremum_selection(DefinitionState *,Symbol a,Symbol b,bool maximum);
+/* min/max(P(a),P(b)) selected by membership P(a) in P(b). */
+Theorem arithmetic_natural_extremum_selection(DefinitionState *,Symbol a,Symbol b,bool maximum);
 /* Weak natural induction for a proposition body. The step receives guarded
  * natural(n) and P(n), and must return P(ordSucc(n)) under the same guard.
  * base is an unconditional proof of P(0). Arithmetic operators through
@@ -57,4 +61,8 @@ Theorem arithmetic_minimum_cases(DefinitionState *,Symbol a,Symbol b);
 typedef Theorem (*ArithmeticNaturalStep)(Symbol,Theorem,Theorem);
 Theorem arithmetic_natural_induction(DefinitionState *,Symbol predicate,Theorem base,
                                     ArithmeticNaturalStep step,Symbol fold_operation);
+/* Same induction interface, retaining explicit roundBool wrappers. Use for
+ * predicates containing guards not already known to be rounded propositions. */
+Theorem arithmetic_natural_induction_rounded(DefinitionState *,Symbol predicate,Theorem base,
+                                            ArithmeticNaturalStep step,Symbol fold_operation);
 #endif

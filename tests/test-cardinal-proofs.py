@@ -29,8 +29,10 @@ with tempfile.TemporaryDirectory(prefix='cardinal-proofs-') as directory:
     report = {'shared-membership-recursion':counts(baseline,d/'recursion.ump')}
     entries = [line.split() for line in run(PROVER,'--list').stdout.decode().splitlines()]
     implemented = [row[0] for row in entries if row[1]=='implemented']
-    assert {'natural-cardinal','natural-cardinality','finite-disjoint-union',
-            'set-parity-singleton','set-parity-distinct-pair','cycle-changes-parity','cycle-changes-membership','sequence-changes-closed','sequence-changes-parity','sequence-changes-zero','sequence-changes-bounds','sequence-changes-step','sequence-changes-membership','set-parity-empty','set-parity-rounded','set-parity-invariant','finite-parity-conditional-insert','finite-parity-insert','finite-parity-disjoint-union','symmetric-difference-membership','finite-parity-symmetric-difference','finite-parity-equality',
+    assert {'natural-filter-count','finite-injective-endomorphism','injective-filter-cardinality','function-domain-equipotent','function-cardinality','finite-function',
+            'finite-function-image','finite-image-cardinality','finite-function-image-cardinality',
+            'natural-cardinal','natural-cardinality','finite-disjoint-union',
+            'finite-involution-even','set-parity-singleton','set-parity-distinct-pair','cycle-changes-parity','cycle-changes-membership','sequence-changes-closed','sequence-changes-parity','sequence-changes-zero','sequence-changes-bounds','sequence-changes-step','sequence-changes-membership','set-parity-empty','set-parity-rounded','set-parity-invariant','finite-parity-conditional-insert','finite-parity-insert','finite-parity-disjoint-union','symmetric-difference-membership','finite-parity-symmetric-difference','finite-parity-equality',
             'finite-upair','finite-union-closure','finite-image','finite-image-section','finite-union','finite-product','nat-cardinality-product'} <= set(implemented)
     for name in implemented:
         challenge, proof = d/(name+'.umd'), d/(name+'.ump')

@@ -39,6 +39,8 @@ Theorem rational_natural_not_le_zero(RationalCalculator *,Symbol n);
 /* Untrusted syntax/zero planning; these functions grant no theorem. */
 bool rational_number_read(RationalCalculator *,Symbol,RationalNumber *);
 bool rational_expression_is_zero(RationalCalculator *,Symbol);
+/* Exact True = not(value <= 0), for positive numerator and denominator. */
+Theorem rational_number_not_le_zero(RationalCalculator *,RationalNumber);
 /* Optional checked True = not(expression <= 0), or 0 for the exact path. */
 Theorem rational_expression_positive(RationalCalculator *,Symbol);
 #endif

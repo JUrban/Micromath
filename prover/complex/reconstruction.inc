@@ -89,3 +89,19 @@ static Theorem pair_roundtrip(void) {
   Theorem projections=proof_congruence(pair,projection_normalized(re,X),projection_normalized(im,X));
   return eq_introduce(chain(proof_symm(projections),result));
 }
+
+/* Pair construction observes only normalized real coordinates. */
+static Theorem pair_input_normalized_schema(Symbol coordinate,Symbol a,Symbol b,Symbol unused) {
+  (void)unused;bool second=coordinate==boolean.P1;
+  Symbol to=require_to_real(state),pair=require_complex_pair(state),k=require_kuratowski_pair(state),reals=require_real_set(state),na=unary(to,a),nb=unary(to,b);
+  Theorem normal=exact_truth(real_fact("real-normalize-idempotent",second?b:a,second?b:a));
+  Theorem left=second?proof_refl(na):normal,right=second?normal:proof_refl(nb);
+  Theorem condition=proof_congruence(equality_axioms.Eq,right,proof_refl(boolean.False));
+  Theorem tag=proof_congruence(k,proof_refl(reals),proof_congruence(k,left,right));
+  Theorem body=proof_congruence(conditional.Ite,condition,proof_congruence(boolean.Pair,left,tag));
+  return chain(chain(opened(pair,second?a:na,second?nb:b),body),proof_symm(opened(pair,a,b)));
+}
+static Theorem pair_input_normalized(Symbol a,Symbol b,bool second) {
+  const ProofRecipe recipe={.library=true,.name="complex pair input normalization.v1",.arity=3,.parameter=second?boolean.P1:boolean.P0,.equation=true,.derive_for=pair_input_normalized_schema};
+  return proof_recipe_apply(&recipe,a,b,Y);
+}

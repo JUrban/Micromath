@@ -442,3 +442,37 @@ Theorem require_complex_theorem(DefinitionState *s,const DefinitionChallenge *c)
   theory_require(n>0 && (size_t)n<sizeof(key),"complex theorem identifier");
   return lemma_require(key,(ThmBody){boolean.True,r.symbol,X,Y},build,&r);
 }
+
+Theorem complex_equation(DefinitionState *s,const char *name,Symbol a,Symbol b) {
+  DefinitionState *prior=state;state=s;
+  Theorem t=exact_truth(cpx_fact(name,a,b));state=prior;return t;
+}
+Theorem complex_projection_normalized(DefinitionState *s,bool imaginary,Symbol a) {
+  DefinitionState *prior=state;state=s;
+  Symbol op=imaginary?require_complex_imag_part(s):require_complex_real_part(s);
+  Theorem t=projection_normalized(op,a);state=prior;return t;
+}
+Theorem complex_coordinate_normalized(DefinitionState *s,bool imaginary,Symbol a) {
+  DefinitionState *prior=state;state=s;
+  Theorem t=coordinate_normalized(imaginary,a);state=prior;return t;
+}
+Theorem complex_operation_coordinate(DefinitionState *s,Symbol op,bool imaginary,Symbol a,Symbol b) {
+  DefinitionState *prior=state;state=s;Theorem t;
+  if(op==require_complex_sub(s)) {
+    Symbol projection=imaginary?require_complex_imag_part(s):require_complex_real_part(s);
+    Symbol neg=require_complex_neg(s),add=require_complex_add(s),radd=require_real_add(s);
+    t=proof_diagonal_congruence(projection,opened(op,a,b));
+    t=chain(t,operation_projection(add,imaginary,a,unary(neg,b)));
+    t=chain(t,proof_congruence(radd,proof_refl(unary(projection,a)),operation_projection(neg,imaginary,b,b)));
+    t=chain(t,proof_symm(opened(require_real_sub(s),unary(projection,a),unary(projection,b))));
+  } else t=operation_projection(op,imaginary,a,b);
+  state=prior;return t;
+}
+
+Theorem complex_truth(DefinitionState *s,const char *name,Symbol a,Symbol b) {
+  DefinitionState *prior=state;state=s;Theorem t=cpx_fact(name,a,b);state=prior;return t;
+}
+Theorem complex_pair_input_normalized(DefinitionState *s,Symbol a,Symbol b,bool second) {
+  DefinitionState *prior=state;state=s;
+  Theorem result=pair_input_normalized(a,b,second);state=prior;return result;
+}

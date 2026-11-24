@@ -72,5 +72,8 @@ __pycache__/
 
 /prover/prove-complex
 
+/definitions/build-jordan-challenge
+/prover/prove-topology
+
 /definitions/build-list-challenge
 /prover/prove-lists

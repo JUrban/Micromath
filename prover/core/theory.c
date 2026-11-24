@@ -367,15 +367,29 @@ void theory_roots_end(TheoryRoots *r) {
   *p=r->next; free(r);
 }
 
-void theory_collect_definitions(bool force) {
+static void collect_definitions(bool force,bool arities) {
   /* Batch linear scans: allow a small fixed nursery plus a fraction of the
    * retained vocabulary, rather than rescanning the graph for every hint. */
   if (!force && symbol_count-collected_at<1024+node_definitions/4) return;
   collected_at=symbol_count;
   unsigned char *marked=calloc(symbol_count,1);
   theory_require(marked!=NULL,"definition marking allocation");
+  unsigned char *metadata_owners=NULL;
+  bool arities_removed=false;
+  if (arities) {
+    metadata_owners=calloc(slot_extent,1);
+    theory_require(metadata_owners!=NULL,"arity ownership marking allocation");
+    for (size_t s=2;s<symbol_count;++s) {
+      TheoryNode *n=node_at(s);
+      if (!n || !n->definition) continue;
+      if (n->constant) { ++metadata_owners[n->constant]; ++metadata_owners[n->constant+1]; }
+      if (n->unary) ++metadata_owners[n->unary];
+    }
+  }
   for (size_t t=1;t<slot_extent;++t) {
     if (slots[t]==SLOT_FREE) continue;
+    if (metadata_owners && metadata_owners[t] && slots[t]==SLOT_RESERVED &&
+        references[t]==metadata_owners[t]) continue;
     /* Definitions are edges, not roots. Explicit holders and the imported
      * snapshot protect definitions even without another theorem using them. */
     if (definition_owner[t] && slots[t]!=SLOT_IMPORTED && !references[t]) continue;
@@ -405,6 +419,13 @@ void theory_collect_definitions(bool force) {
     for (size_t s=begin;s<end;++s) {
       TheoryNode *node=node_at(s);
       if (!marked[s] && node->definition) {
+        if (arities) {
+          Theorem constant=node->constant,unary=node->unary;
+          node->constant=node->unary=0;
+          if (unary) theory_release(unary);
+          if (constant) { theory_release(constant); theory_release(constant+1); }
+          arities_removed|=constant || unary;
+        }
         Theorem t=node->definition;
         theory_require(!references[t] && slots[t]!=SLOT_IMPORTED,"unrooted definition ownership");
         node->definition=0; definition_owner[t]=0;
@@ -415,6 +436,8 @@ void theory_collect_definitions(bool force) {
     if (!live) { free(nodes[page]);nodes[page]=NULL; }
   }
   free(marked);
+  free(metadata_owners);
+  if (arities_removed) theory_require(++metadata_epoch!=0,"metadata epoch overflow");
   /* Rebuild interning without dead bodies. A future request for a discarded
    * body gets a fresh symbol and a genuine kernel definition, never an
    * unchecked restoration of the old theorem. */
@@ -445,6 +468,9 @@ void theory_collect_definitions(bool force) {
     }
   }
 }
+
+void theory_collect_definitions(bool force) { collect_definitions(force,false); }
+void theory_collect_temporary_definitions(bool force) { collect_definitions(force,true); }
 
 static void record_node(Symbol s, const char *name, Theorem definition) {
   theory_require(s == symbol_count, "all new nodes must use the theory API");
@@ -611,7 +637,12 @@ void theory_constant(Symbol s, Theorem laws) {
                 theory_is_reserved(laws) && theory_is_reserved(laws + 1) &&
                 body_is(laws, s, s, X, X) &&
                 body_is(laws + 1, s, s, Y, Y), "constant registration");
-  node_create(s)->constant = laws;
+  Theorem previous=node_create(s)->constant;
+  if (previous!=laws) {
+    theory_retain(laws);theory_retain(laws+1);
+    node_create(s)->constant = laws;
+    if (previous) {theory_release(previous);theory_release(previous+1);}
+  }
   theory_require(++metadata_epoch != 0,"metadata epoch overflow");
 }
 
@@ -619,7 +650,13 @@ void theory_unary(Symbol s, Theorem law) {
   theory_require(s >= 2 && s < symbol_count && theory_is_reserved(law) &&
                 body_is(law, s, s, X, X),
                 "unary registration");
-  node_create(s)->unary = law;
+  /* Registration outlives temporary clients that may retain this same law
+   * in an application cache and release it when that cache is destroyed. */
+  Theorem previous=node_create(s)->unary;
+  if (previous!=law) {
+    node_create(s)->unary = theory_retain(law);
+    if (previous) theory_release(previous);
+  }
   theory_require(++metadata_epoch != 0,"metadata epoch overflow");
 }
 uint64_t theory_metadata_epoch(void) { return metadata_epoch; }

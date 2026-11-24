@@ -107,6 +107,16 @@ static Theorem restrict_selection(ConditionalEquation a, Symbol extra, bool seco
   if (!second) t=proof_trans(ite_rewrite(proof_equation(proof_instantiate(boolean.commutative,c,d)),proof_refl(a.left),proof_refl(a.right)),t);
   return theory_scratch_return(mark,t);
 }
+Theorem conditional_selection_proof(ConditionalEquation a) {
+  check(a);
+  if (!a.selection) return proof_equation(eq_conditional_select(a.proof));
+  if (a.condition==a.gate) return a.proof;
+  ScratchMark mark=theory_scratch_mark();
+  Theorem meet=bool_implies_meet(support(a));
+  Theorem t=ite_rewrite(proof_symm(meet),proof_refl(a.left),proof_refl(a.right));
+  t=proof_trans(t,restrict_selection(a,a.condition,true));
+  return theory_scratch_return(mark,t);
+}
 static void align_gates(ConditionalEquation *a, ConditionalEquation *b) {
   if (!a->selection || a->gate==b->gate) return;
   if (a->left==a->right) {

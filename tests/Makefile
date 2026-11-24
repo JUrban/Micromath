@@ -54,6 +54,15 @@ build/tests/test-proof-profile: build/prover/core/profile.o build/tests/test-pro
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
+build/tests/test-proof-budget: $(COMMON) build/proof-stream.o build/prover/core/export.o \
+    build/prover/core/record.o build/tests/test-proof-budget.o
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
+
+.PHONY: check-proof-budget
+check-proof-budget: build/tests/test-proof-budget
+	python3 tests/test-proof-budget.py
+
 build/tests/test-proof-recipes: $(COMMON) build/proof-stream.o build/prover/core/export.o \
     build/prover/core/record.o build/tests/test-proof-recipes.o
 	@mkdir -p $(@D)
@@ -285,6 +294,9 @@ check: check-determinism check-file-errors check-fragments check-universes check
 	! ./build/tests/test-logic bad-membership
 	./build/tests/test-theory
 	./build/tests/test-fol
+	! ./build/tests/test-fol bad-operator-unary
+	! ./build/tests/test-fol bad-operator-mask
+	! ./build/tests/test-fol bad-application-endpoint
 	! ./build/tests/test-fol bad-all
 	! ./build/tests/test-fol bad-exists
 	! ./build/tests/test-fol bad-atoms
@@ -292,6 +304,13 @@ check: check-determinism check-file-errors check-fragments check-universes check
 	! ./build/tests/test-fol bad-extract
 	! ./build/tests/test-fol bad-round
 	! ./build/tests/test-fol bad-fold
+	! ./build/tests/test-fol bad-align-guard
+	! ./build/tests/test-fol bad-align-eta
+	! ./build/tests/test-fol bad-align-shape
+	! ./build/tests/test-fol bad-bounded-limit
+	! ./build/tests/test-fol bad-bounded-boundary
+	! ./build/tests/test-fol bad-bounded-guard
+	! ./build/tests/test-fol bad-bounded-eta
 
 check-file-errors: build-axioms definitions/build-cantor-bernstein-challenge prover/prove-cantor-bernstein print-dump check-solution \
     build/tests/optimize-proof sat/build-challenge sat/disprove-model sat/prove-lrat \

@@ -23,7 +23,15 @@ static Theorem positive_normalized_derive(Symbol x,Symbol unused,Symbol unused2)
 }
 static Theorem positive_normalized(Symbol x) {
   static const ProofRecipe r={.library=true,.name="positive part normalized input.v1",.arity=1,.equation=true,.derive=positive_normalized_derive};
-  return proof_recipe_apply(&r,x,Y,Y);
+  Theorem result=proof_recipe_apply(&r,x,Y,Y);
+  /* This recipe may have been built before toInt acquired its unary law.
+   * Expose the current canonical endpoints to both exact and guarded callers. */
+  Symbol left=un(to_nat,un(to_int,x)),right=un(to_nat,x);
+  if(get_thm(result)->out!=left)
+    result=proof_trans(fol_equal(left,get_thm(result)->out),result);
+  if(get_thm(result)->f!=right)
+    result=proof_trans(result,fol_equal(get_thm(result)->f,right));
+  return result;
 }
 /* P(-n)=0 for natural n, including n=0. No comparison is involved. */
 static Theorem natural_negative_part_derive(Symbol n,Symbol unused,Symbol unused2) {
@@ -111,15 +119,15 @@ static Theorem positive_group_normal_body(Symbol value) {
   if (group_head(value,to_nat,&h)) {
     Theorem inside=positive_group_normal(h.x),t=proof_congruence(to_nat,inside,inside);
     Symbol a=get_thm(inside)->f;ThmBody n;
-    if (group_head(a,to_int,&n)) t=proof_trans(t,positive_normalized(n.x));
-    else if (a==boolean.False) t=proof_trans(t,normal_zero(to_nat));
-    else if (group_head(a,to_nat,&n)) t=proof_trans(t,exact_arithmetic("to-nat-idempotent",n.x,n.x));
+    if (group_head(a,to_int,&n)) t=group_chain(t,positive_normalized(n.x));
+    else if (a==boolean.False) t=group_chain(t,normal_zero(to_nat));
+    else if (group_head(a,to_nat,&n)) t=group_chain(t,exact_arithmetic("to-nat-idempotent",n.x,n.x));
     return t;
   }
   if (group_head(value,add,&h) || group_head(value,sub,&h) || group_head(value,minus,&h) || group_head(value,to_int,&h)) {
     Theorem a=positive_group_normal(h.x),b=h.x==h.y?a:positive_group_normal(h.y);
     Theorem t=proof_congruence(h.f,a,b);
-    return proof_trans(t,group_normal(get_thm(t)->f));
+    return group_chain(t,group_normal(get_thm(t)->f));
   }
   return proof_refl(value);
 }

@@ -86,6 +86,11 @@ typedef struct TheoryRoots TheoryRoots;
 TheoryRoots *theory_roots(const Symbol *symbols,size_t count);
 void theory_roots_end(TheoryRoots *roots);
 void theory_collect_definitions(bool force);
+/* Opt-in stronger boundary: arity laws owned only by node metadata do not
+ * keep an otherwise unreachable definition alive. Borrowed arity handles and
+ * symbols kept in C must be retained/rooted before calling this operation.
+ * Opaque and imported declarations remain protected. */
+void theory_collect_temporary_definitions(bool force);
 size_t theory_symbol_count(void);
 Symbol theory_opaque(const char *name);
 TheoryNode theory_node(Symbol symbol);

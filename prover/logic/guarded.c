@@ -482,7 +482,12 @@ PROFILE_PROOF(logic_eq_rewrite, (Theorem statement, Theorem equality), (statemen
 PROFILE_PROOF(logic_contradiction, (Theorem positive, Theorem negative, Symbol conclusion), (positive, negative, conclusion)) {
   ScratchMark mark = theory_scratch_mark();
   ThmBody p = guarded_body(positive), n = guarded_body(negative);
-  theory_require(p.x == n.x && n.y == unary(boolean.Not, p.y), "contradiction must have complementary claims");
+  Symbol opposite = unary(boolean.Not, p.y);
+  if (p.x != n.x)
+    theory_diagnose_terms("logic_contradiction: common guard", p.x, n.x);
+  if (n.y != opposite)
+    theory_diagnose_terms("logic_contradiction: complementary claim", opposite, n.y);
+  theory_require(p.x == n.x && n.y == opposite, "contradiction must have complementary claims");
   Theorem both = bool_implications_conjoin(positive, negative);
   return theory_scratch_return(mark,
     bool_implication_transitive(both,bool_contradiction(p.y,conclusion)));
@@ -535,6 +540,8 @@ Theorem logic_eq_transitive(Theorem first, Theorem second) {
   ScratchMark mark=theory_scratch_mark();
   ThmBody f=guarded_body(first),s=guarded_body(second);
   ThmBody a=application(f.y,equality_axioms.Eq),b=application(s.y,equality_axioms.Eq);
+  if(f.x!=s.x)theory_diagnose_terms("equality chain: common guard",f.x,s.x);
+  if(a.y!=b.x)theory_diagnose_terms("equality chain: joining endpoints",a.y,b.x);
   theory_require(f.x==s.x && a.y==b.x,"guarded equality transitivity");
   if (a.x==a.y) return second;
   if (b.x==b.y) return first;

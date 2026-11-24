@@ -1034,3 +1034,278 @@ Theorem set_image_singleton(Symbol a,Symbol body) {
   static const ProofRecipe r={.library=true,.name="singleton image evaluation.v1",.arity=2,.equation=true,.derive=image_singleton_derive};
   return proof_recipe_apply(&r,a,body,Y);
 }
+
+static Theorem disjoint_union_schema(Symbol a,Symbol b,Symbol c) {
+  Symbol g=and(set_disjoint(a,c),set_disjoint(b,c));Theorem def=set_disjoint_definition(set_union2(a,b),c);Symbol all=get_thm(def)->f,z=fol_witness(all,false),h=and(g,set_in(z,set_union2(a,b)));Theorem cases=logic_rewrite(logic_and_right(logic_assume(h)),set_union2_membership(z,a,b)),branches[2];Symbol parts[]={a,b};
+  for(unsigned i=0;i<2;++i){Symbol k=and(h,set_in(z,parts[i]));branches[i]=set_disjoint_member(parts[i],c,z,logic_extract(k,set_disjoint(parts[i],c)),logic_and_right(logic_assume(k)));}
+  return logic_rewrite_reverse(fol_all_intro(all,logic_curry(logic_or_cases(cases,branches[0],branches[1]))),def);
+}
+Theorem set_disjoint_union(Symbol a,Symbol b,Symbol c) {
+  static const ProofRecipe r={.library=true,.name="union preserves disjointness.v1",.arity=3,.derive=disjoint_union_schema};return proof_recipe_apply(&r,a,b,c);
+}
+static Theorem singleton_upper_equal_schema(Symbol a,Symbol p,Symbol unused) {
+  (void)unused;
+  Symbol single=set_singleton(p),g=and(set_subset(a,single),set_in(p,a)),z=set_subset_witness(single,a),h=and(g,set_in(z,single));Theorem equal=logic_eq_symmetry(logic_rewrite(logic_and_right(logic_assume(h)),set_singleton_membership(z,p))),member=fol_eq_rewrite_bounded(logic_extract(h,set_in(p,a)),logic_eq_argument(sets.In,equal,a,false),NULL),lower=set_subset_intro(single,a,logic_curry(member));return logic_rewrite(bool_implications_conjoin(logic_and_left(logic_assume(g)),lower),set_extensionality(a,single));
+}
+Theorem set_singleton_upper_equal(Symbol a,Symbol p) {
+  static const ProofRecipe r={.library=true,.name="nonempty subset of singleton equality.v1",.arity=2,.derive=singleton_upper_equal_schema};return proof_recipe_apply(&r,a,p,p);
+}
+static Theorem disjoint_point_schema(Symbol a,Symbol b,Symbol p) {
+  Symbol meet=set_intersect2(a,b),single=set_singleton(p),g=and(set_subset(meet,single),not(set_in(p,b)));Theorem def=set_disjoint_definition(a,b);Symbol all=get_thm(def)->f,z=fol_witness(all,false),h=and(g,set_in(z,a)),bad=and(h,set_in(z,b));Theorem both=logic_rewrite_reverse(bool_implications_conjoin(logic_extract(bad,set_in(z,a)),logic_and_right(logic_assume(bad))),set_intersection_membership(z,a,b)),in=logic_apply(bool_implication_transitive(logic_extract(bad,set_subset(meet,single)),set_subset_eliminate(z,meet,single)),both),equal=logic_rewrite(in,set_singleton_membership(z,p)),hit=fol_eq_rewrite_bounded(logic_and_right(logic_assume(bad)),logic_eq_argument(sets.In,equal,b,false),NULL),no=logic_curry(logic_contradiction(hit,logic_extract(bad,not(set_in(p,b))),boolean.False));Symbol member=set_in(z,b);no=logic_rewrite(no,boolean_equation(term(boolean.Impl,member,boolean.False),not(member),1,&member));return logic_rewrite_reverse(fol_all_intro(all,logic_curry(no)),def);
+}
+Theorem set_disjoint_point(Symbol a,Symbol b,Symbol p) {
+  static const ProofRecipe r={.library=true,.name="intersection supported at excluded point.v1",.arity=3,.derive=disjoint_point_schema};return proof_recipe_apply(&r,a,b,p);
+}
+
+/* Quantified predicates over finite literal sets: prepare the binder reasoning
+ * once, so clients assemble a family without rebuilding it at each union. */
+static Symbol all_on(Symbol a,Symbol p) {
+  return quant_all_implies(set_in(context.Bvar0,ctx_lift(a)),p);
+}
+static Theorem all_union_derive(Symbol a,Symbol b,Symbol p) {
+  Symbol aa=all_on(a,p),ab=all_on(b,p),g=and(aa,ab),u=set_union2(a,b),all=all_on(u,p),z=fol_witness(all,false),h=and(g,set_in(z,u));
+  Theorem cases=logic_rewrite(logic_and_right(logic_assume(h)),set_union2_membership(z,a,b)),branches[2];Symbol sets2[]={a,b},alls[]={aa,ab};
+  for(unsigned i=0;i<2;++i){Symbol k=and(h,set_in(z,sets2[i]));branches[i]=fol_apply_bounded(fol_all_eliminate(logic_extract(k,alls[i]),z),logic_and_right(logic_assume(k)),NULL);}
+  return fol_all_intro(all,logic_curry(logic_or_cases(cases,branches[0],branches[1])));
+}
+Theorem set_all_union(Symbol a,Symbol b,Symbol p) {
+  static const ProofRecipe r={.library=true,.name="universal predicate over union.v1",.arity=3,.derive=all_union_derive};
+  return proof_recipe_apply(&r,a,b,p);
+}
+static Theorem all_singleton_derive(Symbol a,Symbol p,Symbol unused) {
+  (void)unused;Symbol g=get_thm(fol_evaluate(a,p))->f,single=set_singleton(a),all=all_on(single,p),z=fol_witness(all,false),h=and(g,set_in(z,single));
+  Theorem equal=logic_rewrite(logic_and_right(logic_assume(h)),set_singleton_membership(z,a));
+  Theorem at=fol_eq_rewrite_bounded(logic_weaken(h,logic_assume(g)),fol_predicate_congruence(logic_eq_symmetry(equal),p),NULL);
+  return fol_all_intro(all,logic_curry(at));
+}
+Theorem set_all_singleton(Symbol a,Symbol p) {
+  static const ProofRecipe r={.library=true,.name="universal predicate over singleton.v1",.arity=2,.derive=all_singleton_derive};
+  return proof_recipe_apply(&r,a,p,p);
+}
+
+/* Exact bounded-quantifier equations, shared by finite conjunction scans. */
+static Theorem all_empty_derive(Symbol p,Symbol unused,Symbol unused2) {
+  (void)unused;(void)unused2;
+  Symbol all=all_on(boolean.False,p),z=fol_witness(all,false),
+         member=set_in(z,boolean.False),value=get_thm(fol_evaluate(z,p))->f;
+  Theorem impossible=logic_rewrite(logic_assume(member),set_empty(z));
+  Theorem implication=boolean_tautology(term(boolean.Impl,boolean.False,value),1,&value);
+  Theorem body=bool_implication_transitive(impossible,proof_as_application(implication,boolean.Impl,boolean.False,value));
+  Theorem result=fol_all_intro(all,logic_from_truth(boolean.True,proof_equation(body)));
+  return proof_symm(proof_equation(logic_close(result)));
+}
+Theorem set_all_empty(Symbol p) {
+  static const ProofRecipe r={.library=true,.name="bounded universal empty equation.v1",.arity=1,.derive=all_empty_derive};
+  return proof_recipe_apply(&r,p,p,p);
+}
+static Theorem all_apply(Theorem rule,Theorem fact) {
+  rule=proof_equation(rule);
+  ThmBody d=*get_thm(theory_node(get_thm(rule)->f).definition);
+  theory_require(d.f==boolean.Impl,"bounded universal rule implication");
+  return logic_apply(logic_from_truth(get_thm(fact)->x,rule),fol_align_conclusion(fact,d.x));
+}
+static Theorem all_insert_derive(Symbol a,Symbol x,Symbol p) {
+  Symbol u=join(a,x),all=all_on(u,p),old=all_on(a,p),
+         value=get_thm(fol_evaluate(x,p))->f,g=and(old,value);
+  Theorem single=all_apply(set_all_singleton(x,p),logic_and_right(logic_assume(g)));
+  Theorem forward=all_apply(set_all_union(a,set_singleton(x),p),
+      bool_implications_conjoin(logic_and_left(logic_assume(g)),single));
+  Symbol z=fol_witness(old,false),h=and(all,set_in(z,a));
+  Theorem mem=logic_rewrite_reverse(logic_or_intro(logic_and_right(logic_assume(h)),eq_value(z,x),false),set_insert_membership(z,a,x));
+  Theorem at=fol_apply_bounded(fol_all_eliminate(logic_extract(h,all),z),mem,NULL);
+  Theorem previous=fol_all_intro(old,logic_curry(at));
+  Theorem self=logic_from_truth(all,proof_equation(eq_reflexive(x)));
+  mem=logic_rewrite_reverse(logic_or_intro(self,set_in(x,a),true),set_insert_membership(x,a,x));
+  Theorem last=fol_apply_bounded(fol_all_eliminate(logic_assume(all),x),mem,NULL);
+  Theorem backward=bool_implications_conjoin(previous,fol_align_conclusion(last,value));
+  Theorem result=bool_implies_antisymm(backward,forward);
+  return proof_trans(result,proof_congruence(boolean.And,proof_refl(old),
+      proof_symm(proof_trans(ite_round_definition(ctx_let(x,p)),fol_evaluate(x,p)))));
+}
+Theorem set_all_insert(Symbol a,Symbol x,Symbol p) {
+  static const ProofRecipe r={.library=true,.name="bounded universal insertion equation.v1",.arity=3,.equation=true,.derive=all_insert_derive};
+  return proof_recipe_apply(&r,a,x,p);
+}
+
+static Theorem singleton_subset_member_derive(Symbol p,Symbol a,Symbol unused) {
+  (void)unused;Symbol g=set_in(p,a),s=set_singleton(p),z=set_subset_witness(s,a),h=and(g,set_in(z,s));
+  Theorem same=logic_rewrite(logic_and_right(logic_assume(h)),set_singleton_membership(z,p));
+  Theorem member=fol_eq_rewrite_bounded(logic_weaken(h,logic_assume(g)),logic_eq_argument(sets.In,logic_eq_symmetry(same),a,false),NULL);
+  return set_subset_intro(s,a,logic_curry(member));
+}
+Theorem set_singleton_subset_member(Symbol p,Symbol a) {
+  static const ProofRecipe r={.library=true,.name="singleton subset from membership.v1",.arity=2,.derive=singleton_subset_member_derive};return proof_recipe_apply(&r,p,a,a);
+}
+static Theorem intersection_monotone_derive(const Symbol *v) {
+  Symbol a=v[0],b=v[1],c=v[2],d=v[3],g=and(set_subset(a,c),set_subset(b,d)),ab=set_intersect2(a,b),cd=set_intersect2(c,d),z=set_subset_witness(ab,cd),h=and(g,set_in(z,ab));
+  Theorem both=logic_rewrite(logic_and_right(logic_assume(h)),set_intersection_membership(z,a,b));
+  Theorem first=logic_apply(bool_implication_transitive(logic_extract(h,set_subset(a,c)),set_subset_eliminate(z,a,c)),logic_and_left(both)),second=logic_apply(bool_implication_transitive(logic_extract(h,set_subset(b,d)),set_subset_eliminate(z,b,d)),logic_and_right(both));
+  return set_subset_intro(ab,cd,logic_curry(logic_rewrite_reverse(bool_implications_conjoin(first,second),set_intersection_membership(z,c,d))));
+}
+Theorem set_intersection_monotone(Symbol a,Symbol b,Symbol c,Symbol d) {
+  static const ProofRecipe r={.library=true,.name="intersection monotone both operands.v1",.arity=4,.derive_many=intersection_monotone_derive};Symbol v[]={a,b,c,d};return proof_recipe_apply_many(&r,v);
+}
+static Theorem intersection_union_bound_derive(const Symbol *v) {
+  Symbol a=v[0],b=v[1],c=v[2],t=v[3];Theorem law=set_union_subset(set_intersect2(a,c),set_intersect2(b,c),t);
+  return logic_rewrite_reverse(law,proof_congruence(sets.Subset,set_lattice_distributive(false,a,b,c),proof_refl(t)));
+}
+Theorem set_intersection_union_bound(Symbol a,Symbol b,Symbol c,Symbol t) {
+  static const ProofRecipe r={.library=true,.name="bound intersection of union.v1",.arity=4,.derive_many=intersection_union_bound_derive};Symbol v[]={a,b,c,t};return proof_recipe_apply_many(&r,v);
+}
+static Theorem disjoint_intersection_subset_derive(Symbol a,Symbol b,Symbol target) {
+  Symbol g=set_disjoint(a,b),meet=set_intersect2(a,b),z=set_subset_witness(meet,target),h=and(g,set_in(z,meet));
+  Theorem both=logic_rewrite(logic_and_right(logic_assume(h)),set_intersection_membership(z,a,b)),absent=set_disjoint_member(a,b,z,logic_weaken(h,logic_assume(g)),logic_and_left(both));
+  return set_subset_intro(meet,target,logic_curry(logic_contradiction(logic_and_right(both),absent,set_in(z,target))));
+}
+Theorem set_disjoint_intersection_subset(Symbol a,Symbol b,Symbol target) {
+  static const ProofRecipe r={.library=true,.name="disjoint intersection below arbitrary set.v1",.arity=3,.derive=disjoint_intersection_subset_derive};return proof_recipe_apply(&r,a,b,target);
+}
+
+/* Separated bounds on two traces inside c exclude their common part from c.
+ * This five-argument recipe is shared by boundary-window applications. */
+static Theorem intersection_bounds_disjoint_derive(const Symbol *v) {
+  Symbol a = v[0], b = v[1], c = v[2], s = v[3], t = v[4],
+         ac = set_intersect2(a, c), bc = set_intersect2(b, c),
+         meet = set_intersect2(a, b),
+         g = and(and(set_subset(ac, s), set_subset(bc, t)), set_disjoint(s, t));
+  Theorem def = set_disjoint_definition(meet, c);
+  Symbol all = get_thm(def)->f, z = fol_witness(all, false),
+         h = and(g, set_in(z, meet)), bad = and(h, set_in(z, c));
+  Theorem data = logic_weaken(bad, logic_assume(g)),
+          subs = logic_and_left(data),
+          parts =
+              logic_rewrite(logic_weaken(bad, logic_and_right(logic_assume(h))),
+                            set_intersection_membership(z, a, b)),
+          cm = logic_and_right(logic_assume(bad));
+  Theorem am = logic_rewrite_reverse(
+              bool_implications_conjoin(logic_and_left(parts), cm),
+              set_intersection_membership(z, a, c)),
+          bm = logic_rewrite_reverse(
+              bool_implications_conjoin(logic_and_right(parts), cm),
+              set_intersection_membership(z, b, c));
+  am = logic_apply(bool_implication_transitive(logic_and_left(subs),
+                                               set_subset_eliminate(z, ac, s)),
+                   am);
+  bm = logic_apply(bool_implication_transitive(logic_and_right(subs),
+                                               set_subset_eliminate(z, bc, t)),
+                   bm);
+  Theorem absent = set_disjoint_member(s, t, z, logic_and_right(data), am);
+  Theorem no = logic_curry(logic_contradiction(bm, absent, boolean.False));
+  Symbol member = set_in(z, c);
+  no = logic_rewrite(no,
+                     boolean_equation(term(boolean.Impl, member, boolean.False),
+                                      not(member), 1, &member));
+  return logic_rewrite_reverse(fol_all_intro(all, logic_curry(no)), def);
+}
+Theorem set_intersection_bounds_disjoint(Symbol a, Symbol b, Symbol c, Symbol s,
+                                         Symbol t) {
+  static const ProofRecipe r = {
+      .library = true,
+      .name = "disjoint bounds on common intersections.v1",
+      .arity = 5,
+      .derive_many = intersection_bounds_disjoint_derive};
+  Symbol v[] = {a, b, c, s, t};
+  return proof_recipe_apply_many(&r, v);
+}
+
+/* An intersection bounded by an obstacle avoided by a is empty. */
+static Theorem intersection_bound_disjoint_proof(Symbol a, Symbol b, Symbol c,
+                                                 bool common) {
+  Symbol meet = set_intersect2(a, b), avoiding = common ? meet : a,
+         g = and(set_subset(meet, c), set_disjoint(avoiding, c));
+  Theorem def = set_disjoint_definition(a, b);
+  Symbol all = get_thm(def)->f, z = fol_witness(all, false),
+         h = and(g, set_in(z, a)), bad = and(h, set_in(z, b));
+  Theorem given = logic_weaken(bad, logic_assume(g)),
+          am = logic_weaken(bad, logic_and_right(logic_assume(h))),
+          bm = logic_and_right(logic_assume(bad));
+  Theorem both = logic_rewrite_reverse(bool_implications_conjoin(am, bm),
+                                       set_intersection_membership(z, a, b));
+  Theorem cm =
+      logic_apply(bool_implication_transitive(logic_and_left(given),
+                                              set_subset_eliminate(z, meet, c)),
+                  both);
+  Theorem no = set_disjoint_member(avoiding, c, z, logic_and_right(given),
+                                   common ? both : am);
+  no = logic_curry(logic_contradiction(cm, no, boolean.False));
+  Symbol member = set_in(z, b);
+  no = logic_rewrite(no,
+                     boolean_equation(term(boolean.Impl, member, boolean.False),
+                                      not(member), 1, &member));
+  return logic_rewrite_reverse(fol_all_intro(all, logic_curry(no)), def);
+}
+static Theorem intersection_bound_disjoint_derive(Symbol a, Symbol b,
+                                                  Symbol c) {
+  return intersection_bound_disjoint_proof(a, b, c, false);
+}
+static Theorem separated_intersection_disjoint_derive(Symbol a, Symbol b,
+                                                      Symbol c) {
+  return intersection_bound_disjoint_proof(a, b, c, true);
+}
+Theorem set_separated_intersection_disjoint(Symbol a, Symbol b, Symbol c) {
+  static const ProofRecipe r = {.library = true,
+                                .name = "intersection below separated set.v1",
+                                .arity = 3,
+                                .derive =
+                                    separated_intersection_disjoint_derive};
+  return proof_recipe_apply(&r, a, b, c);
+}
+Theorem set_intersection_bound_disjoint(Symbol a, Symbol b, Symbol c) {
+  static const ProofRecipe r = {.library = true,
+                                .name = "intersection below avoided set.v1",
+                                .arity = 3,
+                                .derive = intersection_bound_disjoint_derive};
+  return proof_recipe_apply(&r, a, b, c);
+}
+static Theorem restricted_intersection_disjoint_derive(const Symbol *v) {
+  Symbol a = v[0], b = v[1], c = v[2], d = v[3], q = v[4],
+         small = set_intersect2(a, b), large = set_intersect2(c, d),
+         g = and(and(set_subset(a, c), set_subset(b, d)),
+                 and(set_subset(large, q), set_disjoint(a, q)));
+  Theorem given = logic_assume(g), rest = logic_and_right(given);
+  Theorem sub = bool_implication_transitive(
+      logic_and_left(given), set_intersection_monotone(a, b, c, d));
+  sub = bool_implication_transitive(
+      bool_implications_conjoin(sub, logic_and_left(rest)),
+      set_subset_transitive(small, large, q));
+  return bool_implication_transitive(
+      bool_implications_conjoin(sub, logic_and_right(rest)),
+      set_intersection_bound_disjoint(a, b, q));
+}
+Theorem set_restricted_intersection_disjoint(Symbol a, Symbol b, Symbol c,
+                                             Symbol d, Symbol q) {
+  static const ProofRecipe r = {
+      .library = true,
+      .name = "restricted intersection below avoided set.v1",
+      .arity = 5,
+      .derive_many = restricted_intersection_disjoint_derive};
+  Symbol v[] = {a, b, c, d, q};
+  return proof_recipe_apply_many(&r, v);
+}
+static Theorem disjoint_members_distinct_derive(const Symbol *v) {
+  Symbol a = v[0], b = v[1], p = v[2], q = v[3],
+         g = and(set_disjoint(a, b), and(set_in(p, a), set_in(q, b))),
+         bad = and(g, eq_value(p, q));
+  Theorem given = logic_weaken(bad, logic_assume(g)),
+          members = logic_and_right(given);
+  Theorem hit = fol_eq_rewrite_bounded(
+      logic_and_left(members),
+      logic_eq_argument(sets.In, logic_and_right(logic_assume(bad)), a, false),
+      NULL);
+  Theorem absent = set_disjoint_member(a, b, q, logic_and_left(given), hit);
+  Theorem no = logic_curry(
+      logic_contradiction(logic_and_right(members), absent, boolean.False));
+  Symbol equal = eq_value(p, q);
+  return logic_rewrite(
+      no, boolean_equation(term(boolean.Impl, equal, boolean.False), not(equal),
+                           1, &equal));
+}
+Theorem set_disjoint_members_distinct(Symbol a, Symbol b, Symbol p, Symbol q) {
+  static const ProofRecipe r = {
+      .library = true,
+      .name = "members of disjoint sets are distinct.v1",
+      .arity = 4,
+      .derive_many = disjoint_members_distinct_derive};
+  Symbol v[] = {a, b, p, q};
+  return proof_recipe_apply_many(&r, v);
+}

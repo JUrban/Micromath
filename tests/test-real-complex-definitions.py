@@ -44,6 +44,7 @@ assert all(name not in printed for name in ['cutPositiveMul', 'cutAdd', 'cutNeg'
 assert 'def (realProductLowerSet X Y) = bigunion (image ' in printed
 
 expected = [
+    'def (challenge X Y) = (((realSupDefined X) && (Y < (realSup X))) => (existsAnd (b0. b0 ∈ X) (b0. Y < b0)))',
     'def (X min Y) = realNeg ((realNeg X) max (realNeg Y))',
     'def (realNeg X) = realSup (realNegFamily (realCut X))',
     'def (realSumLowerSet X Y) = bigunion (image ',

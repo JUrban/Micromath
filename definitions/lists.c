@@ -1,4 +1,6 @@
 #include "lists.h"
+#include "cardinals.h"
+#include "auxiliary.h"
 #include "arithmetic.h"
 #include "functions.h"
 #include "set-theory.h"
@@ -83,6 +85,107 @@ static Symbol list_snoc(DefinitionState *s) {
   return E(A(cat, R(X), U(single, R(Y))));
 }
 GET(require_list_snoc, "listSnoc", 2, list_snoc)
+static Symbol list_tail(DefinitionState *s) {
+  Operations o=operations(s);
+  Symbol t=require_to_list(s),len=require_list_length(s),graph=require_function_graph(s),
+    at=require_graph_apply(s),add=require_integer_add(s),un=definition_symbol(s,"set.Bigunion");
+  return E(A(graph,U(un,U(len,R(X))),A(at,L(U(t,R(X))),A(add,ONE,B))));
+}
+GET(require_list_tail,"listTail",1,list_tail)
+static Symbol list_set(DefinitionState *s) {
+  Operations o=operations(s);
+  Symbol norm=require_to_list(s),len=require_list_length(s),nat=require_to_nat(s),
+    graph=require_function_graph(s),at=require_graph_apply(s);
+  const DefinitionExpr *index=U(nat,P0(R(Y))),*value=P1(R(Y));
+  return E(A(graph,U(len,R(X)),
+    ITE(EQ(B,L(index)),L(value),A(at,L(U(norm,R(X))),B))));
+}
+GET(require_list_set,"listSet",2,list_set)
+/* The index binder is internal. Rebase the caller's element body while
+ * preserving its own bound argument; ctxLift alone would erase that argument. */
+static Symbol list_map(DefinitionState *s) {
+  Operations o=operations(s);
+  Symbol graph=require_function_graph(s),at=require_graph_apply(s),
+    len=require_list_length(s),norm=require_to_list(s),keep=require_ctx_keep(s),
+    comp=definition_symbol(s,"context.Comp"),tail=definition_symbol(s,"context.Tail"),
+    let=definition_symbol(s,"context.Let");
+  const DefinitionExpr *body=A(comp,R(Y),U(keep,R(tail))),
+    *value=A(at,L(U(norm,R(X))),B);
+  return E(A(graph,U(len,R(X)),A(let,value,body)));
+}
+Symbol require_list_map(DefinitionState *s) {
+  static const DefinitionRecipe r={"definition.lists.listMap.v1","listMap",2,2,list_map,NULL};
+  return definition_require(s,&r);
+}
+static Symbol map_empty(DefinitionState *s) {
+  Operations o=operations(s);Symbol map=require_list_map(s);
+  return E(EQ(A(map,ZERO,R(Y)),ZERO));
+}
+static Symbol map_valid(DefinitionState*s) {
+  Symbol map=require_list_map(s),valid=require_is_list(s);
+  return E(U(valid,A(map,R(X),R(Y))));
+}
+static Symbol map_length(DefinitionState*s) {
+  Operations o=operations(s);Symbol map=require_list_map(s),len=require_list_length(s);
+  return E(EQ(U(len,A(map,R(X),R(Y))),U(len,R(X))));
+}
+/* X=(list,index), Y is the element binder body. */
+static Symbol map_value(DefinitionState*s) {
+  Operations o=operations(s);Symbol map=require_list_map(s),len=require_list_length(s),
+    at=require_graph_apply(s),norm=require_to_list(s),let=definition_symbol(s,"context.Let");
+  return E(IMP(IN(V1,U(len,V0)),EQ(A(at,A(map,V0,R(Y)),V1),A(let,A(at,U(norm,V0),V1),R(Y)))));
+}
+static Symbol map_singleton(DefinitionState*s) {
+  Operations o=operations(s);Symbol map=require_list_map(s),single=require_list_singleton(s),let=definition_symbol(s,"context.Let");
+  return E(EQ(A(map,U(single,R(X)),R(Y)),U(single,A(let,R(X),R(Y)))));
+}
+static Symbol map_concat(DefinitionState*s) {
+  Operations o=operations(s);Symbol map=require_list_map(s),cat=require_list_concat(s);
+  return E(EQ(A(map,A(cat,V0,V1),R(Y)),A(cat,A(map,V0,R(Y)),A(map,V1,R(Y)))));
+}
+static Symbol map_cons(DefinitionState*s) {
+  Operations o=operations(s);Symbol map=require_list_map(s),cons=require_list_cons(s),let=definition_symbol(s,"context.Let");
+  return E(EQ(A(map,A(cons,V0,V1),R(Y)),A(cons,A(let,V0,R(Y)),A(map,V1,R(Y)))));
+}
+static Symbol cons_normalized(DefinitionState *s) {
+  Operations o=operations(s);Symbol c=require_list_cons(s),t=require_to_list(s);
+  return E(EQ(A(c,R(X),U(t,R(Y))),R(c)));
+}
+/* Cons is injective in its head and normalized tail, for arbitrary inputs. */
+static Symbol cons_equality(DefinitionState *s) {
+  Operations o=operations(s);Symbol cons=require_list_cons(s),normal=require_to_list(s);
+  const DefinitionExpr *a=P0(R(X)),*b=P1(R(X)),*c=P0(R(Y)),*d=P1(R(Y));
+  return E(EQ(EQ(A(cons,a,b),A(cons,c,d)),AND(EQ(a,c),EQ(U(normal,b),U(normal,d)))));
+}
+/* Equal split positions make concatenation injective in its two blocks. */
+static Symbol concat_equality(DefinitionState *s) {
+  Operations o=operations(s);Symbol concat=require_list_concat(s),normal=require_to_list(s),length=require_list_length(s);
+  const DefinitionExpr *a=P0(R(X)),*b=P1(R(X)),*c=P0(R(Y)),*d=P1(R(Y));
+  return E(IMP(EQ(U(length,a),U(length,c)),
+    EQ(EQ(A(concat,a,b),A(concat,c,d)),
+       AND(EQ(U(normal,a),U(normal,c)),EQ(U(normal,b),U(normal,d))))));
+}
+/* A nonempty normalized list is recovered from its head and tail. Include
+ * the decreasing length equation used by structural list induction. */
+static Symbol nonempty_decomposition(DefinitionState *s) {
+  Operations o=operations(s);Symbol tail=require_list_tail(s),cons=require_list_cons(s),
+    normal=require_to_list(s),length=require_list_length(s),at=require_graph_apply(s),succ=require_successor(s),neg=definition_symbol(s,"bool.Not");
+  const DefinitionExpr *l=U(normal,R(X)),*rest=U(tail,R(X)),*n=U(length,R(X));
+  return E(IMP(U(neg,EQ(n,ZERO)),AND(EQ(n,U(succ,U(length,rest))),
+    EQ(l,A(cons,A(at,l,ZERO),rest)))));
+}
+static Symbol tail_cons(DefinitionState *s) {
+  Operations o=operations(s);Symbol tail=require_list_tail(s),cons=require_list_cons(s),t=require_to_list(s);
+  return E(EQ(U(tail,R(cons)),U(t,R(Y))));
+}
+static Symbol tail_empty(DefinitionState *s) {
+  Operations o=operations(s);Symbol tail=require_list_tail(s);
+  return E(EQ(U(tail,ZERO),ZERO));
+}
+static Symbol tail_normalized(DefinitionState *s) {
+  Operations o=operations(s);Symbol tail=require_list_tail(s),t=require_to_list(s);
+  return E(EQ(U(tail,U(t,R(X))),U(tail,R(X))));
+}
 static Symbol empty(DefinitionState *s) {
   Operations o = operations(s);
   Symbol p = require_is_list(s);
@@ -227,6 +330,12 @@ static Symbol length_valid(DefinitionState *s) {
   Operations o=operations(s);Symbol valid=require_is_list(s),len=require_list_length(s),domain=require_function_domain(s);
   return E(IMP(U(valid,R(X)),EQ(U(len,R(X)),U(domain,R(X)))));
 }
+/* X=(head,tail); the index is natural because it belongs to the length. */
+static Symbol cons_tail_value(DefinitionState*s) {
+  Operations o=operations(s);Symbol len=require_list_length(s),at=require_graph_apply(s),
+    cons=require_list_cons(s),norm=require_to_list(s),succ=require_successor(s);
+  return E(IMP(IN(R(Y),U(len,V1)),EQ(A(at,A(cons,V0,V1),U(succ,R(Y))),A(at,U(norm,V1),R(Y)))));
+}
 static Symbol snoc_old_value(DefinitionState *s) {
   Operations o=operations(s);Symbol snoc=require_list_snoc(s),len=require_list_length(s),at=require_graph_apply(s),t=require_to_list(s);
   return E(IMP(IN(P1(R(Y)),U(len,R(X))),EQ(A(at,A(snoc,R(X),P0(R(Y))),P1(R(Y))),A(at,U(t,R(X)),P1(R(Y))))));
@@ -246,7 +355,84 @@ static Symbol snoc_image(DefinitionState *s) {
   Operations o=operations(s);
   return E(EQ(U(range,A(snoc,R(X),R(Y))),A(join,U(range,U(to,R(X))),U(single,R(Y)))));
 }
+static Symbol list_finite(DefinitionState *s) {
+  return E(U(require_finite(s),U(require_to_list(s),R(X))));
+}
+static Symbol list_image_finite(DefinitionState *s) {
+  return E(U(require_finite(s),U(require_function_image(s),U(require_to_list(s),R(X)))));
+}
+static Symbol list_cardinality(DefinitionState *s) {
+  Operations o=operations(s);return E(EQ(U(require_cardinality(s),U(require_to_list(s),R(X))),U(require_list_length(s),R(X))));
+}
+static Symbol list_image_cardinality(DefinitionState *s) {
+  Symbol sub=definition_symbol(s,"set.Subset");return E(A(sub,U(require_cardinality(s),U(require_function_image(s),U(require_to_list(s),R(X)))),U(require_list_length(s),R(X))));
+}
+static Symbol finite_list_enumeration(DefinitionState *s) {
+  Operations o=operations(s);Symbol ex=definition_symbol(s,"quant.Exists"),inj=require_injective_function(s),list=require_is_list(s),len=require_list_length(s),range=require_function_image(s),card=require_cardinality(s);
+  return E(IMP(U(require_finite(s),R(X)),U(ex,AND(U(list,B),AND(U(inj,B),AND(EQ(U(len,B),L(U(card,R(X)))),EQ(U(range,B),L(R(X)))))))));
+}
+static Symbol finite_list_image(DefinitionState *s) {
+  Operations o=operations(s);Symbol ex=definition_symbol(s,"quant.Exists"),list=require_is_list(s),range=require_function_image(s);
+  return E(EQ(U(require_finite(s),R(X)),U(ex,AND(U(list,B),EQ(U(range,B),L(R(X)))))));
+}
+static Symbol concat_image(DefinitionState *s) {
+  Operations o=operations(s);Symbol im=require_function_image(s),t=require_to_list(s),join=definition_symbol(s,"set.Union2");
+  return E(EQ(U(im,A(require_list_concat(s),R(X),R(Y))),A(join,U(im,U(t,R(X))),U(im,U(t,R(Y))))));
+}
+/* Bounded sequences use arbitrary total graph evaluation; validity as a list
+ * is deliberately unnecessary. The common induction accepts a binder body. */
+static Symbol bounded_induction(DefinitionState *s) {
+  Operations o=operations(s);Symbol nat=require_natural(s),succ=require_successor(s),let=definition_symbol(s,"context.Let"),round=definition_symbol(s,"ite.RoundBool"),all=definition_symbol(s,"quant.AllImpl");
+  const DefinitionExpr *body=R(Y);
+  /* ctxLift protects the free predicate, not its bound argument. */
+  Symbol keep=require_ctx_keep(s),comp=definition_symbol(s,"context.Comp"),tail=definition_symbol(s,"context.Tail");
+  const DefinitionExpr *p=A(comp,body,U(keep,R(tail)));
+  return E(IMP(AND(U(nat,R(X)),AND(U(round,A(let,ZERO,body)),A(all,IN(B,L(R(X))),IMP(U(round,A(let,B,p)),U(round,A(let,U(succ,B),p)))))),U(round,A(let,R(X),body))));
+}
+/* Bounded index induction specialized to the length of a normalized list. */
+static Symbol list_index_induction(DefinitionState *s) {
+  Operations o=operations(s);Symbol let=definition_symbol(s,"context.Let"),round=definition_symbol(s,"ite.RoundBool"),all=definition_symbol(s,"quant.AllImpl"),succ=require_successor(s),keep=require_ctx_keep(s),comp=definition_symbol(s,"context.Comp"),tail=definition_symbol(s,"context.Tail"),length=require_list_length(s);
+  const DefinitionExpr *p=A(comp,R(Y),U(keep,R(tail))),*n=U(length,R(X));
+  return E(IMP(AND(U(round,A(let,ZERO,R(Y))),A(all,IN(B,L(n)),IMP(U(round,A(let,B,p)),U(round,A(let,U(succ,B),p))))),U(round,A(let,n,R(Y)))));
+}
+static Symbol finite_predicate_chain(DefinitionState *s) {
+  Operations o=operations(s);Symbol all=definition_symbol(s,"quant.AllImpl"),nat=require_natural(s),next=require_natural_successor(s),apply=require_graph_apply(s),round=definition_symbol(s,"ite.RoundBool");
+  const DefinitionExpr *value=U(round,A(apply,L(R(Y)),B)),*following=U(round,A(apply,L(R(Y)),U(next,B)));
+  return E(IMP(AND(U(nat,R(X)),AND(U(round,A(apply,R(Y),ZERO)),A(all,IN(B,L(R(X))),IMP(value,following)))),U(round,A(apply,R(Y),R(X)))));
+}
+static Symbol finite_sequence_constant(DefinitionState *s) {
+  Operations o=operations(s);Symbol all=definition_symbol(s,"quant.AllImpl"),nat=require_natural(s),next=require_natural_successor(s),apply=require_graph_apply(s);
+  const DefinitionExpr *steps=A(all,IN(B,L(R(X))),EQ(A(apply,L(R(Y)),B),A(apply,L(R(Y)),U(next,B))));
+  return E(IMP(AND(U(nat,R(X)),steps),EQ(A(apply,R(Y),ZERO),A(apply,R(Y),R(X)))));
+}
 static const DefinitionChallenge challenges[] = {
+#define MAP_CHALLENGE(n,d,f) {n,d,{"challenge.lists." n ".v1",NULL,2,2,f,NULL}}
+    MAP_CHALLENGE("list-map-valid","Mapping any body produces a list",map_valid),
+    MAP_CHALLENGE("list-map-length","Mapping preserves normalized list length",map_length),
+    MAP_CHALLENGE("list-map-value","Mapping evaluates the body at each valid entry; X=(list,index)",map_value),
+    MAP_CHALLENGE("list-map-singleton","Mapping a singleton evaluates the body once",map_singleton),
+    MAP_CHALLENGE("list-map-concat","Mapping distributes over concatenation; X=(a,b)",map_concat),
+    MAP_CHALLENGE("list-map-cons","Mapping commutes with cons; X=(element,tail)",map_cons),
+#undef MAP_CHALLENGE
+    {"list-map-empty","Mapping any body over an empty list gives the empty list", {"challenge.lists.list-map-empty.v1",NULL,2,2,map_empty,NULL}},
+    {"list-index-induction","Predicate induction through the length of a normalized list", {"challenge.lists.list-index-induction.v1",NULL,2,2,list_index_induction,NULL}},
+    CHALLENGE("finite-predicate-chain","Predicate propagation along arbitrary indexed values",2,finite_predicate_chain),
+    CHALLENGE("finite-sequence-constant","Equal consecutive values give equal endpoints",2,finite_sequence_constant),
+    {"bounded-induction","Bounded predicate induction, with Y binding its index", {"challenge.lists.bounded-induction.v1",NULL,2,2,bounded_induction,NULL}},
+    CHALLENGE("list-finite","The normalized list has a finite graph",1,list_finite),
+    CHALLENGE("list-image-finite","The normalized list has a finite image",1,list_image_finite),
+    CHALLENGE("list-cardinality","The cardinality of the normalized list graph is its length",1,list_cardinality),
+    CHALLENGE("list-image-cardinality","The image cardinality is bounded by list length",1,list_image_cardinality),
+    CHALLENGE("finite-list-enumeration","A finite set has an injective list enumeration of length card(X)",1,finite_list_enumeration),
+    CHALLENGE("finite-list-image","Finite sets are exactly images of lists",1,finite_list_image),
+    CHALLENGE("list-concat-image","Concatenation image is the union of the normalized input images",2,concat_image),
+    CHALLENGE("list-cons-normalized","Cons ignores normalization of its tail",2,cons_normalized),
+    CHALLENGE("list-concat-equality","Equal first-block lengths make concatenation equality compare normalized blocks; X=(a,b), Y=(c,d)",2,concat_equality),
+    CHALLENGE("list-cons-equality","Cons equality compares heads and normalized tails; X=(a,b), Y=(c,d)",2,cons_equality),
+    CHALLENGE("list-nonempty-decomposition","A nonempty list is its head followed by a shorter tail",1,nonempty_decomposition),
+    CHALLENGE("list-tail-cons","Tail removes cons and normalizes its tail",2,tail_cons),
+    CHALLENGE("list-tail-empty","The empty list has empty tail",0,tail_empty),
+    CHALLENGE("list-tail-normalized","Tail ignores list normalization",1,tail_normalized),
     CHALLENGE("list-empty", "Zero is the empty list", 0, empty),
     CHALLENGE("to-list-valid", "Normalization always gives a list", 1, valid),
     CHALLENGE("to-list-identity", "Normalization fixes lists", 1, identity),
@@ -289,6 +475,7 @@ static const DefinitionChallenge challenges[] = {
     CHALLENGE("list-snoc-valid", "Snoc returns a list", 2, snoc_valid),
     CHALLENGE("list-cons-length", "Cons increments length", 2, cons_length),
     CHALLENGE("list-snoc-length", "Snoc increments length", 2, snoc_length),
+    CHALLENGE("list-cons-tail-value", "Successor indices of cons access its tail; X=(head,tail)", 2, cons_tail_value),
     CHALLENGE("list-cons-head", "Cons places its input at zero", 2, cons_head),
     CHALLENGE("list-snoc-last", "Snoc places its input after the old list", 2,
               snoc_last),

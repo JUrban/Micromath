@@ -14,6 +14,7 @@
 #include "prover/core/recipes.h"
 #include "prover/core/record.h"
 #include "prover/core/theory.h"
+#include "prover/core/setup.h"
 
 static unsigned calls;
 static Symbol probe(DefinitionState *s) {
@@ -37,7 +38,8 @@ int main(int argc, char **argv) {
   if (argc!=4) return 1;
   TheoremMetadata m={0}; FILE *in=fopen(argv[2],"rb");
   theory_require(in && load_theorem_snapshot(in,&m) && !fclose(in),"load definitions fixture");
-  bool adapter=!strcmp(argv[1],"adapter") || !strcmp(argv[1],"auxiliary-adapter");
+  bool collect=!strcmp(argv[1],"collect-constants");
+  bool adapter=!strcmp(argv[1],"adapter") || !strcmp(argv[1],"auxiliary-adapter") || collect;
   bool cb=!strncmp(argv[1],"cb-",3);
   bool cb_load=!strcmp(argv[1],"cb-load");
   if (adapter || cb) prover_load_axioms(&m,AXIOMS_FINITARY);
@@ -51,7 +53,29 @@ int main(int argc, char **argv) {
   theory_require(definition_unary(s,lift,X)==lift &&
                  get_last_const()==last && record_proof_input_steps()==import_steps,
                  "unary formal application reuses its symbol without kernel work");
-  if (cb) {
+  if (collect) {
+    axioms_prove_bool_metadata();
+    Symbol f=theory_opaque("collection-constructor");
+    Symbol z=definition_symbol(s,"bool.False"),one=definition_symbol(s,"bool.True");
+    Theorem d=theory_define(f,z,one);Symbol v=get_thm(d)->out;
+    Theorem constants=proof_constant_definition(v);
+    theory_require(constants,"closed constant metadata prepared");
+    theory_unary(v,constants); /* The first constant law has two metadata owners. */
+    theory_retain(constants+1);
+    theory_collect_temporary_definitions(true);
+    theory_require(theory_node(v).constant==constants,"borrowed second constant law protects the node");
+    theory_release(constants+1);
+    TheoryRoots *roots=theory_roots(&v,1);
+    theory_collect_temporary_definitions(true);
+    theory_require(theory_node(v).unary==constants,"symbol root protects shared unary/constant metadata");
+    theory_roots_end(roots);
+    theory_collect_temporary_definitions(true);
+    TheoryNode gone=theory_node(v);
+    theory_require(!gone.definition && !gone.constant && !gone.unary &&
+      !theory_is_reserved(constants) && !theory_is_reserved(constants+1),"both constant laws and shared metadata reclaimed");
+    Symbol fresh=get_thm(theory_define(f,z,one))->out;
+    theory_require(fresh>v && proof_constant_definition(fresh),"recreated constant has new kernel proofs");
+  } else if (cb) {
     lemma_store_begin(&m,!cb_load);
     if (!cb_load) { proof_cache_begin(4096); proof_constants_begin(64); proof_recipes_begin_standard(96,true); }
     Symbol challenge=require_cantor_bernstein(s);
@@ -124,7 +148,7 @@ int main(int argc, char **argv) {
     save(argv[3],&m);
   }
   theory_require(record_proof_end(),"end definition recording");
-  if (!cb) {
+  if (!cb && !collect) {
     rewind(trace); theory_require(proof_stream_header(trace,false),"definition proof header");
     theory_require(!fseek(trace,definition_start,SEEK_SET),"skip import copy");
     int opcode;

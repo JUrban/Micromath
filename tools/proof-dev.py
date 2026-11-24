@@ -74,10 +74,16 @@ def main():
     if len(sys.argv)>1 and sys.argv[1] in ('report', 'tokens'):
         from proof_report import main as report_main
         return report_main(sys.argv[2:], tokens=sys.argv[1]=='tokens')
+    if len(sys.argv)>1 and sys.argv[1]=='latest':
+        from proof_retention import latest
+        return latest(sys.argv[2:])
+    if len(sys.argv)>1 and sys.argv[1]=='prune':
+        from proof_retention import main as prune_main
+        return prune_main(sys.argv[2:])
     if len(sys.argv)>1 and sys.argv[1]=='compare':
         from proof_compare import main as compare_main
         return compare_main(sys.argv[2:])
-    p = argparse.ArgumentParser(description=__doc__, epilog='Saved runs: proof-dev.py report DIR; proof-dev.py compare BEFORE AFTER [--json]; proof-dev.py tokens DIR --help')
+    p = argparse.ArgumentParser(description=__doc__, epilog='Retention: proof-dev.py prune [ROOT]; saved runs: proof-dev.py report DIR; proof-dev.py compare BEFORE AFTER [--json]; proof-dev.py tokens DIR --help')
     p.add_argument('family', choices=FAMILIES)
     p.add_argument('challenges', nargs='+')
     p.add_argument('--state', type=Path, help='initial developed theory; each result extends it')
@@ -91,7 +97,7 @@ def main():
     p.add_argument('--debug', action='store_true', help='build selected proof family with -O0 -g3; core libraries remain optimized')
     p.add_argument('--no-build', action='store_true', help='use existing binaries; compiler flags then unknown')
     p.add_argument('--profile', action='store_true')
-    p.add_argument('--keep-artifacts', action='store_true', help='retain all dumps and certificates; by default keep logs, reports, base and the final theory only')
+    p.add_argument('--keep-artifacts', action='store_true', help='pin this run against automatic cleanup; otherwise retain two checkpoints per family in build/proof-dev')
     p.add_argument('--verbose', action='store_true', help='show each command and detailed named costs; default prints checked results only')
     a = p.parse_args()
     if a.jobs < 1 or a.timeout <= 0:
@@ -109,8 +115,18 @@ def main():
             if not value.is_file(): p.error(f'{name} file not found: {value}')
             setattr(a, name, value)
     out = (a.output or ROOT / 'build' / 'proof-dev' / str(time.time_ns())).resolve()
-    try: out.mkdir(parents=True, exist_ok=False)
-    except FileExistsError: p.error(f'output directory already exists: {out}')
+    from proof_retention import DEFAULT_ROOT, retention_lock, run_lease, prune
+    # Register input protection atomically with respect to other runners' pruning.
+    registration = retention_lock(out.parent)
+    registration.__enter__()
+    try:
+        out.mkdir(parents=True, exist_ok=False)
+        lease = run_lease(out)
+        if a.keep_artifacts:
+            (out / '.keep-artifacts').touch()
+    except OSError as error:
+        registration.__exit__(None, None, None)
+        p.error(str(error))
     report = {'schema': 2, 'proof_options': {'profile': a.profile}, 'family': a.family, 'mode': a.mode, 'status': 'running',
               'commands': [], 'results': [], 'started_unix': time.time(),
               'build': 'existing binaries' if a.no_build else ('debug selected proof family' if a.debug else 'optimized incremental build')}
@@ -194,6 +210,14 @@ def main():
                               key=lambda r: (-r['own'], r['key']))[:5]:
                 if a.verbose: print(f"    {row['own']} own / {row['inclusive']} inclusive: {row['key']}", flush=True)
         return result
+    if a.state:
+        report['initial_state'] = {'path': str(a.state)}
+    if a.base:
+        report['base'] = {'path': str(a.base)}
+    try:
+        save()
+    finally:
+        registration.__exit__(None, None, None)
     builder_name, prover_name = FAMILIES[a.family]
     builder = 'definitions/build-' + builder_name + '-challenge'
     prover = 'prover/prove-' + prover_name
@@ -248,6 +272,11 @@ def main():
         print(failure_excerpt(out, report), file=sys.stderr)
     finally:
         report['finished_unix'] = time.time(); save()
+        lease.close()
+        if out.parent == DEFAULT_ROOT.resolve():
+            stats = prune(keep=[v for v in (a.state, a.base) if v])
+            if a.verbose:
+                print(f"Retention reclaimed {stats['bytes']/2**20:.1f} MiB", flush=True)
         print(f'Report: {out / "report.json"}', flush=True)
     return 0 if report['status'] == 'passed' else 1
 

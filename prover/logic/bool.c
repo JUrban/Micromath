@@ -320,8 +320,9 @@ PROFILE_PROOF(proof_trans, (Theorem first, Theorem second), (first, second)) {
   if (!(a.x == X && a.y == Y && b.x == X && b.y == Y && a.f == b.out)) {
     fprintf(stderr, "Nonmatching transitivity steps %llu and %llu:\n",
             (unsigned long long)first, (unsigned long long)second);
-    print_thm(first);
-    print_thm(second);
+    theory_diagnose_theorem("transitivity first",first);
+    theory_diagnose_theorem("transitivity second",second);
+    theory_diagnose_terms("transitivity middle",a.f,b.out);
   }
   theory_require(a.x == X && a.y == Y && b.x == X && b.y == Y && a.f == b.out,
                 "transitivity requires matching equalities");

@@ -54,6 +54,13 @@ void proof_recipes_enable_mathematical(bool enabled);
  * This changes substitution strategy only; every instance uses kernel rules. */
 /* Validates the symbol; a no-op when recipe sharing has no active scope. */
 void proof_recipes_add_constructor(Symbol symbol);
+/* Temporary vocabulary additions, independent of theorem scratch lifetimes.
+ * Pop in LIFO order. Existing registrations survive; newly added operators
+ * are removed. Useful for compilers whose anonymous subterms must not shadow
+ * another recipe's formal tuple selectors after compilation finishes. */
+typedef struct ProofConstructorScope { size_t first; struct ProofConstructorScope *previous; } ProofConstructorScope;
+void proof_constructors_begin(ProofConstructorScope *);
+void proof_constructors_end(ProofConstructorScope *);
 void proof_recipes_end(void);
 /* Discard CC/context/set templates, retaining existing Boolean templates so
  * a following SAT phase does not rebuild them. No kernel calls. */

@@ -385,6 +385,36 @@ static Theorem membership_minimum(void) {
 static Theorem membership_minimum_context(void) {
   return eq_introduce(set_theory_minimum_context(active_definitions,X,Y));
 }
+static Theorem minimum_value(void) {
+  require_set_theory_theorem(active_definitions,set_theory_challenge("membership-minimum"));
+  Symbol rebase=ctx_keep(context.Tail),p=ctx_comp(X,rebase),value=ctx_comp(Y,rebase);
+  Symbol predicate=quant_exists_and(p,eq_value(value,ctx_lift(context.Bvar0))),guard=quant_exists(X);
+  Symbol initial=fol_witness(guard,true),initialValue=ctx_let(initial,Y);
+  Theorem initialProof=fol_exists_eliminate(logic_assume(guard));
+  Symbol atValue=get_thm(fol_evaluate(initialValue,predicate))->f;
+  Theorem witness=fol_exists_intro(atValue,initial,bool_implications_conjoin(initialProof,logic_from_truth(guard,proof_equation(eq_reflexive(initialValue)))));
+  Theorem exists=fol_exists_intro(quant_exists(predicate),initialValue,witness);
+  Theorem parts=logic_apply(logic_from_truth(guard,property("membership-minimum",predicate,predicate)),exists);
+  Symbol m=minimum(predicate);
+  Theorem selected=logic_rewrite(logic_and_left(parts),proof_trans(ite_round_definition(ctx_let(m,predicate)),fol_evaluate(m,predicate)));
+  Symbol w=fol_witness(get_thm(selected)->y,true);Theorem chosen=fol_exists_eliminate(selected),pw=logic_and_left(chosen),count=logic_and_right(chosen);
+  Symbol target=require_set_theory_challenge(active_definitions,set_theory_challenge("minimum-value"));
+  Symbol goal=app(get_thm(normalize_at(target,X,Y))->out,boolean.Impl).y;
+  Symbol at=get_thm(fol_evaluate(w,fol_body(goal,true)))->f,all=app(at,boolean.And).y,y=fol_witness(all,false);
+  ThmBody condition=app(get_thm(fol_evaluate(y,fol_body(all,false)))->f,boolean.Impl);
+  Symbol local=and(guard,condition.x),positive=app(condition.y,boolean.Not).x,failed=and(local,positive);
+  Theorem lower=logic_and_right(logic_assume(failed));
+  Theorem equality=fol_align_conclusion_bounded(logic_weaken(failed,count),eq_value(ctx_let(w,Y),m),NULL);
+  lower=fol_eq_rewrite_bounded(lower,logic_eq_argument(sets.In,equality,ctx_let(y,Y),true),NULL);
+  Theorem noLower=fol_apply_bounded(fol_all_eliminate(logic_weaken(failed,logic_and_right(parts)),ctx_let(y,Y)),lower,NULL);
+  Symbol atY=get_thm(fol_evaluate(ctx_let(y,Y),predicate))->f;
+  Theorem yes=fol_exists_intro(atY,y,bool_implications_conjoin(logic_weaken(failed,logic_and_right(logic_assume(local))),logic_from_truth(failed,proof_equation(eq_reflexive(ctx_let(y,Y))))));
+  noLower=fol_align_conclusion_bounded(noLower,unary(boolean.Not,get_thm(yes)->y),NULL);
+  Theorem impossible=logic_contradiction(yes,noLower,boolean.False);
+  Theorem denied=logic_rewrite(logic_curry(impossible),false_implication(positive));
+  Theorem every=fol_all_intro(all,logic_curry(denied));
+  return fol_exists_intro(goal,w,bool_implications_conjoin(pw,every));
+}
 static Theorem membership_induction(void) {
   Symbol p=require_membership_progressive(active_definitions);
   Symbol progressive=get_thm(normalize_at(p,X,X))->out;
@@ -729,8 +759,8 @@ static Theorem successor_injective(void) {
 }
 
 typedef Theorem (*InductionStep)(Symbol guard, Symbol value, Theorem smaller, void *data);
-static Theorem induct(Symbol guard, Symbol predicate, InductionStep prove, void *data) {
-  Theorem law=property("membership-induction",predicate,predicate);
+static Theorem induct_by(const char *name,Symbol guard, Symbol predicate, InductionStep prove, void *data) {
+  Theorem law=property(name,predicate,predicate);
   ThmBody schema=app(get_thm(law)->f,boolean.Impl);
   Symbol value=fol_witness(schema.x,false);
   ThmBody step=app(get_thm(fol_evaluate(value,fol_body(schema.x,false)))->f,boolean.Impl);
@@ -739,6 +769,9 @@ static Theorem induct(Symbol guard, Symbol predicate, InductionStep prove, void 
   result=match(result,step.y);
   Theorem progressive=fol_all_intro(schema.x,logic_curry(result));
   return logic_apply(logic_from_truth(guard,law),progressive);
+}
+static Theorem induct(Symbol guard,Symbol predicate,InductionStep prove,void *data) {
+  return induct_by("membership-induction",guard,predicate,prove,data);
 }
 static Theorem apply_match(Theorem implication, Theorem argument) {
   ThmBody step=app(get_thm(implication)->y,boolean.Impl);
@@ -864,6 +897,33 @@ static Theorem ordinal_zero_order(void) {
   return logic_equivalence(forward,backward);
 }
 
+/* A nonzero ordinal is partitioned into zero and its positive members. */
+static Theorem ordinal_zero_partition(void) {
+  Symbol z=boolean.False,p=set_in(z,context.Bvar0),a=set_select(X,p),joined=set_union2(a,set_singleton(z));
+  Symbol guard=and(ordinal(X),unary(boolean.Not,eq_value(X,z)));
+  Theorem ord=logic_and_left(logic_assume(guard));
+  Theorem law=logic_apply(logic_from_truth(guard,property("ordinal-zero-order",X,X)),ord);
+  Theorem zero=logic_eq_rewrite(logic_and_right(logic_assume(guard)),logic_eq_symmetry(law));
+  Theorem selected=logic_from_truth(guard,proof_equation(set_select_subset(X,p)));
+  Theorem single=bool_implication_transitive(zero,set_singleton_subset_member(z,X));
+  Theorem forward=bool_implication_transitive(bool_implications_conjoin(selected,single),set_union_subset(a,set_singleton(z),X));
+  Symbol w=set_subset_witness(X,joined),h=and(guard,set_in(w,X)),eq=eq_value(w,z);
+  Theorem member=logic_and_right(logic_assume(h));
+  Theorem ow=logic_apply(logic_from_truth(h,property("ordinal-member",X,w)),bool_implications_conjoin(logic_weaken(h,ord),member));
+  Symbol eqCase=and(h,eq),neCase=and(h,unary(boolean.Not,eq));
+  Theorem yes=logic_rewrite_reverse(logic_and_right(logic_assume(eqCase)),set_singleton_membership(w,z));
+  yes=logic_or_intro(yes,set_in(w,a),true);
+  Theorem positive=logic_apply(logic_from_truth(neCase,property("ordinal-zero-order",w,w)),logic_weaken(neCase,ow));
+  positive=logic_eq_rewrite(logic_and_right(logic_assume(neCase)),logic_eq_symmetry(positive));
+  Theorem selectedAt=proof_trans(set_select_membership(w,X,p),proof_congruence(boolean.And,proof_refl(set_in(w,X)),fol_evaluate(w,p)));
+  Theorem no=logic_rewrite_reverse(bool_implications_conjoin(logic_weaken(neCase,member),positive),selectedAt);
+  no=logic_or_intro(no,set_in(w,set_singleton(z)),false);
+  Theorem cases=logic_from_truth(h,proof_symm(bool_or_complement(eq)));
+  Theorem inside=logic_rewrite_reverse(logic_or_cases(cases,yes,no),set_union2_membership(w,a,set_singleton(z)));
+  Theorem backward=set_subset_intro(X,joined,logic_curry(inside));
+  return logic_rewrite(bool_implications_conjoin(forward,backward),set_extensionality(joined,X));
+}
+
 /* Ordinal successor is a strict-order embedding. Comparison is used only
  * once, in the forward direction; the reverse uses transitivity of Y. */
 static Theorem ordinal_successor_comparison(void) {
@@ -984,6 +1044,7 @@ static Theorem singleton_transitive(void) {
   return logic_rewrite(bool_implications_conjoin(empty,reverse),set_extensionality(a,boolean.False));
 }
 
+#include "prover/sets/closure.inc"
 #include "prover/sets/recursion.inc"
 
 typedef Theorem (*Derivation)(void);
@@ -998,6 +1059,7 @@ static Theorem graph_restriction(void) {
   return bool_implications_conjoin(fun_restrict_function(g,a),fun_restrict_domain(g,a,Y));
 }
 static Derivation derivation(const char *name) {
+  if (!strcmp(name,"ordinal-zero-partition")) return ordinal_zero_partition;
   if (!strcmp(name,"ordinal-zero-order")) return ordinal_zero_order;
   if (!strcmp(name,"ordinal-successor-comparison")) return ordinal_successor_comparison;
   if (!strcmp(name,"nat-successor-union")) return nat_successor_union;
@@ -1006,10 +1068,14 @@ static Derivation derivation(const char *name) {
   if (!strcmp(name,"transitive-successor-union")) return transitive_successor_union;
   if (!strcmp(name,"singleton-union")) return singleton_union;
   if (!strcmp(name,"singleton-transitive")) return singleton_transitive;
+  if (!strcmp(name,"tc-recursion-agreement")) return recursion_agreement;
   if (!strcmp(name,"recursion-agreement")) return recursion_agreement;
   if (!strcmp(name,"graph-insertion")) return graph_insertion;
+  if (!strcmp(name,"tc-recursion-union")) return recursion_union;
   if (!strcmp(name,"recursion-union")) return recursion_union;
+  if (!strcmp(name,"tc-recursion-extension")) return recursion_extension;
   if (!strcmp(name,"recursion-extension")) return recursion_extension;
+  if (!strcmp(name,"tc-recursion-existence")) return recursion_existence;
   if (!strcmp(name,"recursion-existence")) return recursion_existence;
   if (!strcmp(name,"membership-recursion")) return membership_recursion;
   if (!strcmp(name,"nat-recursion-zero")) return nat_recursion_zero;
@@ -1020,6 +1086,12 @@ static Derivation derivation(const char *name) {
   if (!strcmp(name,"membership-irreflexive")) return membership_irreflexive;
   if (!strcmp(name,"successor-injective")) return successor_injective;
   if (!strcmp(name,"successor-membership")) return successor_membership;
+  if (!strcmp(name,"kuratowski-descendants")) return kuratowski_descendants;
+  if (!strcmp(name,"tc-singleton")) return tc_singleton;
+  if (!strcmp(name,"tc-recursion-domain")) return tc_recursion_domain;
+  if (!strcmp(name,"tc-induction")) return tc_induction;
+  if (!strcmp(name,"tc-members")) return tc_members;
+  if (!strcmp(name,"tc-successor")) return tc_successor;
   if (!strcmp(name,"tc-least")) return tc_least;
   if (!strcmp(name,"tc-contains")) return tc_contains;
   if (!strcmp(name,"nat-induction")) return nat_induction;
@@ -1037,6 +1109,7 @@ static Derivation derivation(const char *name) {
   if (!strcmp(name,"ordinal-empty")) return ordinal_empty;
   if (!strcmp(name,"membership-minimum")) return membership_minimum;
   if (!strcmp(name,"membership-minimum-context")) return membership_minimum_context;
+  if (!strcmp(name,"minimum-value")) return minimum_value;
   if (!strcmp(name,"membership-induction")) return membership_induction;
   if (!strcmp(name,"tc-transitive")) return tc_transitive;
   if (!strcmp(name,"tc-monotone")) return tc_monotone;
@@ -1054,6 +1127,7 @@ static Theorem build(void *data) {
   }
   proof_profile_enter(r->name);
   DefinitionState *previous=active_definitions; active_definitions=r->definitions;
+  bool saved_descendants=rec_descendants;rec_descendants=!strncmp(r->name,"tc-recursion-",13);
   FolFold fold;
   bool start_fold=!folded_natural && !strncmp(r->name,"nat-",4);
   if (start_fold) {
@@ -1078,7 +1152,7 @@ static Theorem build(void *data) {
     equation=proof_trans(equation,proof_symm(canonical));
   }
   theory_require(get_thm(equation)->f==get_thm(normalized)->out,"matching set-theory statement");
-  active_definitions=previous;
+  active_definitions=previous;rec_descendants=saved_descendants;
   Theorem result=proof_trans(equation,proof_equation(normalized));
   if (start_fold) { fol_fold_end(&fold); folded_natural=0; }
   proof_profile_leave();

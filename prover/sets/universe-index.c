@@ -197,7 +197,9 @@ static Theorem next_selected(void) {
   Theorem target=opened(definition_require(state,&spec->recipe),X,Y);
   Theorem law=universe_fact(spec->name,X,Y,get_thm(target)->f);
   ThmBody implication=*get_thm(theory_node(get_thm(law)->f).definition);
-  Theorem parts=bool_implication_transitive(logic_assume(condition),proof_as_application(law,boolean.Impl,condition,implication.y));
+  /* The constructor view of funImage can change while prerequisites load.
+   * Match the condition from the opened definition explicitly. */
+  Theorem parts=bool_implication_transitive(logic_assume(condition),fol_as_application_bounded(law,boolean.Impl,condition,implication.y,NULL));
   Theorem yes=logic_and_left(parts);
   Symbol a=unary(selected,value),b=eq_value(value,boolean.False),goal=term(boolean.Or,a,b);
   yes=logic_or_intro(yes,b,false);

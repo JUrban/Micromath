@@ -1,0 +1,257 @@
+{
+  "family": "topology",
+  "target": "grid-polygon-jordan",
+  "nodes": {
+    "grid-polygon-jordan": {
+      "theorem": "grid-polygon-jordan",
+      "contract": "prover/jordan/GridArgument.md#exact-final-boundary",
+      "requires": [
+        "grid-polygon-at-most-two",
+        "grid-polygon-jordan-from-bound"
+      ]
+    },
+    "grid-polygon-at-most-two": {
+      "theorem": "grid-polygon-at-most-two",
+      "contract": "prover/jordan/GridArgument.md#contract-c-obtain-the-formal-upper-bound-predicate",
+      "requires": [
+        "common-boundary-pair",
+        "boundary-reachability",
+        "component-pair-upper-bound",
+        "bounded-nested-squares",
+        "grid-polygon-frame"
+      ]
+    },
+    "common-boundary-pair": {
+      "theorem": "framed-grid-common-boundary-pair",
+      "contract": "prover/jordan/GridArgument.md#contract-a-one-common-pair-along-the-boundary",
+      "requires": [
+        "framed-grid-vertex-neighborhood",
+        "grid-vertex-label-transport",
+        "finite-sequence-constant-at"
+      ]
+    },
+    "grid-vertex-labels": {
+      "theorem": "grid-vertex-labels",
+      "contract": "prover/jordan/Interfaces.md#canonical-edge-labels",
+      "requires": [
+        "vertical-edge-cell-classification",
+        "horizontal-edge-cell-classification"
+      ]
+    },
+    "grid-edge-components-same": {
+      "theorem": "grid-edge-components-same",
+      "contract": "prover/jordan/Interfaces.md#canonical-edge-labels",
+      "requires": []
+    },
+    "grid-vertex-points-distinct": {
+      "theorem": "grid-vertex-points-distinct",
+      "contract": "prover/jordan/Interfaces.md#canonical-edge-labels",
+      "requires": []
+    },
+    "edge-endpoint-separator": {
+      "theorem": "edge-endpoint-separator",
+      "contract": "prover/jordan/Interfaces.md#canonical-edge-labels",
+      "requires": []
+    },
+    "boundary-reachability": {
+      "contract": "prover/jordan/GridArgument.md#contract-b-every-component-reaches-a-boundary-label",
+      "requires": [
+        "boundary-or-exterior",
+        "exterior-boundary-label"
+      ],
+      "theorem": "framed-grid-boundary-reachability"
+    },
+    "grid-polygon-jordan-from-bound": {
+      "theorem": "grid-polygon-jordan-from-bound",
+      "contract": "prover/jordan/GridArgument.md#exact-final-boundary",
+      "requires": [
+        "two-path-components-from-bound",
+        "grid-polygon-distinct-components",
+        "grid-polygon-complement-open",
+        "two-path-components"
+      ]
+    },
+    "two-path-components-from-bound": {
+      "theorem": "two-path-components-from-bound",
+      "contract": "prover/jordan/GridArgument.md#exact-final-boundary",
+      "requires": []
+    },
+    "grid-polygon-distinct-components": {
+      "theorem": "grid-polygon-distinct-components",
+      "contract": "prover/jordan/Interfaces.md#unconditional-polygon-separation",
+      "requires": []
+    },
+    "grid-polygon-complement-open": {
+      "theorem": "grid-polygon-complement-open",
+      "contract": "definitions/jordan/polygons.c",
+      "requires": []
+    },
+    "two-path-components": {
+      "theorem": "two-path-components",
+      "contract": "definitions/jordan/components.c",
+      "requires": []
+    },
+    "framed-grid-vertex-neighborhood": {
+      "theorem": "framed-grid-vertex-neighborhood",
+      "contract": "prover/jordan/Interfaces.md#local-neighborhoods-and-the-exact-two-cell-characterization",
+      "requires": [
+        "finite-coordinate-neighbors"
+      ]
+    },
+    "finite-coordinate-neighbors": {
+      "theorem": "finite-coordinate-neighbors",
+      "contract": "prover/jordan/Interfaces.md#local-neighborhoods-and-the-exact-two-cell-characterization",
+      "requires": [
+        "finite-previous-coordinate"
+      ]
+    },
+    "finite-previous-coordinate": {
+      "theorem": "finite-previous-coordinate",
+      "contract": "prover/jordan/Interfaces.md#local-neighborhoods-and-the-exact-two-cell-characterization",
+      "requires": []
+    },
+    "vertical-edge-cell-classification": {
+      "theorem": "vertical-edge-cell-classification",
+      "contract": "prover/jordan/Interfaces.md#local-neighborhoods-and-the-exact-two-cell-characterization",
+      "requires": [
+        "next-coordinate-interior-overlap",
+        "next-coordinate-at-grid-point"
+      ]
+    },
+    "horizontal-edge-cell-classification": {
+      "theorem": "horizontal-edge-cell-classification",
+      "contract": "prover/jordan/Interfaces.md#local-neighborhoods-and-the-exact-two-cell-characterization",
+      "requires": [
+        "next-coordinate-interior-overlap",
+        "next-coordinate-at-grid-point"
+      ]
+    },
+    "next-coordinate-interior-overlap": {
+      "theorem": "next-coordinate-interior-overlap",
+      "contract": "prover/jordan/Interfaces.md#local-neighborhoods-and-the-exact-two-cell-characterization",
+      "requires": []
+    },
+    "next-coordinate-at-grid-point": {
+      "theorem": "next-coordinate-at-grid-point",
+      "contract": "prover/jordan/Interfaces.md#local-neighborhoods-and-the-exact-two-cell-characterization",
+      "requires": []
+    },
+    "framed-grid-exterior-component-cover": {
+      "theorem": "framed-grid-exterior-component-cover",
+      "contract": "prover/jordan/Interfaces.md#information-that-must-survive-the-interfaces",
+      "requires": []
+    },
+    "grid-vertex-label-transport": {
+      "theorem": "grid-vertex-label-transport",
+      "contract": "prover/jordan/Interfaces.md#canonical-edge-labels",
+      "requires": [
+        "grid-vertex-labels",
+        "grid-edge-components-same",
+        "grid-vertex-points-distinct",
+        "edge-endpoint-separator"
+      ]
+    },
+    "finite-sequence-constant-at": {
+      "theorem": "finite-sequence-constant-at",
+      "contract": "definitions/jordan/sequences.c",
+      "requires": []
+    },
+    "boundary-or-exterior": {
+      "theorem": "framed-grid-boundary-or-exterior",
+      "contract": "prover/jordan/Interfaces.md#finite-row-traversal-with-a-fixed-exterior",
+      "requires": [
+        "framed-grid-exterior-component-cover",
+        "grid-row-boundary-or-exterior"
+      ]
+    },
+    "grid-row-boundary-or-exterior": {
+      "theorem": "grid-row-boundary-or-exterior",
+      "contract": "prover/jordan/Interfaces.md#finite-row-traversal-with-a-fixed-exterior",
+      "requires": [
+        "finite-stopped-sequence",
+        "polygon-occupied-label",
+        "grid-cell-vertical-side-labels"
+      ]
+    },
+    "finite-stopped-sequence": {
+      "theorem": "finite-stopped-sequence",
+      "contract": "definitions/jordan/row-traversal.c",
+      "requires": [
+        "finite-first-event",
+        "finite-sequence-constant-at"
+      ]
+    },
+    "finite-first-event": {
+      "theorem": "finite-first-event",
+      "contract": "definitions/jordan/row-traversal.c",
+      "requires": []
+    },
+    "polygon-occupied-label": {
+      "theorem": "polygon-occupied-label",
+      "contract": "definitions/jordan/row-traversal.c",
+      "requires": [
+        "polygon-occupied-edge-index"
+      ]
+    },
+    "polygon-occupied-edge-index": {
+      "theorem": "polygon-occupied-edge-index",
+      "contract": "definitions/jordan/row-traversal.c",
+      "requires": []
+    },
+    "grid-cell-vertical-side-labels": {
+      "theorem": "grid-cell-vertical-side-labels",
+      "contract": "definitions/jordan/row-traversal.c",
+      "requires": [
+        "grid-cell-vertical-side-midpoints",
+        "grid-cell-edge-label"
+      ]
+    },
+    "grid-cell-vertical-side-midpoints": {
+      "theorem": "grid-cell-vertical-side-midpoints",
+      "contract": "definitions/jordan/row-traversal.c",
+      "requires": []
+    },
+    "grid-cell-edge-label": {
+      "theorem": "grid-cell-edge-label",
+      "contract": "definitions/jordan/row-traversal.c",
+      "requires": []
+    },
+    "exterior-boundary-label": {
+      "theorem": "framed-grid-exterior-boundary-label",
+      "contract": "prover/jordan/Interfaces.md#exterior-to-boundary-and-full-reachability",
+      "requires": [
+        "grid-row-boundary-label",
+        "polygon-indexed-edge-occupied"
+      ]
+    },
+    "grid-row-boundary-label": {
+      "theorem": "grid-row-boundary-label",
+      "contract": "prover/jordan/Interfaces.md#exterior-to-boundary-and-full-reachability",
+      "requires": [
+        "finite-stopped-sequence",
+        "polygon-occupied-label",
+        "grid-cell-vertical-side-labels"
+      ]
+    },
+    "polygon-indexed-edge-occupied": {
+      "theorem": "polygon-indexed-edge-occupied",
+      "contract": "prover/jordan/Interfaces.md#exterior-to-boundary-and-full-reachability",
+      "requires": []
+    },
+    "component-pair-upper-bound": {
+      "theorem": "component-pair-upper-bound",
+      "contract": "prover/jordan/Interfaces.md#component-pair-upper-bound-and-shared-frame",
+      "requires": []
+    },
+    "bounded-nested-squares": {
+      "theorem": "bounded-nested-squares",
+      "contract": "prover/jordan/Interfaces.md#component-pair-upper-bound-and-shared-frame",
+      "requires": []
+    },
+    "grid-polygon-frame": {
+      "theorem": "grid-polygon-frame",
+      "contract": "prover/jordan/Interfaces.md#component-pair-upper-bound-and-shared-frame",
+      "requires": []
+    }
+  }
+}

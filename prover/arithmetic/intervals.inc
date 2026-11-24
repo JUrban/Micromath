@@ -1,4 +1,5 @@
 /* Finite translated intervals and cancellation, with no division operator. */
+static Theorem addition_translation(const char *,Symbol,Symbol);
 static Theorem add_cancel_value(Symbol m,Symbol x) {
   Symbol add=require_integer_add(state),minus=un(require_integer_neg(state),m);
   Theorem t=proof_symm(exact_arithmetic("int-add-assoc",term(boolean.Pair,minus,m),x));
@@ -103,3 +104,122 @@ static Theorem natural_add_interval(void) {
   fol_fold_end(&dj_fold);arithmetic_folds_end(&scopes);return at;
 }
 
+
+/* Natural translation can be established before integer order: both sums
+ * advance by ordinal successor, whose membership comparison is already known. */
+static Theorem interval_prefix_step(Symbol n,Symbol a,Theorem number,Theorem sum_number) {
+  Symbol add=require_integer_add(state),g=get_thm(number)->x;
+  Theorem ni=interval_apply(interval_law(g,"int-succ-natural",n,n),number);
+  Theorem si=interval_apply(interval_law(g,"int-succ-natural",term(add,n,a),Y),sum_number);
+  Theorem t=argument_first(add,logic_eq_symmetry(ni),a);
+  t=logic_eq_transitive(t,guarded_exact(g,addition_translation("int-add-succ-left",n,a)));
+  t=logic_eq_transitive(t,si);
+  return t;
+}
+/* Saved interval results may expose the definition of intAdd. Refold that
+ * exact application, rather than asking matching to open a folded operation. */
+static Theorem interval_sum_number(Theorem fact,Symbol a,Symbol b) {
+  Symbol add=require_integer_add(state),target=un(nat,term(add,a,b));
+  if(get_thm(fact)->y==target)return fact;
+  Theorem view=proof_diagonal_congruence(nat,opened(add,a,b));
+  fact=logic_rewrite(fact,fol_equal(get_thm(fact)->y,get_thm(view)->f));
+  return logic_rewrite_reverse(fact,view);
+}
+static Theorem interval_translation_step(Symbol n,Theorem number,Theorem hypothesis) {
+  Symbol a=boolean.P0,b=boolean.P1,params=and(un(nat,a),un(nat,b)),g=and(get_thm(number)->x,params),add=require_integer_add(state);
+  Theorem nn=logic_weaken(g,number),na=logic_extract(g,un(nat,a)),nb=logic_extract(g,un(nat,b));
+  Theorem sa=logic_and_left(interval_apply(interval_law(g,"natural-add-interval",n,a),bool_implications_conjoin(nn,na)));
+  Theorem sb=logic_and_left(interval_apply(interval_law(g,"natural-add-interval",n,b),bool_implications_conjoin(nn,nb)));
+  sa=interval_sum_number(sa,n,a);sb=interval_sum_number(sb,n,b);
+  Theorem da=interval_prefix_step(n,a,nn,sa),db=interval_prefix_step(n,b,nn,sb);
+  Theorem t=logic_eq_congruence(sets.In,da,db);
+  Theorem oa=logic_and_left(logic_rewrite(sa,opened(nat,term(add,n,a),term(add,n,a))));
+  Theorem ob=logic_and_left(logic_rewrite(sb,opened(nat,term(add,n,b),term(add,n,b))));
+  Theorem comparison=logic_from_truth(g,proof_equation(set_law("ordinal-successor-comparison",term(add,n,a),term(add,n,b))));
+  comparison=interval_apply(comparison,bool_implications_conjoin(oa,ob));
+  t=logic_eq_transitive(t,comparison);
+  Theorem ih=interval_apply(logic_weaken(g,hypothesis),logic_extract(g,params));
+  return logic_curry(logic_eq_transitive(t,ih));
+}
+static Theorem natural_add_membership(void) {
+  const char*deps[]={"natural-add-interval","int-add-zero-left","int-add-succ-left","int-succ-natural","int-natural","to-int-identity"};
+  for(size_t i=0;i<sizeof(deps)/sizeof(*deps);++i)prepare_arithmetic(deps[i]);
+  prepare_set_theory("ordinal-successor-comparison");prepare_set_theory("nat-weak-induction");
+  Symbol a=boolean.P0,b=boolean.P1,add=require_integer_add(state),params=and(un(nat,a),un(nat,b));
+  ArithmeticFolds folds;arithmetic_folds_begin(&folds,add);
+  Theorem na=logic_extract(params,un(nat,a)),nb=logic_extract(params,un(nat,b));
+  Theorem ia=interval_apply(interval_law(params,"int-natural",a,a),na),ib=interval_apply(interval_law(params,"int-natural",b,b),nb);
+  Theorem da=logic_eq_transitive(interval_law(params,"int-add-zero-left",a,a),interval_apply(interval_law(params,"to-int-identity",a,a),ia));
+  Theorem db=logic_eq_transitive(interval_law(params,"int-add-zero-left",b,b),interval_apply(interval_law(params,"to-int-identity",b,b),ib));
+  Theorem base=logic_eq_congruence(sets.In,da,db);
+  Symbol la=ctx_lift(a),lb=ctx_lift(b),k=context.Bvar0;
+  Symbol predicate=term(boolean.Impl,and(un(nat,la),un(nat,lb)),eq_value(set_in(term(add,k,la),term(add,k,lb)),set_in(la,lb)));
+  Theorem all=natural_induction(predicate,proof_equation(base),interval_translation_step,add);
+  Symbol g=and(params,un(nat,Y));
+  Theorem at=fol_all_eliminate(logic_from_truth(g,proof_equation(all)),Y);
+  at=interval_apply(at,logic_extract(g,un(nat,Y)));
+  at=interval_apply(at,logic_extract(g,params));
+  arithmetic_folds_end(&folds);return at;
+}
+
+static Theorem interval_sum_view(Symbol expression,Symbol a,Symbol b) {
+  Symbol add=require_integer_add(state),sum=term(add,a,b);
+  if(expression==sum)return proof_refl(sum);
+  Theorem d=opened(add,a,b);
+  return proof_trans(fol_equal(expression,get_thm(d)->f),proof_symm(d));
+}
+/* Preserve the named sum even when an older saved interval formula exposed
+ * its outer definition. Match only that known view, never the whole interval. */
+static Theorem interval_union_equation(Theorem partition,Symbol a,Symbol b) {
+  Theorem t=logic_and_left(logic_and_right(partition));
+  ThmBody e=app(get_thm(t)->y,equality_axioms.Eq);
+  Symbol add=require_integer_add(state),sum=term(add,a,b);
+  if(e.y!=sum) {
+    Theorem fold=interval_sum_view(e.y,a,b);
+    t=logic_rewrite(t,proof_congruence(equality_axioms.Eq,proof_refl(e.x),fold));
+  }
+  return t;
+}
+/* The two interval decompositions give n in l+succ(n). Removing the
+ * initial segment l leaves an image witness k with n=l+k. This uses no
+ * signed subtraction or integer-order normalization. */
+static Theorem natural_add_remainder(void) {
+  prepare_arithmetic("natural-add-interval");prepare_arithmetic("int-add-comm");
+  prepare_set_theory("nat-successor");prepare_set_theory("successor-membership");
+  Symbol add=require_integer_add(state),succ=require_successor(state),sn=un(succ,X);
+  Symbol g=and(and(un(nat,X),un(nat,Y)),neg(set_in(X,Y)));
+  ArithmeticFolds folds;arithmetic_folds_begin(&folds,add);
+  Theorem nx=logic_extract(g,un(nat,X)),ny=logic_extract(g,un(nat,Y));
+  Theorem ns=interval_apply(logic_from_truth(g,proof_equation(set_law("nat-successor",X,Y))),nx);
+  Theorem member=logic_or_intro(logic_from_truth(g,proof_equation(eq_reflexive(X))),set_in(X,X),true);
+  Theorem sm=proof_equation(set_law("successor-membership",X,X));
+  ThmBody se=app(get_thm(sm)->f,equality_axioms.Eq);
+  sm=eq_eliminate(proof_as_application(sm,equality_axioms.Eq,se.x,se.y));
+  member=logic_rewrite_reverse(member,sm);
+  Theorem partition=interval_apply(interval_law(g,"natural-add-interval",sn,Y),bool_implications_conjoin(ns,ny));
+  Theorem same=interval_union_equation(partition,sn,Y);
+  Symbol shift=interval_shift(sn,Y);
+  member=logic_rewrite_reverse(logic_or_intro(member,set_in(X,shift),false),set_union2_membership(X,sn,shift));
+  member=logic_eq_rewrite(member,logic_eq_argument(sets.In,same,X,true));
+  Theorem comm=interval_law(g,"int-add-comm",sn,Y);
+  ThmBody ce=app(get_thm(comm)->y,equality_axioms.Eq);
+  comm=logic_rewrite(comm,proof_congruence(equality_axioms.Eq,interval_sum_view(ce.x,sn,Y),interval_sum_view(ce.y,Y,sn)));
+  member=logic_eq_rewrite(member,logic_eq_argument(sets.In,comm,X,true));
+  partition=interval_apply(interval_law(g,"natural-add-interval",Y,sn),bool_implications_conjoin(ny,ns));
+  same=interval_union_equation(partition,Y,sn);
+  member=logic_eq_rewrite(member,logic_eq_argument(sets.In,logic_eq_symmetry(same),X,true));
+  shift=interval_shift(Y,sn);
+  member=logic_rewrite(member,set_union2_membership(X,Y,shift));
+  Symbol a=set_in(X,Y),b=set_in(X,shift),atoms[]={a,b};
+  member=bool_implications_conjoin(member,logic_extract(g,neg(a)));
+  Theorem eliminate=boolean_tautology(term(boolean.Impl,and(term(boolean.Or,a,b),neg(a)),b),2,atoms);
+  member=interval_apply(logic_from_truth(g,eliminate),member);
+  Symbol body=term(add,ctx_lift(Y),context.Bvar0);
+  member=logic_rewrite(member,set_image_membership(X,sn,body));
+  Symbol witness=fol_witness(get_thm(member)->y,true);
+  Theorem picked=fol_exists_eliminate(member);
+  Theorem equality=fol_align_conclusion(logic_and_right(picked),eq_value(X,term(add,Y,witness)));
+  Symbol target=term(quantifiers.ExistsAnd,set_in(context.Bvar0,ctx_lift(sn)),eq_value(ctx_lift(X),term(add,ctx_lift(Y),context.Bvar0)));
+  Theorem result=fol_exists_intro(target,witness,bool_implications_conjoin(logic_and_left(picked),equality));
+  arithmetic_folds_end(&folds);return result;
+}

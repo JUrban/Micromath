@@ -4,6 +4,18 @@
 #include "prover/core/profile.h"
 #include "prover/core/theory.h"
 
+#ifdef __linux__
+#include <execinfo.h>
+#endif
+
+static void failed_rule_stack(void) {
+#ifdef __linux__
+  void *frames[20];
+  int count = backtrace(frames,20);
+  backtrace_symbols_fd(frames,count,2);
+#endif
+}
+
 static FILE *output;
 static uint64_t steps, input_steps;
 static bool raw;
@@ -84,6 +96,13 @@ bool __wrap_##name(Theorem m, Theorem u, Theorem v, Theorem x, Theorem t) { \
   } \
   bool ok = __real_##name(m,u,v,x,t); \
   if (ok) { uint64_t a[] = {m,u,v,x,t}; emit(opcode,a,5,sources); } \
+  else if (getenv("MICROMATH_FAILED_RULE_INPUTS")) { \
+    theory_diagnose_theorem(#name " main",m); \
+    theory_diagnose_theorem(#name " first",u); \
+    theory_diagnose_theorem(#name " second",v); \
+    theory_diagnose_theorem(#name " result",x); \
+    failed_rule_stack(); \
+  } \
   return ok; \
 }
 WRAP_SUBSTITUTION(rule_substitute1, PROOF_SUB1)

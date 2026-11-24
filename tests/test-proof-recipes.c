@@ -368,7 +368,25 @@ static void parameter_transport(Symbol condition, Symbol opaque) {
 int main(int argc, char **argv) {
   theory_require(init(),"kernel initialization");
   axioms_init();
+  /* Registered unary evidence must survive a temporary cache releasing its
+   * last client reference. Otherwise later slot reuse corrupts metadata. */
+  {
+    ScratchMark outer=theory_scratch_mark();
+    Symbol f=theory_opaque("unaryLifetimeFunction");
+    Theorem d=theory_define(f,X,X);Symbol u=get_thm(d)->out;
+    Theorem law=theory_scratch_reserve(1),x=proof_app(X,X,X);
+    theory_require(rule_substitute2(d,x,x,d,law),"unary lifetime construction");
+    theory_keep(law);theory_unary(u,law);theory_retain(law);theory_release(law);
+    ScratchMark mark=theory_scratch_mark();Theorem scratch=theory_scratch_reserve(32);
+    for(unsigned i=0;i<32;++i)theory_require(rule_refl(boolean.False,scratch+i),"unary lifetime slot pressure");
+    same(proof_app(u,X,X),(ThmBody){u,u,X,X});theory_scratch_reset(mark);theory_scratch_reset(outer);
+  }
+
   Symbol a=theory_opaque("a"), b=theory_opaque("b");
+  /* Shared-library preparation must also work with --no-recipes. */
+  proof_recipes_add_constructor(boolean.And);
+  proof_recipes_add_constructor(a);
+  ++checks;
   if (argc>1) {
     theory_require(argc==2,"negative recipe option");
     proof_recipes_begin_standard(64,true);
@@ -496,6 +514,21 @@ int main(int argc, char **argv) {
      * by a recipe. It must remain fixed while the recipe arguments change. */
     ScratchMark selector_mark = theory_scratch_mark();
     Symbol selector = unary(boolean.P0, Y);
+    if(mode){
+      Symbol inner_selector=unary(boolean.P1,selector);
+      bool outer_before=proof_template_constructor(selector),inner_before=proof_template_constructor(inner_selector);
+      ProofConstructorScope outer,inner;
+      proof_constructors_begin(&outer);proof_recipes_add_constructor(selector);
+      theory_require(proof_template_constructor(selector),"temporary outer constructor");
+      proof_constructors_begin(&inner);proof_recipes_add_constructor(selector);
+      proof_recipes_add_constructor(inner_selector);proof_recipes_add_constructor(boolean.Pair);
+      theory_require(proof_template_constructor(inner_selector),"temporary inner constructor");
+      proof_constructors_end(&inner);
+      theory_require(proof_template_constructor(selector)&&proof_template_constructor(boolean.Pair)&&
+                     proof_template_constructor(inner_selector)==inner_before,"nested vocabulary restoration");
+      proof_constructors_end(&outer);
+      theory_require(proof_template_constructor(selector)==outer_before,"outer vocabulary restoration");
+    }
     Symbol left = term(selector, ite(a,b,X), ite(a,boolean.P1,Y));
     Symbol right = ite(a,term(selector,b,boolean.P1),term(selector,X,Y));
     same(ite_congruence(selector,a,b,X,boolean.P1,Y),

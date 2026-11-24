@@ -22,6 +22,10 @@ ConditionalEquation conditional_selection(Symbol c, Symbol a, Symbol b, Theorem 
 /* Start from eq_select(a,b) under eq(a,b); retain guarded as support without
  * converting it to a selection under its (possibly unrounded) ambient guard. */
 ConditionalEquation conditional_equation(Theorem guarded);
+/* Materialize I(condition,left,right)=right, consuming the checked support
+ * implication when the stored selection uses a different gate. No roundedness
+ * premise or conversion to the equality predicate is needed. */
+Theorem conditional_selection_proof(ConditionalEquation);
 ConditionalEquation conditional_refl(Symbol guard, Symbol value);
 ConditionalEquation conditional_symmetry(ConditionalEquation a);
 ConditionalEquation conditional_transitive(ConditionalEquation a, ConditionalEquation b);

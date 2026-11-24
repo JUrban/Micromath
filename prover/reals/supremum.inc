@@ -424,3 +424,38 @@ static Theorem real_order_cuts(Symbol a,Symbol b) {
   const ProofRecipe r={.library=true,.name="real order cut inclusion.v1",.arity=3,.equation=true,.derive=real_order_cuts_schema};
   return proof_recipe_apply(&r,a,b,Y);
 }
+/* Approximation follows solely from the least-upper-bound interface. Keep
+ * the supremum and order boundaries opaque; no cut representation is used. */
+static Theorem supremum_approximation(void) {
+  require_real_theorem(state,real_challenge("real-sup-upper"));
+  require_real_theorem(state,real_challenge("real-sup-least"));
+  Symbol defined=require_real_sup_defined(state),upper=require_real_upper_bound(state),sup=require_real_sup(state),lt=require_real_less(state),le=require_real_le(state);
+  Symbol ops[]={defined,upper,sup,lt,le};FolFold folds[5];fol_prove_constant(require_real_set(state));
+  fol_prove_unary(defined);fol_prove_unary(sup);
+  for(unsigned i=0;i<5;++i){proof_recipes_add_constructor(ops[i]);fol_fold_begin(folds+i,ops[i]);}
+  Symbol challenge=definition_require(state,&real_challenge("real-sup-approximation")->recipe);
+  ThmBody statement=real_application(get_thm(opened(challenge,X,Y))->f,boolean.Impl);
+  Symbol value=unary(sup,X),g=and(unary(defined,X),term(lt,Y,value)),exists=statement.y,neg=unary(boolean.Not,exists),h=and(g,neg);
+  Theorem bound=real_use("real-sup-upper",X,X,logic_extract(h,unary(defined,X)));
+  Theorem typed=logic_and_left(logic_rewrite(bound,opened(upper,X,value)));
+  Theorem def=opened(upper,X,Y);Symbol all=real_application(get_thm(def)->f,boolean.And).y,w=fol_witness(all,false);
+  Symbol k=and(h,set_in(w,X)),bad=term(lt,Y,w),j=and(k,bad);
+  Theorem candidate=fol_exists_intro(exists,w,bool_implications_conjoin(logic_extract(j,set_in(w,X)),logic_extract(j,bad)));
+  Theorem contradiction=logic_contradiction(candidate,logic_extract(j,neg),boolean.False);
+  Theorem reduction=real_chain(proof_expand(boolean.Impl,bad,boolean.False),bool_or_false(unary(boolean.Not,bad)));
+  Theorem no_greater=logic_rewrite(logic_curry(contradiction),reduction);
+  Theorem not_less=real_chain(proof_diagonal_congruence(boolean.Not,opened(lt,Y,w)),proof_equation_symm(proof_instantiate(boolean.involution,term(le,w,Y),Y)));
+  Theorem order=logic_rewrite(no_greater,not_less);
+  Theorem every=fol_all_intro(all,logic_curry(order));
+  Theorem upper_bound=logic_rewrite_reverse(matched(bool_implications_conjoin(typed,every),get_thm(def)->f),def);
+  Theorem least=real_use("real-sup-least",X,Y,bool_implications_conjoin(logic_extract(h,unary(defined,X)),upper_bound));
+  Theorem contrary=logic_rewrite(logic_extract(h,term(lt,Y,value)),opened(lt,Y,value));
+  least=matched(least,term(le,value,Y));
+  contrary=matched(contrary,unary(boolean.Not,term(le,value,Y)));
+  contradiction=logic_contradiction(least,contrary,boolean.False);
+  reduction=real_chain(proof_expand(boolean.Impl,neg,boolean.False),bool_or_false(unary(boolean.Not,neg)));
+  Theorem result=logic_rewrite(logic_curry(contradiction),reduction);
+  result=logic_rewrite(result,proof_equation_symm(proof_instantiate(boolean.involution,exists,Y)));
+  for(int i=4;i>=0;--i)fol_fold_end(folds+i);
+  return result;
+}

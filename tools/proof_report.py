@@ -1,5 +1,6 @@
 """Compact views of proof-dev evidence and explicitly supplied token counters."""
 import argparse
+import gzip
 import hashlib
 import json
 from pathlib import Path
@@ -21,7 +22,14 @@ def failure_excerpt(directory, report, limit=4000):
         return ''
     path = Path(directory) / name
     if not path.exists():
-        return ''
+        zipped = path.with_name(path.name + '.gz')
+        if not zipped.exists():
+            return ''
+        tail = b''
+        with gzip.open(zipped, 'rb') as stream:
+            for block in iter(lambda: stream.read(65536), b''):
+                tail = (tail + block)[-limit:]
+        return f'Last command log: {zipped}\n' + '\n'.join(tail.decode('utf-8', errors='replace').splitlines()[-12:])
     with path.open('rb') as stream:
         stream.seek(max(0, path.stat().st_size - limit))
         tail = stream.read(limit).decode('utf-8', errors='replace')
@@ -51,7 +59,10 @@ def summarize(report, limit=10):
     lines.append('Continuation totals: ' + ' / '.join(
         f"{sum(r[k] for r in rows):,} {k}" for k in ('exported', 'generated', 'bytes')))
     if report.get('final_state'):
-        lines.append('Final state: ' + report['final_state'])
+        path = Path(report['final_state'])
+        lines.append('Final state: ' + str(path) + ('' if path.exists() else ' (retired or moved)'))
+    if report.get('retention', {}).get('details_pruned'):
+        lines.append('Historical summary: detailed profiles/logs retired; counters and hashes retained.')
     if report.get('error'):
         lines.append('Error: ' + report['error'][:2000])
     return '\n'.join(lines)

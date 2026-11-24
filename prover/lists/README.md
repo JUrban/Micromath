@@ -2,7 +2,8 @@
 
 Lists are set-sized function graphs with a natural-number domain. The elements
 are arbitrary objects, and there is no universe assumption. This module uses
-only the **finitary** axioms and the existing integer addition theory.
+only the **finitary** axioms, with the existing function, cardinality and
+integer arithmetic libraries.
 
 The definitions are in [`definitions/lists.c`](../../definitions/lists.c).
 A list is its graph itself, not a pair containing a separate length.
@@ -14,6 +15,7 @@ listLength(x)      = domain(toList(x))
 list_singleton(x)  = singleton(pair(0,x))
 listCons(x,ys)     = listConcat(list_singleton(x),ys)
 listSnoc(xs,y)     = listConcat(xs,list_singleton(y))
+listMap(xs,F)     = functionGraph(listLength(xs), i. let(graphApply(toList(xs),i), F))
 ```
 
 `0` is the empty graph and the empty list. For `n = listLength(a)` and
@@ -30,6 +32,25 @@ this is ordinary list concatenation, unlike walk concatenation which merges a
 shared endpoint. A singleton stores its input unchanged. Invalid list arguments
 normalize to the empty list, and no value law is claimed outside a list's domain.
 
+`listMap` binds one element in its second argument. Its internal index binder
+rebases F with `ctxKeep`, preserving the element binder and the caller's free
+context. Its validity, length, value, singleton, concatenation and cons laws
+are ordinary finitary library proofs. The implementation in `maps.inc`
+shares this module's function-extensionality and interval helpers.
+
+Equal-length splits have the reusable `list-concat-equality` law. With
+X=(a,b), Y=(c,d), it says:
+
+```
+listLength(a) = listLength(c) =>
+  ((listConcat(a,b) = listConcat(c,d)) =
+   ((toList(a) = toList(c)) && (toList(b) = toList(d))))
+```
+
+The split-length condition is essential: equal whole lists can have different
+split positions. Its proof uses function extensionality and concatenation
+indexing, with addition cancellation for the suffix lengths, without induction.
+
 ## Proved interface
 
 Use `require_list_theorem` to fetch or build a named challenge theorem.
@@ -37,6 +58,17 @@ Use `require_list_theorem` to fetch or build a named challenge theorem.
 kernel equation for an unconditional equality theorem. The API is in
 [`theorems.h`](theorems.h).
 
+- `list-map-empty`: mapping any body over zero gives zero.
+- `list-map-valid`, `list-map-length`: any body produces a valid list with
+  unchanged normalized length.
+- `list-map-value`: X=(list,index), Y is the element binder body. At an index
+  in the list's length, the result is `let(graphApply(toList(list),index),Y)`.
+- `list-map-singleton`: mapping a singleton evaluates the body once.
+- `list-map-concat`, `list-map-cons`: X=(a,b) or (element,tail), Y is the
+  element binder body. These are unconditional kernel equalities; invalid
+  list arguments retain their normal `toList` behavior. Concatenation follows
+  from the shared domain/value interface and function extensionality; cons
+  is derived from concatenation and singleton, with no second induction.
 - `list-empty`, `to-list-valid`, `to-list-identity`, `to-list-idempotent`.
 - `list-length-natural`, `list-length-normalized`, `list-length-empty`,
   `list-length-valid`: length equals the domain under `isList`.
@@ -52,12 +84,48 @@ kernel equation for an unconditional equality theorem. The API is in
   `list-cons-head`, `list-snoc-last`. Cons takes (element,list); snoc takes
   (list,element). Length increases by `natSucc`.
 
+- `list-cons-tail-value`: X=(head,tail), Y=i. Under i∈listLength(tail),
+  evaluation of cons at ordSucc(i) equals evaluation of toList(tail) at i.
+  This is a function-value theorem; it does not assert a value outside the domain.
+
 - `list-snoc-old-value`: X is the list and Y=(value,index); an index in
   `listLength(X)` retains its value from `toList(X)` after snoc.
 - `list-snoc-image`: its image is the old normalized list image union the
   singleton of the appended value.
 - `list-snoc-characterization`: X=(list,value), Y is a candidate function.
   Its domain and old/final values uniquely determine it as the snoc result.
+
+- `list-concat-image`: the image of concatenation is the union of the images
+  of its normalized inputs. `list-snoc-image` specializes it using singleton
+  image; there is no separate snoc range proof.
+- `list-finite`, `list-image-finite`, `list-cardinality`,
+  `list-image-cardinality`: normalized lists have finite graphs and images;
+  graph cardinality equals length, image cardinality is at most length.
+- `finite-list-enumeration`: every finite set has an injective list enumerating
+  it, with length equal to its cardinality. This uses the existing cardinal
+  bijection, not a second enumeration construction.
+- `finite-list-image`: a set is finite iff it is the image of a list.
+
+### Bounded sequences
+
+[`sequences.inc`](sequences.inc) contains the common bounded induction:
+`natural(n) && P(0) && (all i in n. P(i) => P(ordSucc(i))) => P(n)`.
+The challenge is `bounded-induction`; X is n and Y binds the predicate argument.
+Predicate evaluation is rounded, as for all other binder predicates.
+
+`finite-predicate-chain` specializes this to rounded `graphApply(Y,i)`.
+`finite-sequence-constant` specializes it to equality with the initial value.
+Both accept **arbitrary graphs** and a natural bound X; neither requires a list
+or a well-formed function. Jordan delegates its same-named statements to these
+basic results. `list-index-induction` substitutes `listLength(X)` for the bound
+and discharges naturalness, so it needs only the base and step predicates.
+It is index induction through the length, not a separate structural list
+induction theorem.
+
+The cardinal library remains independent of lists. Its finite-function facts
+are in [`finite-functions.inc`](../sets/finite-functions.inc); the thin list
+specializations are in [`finite.inc`](finite.inc). See
+[the consolidation record](Consolidation.md) for the dependency layout and costs.
 
 The C helpers `list_function` and `list_from_function` unpack/pack list
 validity while preserving the caller's guard. Indexing remains `graphApply`;
@@ -91,7 +159,7 @@ The builder accepts `-` for input/output. The prover has the standard
 `--save-state` support; named definitions, proofs and recipes are reused from
 loaded theory dumps. There are no extra list axioms.
 
-`make check-lists` verifies all 30 results in fresh, continuation and saved-result
+`make check-lists` verifies all 56 results in fresh, continuation and saved-result
 reuse modes using finitary axioms, and independently checks each certificate.
 To inspect a result or measure a local change:
 
@@ -141,3 +209,48 @@ before the unary metadata was established. Those interfaces now prove the
 conversion to the caller's exact nodes instead of depending on allocation order.
 The affected natural-addition and integer-associativity laws passed separate
 fresh/continuation/reuse regressions.
+
+`listTail` is a normalized destructor, defined by a function graph on the
+predecessor of `listLength(X)`, with value `toList(X)[1+i]`. Its checked laws
+are `list-tail-cons`, `list-tail-empty`, and `list-tail-normalized`. In particular,
+`listTail(listCons(a,l)) = toList(l)` is unconditional. See
+[destructors.inc](destructors.inc) for the shared proof.
+
+The `list-cons-normalized` law states `listCons(X,toList(Y)) = listCons(X,Y)`.
+It follows from concatenation normalization and singleton validity. Finite
+transducer compilers use it to remove normalized identity tails underneath a
+constructor, without asserting `toList(Y)=Y` for an arbitrary object.
+
+`list-cons-equality` gives the unconditional Boolean equation
+`eq(listCons(a,b),listCons(c,d)) = and(eq(a,c),eq(toList(b),toList(d)))`.
+The challenge packs X=(a,b), Y=(c,d). It derives injectivity through the existing
+head and tail laws; the reverse direction uses constructor congruence and
+`list-cons-normalized`. It does not require the raw tails to be lists. The proof
+uses 1,358 target kernel calls beyond preparation, and saved-result reuse exports
+four steps. All 54 list challenges pass fresh, continuation, and reuse checks.
+
+The prover API also exposes `list_extensionality`: valid lists with equal lengths
+are equal when a callback supplies checked equality of their values at an
+arbitrary bounded index. The callback's guard explicitly includes that bound.
+This shares the ordinary function-extensionality proof with external consumers;
+it does not assert the callback's conclusion.
+
+### Nonempty decomposition
+
+`list-nonempty-decomposition` states, with `l = toList(X)` and
+`t = listTail(X)`:
+
+```
+listLength(X) != 0 ->
+  listLength(X) = ordSucc(listLength(t)) &&
+  l = listCons(graphApply(l,0), t)
+```
+
+It has no list-typing premise. The proof uses the existing natural predecessor,
+function extensionality and cons indexing laws. This is the converse of the
+head/tail constructor rules and supplies the decreasing length for structural
+arguments over arbitrary normalized lists. It uses finitary axioms only.
+Fresh, continuation and saved-result reuse were independently checked in
+`build/proof-dev/list-nonempty-decomposition-verify/report.json`; its own builder
+uses 8,478 calls. The 220,451-step standalone export includes its shared
+prerequisites. `make check-lists` now covers 56 results, including this one.

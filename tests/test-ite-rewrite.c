@@ -41,6 +41,7 @@ static void laws(Symbol a, Symbol b, Symbol z, bool ite_mode) {
   ConditionalEquation ab=ite_mode ? conditional_selection(c,a,b,eq_select(a,b))
     : conditional_equation(logic_assume(c));
   selected(ab,ite_mode);
+  same(conditional_selection_proof(ab),(ThmBody){ite(c,a,b),b,X,Y});
   ConditionalEquation ba=conditional_symmetry(ab); selected(ba,ite_mode);
   ConditionalEquation aa=conditional_transitive(ab,ba); selected(aa,ite_mode);
   same(conditional_predicate(aa),(ThmBody){boolean.True,boolean.Impl,c,eq_value(a,a)});
@@ -93,6 +94,7 @@ static void combined_gates(Symbol a, Symbol b, Symbol z, bool ite_mode) {
     theory_require(az.gate==term(boolean.And,eq_value(a,b),eq_value(b,z)),"combined equality gate");
     same(az.support,(ThmBody){boolean.True,boolean.Impl,az.condition,az.gate});
   }
+  same(conditional_selection_proof(az),(ThmBody){ite(az.condition,a,z),z,X,Y});
   /* Reuse released helper slots before consuming either result. */
   for (unsigned i=0;i<64;++i) proof_refl(i%2 ? a : b);
   ConditionalEquation member=conditional_argument(sets.In,az,z,false);

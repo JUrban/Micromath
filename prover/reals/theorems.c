@@ -913,6 +913,7 @@ static Theorem order_minimum(void);
 #include "positive-part.inc"
 #include "product-unit.inc"
 #include "archimedean.inc"
+#include "naturals.inc"
 #include "cut-boundary.inc"
 #include "lower-approximation.inc"
 #include "rational-addition.inc"
@@ -966,6 +967,10 @@ static Theorem (*derivation(const char *name))(void) {
   if(!strcmp(name,"real-add-inverse"))return addition_inverse;
   if(!strcmp(name,"cut-step-boundary"))return cut_step_boundary;
   if(!strcmp(name,"real-archimedean"))return archimedean;
+  if(!strcmp(name,"real-less-rational"))return natural_less_rational;
+  if(!strcmp(name,"real-natural"))return natural_real;
+  if(!strcmp(name,"real-natural-successor"))return natural_real_successor;
+  if(!strcmp(name,"real-natural-less"))return natural_real_less;
   if(!strcmp(name,"real-mul-one"))return multiplication_one;
   if(!strcmp(name,"real-sup-rational-approximation"))return rational_approximation;
   if(!strcmp(name,"real-sup-upper-characterization"))return supremum_upper_characterization;
@@ -974,6 +979,7 @@ static Theorem (*derivation(const char *name))(void) {
   if(!strcmp(name,"real-sup-pair"))return supremum_pair;
   if(!strcmp(name,"real-sup-maximum"))return supremum_maximum;
   if(!strcmp(name,"real-sup-singleton"))return supremum_singleton;
+  if(!strcmp(name,"real-sup-approximation"))return supremum_approximation;
   if(!strcmp(name,"real-sup-least"))return supremum_least;
   if(!strcmp(name,"real-sup-upper"))return supremum_upper;
   if(!strcmp(name,"real-rational-density"))return rational_density;
@@ -1105,6 +1111,14 @@ Theorem real_add_inputs_normalized(DefinitionState *s,Symbol a,Symbol b) {
   t=real_chain(t,real_add_normalized_first(b,a));
   t=real_chain(t,real_exact("real-add-comm",b,a));state=previous;return t;
 }
+Theorem real_sub_inputs_normalized(DefinitionState *s,Symbol a,Symbol b) {
+  DefinitionState *previous=state;state=s;
+  Symbol sub=require_real_sub(s),add=require_real_add(s),neg=require_real_neg(s),to=require_to_real(s);
+  Theorem t=opened(sub,unary(to,a),unary(to,b));
+  t=real_chain(t,proof_congruence(add,proof_refl(unary(to,a)),real_neg_normalized(b)));
+  t=real_chain(t,real_add_normalized_first(a,unary(neg,b)));
+  t=real_chain(t,proof_symm(opened(sub,a,b)));state=previous;return t;
+}
 Theorem real_neg_input_normalized(DefinitionState *s,Symbol a) {
   DefinitionState *previous=state;state=s;
   Theorem t=real_neg_normalized(a);state=previous;return t;
@@ -1135,3 +1149,41 @@ Theorem real_inverse_input_normalized(DefinitionState *s,Symbol a) {
   DefinitionState *prior=state;state=s;
   Theorem t=inverse_normalized(a);state=prior;return t;
 }
+/* Ordered-field interfaces shared by metric/topology clients. */
+Theorem real_order_negated(DefinitionState *s,Symbol a,Symbol b,Theorem order) {
+  DefinitionState *prior=state;state=s;Theorem t=real_negation_order(a,b,order);state=prior;return t;
+}
+Theorem real_order_add(DefinitionState *s,Symbol a,Symbol b,Symbol c,Theorem order) {
+  DefinitionState *prior=state;state=s;Theorem t=real_sum_monotone(a,b,c,order);state=prior;return t;
+}
+static Theorem max_normalized_first_schema(Symbol a,Symbol b,Symbol unused) {
+  (void)unused;
+  Symbol max=require_real_max(state),sup=require_real_sup(state),to=require_to_real(state);
+  Theorem t=opened(max,unary(to,a),b);
+  t=real_chain(t,proof_diagonal_congruence(sup,proof_congruence(sets.Upair,real_exact("real-normalize-idempotent",a,a),proof_refl(unary(to,b)))));
+  return real_chain(t,proof_symm(opened(max,a,b)));
+}
+Theorem real_max_normalized_first(DefinitionState *s,Symbol a,Symbol b) {
+  DefinitionState *prior=state;state=s;
+  const ProofRecipe r={.library=true,.name="real maximum ignores normalized first input.v1",.arity=3,.equation=true,.derive=max_normalized_first_schema};
+  Theorem t=proof_recipe_apply(&r,a,b,Y);state=prior;return t;
+}
+Theorem real_comparison_inputs_normalized(DefinitionState *s,Symbol op,Symbol a,Symbol b) {
+  DefinitionState *prior=state;state=s;Theorem t=real_compare_normalized(op,a,b);state=prior;return t;
+}
+static Theorem real_one_positive_schema(Symbol unused,Symbol unused2,Symbol unused3) {
+  (void)unused;(void)unused2;(void)unused3;
+  Symbol z=boolean.False,one=boolean.True,lt=require_real_less(state);
+  RationalCalculator *c=rational_calculator_begin(state);
+  Theorem t=real_chain(rational_natural_not_le_zero(c,one),proof_symm(opened(require_rational_less(state),z,one)));
+  t=real_chain(t,proof_symm(rational_less_real(z,one)));
+  t=real_chain(t,proof_congruence(lt,rational_number_normalized(c,(RationalNumber){z,one}),rational_number_normalized(c,(RationalNumber){one,one})));
+  rational_calculator_end(c);return t;
+}
+Theorem real_one_positive(DefinitionState *s) {
+  DefinitionState *prior=state;state=s;
+  const ProofRecipe r={.library=true,.name="real positive unit.v1",.arity=1,.equation=true,.derive=real_one_positive_schema};
+  Theorem t=proof_recipe_apply(&r,X,Y,Y);state=prior;return t;
+}
+
+#include "ordered-product.inc"

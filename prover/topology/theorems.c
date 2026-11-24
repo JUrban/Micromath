@@ -1,0 +1,905 @@
+#include "internal.h"
+#include "prover/lists/theorems.h"
+
+
+static Theorem real_eq(const char *name,Symbol a,Symbol b){return real_equation(topology_state,name,a,b);}
+static Theorem abs_negative_schema(Symbol x,Symbol unused,Symbol unused2) {
+  (void)unused;(void)unused2;
+  Symbol abs=require_real_abs(topology_state),neg=require_real_neg(topology_state),max=require_real_max(topology_state),to=require_to_real(topology_state);
+  Theorem t=topology_opened(abs,unary(neg,x),unary(neg,x));
+  t=topology_chain(t,proof_congruence(max,proof_refl(unary(neg,x)),real_negation_twice(topology_state,x)));
+  t=topology_chain(t,real_eq("real-max-comm",unary(neg,x),unary(to,x)));
+  t=topology_chain(t,real_max_normalized_first(topology_state,x,unary(neg,x)));
+  return topology_chain(t,proof_symm(topology_opened(abs,x,x)));
+}
+static Theorem abs_negative(Symbol x) {
+  const ProofRecipe r={.library=true,.name="topology absolute value ignores negation.v2",.arity=3,.equation=true,.derive=abs_negative_schema};
+  return proof_recipe_apply(&r,x,Y,Y);
+}
+static Theorem distance_coordinates_schema(Symbol a,Symbol b,Symbol unused) {
+  (void)unused;
+  Symbol distance=require_plane_distance(topology_state),max=require_real_max(topology_state),abs=require_real_abs(topology_state),sub=require_complex_sub(topology_state);
+  Theorem t=topology_opened(distance,a,b);
+  Theorem re=complex_operation_coordinate(topology_state,sub,false,a,b),im=complex_operation_coordinate(topology_state,sub,true,a,b);
+  return topology_chain(t,proof_congruence(max,proof_diagonal_congruence(abs,re),proof_diagonal_congruence(abs,im)));
+}
+static Theorem distance_coordinates(Symbol a,Symbol b) {
+  const ProofRecipe r={.library=true,.name="topology distance coordinate formula.v2",.arity=3,.equation=true,.derive=distance_coordinates_schema};
+  return proof_recipe_apply(&r,a,b,Y);
+}
+static Theorem distance_symmetric(void) {
+  Symbol max=require_real_max(topology_state),abs=require_real_abs(topology_state),sub=require_real_sub(topology_state),neg=require_real_neg(topology_state);
+  Theorem parts[2];
+  for(unsigned i=0;i<2;++i) {
+    Symbol p=i?require_complex_imag_part(topology_state):require_complex_real_part(topology_state);
+    Symbol a=unary(p,X),b=unary(p,Y),atoms[]={a,b};
+    Theorem normalized[]={complex_coordinate_normalized(topology_state,i,X),complex_coordinate_normalized(topology_state,i,Y)};
+    Theorem swap=real_polynomial_equal(topology_state,term(sub,a,b),unary(neg,term(sub,b,a)),2,atoms,normalized);
+    parts[i]=topology_chain(proof_diagonal_congruence(abs,swap),abs_negative(term(sub,b,a)));
+  }
+  Theorem t=topology_chain(distance_coordinates(X,Y),proof_congruence(max,parts[0],parts[1]));
+  return eq_introduce(topology_chain(t,proof_symm(distance_coordinates(Y,X))));
+}
+#include "order.inc"
+static Theorem distance_triangle(void) {
+  Symbol d=require_plane_distance(topology_state),max=require_real_max(topology_state),abs=require_real_abs(topology_state);
+  Symbol sub=require_real_sub(topology_state),add=require_real_add(topology_state),le=require_real_le(topology_state);
+  Symbol a=unary(boolean.P0,X),b=unary(boolean.P1,X),c=Y;
+  Symbol dab=term(d,a,b),dbc=term(d,b,c),bound=term(add,dab,dbc);
+  Theorem coords[2];Symbol ends[2];
+  for(unsigned i=0;i<2;++i) {
+    Symbol p=i?require_complex_imag_part(topology_state):require_complex_real_part(topology_state);
+    Symbol u=unary(p,a),v=unary(p,b),w=unary(p,c),uv=term(sub,u,v),vw=term(sub,v,w);
+    Symbol atoms[]={u,v,w};Theorem norms[]={complex_coordinate_normalized(topology_state,i,a),complex_coordinate_normalized(topology_state,i,b),complex_coordinate_normalized(topology_state,i,c)};
+    Theorem algebra=real_polynomial_equal(topology_state,term(sub,u,w),term(add,uv,vw),3,atoms,norms);
+    Theorem tri=abs_triangle(uv,vw);
+    tri=topology_chain(tri,proof_congruence(le,proof_diagonal_congruence(abs,proof_symm(algebra)),proof_refl(term(add,unary(abs,uv),unary(abs,vw)))));
+    Theorem bounds[2];
+    for(unsigned j=0;j<2;++j) {
+      Symbol x=j?b:a,y=j?c:b;
+      Theorem form=distance_coordinates(x,y);ThmBody parts=topology_application(get_thm(form)->f,max);
+      bounds[j]=topology_chain(max_bound(parts.x,parts.y,i),proof_congruence(le,proof_refl(i?parts.y:parts.x),proof_symm(form)));
+    }
+    Theorem sum=sum_order(unary(abs,uv),dab,unary(abs,vw),dbc,
+      logic_from_truth(boolean.True,bounds[0]),logic_from_truth(boolean.True,bounds[1]));
+    ends[i]=unary(abs,term(sub,u,w));
+    coords[i]=topology_transitive(ends[i],term(add,unary(abs,uv),unary(abs,vw)),bound,logic_from_truth(boolean.True,tri),sum);
+  }
+  Theorem t=logic_close(max_upper(ends[0],ends[1],bound,coords[0],coords[1]));
+  return topology_chain(t,proof_congruence(le,proof_symm(distance_coordinates(a,c)),proof_refl(bound)));
+}
+#include "metric-zero.inc"
+#include "balls.inc"
+#include "open-sets.inc"
+#include "continuity.inc"
+#include "relative.inc"
+#include "connected.inc"
+#include "intervals.inc"
+#include "proximity.inc"
+#include "interval-connected.inc"
+#include "local-open.inc"
+#include "continuous-image.inc"
+#include "plane-connected.inc"
+#include "compact.inc"
+#include "compact-image.inc"
+#include "interval-compact.inc"
+#include "separation.inc"
+#include "finite-separation.inc"
+#include "compact-closed.inc"
+#include "bounded.inc"
+#include "uniform.inc"
+#include "uniform-local.inc"
+#include "compact-ball-cover.inc"
+#include "uniform-compact.inc"
+#include "metric-separation.inc"
+#include "compact-subsets.inc"
+#include "inverse.inc"
+#include "real-graphs.inc"
+#include "parameters.inc"
+#include "reparametrization.inc"
+#include "path-parameters.inc"
+#include "lipschitz.inc"
+#include "affine.inc"
+#include "composition.inc"
+#include "pasting.inc"
+#include "concatenation.inc"
+#include "concat-image.inc"
+#include "paths.inc"
+#include "path-components.inc"
+#include "prefix-paths.inc"
+#include "segment-parameters.inc"
+#include "segment-coverage.inc"
+#include "coordinate-segments.inc"
+#include "ball-segments.inc"
+#include "ball-paths.inc"
+#include "open-components.inc"
+#include "two-components.inc"
+#include "../jordan/rectilinear.inc"
+#include "../jordan/walk-edges.inc"
+#include "../jordan/reachability.inc"
+#include "../jordan/grid.inc"
+#include "../jordan/grid-intersections.inc"
+#include "finite-order.inc"
+#include "closed-order.inc"
+#include "coordinate-extrema.inc"
+#include "../jordan/finite-grid.inc"
+#include "../jordan/coordinate-walks.inc"
+#include "../jordan/coordinate-completion.inc"
+#include "../jordan/coordinate-order.inc"
+#include "../jordan/map-walk.inc"
+#include "../jordan/grid-embeddings.inc"
+#include "../jordan/walk-containment.inc"
+#include "../jordan/embedding-containment.inc"
+#include "../jordan/grid-refinement.inc"
+#include "../jordan/reverse-walk.inc"
+#include "../jordan/reflected-indices.inc"
+#include "../jordan/reverse-edges.inc"
+#include "../jordan/concat-indices.inc"
+#include "../jordan/concat-walk.inc"
+#include "../jordan/concat-geometry.inc"
+#include "../jordan/concat-trace.inc"
+#include "../jordan/walk-grid-refinement.inc"
+#include "../jordan/coordinate-grid.inc"
+#include "../jordan/walk-own-grid.inc"
+#include "../jordan/walk-family-grid.inc"
+#include "../jordan/slice-walk.inc"
+#include "../jordan/loop-deletion.inc"
+#include "../jordan/simple-walk.inc"
+#include "../jordan/simple-grid.inc"
+#include "../jordan/arcs.inc"
+#include "../jordan/cyclic-arcs.inc"
+#include "../jordan/prefix-arcs.inc"
+#include "../jordan/arc-connections.inc"
+#include "../jordan/closing-grid.inc"
+#include "../jordan/polygons.inc"
+#include "../jordan/cells.inc"
+#include "../jordan/cell-polygons.inc"
+#include "../jordan/rectangles.inc"
+#include "closure.inc"
+#include "../jordan/rectangle-closure.inc"
+#include "../jordan/cell-components.inc"
+#include "../jordan/unused-edges.inc"
+#include "../jordan/side-points.inc"
+#include "../jordan/cell-adjacency.inc"
+#include "../jordan/finite-coverage.inc"
+#include "../jordan/grid-extension.inc"
+#include "halfplanes.inc"
+#include "rectangle-exterior.inc"
+#include "coordinate-intermediate.inc"
+#include "../jordan/coordinate-span.inc"
+#include "rectangle-bounds.inc"
+#include "../jordan/component-cover.inc"
+#include "../jordan/edge-isolation.inc"
+#include "../jordan/edge-coverage.inc"
+#include "interval-split.inc"
+#include "arc-interior.inc"
+static Theorem distance_nonnegative(void) {
+  Symbol d=require_plane_distance(topology_state),le=require_real_le(topology_state),max=require_real_max(topology_state);
+  Theorem form=distance_coordinates(X,Y);ThmBody parts=topology_application(get_thm(form)->f,max);
+  ThmBody first=topology_application(parts.x,require_real_abs(topology_state));
+  Theorem upper=topology_chain(max_bound(parts.x,parts.y,false),proof_congruence(le,proof_refl(parts.x),proof_symm(form)));
+  return logic_close(topology_transitive(boolean.False,parts.x,term(d,X,Y),
+    logic_from_truth(boolean.True,abs_nonnegative(first.x)),logic_from_truth(boolean.True,upper)));
+}
+static Theorem (*derivation(const char *name))(void) {
+  if(!strcmp(name,"interval-contained"))return interval_contained;
+  if(!strcmp(name,"separated-intervals-disjoint"))return separated_intervals_disjoint;
+  TopologyDerivation found;
+  if((found=topology_accessibility_derivation(name)))return found;
+  if((found=topology_arc_surgery_derivation(name)))return found;
+  if((found=topology_outer_crosscut_derivation(name)))return found;
+  if((found=topology_two_crosscuts_derivation(name)))return found;
+  if((found=topology_five_arcs_derivation(name)))return found;
+  if((found=topology_five_arcs_k33_derivation(name)))return found;
+  if((found=topology_component_count_derivation(name)))return found;
+  if((found=topology_square_boundary_derivation(name)))return found;
+  if((found=topology_annulus_derivation(name)))return found;
+  if((found=topology_first_contact_derivation(name)))return found;
+  if((found=topology_complementary_arcs_derivation(name)))return found;
+  if((found=topology_subarcs_derivation(name)))return found;
+  if((found=topology_arc_exterior_derivation(name)))return found;
+  if((found=topology_arc_complement_derivation(name)))return found;
+  if((found=topology_two_connected_derivation(name)))return found;
+  if((found=topology_trapped_derivation(name)))return found;
+  if((found=topology_bounded_region_derivation(name)))return found;
+  if((found=topology_filled_blocks_derivation(name)))return found;
+  if((found=topology_cycle_surgery_derivation(name)))return found;
+  if((found=topology_grid_integration_derivation(name)))return found;
+  if((found=topology_component_separation_derivation(name)))return found;
+  if((found=topology_separator_crossing_derivation(name)))return found;
+  if((found=topology_crosscut_derivation(name)))return found;
+  if((found=topology_edge_sets_derivation(name)))return found;
+  if((found=topology_edge_parity_derivation(name)))return found;
+  if((found=topology_edge_traversal_derivation(name)))return found;
+  if((found=topology_short_arms_derivation(name)))return found;
+  if((found=topology_k33_derivation(name)))return found;
+  if((found=topology_embeddings_derivation(name)))return found;
+  if((found=topology_simple_transform_derivation(name)))return found;
+  if((found=topology_vertex_sides_derivation(name)))return found;
+  if((found=topology_edge_labels_derivation(name)))return found;
+  if((found=topology_row_traversal_derivation(name)))return found;
+  if((found=topology_boundary_derivation(name)))return found;
+  if((found=topology_polygon_witness_derivation(name)))return found;
+  if((found=topology_rectilinear_joining_derivation(name)))return found;
+  if((found=topology_corridors_derivation(name)))return found;
+  if((found=topology_metric_family_derivation(name)))return found;
+  if((found=topology_curve_sampling_derivation(name)))return found;
+  if((found=topology_neighborhood_chain_derivation(name)))return found;
+  if((found=topology_subdivision_derivation(name)))return found;
+  if((found=topology_uniform_grid_derivation(name)))return found;
+  if((found=topology_sample_blocks_derivation(name)))return found;
+  if((found=topology_sample_grid_derivation(name)))return found;
+  if((found=topology_sequence_order_derivation(name)))return found;
+  if((found=topology_finite_chains_derivation(name)))return found;
+  if((found=topology_crossings_derivation(name)))return found;
+  if((found=topology_vertical_crossings_derivation(name)))return found;
+  if((found=topology_cyclic_parity_derivation(name)))return found;
+  if((found=topology_path_parity_derivation(name)))return found;
+
+  if(!strcmp(name,"nonexpansive-real-axis"))return nonexpansive_real_axis;
+  if(!strcmp(name,"continuous-real-axis"))return continuous_real_axis;
+  if(!strcmp(name,"finite-positive-lower-bound"))return finite_positive_lower_bound;
+  if(!strcmp(name,"positive-radius-split"))return positive_radius_split;
+  if(!strcmp(name,"continuous-local-oscillation"))return continuous_local_oscillation;
+  if(!strcmp(name,"continuous-interval-uniform"))return continuous_interval_uniform;
+  if(!strcmp(name,"continuous-curve-uniform"))return continuous_curve_uniform;
+  if(!strcmp(name,"compact-ball-cover-radius"))return compact_ball_cover_radius;
+  if(!strcmp(name,"closed-point-ball"))return closed_point_ball;
+  if(!strcmp(name,"ball-complement-gap"))return ball_complement_gap;
+  if(!strcmp(name,"compact-closed-separation"))return compact_closed_separation;
+  if(!strcmp(name,"compact-metric-separation"))return compact_metric_separation;
+  if(!strcmp(name,"compact-remove-open"))return compact_remove_open;
+  if(!strcmp(name,"compact-relative-complement"))return compact_relative_complement;
+  if(!strcmp(name,"compact-curve-inverse"))return compact_curve_inverse;
+  if(!strcmp(name,"real-graph-nonexpansive"))return real_graph_nonexpansive;
+  if(!strcmp(name,"maximum-nonexpansive"))return maximum_nonexpansive;
+  if(!strcmp(name,"minimum-nonexpansive"))return minimum_nonexpansive;
+  if(!strcmp(name,"clamp-range"))return clamp_range;
+  if(!strcmp(name,"clamp-fixed"))return clamp_fixed;
+  if(!strcmp(name,"reverse-involution"))return reverse_involution;
+  if(!strcmp(name,"clamp-valid"))return clamp_valid;
+  if(!strcmp(name,"reverse-valid"))return reverse_valid;
+  if(!strcmp(name,"clamp-nonexpansive"))return clamp_nonexpansive;
+  if(!strcmp(name,"reverse-distance"))return reverse_distance;
+  if(!strcmp(name,"clamp-curve-nonexpansive"))return clamp_curve_nonexpansive;
+  if(!strcmp(name,"reverse-parameter-nonexpansive"))return reverse_parameter_nonexpansive;
+  if(!strcmp(name,"clamp-curve-continuous"))return clamp_curve_continuous;
+  if(!strcmp(name,"reverse-parameter-continuous"))return reverse_parameter_continuous;
+  if(!strcmp(name,"compact-uniform"))return compact_uniform;
+  if(!strcmp(name,"uniform-nonexpansive"))return uniform_nonexpansive;
+  if(!strcmp(name,"compact-bounded"))return compact_bounded;
+  if(!strcmp(name,"bounded-empty"))return bounded_empty;
+  if(!strcmp(name,"bounded-subset"))return bounded_subset;
+  if(!strcmp(name,"bounded-union"))return bounded_union;
+  if(!strcmp(name,"bounded-ball"))return bounded_ball;
+  if(!strcmp(name,"bounded-finite-union"))return bounded_finite_union;
+  if(!strcmp(name,"compact-point-separation"))return compact_point_separation;
+  if(!strcmp(name,"compact-closed"))return compact_closed;
+  if(!strcmp(name,"point-separated-finite"))return point_separated_finite;
+  if(!strcmp(name,"point-separated-empty"))return point_separated_empty;
+  if(!strcmp(name,"point-separated-subset"))return point_separated_subset;
+  if(!strcmp(name,"point-separated-union"))return point_separated_union;
+  if(!strcmp(name,"distance-positive"))return distance_positive;
+  if(!strcmp(name,"balls-disjoint"))return balls_disjoint;
+  if(!strcmp(name,"plane-hausdorff"))return plane_hausdorff;
+  if(!strcmp(name,"continuous-image-compact"))return continuous_image_compact;
+  if(!strcmp(name,"compact-relative-cover"))return compact_relative_cover;
+  if(!strcmp(name,"open-envelope"))return open_envelope;
+  if(!strcmp(name,"relative-open-envelope"))return relative_open_envelope;
+  if(!strcmp(name,"finite-subcover-indexed"))return finite_subcover_indexed;
+  if(!strcmp(name,"interval-compact"))return interval_compact;
+  if(!strcmp(name,"interval-singleton"))return interval_singleton;
+  if(!strcmp(name,"finite-subcover-member"))return finite_subcover_member;
+  if(!strcmp(name,"finite-subcover-adjoin"))return finite_subcover_adjoin;
+  if(!strcmp(name,"finite-subcover-union"))return finite_subcover_union;
+  if(!strcmp(name,"compact-finite-union"))return compact_finite_union;
+  if(!strcmp(name,"compact-union"))return compact_union;
+  if(!strcmp(name,"compact-empty"))return compact_empty;
+  if(!strcmp(name,"compact-singleton"))return compact_singleton;
+  if(!strcmp(name,"finite-subcover-restrict"))return finite_subcover_restrict;
+  if(!strcmp(name,"plane-connected"))return plane_connected;
+  if(!strcmp(name,"nonexpansive-horizontal"))return nonexpansive_horizontal;
+  if(!strcmp(name,"nonexpansive-vertical"))return nonexpansive_vertical;
+  if(!strcmp(name,"continuous-horizontal"))return continuous_horizontal;
+  if(!strcmp(name,"continuous-vertical"))return continuous_vertical;
+  if(!strcmp(name,"connected-by-subsets"))return connected_by_subsets;
+  if(!strcmp(name,"real-axis-connected"))return real_axis_connected;
+  if(!strcmp(name,"continuous-interval-image"))return continuous_interval_image;
+  if(!strcmp(name,"continuous-curve-image"))return continuous_curve_image;
+  if(!strcmp(name,"continuous-image-connected"))return continuous_image_connected;
+  if(!strcmp(name,"continuous-preimage-open"))return continuous_preimage_open;
+  if(!strcmp(name,"relative-open-local"))return relative_open_local;
+  if(!strcmp(name,"interval-connected"))return interval_connected;
+  if(!strcmp(name,"real-right-neighbor"))return real_right_neighbor;
+  if(!strcmp(name,"real-left-ball"))return real_left_ball;
+  if(!strcmp(name,"real-right-ball"))return real_right_ball;
+  if(!strcmp(name,"ball-real-axis"))return ball_real_axis;
+  if(!strcmp(name,"relative-open-radius"))return relative_open_radius;
+  if(!strcmp(name,"absolute-strict-upper"))return absolute_strict_upper;
+  if(!strcmp(name,"interval-membership"))return interval_membership;
+  if(!strcmp(name,"interval-endpoints"))return interval_endpoints;
+  if(!strcmp(name,"interval-nonempty"))return interval_nonempty;
+  if(!strcmp(name,"interval-supremum"))return interval_supremum;
+  if(!strcmp(name,"distance-real-axis"))return distance_real_axis;
+  if(!strcmp(name,"continuous-nonexpansive"))return continuous_nonexpansive;
+  if(!strcmp(name,"connected-union"))return connected_union;
+  if(!strcmp(name,"relative-open-union"))return relative_open_union;
+  if(!strcmp(name,"relative-open-transitive"))return relative_open_transitive;
+  if(!strcmp(name,"relative-open-restrict"))return relative_open_restrict;
+  if(!strcmp(name,"connected-empty"))return connected_empty;
+  if(!strcmp(name,"connected-singleton"))return connected_singleton;
+  if(!strcmp(name,"open-relative"))return open_relative;
+  if(!strcmp(name,"relative-open-ambient"))return relative_open_ambient;
+  if(!strcmp(name,"relative-open-self"))return relative_open_self;
+  if(!strcmp(name,"relative-open-empty"))return relative_open_empty;
+  if(!strcmp(name,"continuous-reparam-nonexpansive"))return continuous_reparam_nonexpansive;
+  if(!strcmp(name,"continuous-clamped"))return continuous_clamped;
+  if(!strcmp(name,"continuous-reversed"))return continuous_reversed;
+  if(!strcmp(name,"reparam-value"))return reparam_value;
+  if(!strcmp(name,"reverse-range"))return reverse_range;
+  if(!strcmp(name,"clamped-value"))return clamped_value;
+  if(!strcmp(name,"reversed-value"))return reversed_value;
+  if(!strcmp(name,"reversed-endpoints"))return reversed_endpoints;
+  if(!strcmp(name,"clamped-image"))return clamped_image;
+  if(!strcmp(name,"reversed-image"))return reversed_image;
+  if(!strcmp(name,"positive-radius-scale"))return positive_radius_scale;
+  if(!strcmp(name,"continuous-lipschitz"))return continuous_lipschitz;
+  if(!strcmp(name,"real-graph-value"))return real_graph_value_challenge;
+  if(!strcmp(name,"real-graph-map"))return real_graph_map;
+  if(!strcmp(name,"absolute-product-upper"))return absolute_product_upper;
+  if(!strcmp(name,"affine-value"))return affine_value;
+  if(!strcmp(name,"affine-lipschitz"))return affine_lipschitz;
+  if(!strcmp(name,"affine-continuous"))return affine_continuous;
+  if(!strcmp(name,"reparam-map"))return reparam_map;
+  if(!strcmp(name,"glue-value"))return glue_value;
+  if(!strcmp(name,"glue-map"))return glue_map;
+  if(!strcmp(name,"constant-value"))return constant_value;
+  if(!strcmp(name,"path-constant"))return path_constant;
+  if(!strcmp(name,"path-joined-reflexive"))return path_joined_reflexive;
+  if(!strcmp(name,"path-component-path-connected"))return path_component_path_connected;
+  if(!strcmp(name,"path-component-connected"))return path_component_connected;
+  if(!strcmp(name,"horizontal-segment-ball"))return horizontal_segment_ball;
+  if(!strcmp(name,"vertical-segment-ball"))return vertical_segment_ball;
+  if(!strcmp(name,"horizontal-path-ball"))return horizontal_path_ball;
+  if(!strcmp(name,"vertical-path-ball"))return vertical_path_ball;
+  if(!strcmp(name,"path-component-open"))return path_component_open;
+  if(!strcmp(name,"path-component-outside"))return path_component_outside;
+  if(!strcmp(name,"path-component-complement-open"))return path_component_complement_open;
+  if(!strcmp(name,"connected-subset-component"))return connected_subset_component;
+  if(!strcmp(name,"open-connected-path-connected"))return open_connected_path_connected;
+  if(!strcmp(name,"path-component-disjoint"))return path_component_disjoint;
+  if(!strcmp(name,"two-path-components"))return two_path_components_challenge;
+  if(!strcmp(name,"continuous-curve-compact"))return continuous_curve_compact;
+  if(!strcmp(name,"continuous-curve-complement-open"))return continuous_curve_complement_open;
+  if(!strcmp(name,"zero-walk-endpoints"))return zero_walk_endpoints;
+  if(!strcmp(name,"walk-start-in-trace"))return walk_start_in_trace;
+  if(!strcmp(name,"walk-in-start"))return walk_in_start;
+  if(!strcmp(name,"arc-interior-closure"))return arc_interior_closure;
+  if(!strcmp(name,"arc-interior-connected"))return arc_interior_connected;
+  if(!strcmp(name,"arc-interior-nonempty"))return arc_interior_nonempty;
+  if(!strcmp(name,"rectilinear-joined-reflexive"))return rectilinear_joined_reflexive;
+  if(!strcmp(name,"walk-subset"))return walk_subset;
+  if(!strcmp(name,"rectilinear-joined-subset"))return rectilinear_joined_subset;
+  if(!strcmp(name,"append-walk-domain"))return append_walk_domain;
+  if(!strcmp(name,"vertical-segment-coordinates"))return vertical_segment_coordinates;
+  if(!strcmp(name,"horizontal-segment-coordinates"))return horizontal_segment_coordinates;
+  if(!strcmp(name,"finite-horizontal-grid-refinement-any-order"))return finite_horizontal_grid_refinement_any_order;
+  if(!strcmp(name,"finite-vertical-grid-refinement-any-order"))return finite_vertical_grid_refinement_any_order;
+  if(!strcmp(name,"finite-axis-grid-refinement"))return finite_axis_grid_refinement;
+  if(!strcmp(name,"grid-edge-symmetric"))return grid_edge_symmetric;
+  if(!strcmp(name,"reverse-grid-walk-edges"))return reverse_grid_walk_edges;
+  if(!strcmp(name,"grid-neighbor-symmetric"))return grid_neighbor_symmetric;
+  if(!strcmp(name,"next-coordinate-interval"))return next_coordinate_interval;
+  if(!strcmp(name,"grid-neighbor-members"))return grid_neighbor_members;
+  if(!strcmp(name,"grid-neighbor-interval"))return grid_neighbor_interval;
+  if(!strcmp(name,"grid-edge-vertices"))return grid_edge_vertices;
+  if(!strcmp(name,"grid-neighbor-span"))return grid_neighbor_span;
+  if(!strcmp(name,"complex-coordinate-equality"))return complex_coordinate_equality;
+  if(!strcmp(name,"axis-trace-complex"))return axis_trace_complex;
+  if(!strcmp(name,"grid-edge-orientation"))return grid_edge_orientation;
+  if(!strcmp(name,"grid-edge-trace-fixed"))return grid_edge_trace_fixed;
+  if(!strcmp(name,"grid-transverse-intersection"))return grid_transverse_intersection;
+  if(!strcmp(name,"next-coordinate-upper-bound"))return next_coordinate_upper_bound;
+  if(!strcmp(name,"next-coordinate-unique"))return next_coordinate_unique;
+  if(!strcmp(name,"next-coordinate-overlap"))return next_coordinate_overlap;
+  if(!strcmp(name,"grid-neighbor-ordered"))return grid_neighbor_ordered;
+  if(!strcmp(name,"grid-neighbor-same-span"))return grid_neighbor_same_span;
+  if(!strcmp(name,"grid-neighbor-overlap"))return grid_neighbor_overlap;
+  if(!strcmp(name,"grid-vertical-trace"))return grid_vertical_trace;
+  if(!strcmp(name,"grid-horizontal-trace"))return grid_horizontal_trace;
+  if(!strcmp(name,"grid-vertical-intersection"))return grid_vertical_intersection;
+  if(!strcmp(name,"grid-horizontal-intersection"))return grid_horizontal_intersection;
+  if(!strcmp(name,"grid-edge-intersection"))return grid_edge_intersection;
+  if(!strcmp(name,"upper-coordinates-membership"))return upper_coordinates_membership;
+  if(!strcmp(name,"next-coordinate-from-least"))return next_coordinate_from_least;
+  if(!strcmp(name,"next-coordinate-tail"))return next_coordinate_tail;
+  if(!strcmp(name,"finite-upper-coordinates"))return finite_upper_coordinates;
+  if(!strcmp(name,"next-coordinate-cardinality"))return next_coordinate_cardinality;
+  if(!strcmp(name,"interval-split"))return interval_split;
+  if(!strcmp(name,"zero-walk-edges"))return zero_walk_edges;
+  if(!strcmp(name,"append-walk-edges"))return append_walk_edges;
+  if(!strcmp(name,"zero-coordinate-walk"))return zero_coordinate_walk;
+  if(!strcmp(name,"append-coordinate-walk"))return append_coordinate_walk;
+  if(!strcmp(name,"walk-endpoints-range"))return walk_endpoints_range;
+  if(!strcmp(name,"coordinate-walk-endpoints"))return coordinate_walk_endpoints;
+  if(!strcmp(name,"advance-coordinate-walk"))return advance_coordinate_walk;
+  if(!strcmp(name,"complete-coordinate-walk"))return complete_coordinate_walk;
+  if(!strcmp(name,"finite-coordinate-walk"))return finite_coordinate_walk;
+  if(!strcmp(name,"coordinate-walk-step"))return coordinate_walk_step;
+  if(!strcmp(name,"coordinate-walk-monotone"))return coordinate_walk_monotone;
+  if(!strcmp(name,"walk-vertex-range"))return walk_vertex_range;
+  if(!strcmp(name,"coordinate-walk-vertex-bounds"))return coordinate_walk_vertex_bounds;
+  if(!strcmp(name,"interval-between-members"))return interval_between_members;
+  if(!strcmp(name,"coordinate-walk-spans"))return coordinate_walk_spans;
+  if(!strcmp(name,"map-walk-endpoints"))return map_walk_endpoints;
+  if(!strcmp(name,"map-walk-range"))return map_walk_range;
+  if(!strcmp(name,"map-walk-valid"))return map_walk_valid;
+  if(!strcmp(name,"horizontal-walk-valid"))return horizontal_walk_valid;
+  if(!strcmp(name,"vertical-walk-valid"))return vertical_walk_valid;
+  if(!strcmp(name,"map-walk-edges"))return map_walk_edges;
+  if(!strcmp(name,"horizontal-grid-edge"))return horizontal_grid_edge;
+  if(!strcmp(name,"vertical-grid-edge"))return vertical_grid_edge;
+  if(!strcmp(name,"horizontal-grid-walk-edges"))return horizontal_grid_walk_edges;
+  if(!strcmp(name,"vertical-grid-walk-edges"))return vertical_grid_walk_edges;
+  if(!strcmp(name,"walk-trace-containment"))return walk_trace_containment;
+  if(!strcmp(name,"horizontal-walk-endpoints"))return horizontal_walk_endpoints;
+  if(!strcmp(name,"vertical-walk-endpoints"))return vertical_walk_endpoints;
+  if(!strcmp(name,"horizontal-grid-trace-containment"))return horizontal_grid_trace_containment;
+  if(!strcmp(name,"vertical-grid-trace-containment"))return vertical_grid_trace_containment;
+  if(!strcmp(name,"horizontal-coordinate-walk-containment"))return horizontal_coordinate_walk_containment;
+  if(!strcmp(name,"vertical-coordinate-walk-containment"))return vertical_coordinate_walk_containment;
+  if(!strcmp(name,"finite-horizontal-grid-refinement"))return finite_horizontal_grid_refinement;
+  if(!strcmp(name,"finite-vertical-grid-refinement"))return finite_vertical_grid_refinement;
+  if(!strcmp(name,"reflected-index-adjacency"))return reflected_index_adjacency;
+  if(!strcmp(name,"reflected-index-bounds"))return reflected_index_bounds;
+  if(!strcmp(name,"reflected-index-involution"))return reflected_index_involution;
+  if(!strcmp(name,"reverse-walk-edges"))return reverse_walk_edges;
+  if(!strcmp(name,"reverse-walk-range"))return reverse_walk_range;
+  if(!strcmp(name,"reverse-walk-valid"))return reverse_walk_valid;
+  if(!strcmp(name,"sum-index-partition"))return sum_index_partition;
+  if(!strcmp(name,"sum-index-left"))return sum_index_left;
+  if(!strcmp(name,"sum-index-shift"))return sum_index_shift;
+  if(!strcmp(name,"sum-index-successor"))return sum_index_successor;
+  if(!strcmp(name,"concat-walk-edges"))return concat_walk_edges;
+  if(!strcmp(name,"concat-walk-valid"))return concat_walk_valid;
+  if(!strcmp(name,"walk-contained-edges"))return walk_contained_edges;
+  if(!strcmp(name,"concat-walk-in"))return concat_walk_in;
+  if(!strcmp(name,"concat-walk-trace-parts"))return concat_walk_trace_parts;
+  if(!strcmp(name,"concat-walk-trace"))return concat_walk_trace;
+  if(!strcmp(name,"walk-family-vertices-finite"))return walk_family_vertices_finite;
+  if(!strcmp(name,"walk-family-vertices-member"))return walk_family_vertices_member;
+  if(!strcmp(name,"walk-family-grid-refinement"))return walk_family_grid_refinement;
+  if(!strcmp(name,"walk-vertices-finite"))return walk_vertices_finite;
+  if(!strcmp(name,"walk-coordinate-grid"))return walk_coordinate_grid;
+  if(!strcmp(name,"walk-grid-refinement"))return walk_grid_refinement;
+  if(!strcmp(name,"coordinate-grid-finite"))return coordinate_grid_finite;
+  if(!strcmp(name,"grid-polygon-finite-grid"))return grid_polygon_finite_grid;
+  if(!strcmp(name,"grid-polygon-vertex-image"))return grid_polygon_vertex_image;
+  if(!strcmp(name,"grid-polygon-coordinate-contained"))return grid_polygon_coordinate_contained;
+  if(!strcmp(name,"grid-walk-vertices"))return grid_walk_vertices;
+  if(!strcmp(name,"coordinate-grid-contained"))return coordinate_grid_contained;
+  if(!strcmp(name,"coordinate-grid-real"))return coordinate_grid_real;
+  if(!strcmp(name,"coordinate-grid-member"))return coordinate_grid_member;
+  if(!strcmp(name,"finite-walk-grid-refinement"))return finite_walk_grid_refinement;
+  if(!strcmp(name,"sum-index-strict"))return sum_index_strict;
+  if(!strcmp(name,"natural-interval-inclusion"))return natural_interval_inclusion;
+  if(!strcmp(name,"slice-walk-edges"))return slice_walk_edges;
+  if(!strcmp(name,"slice-walk-range"))return slice_walk_range;
+  if(!strcmp(name,"slice-walk-valid"))return slice_walk_valid;
+  if(!strcmp(name,"walk-vertex-in-trace"))return walk_vertex_in_trace;
+  if(!strcmp(name,"slice-walk-trace-subset"))return slice_walk_trace_subset;
+  if(!strcmp(name,"slice-walk-in"))return slice_walk_in;
+  if(!strcmp(name,"erase-walk-loop-edges"))return erase_walk_loop_edges;
+  if(!strcmp(name,"walk-family-simple-grid-refinement"))return walk_family_simple_grid_refinement;
+  if(!strcmp(name,"walk-simple-grid-refinement"))return walk_simple_grid_refinement;
+  if(!strcmp(name,"simple-grid-disjoint-edges"))return simple_grid_disjoint_edges;
+  if(!strcmp(name,"grid-neighbor-separated"))return grid_neighbor_separated;
+  if(!strcmp(name,"grid-edge-arc"))return grid_edge_arc;
+  if(!strcmp(name,"grid-edge-endpoints"))return grid_edge_endpoints;
+  if(!strcmp(name,"grid-edges-excluded-endpoint"))return grid_edges_excluded_endpoint;
+  if(!strcmp(name,"grid-edges-distinct-intersection"))return grid_edges_distinct_intersection;
+  if(!strcmp(name,"simple-grid-closing-edge-intersection"))return simple_grid_closing_edge_intersection;
+  if(!strcmp(name,"simple-grid-closing-intersection"))return simple_grid_closing_intersection;
+  if(!strcmp(name,"grid-polygon-intersection"))return grid_polygon_intersection;
+  if(!strcmp(name,"grid-polygon-curve"))return grid_polygon_curve;
+  if(!strcmp(name,"grid-polygon-compact"))return grid_polygon_compact;
+  if(!strcmp(name,"grid-polygon-complement-open"))return grid_polygon_complement_open;
+  if(!strcmp(name,"grid-lines-membership"))return grid_lines_membership;
+  if(!strcmp(name,"rectangle-coordinates"))return rectangle_coordinates;
+  if(!strcmp(name,"horizontal-segment-rectangle"))return horizontal_segment_rectangle;
+  if(!strcmp(name,"vertical-segment-rectangle"))return vertical_segment_rectangle;
+  if(!strcmp(name,"horizontal-path-rectangle"))return horizontal_path_rectangle;
+  if(!strcmp(name,"vertical-path-rectangle"))return vertical_path_rectangle;
+  if(!strcmp(name,"rectangle-corner"))return rectangle_corner;
+  if(!strcmp(name,"rectangle-path-joined"))return rectangle_path_joined;
+  if(!strcmp(name,"rectangle-path-connected"))return rectangle_path_connected;
+  if(!strcmp(name,"rectangle-connected"))return rectangle_connected;
+  if(!strcmp(name,"path-connected-subset-component"))return path_connected_subset_component;
+  if(!strcmp(name,"grid-cell-polygon-complement"))return grid_cell_polygon_complement;
+  if(!strcmp(name,"grid-cell-polygon-component"))return grid_cell_polygon_component;
+  if(!strcmp(name,"rectangle-nonempty"))return rectangle_nonempty;
+  if(!strcmp(name,"grid-cell-nonempty"))return grid_cell_nonempty;
+  if(!strcmp(name,"closure-contains"))return closure_contains;
+  if(!strcmp(name,"closure-monotone"))return closure_monotone;
+  if(!strcmp(name,"connected-closure-component"))return connected_closure_component;
+  if(!strcmp(name,"closure-component"))return closure_component;
+  if(!strcmp(name,"interval-interior-approximation"))return interval_interior_approximation;
+  if(!strcmp(name,"rectangle-closure-point"))return rectangle_closure_point;
+  if(!strcmp(name,"rectangle-open-in-closed"))return rectangle_open_in_closed;
+  if(!strcmp(name,"rectangle-closed-closure"))return rectangle_closed_closure;
+  if(!strcmp(name,"grid-cell-closed-closure"))return grid_cell_closed_closure;
+  if(!strcmp(name,"grid-cell-boundary-component"))return grid_cell_boundary_component;
+  if(!strcmp(name,"grid-cells-common-boundary-component"))return grid_cells_common_boundary_component;
+  if(!strcmp(name,"grid-cell-boundary-joined"))return grid_cell_boundary_joined;
+  if(!strcmp(name,"grid-closed-cell-component"))return grid_closed_cell_component;
+  if(!strcmp(name,"grid-cells-common-boundary-equal"))return grid_cells_common_boundary_equal;
+  if(!strcmp(name,"edge-interior-membership"))return edge_interior_membership;
+  if(!strcmp(name,"grid-edge-interior-vertex"))return grid_edge_interior_vertex;
+  if(!strcmp(name,"grid-edge-interior-disjoint"))return grid_edge_interior_disjoint;
+  if(!strcmp(name,"disjoint-complement-subset"))return disjoint_complement_subset;
+  if(!strcmp(name,"grid-polygon-omitted-edge"))return grid_polygon_omitted_edge;
+  if(!strcmp(name,"omitted-edge-polygon-complement"))return omitted_edge_polygon_complement;
+  if(!strcmp(name,"grid-cells-unused-edge-component"))return grid_cells_unused_edge_component;
+  if(!strcmp(name,"horizontal-edge-interior-point"))return horizontal_edge_interior_point;
+  if(!strcmp(name,"vertical-edge-interior-point"))return vertical_edge_interior_point;
+  if(!strcmp(name,"closed-rectangle-coordinates"))return closed_rectangle_coordinates;
+  if(!strcmp(name,"horizontal-common-side-witness"))return horizontal_common_side_witness;
+  if(!strcmp(name,"vertical-common-side-witness"))return vertical_common_side_witness;
+  if(!strcmp(name,"horizontal-grid-cell-crossing"))return horizontal_grid_cell_crossing;
+  if(!strcmp(name,"vertical-grid-cell-crossing"))return vertical_grid_cell_crossing;
+  if(!strcmp(name,"open-rectangle-open"))return open_rectangle_open;
+  if(!strcmp(name,"open-rectangle-membership"))return open_rectangle_membership;
+  if(!strcmp(name,"grid-edge-trace-lines"))return grid_edge_trace_lines;
+  if(!strcmp(name,"grid-cell-lines-disjoint"))return grid_cell_lines_disjoint;
+  if(!strcmp(name,"grid-cell-edge-disjoint"))return grid_cell_edge_disjoint;
+  if(!strcmp(name,"grid-vertex-lines"))return grid_vertex_lines;
+  if(!strcmp(name,"grid-walk-trace-lines"))return grid_walk_trace_lines;
+  if(!strcmp(name,"grid-polygon-lines"))return grid_polygon_lines;
+  if(!strcmp(name,"grid-cell-polygon-disjoint"))return grid_cell_polygon_disjoint;
+  if(!strcmp(name,"walk-arc-path"))return walk_arc_path;
+  if(!strcmp(name,"walk-distinct-endpoints-nonzero"))return walk_distinct_endpoints_nonzero;
+  if(!strcmp(name,"rectilinear-joined-arc"))return rectilinear_joined_arc;
+  if(!strcmp(name,"open-connected-arc-joined"))return open_connected_arc_joined;
+  if(!strcmp(name,"open-path-joined-arc"))return open_path_joined_arc;
+  if(!strcmp(name,"arc-joined-symmetric"))return arc_joined_symmetric;
+  if(!strcmp(name,"arc-joined-subset"))return arc_joined_subset;
+  if(!strcmp(name,"simple-grid-walk-arc"))return simple_grid_walk_arc;
+  if(!strcmp(name,"simple-grid-prefix-arc-step"))return simple_grid_prefix_arc_step;
+  if(!strcmp(name,"grid-edge-prefix-arc"))return grid_edge_prefix_arc;
+  if(!strcmp(name,"prefix-trace-zero"))return prefix_trace_zero;
+  if(!strcmp(name,"prefix-trace-successor"))return prefix_trace_successor;
+  if(!strcmp(name,"simple-grid-prefix-intersection"))return simple_grid_prefix_intersection;
+  if(!strcmp(name,"simple-grid-earlier-edge"))return simple_grid_earlier_edge;
+  if(!strcmp(name,"grid-edges-shared-endpoint"))return grid_edges_shared_endpoint;
+  if(!strcmp(name,"separated-successor-pairs"))return separated_successor_pairs;
+  if(!strcmp(name,"simple-grid-nonadjacent-edges"))return simple_grid_nonadjacent_edges;
+  if(!strcmp(name,"simple-grid-adjacent-edges"))return simple_grid_adjacent_edges;
+  if(!strcmp(name,"concat-parameter-recovery"))return concat_parameter_recovery;
+  if(!strcmp(name,"concat-injective"))return concat_injective;
+  if(!strcmp(name,"curve-join-parameters"))return curve_join_parameters;
+  if(!strcmp(name,"curve-cycle-parameters"))return curve_cycle_parameters;
+  if(!strcmp(name,"half-unit-bounds"))return half_unit_bounds;
+  if(!strcmp(name,"concat-cycle-injective"))return concat_cycle_injective;
+  if(!strcmp(name,"arc-cycle"))return arc_cycle;
+  if(!strcmp(name,"arc-reversed"))return arc_reversed;
+  if(!strcmp(name,"arc-concat"))return arc_concat;
+  if(!strcmp(name,"vertex-simple-injective"))return vertex_simple_injective;
+  if(!strcmp(name,"grid-edges-disjoint-endpoints"))return grid_edges_disjoint_endpoints;
+  if(!strcmp(name,"walk-simple-reduction"))return walk_simple_reduction;
+  if(!strcmp(name,"walk-simple-splice"))return walk_simple_splice;
+  if(!strcmp(name,"erase-walk-loop"))return erase_walk_loop;
+  if(!strcmp(name,"walk-gap-indices"))return walk_gap_indices;
+  if(!strcmp(name,"slice-walk-graph"))return slice_walk_graph;
+  if(!strcmp(name,"slice-walk-length-natural"))return slice_walk_length_natural;
+  if(!strcmp(name,"slice-walk-value"))return slice_walk_value;
+  if(!strcmp(name,"slice-walk-endpoints"))return slice_walk_endpoints;
+  if(!strcmp(name,"concat-walk-range"))return concat_walk_range;
+  if(!strcmp(name,"concat-walk-graph"))return concat_walk_graph;
+  if(!strcmp(name,"concat-walk-length-natural"))return concat_walk_length_natural;
+  if(!strcmp(name,"concat-walk-left-value"))return concat_walk_left_value;
+  if(!strcmp(name,"concat-walk-right-value"))return concat_walk_right_value;
+  if(!strcmp(name,"concat-walk-prefix-value"))return concat_walk_prefix_value;
+  if(!strcmp(name,"concat-walk-start"))return concat_walk_start;
+  if(!strcmp(name,"concat-walk-end"))return concat_walk_end;
+  if(!strcmp(name,"concat-walk-value"))return concat_walk_value;
+  if(!strcmp(name,"reverse-walk-graph"))return reverse_walk_graph;
+  if(!strcmp(name,"reverse-walk-value"))return reverse_walk_value;
+  if(!strcmp(name,"reverse-walk-endpoints"))return reverse_walk_endpoints;
+  if(!strcmp(name,"map-walk-graph"))return map_walk_graph;
+  if(!strcmp(name,"map-walk-value"))return map_walk_value;
+  if(!strcmp(name,"coordinate-walk-range-bounds"))return coordinate_walk_range_bounds;
+  if(!strcmp(name,"finite-next-coordinate"))return finite_next_coordinate;
+  if(!strcmp(name,"finite-next-coordinate-bounded"))return finite_next_coordinate_bounded;
+  if(!strcmp(name,"real-least-singleton"))return real_least_singleton;
+  if(!strcmp(name,"real-least-unique"))return real_least_unique;
+  if(!strcmp(name,"real-least-insert"))return real_least_insert;
+  if(!strcmp(name,"finite-real-minimum-exists"))return finite_real_minimum_exists;
+  if(!strcmp(name,"real-minimum-choice"))return real_minimum_choice;
+  if(!strcmp(name,"finite-real-minimum"))return finite_real_minimum;
+  if(!strcmp(name,"closed-real-minimum-exists"))return closed_real_minimum_exists;
+  if(!strcmp(name,"closed-real-minimum"))return closed_real_minimum;
+  if(!strcmp(name,"compact-interval-minimum"))return compact_interval_minimum;
+  if(!strcmp(name,"continuous-dominated"))return continuous_dominated;
+  if(!strcmp(name,"continuous-real-coordinate"))return continuous_real_coordinate;
+  if(!strcmp(name,"continuous-negative-real-coordinate"))return continuous_negative_real_coordinate;
+  if(!strcmp(name,"continuous-imag-coordinate"))return continuous_imag_coordinate;
+  if(!strcmp(name,"continuous-negative-imag-coordinate"))return continuous_negative_imag_coordinate;
+  if(!strcmp(name,"compact-real-minimum"))return compact_real_minimum;
+  if(!strcmp(name,"real-curve-minimum"))return real_curve_minimum;
+  if(!strcmp(name,"curve-coordinate-extrema"))return curve_coordinate_extrema;
+  if(!strcmp(name,"closed-curve-coordinate-extrema"))return closed_curve_coordinate_extrema;
+  if(!strcmp(name,"right-halfplane-open"))return right_halfplane_open;
+  if(!strcmp(name,"left-halfplane-open"))return left_halfplane_open;
+  if(!strcmp(name,"upper-halfplane-open"))return upper_halfplane_open;
+  if(!strcmp(name,"lower-halfplane-open"))return lower_halfplane_open;
+  if(!strcmp(name,"connected-real-intermediate"))return connected_real_intermediate;
+  if(!strcmp(name,"connected-imag-intermediate"))return connected_imag_intermediate;
+  if(!strcmp(name,"arc-decomposition-not-horizontal"))return arc_decomposition_not_horizontal;
+  if(!strcmp(name,"arc-decomposition-not-vertical"))return arc_decomposition_not_vertical;
+  if(!strcmp(name,"closed-curve-positive-span"))return closed_curve_positive_span;
+
+
+  if(!strcmp(name,"grid-neighbor-distinct"))return grid_neighbor_distinct;
+  if(!strcmp(name,"grid-edge-vertex-endpoint"))return grid_edge_vertex_endpoint;
+  if(!strcmp(name,"grid-edge-aligned"))return grid_edge_aligned;
+  if(!strcmp(name,"open-path-joined-rectilinear"))return open_path_joined_rectilinear;
+  if(!strcmp(name,"connected-subset-rectilinear-component"))return connected_subset_rectilinear_component;
+  if(!strcmp(name,"open-connected-rectilinear-joined"))return open_connected_rectilinear_joined;
+  if(!strcmp(name,"rectilinear-component-subset"))return rectilinear_component_subset;
+  if(!strcmp(name,"rectilinear-component-self"))return rectilinear_component_self;
+  if(!strcmp(name,"rectilinear-component-open"))return rectilinear_component_open;
+  if(!strcmp(name,"rectilinear-component-complement-open"))return rectilinear_component_complement_open;
+  if(!strcmp(name,"ball-corner-edges"))return ball_corner_edges;
+  if(!strcmp(name,"ball-rectilinear-extension"))return ball_rectilinear_extension;
+  if(!strcmp(name,"axis-trace-closed-rectangle"))return axis_trace_closed_rectangle;
+  if(!strcmp(name,"axis-trace-ball"))return axis_trace_ball;
+  if(!strcmp(name,"ball-rectilinear-joined"))return ball_rectilinear_joined;
+  if(!strcmp(name,"rectilinear-joined-append"))return rectilinear_joined_append;
+  if(!strcmp(name,"append-walk-in"))return append_walk_in;
+  if(!strcmp(name,"append-walk-start"))return append_walk_start;
+  if(!strcmp(name,"append-walk-trace"))return append_walk_trace;
+  if(!strcmp(name,"append-walk-range"))return append_walk_range;
+  if(!strcmp(name,"append-walk-valid"))return append_walk_valid;
+  if(!strcmp(name,"append-walk-function"))return append_walk_function;
+  if(!strcmp(name,"append-walk-end"))return append_walk_end;
+  if(!strcmp(name,"append-walk-old-value"))return append_walk_old_value;
+  if(!strcmp(name,"edge-walk-trace"))return edge_walk_trace;
+  if(!strcmp(name,"rectilinear-joined-edge"))return rectilinear_joined_edge;
+  if(!strcmp(name,"edge-walk-valid"))return edge_walk_valid;
+  if(!strcmp(name,"edge-walk-length"))return topology_edge_walk_length;
+  if(!strcmp(name,"edge-walk-endpoints"))return edge_walk_endpoints;
+  if(!strcmp(name,"zero-walk-valid"))return zero_walk_valid;
+  if(!strcmp(name,"zero-walk-trace"))return zero_walk_trace;
+  if(!strcmp(name,"axis-curve-continuous"))return axis_curve_continuous;
+  if(!strcmp(name,"axis-trace-connected"))return axis_trace_connected;
+  if(!strcmp(name,"axis-trace-compact"))return axis_trace_compact;
+  if(!strcmp(name,"axis-curve-endpoints"))return axis_curve_endpoints;
+  if(!strcmp(name,"reverse-walk-in"))return reverse_walk_in;
+  if(!strcmp(name,"reverse-walk-reflected-edge"))return reverse_walk_reflected_edge;
+  if(!strcmp(name,"reverse-walk-trace"))return reverse_walk_trace;
+  if(!strcmp(name,"reverse-walk-trace-subset"))return reverse_walk_trace_subset;
+  if(!strcmp(name,"walk-end-in-trace"))return walk_end_in_trace;
+  if(!strcmp(name,"walk-edge-in-trace"))return walk_edge_in_trace;
+  if(!strcmp(name,"axis-trace-symmetric"))return axis_trace_symmetric;
+  if(!strcmp(name,"axis-trace-endpoints"))return axis_trace_endpoints;
+  if(!strcmp(name,"axis-trace-joined"))return axis_trace_joined;
+  if(!strcmp(name,"jordan-from-path-components"))return jordan_from_path_components;
+  if(!strcmp(name,"ball-point-coordinates"))return ball_point_coordinates;
+  if(!strcmp(name,"ball-corner"))return ball_corner;
+  if(!strcmp(name,"ball-path-joined"))return ball_path_joined;
+  if(!strcmp(name,"ball-path-connected"))return ball_path_connected;
+  if(!strcmp(name,"ball-connected"))return ball_connected;
+  if(!strcmp(name,"maximum-strict-upper"))return maximum_strict_upper_challenge;
+  if(!strcmp(name,"interval-weak-bounds"))return interval_weak_bounds;
+  if(!strcmp(name,"horizontal-segment-closed-rectangle"))return horizontal_segment_closed_rectangle;
+  if(!strcmp(name,"vertical-segment-closed-rectangle"))return vertical_segment_closed_rectangle;
+  if(!strcmp(name,"interval-strict-bounds"))return interval_strict_bounds;
+  if(!strcmp(name,"interval-diameter"))return interval_diameter;
+  if(!strcmp(name,"interval-distance-bound"))return interval_distance_bound;
+  if(!strcmp(name,"ball-coordinates"))return ball_coordinates;
+  if(!strcmp(name,"real-continuous-value"))return real_continuous_value;
+  if(!strcmp(name,"horizontal-value"))return horizontal_value;
+  if(!strcmp(name,"vertical-value"))return vertical_value;
+  if(!strcmp(name,"horizontal-segment-continuous"))return horizontal_segment_continuous;
+  if(!strcmp(name,"vertical-segment-continuous"))return vertical_segment_continuous;
+  if(!strcmp(name,"horizontal-segment-value"))return horizontal_segment_value;
+  if(!strcmp(name,"vertical-segment-value"))return vertical_segment_value;
+  if(!strcmp(name,"horizontal-segment-endpoints"))return horizontal_segment_endpoints;
+  if(!strcmp(name,"vertical-segment-endpoints"))return vertical_segment_endpoints;
+  if(!strcmp(name,"segment-parameter-continuous"))return segment_parameter_continuous;
+  if(!strcmp(name,"horizontal-segment-reversal"))return horizontal_segment_reversal;
+  if(!strcmp(name,"vertical-segment-reversal"))return vertical_segment_reversal;
+  if(!strcmp(name,"segment-parameter-reversal"))return segment_parameter_reversal;
+  if(!strcmp(name,"segment-parameter-value"))return segment_parameter_value;
+  if(!strcmp(name,"segment-parameter-endpoints"))return segment_parameter_endpoints;
+  if(!strcmp(name,"horizontal-segment-covers"))return horizontal_segment_covers;
+  if(!strcmp(name,"vertical-segment-covers"))return vertical_segment_covers;
+  if(!strcmp(name,"horizontal-segment-contains"))return horizontal_segment_contains;
+  if(!strcmp(name,"vertical-segment-contains"))return vertical_segment_contains;
+  if(!strcmp(name,"segment-parameter-covers"))return segment_parameter_covers;
+  if(!strcmp(name,"segment-parameter-injective-any-order"))return segment_parameter_injective_any_order;
+  if(!strcmp(name,"horizontal-segment-arc-any-order"))return horizontal_segment_arc_any_order;
+  if(!strcmp(name,"vertical-segment-arc-any-order"))return vertical_segment_arc_any_order;
+  if(!strcmp(name,"horizontal-segment-arc"))return horizontal_segment_arc;
+  if(!strcmp(name,"vertical-segment-arc"))return vertical_segment_arc;
+  if(!strcmp(name,"segment-parameter-recovery"))return segment_parameter_recovery;
+  if(!strcmp(name,"segment-parameter-injective"))return segment_parameter_injective;
+  if(!strcmp(name,"segment-parameter-inverse"))return segment_parameter_inverse;
+  if(!strcmp(name,"segment-parameter-range"))return segment_parameter_range;
+  if(!strcmp(name,"unit-product"))return unit_product;
+  if(!strcmp(name,"continuous-prefix"))return continuous_prefix;
+  if(!strcmp(name,"prefix-value"))return prefix_value;
+  if(!strcmp(name,"prefix-endpoints"))return prefix_endpoints;
+  if(!strcmp(name,"prefix-image"))return prefix_image;
+  if(!strcmp(name,"path-prefix"))return path_prefix;
+  if(!strcmp(name,"path-image-joined"))return path_image_joined;
+  if(!strcmp(name,"path-image-component"))return path_image_component;
+  if(!strcmp(name,"curve-endpoints"))return curve_endpoints;
+  if(!strcmp(name,"path-endpoints"))return path_endpoints;
+  if(!strcmp(name,"path-joined-endpoints"))return path_joined_endpoints;
+  if(!strcmp(name,"path-joined-subset"))return path_joined_subset;
+  if(!strcmp(name,"path-component-subset"))return path_component_subset;
+  if(!strcmp(name,"path-component-self"))return path_component_self;
+  if(!strcmp(name,"path-component-equal"))return path_component_equal;
+  if(!strcmp(name,"path-component-members-joined"))return path_component_members_joined;
+  if(!strcmp(name,"grid-cell-point-member"))return grid_cell_point_member;
+  if(!strcmp(name,"horizontal-cell-points-joined"))return horizontal_cell_points_joined;
+  if(!strcmp(name,"vertical-cell-points-joined"))return vertical_cell_points_joined;
+  if(!strcmp(name,"adjacent-cell-points-joined"))return adjacent_cell_points_joined;
+  if(!strcmp(name,"finite-cell-component-chain"))return finite_cell_component_chain;
+  if(!strcmp(name,"right-halfplane-path-joined"))return right_halfplane_path_joined;
+  if(!strcmp(name,"left-halfplane-path-joined"))return left_halfplane_path_joined;
+  if(!strcmp(name,"upper-halfplane-path-joined"))return upper_halfplane_path_joined;
+  if(!strcmp(name,"lower-halfplane-path-joined"))return lower_halfplane_path_joined;
+  if(!strcmp(name,"right-halfplane-path-connected"))return right_halfplane_path_connected;
+  if(!strcmp(name,"left-halfplane-path-connected"))return left_halfplane_path_connected;
+  if(!strcmp(name,"upper-halfplane-path-connected"))return upper_halfplane_path_connected;
+  if(!strcmp(name,"lower-halfplane-path-connected"))return lower_halfplane_path_connected;
+  if(!strcmp(name,"closed-rectangle-closed"))return closed_rectangle_closed;
+  if(!strcmp(name,"rectangle-exterior-halfplanes"))return rectangle_exterior_halfplanes;
+  if(!strcmp(name,"rectangle-exterior-nonempty"))return rectangle_exterior_nonempty;
+  if(!strcmp(name,"plane-complement-antitone"))return plane_complement_antitone;
+  if(!strcmp(name,"rectangle-exterior-component"))return rectangle_exterior_component;
+  if(!strcmp(name,"rectangle-other-components-inside"))return rectangle_other_components_inside;
+  if(!strcmp(name,"rectangle-unbounded-component"))return rectangle_unbounded_component;
+  if(!strcmp(name,"origin-ball-open-square"))return origin_ball_open_square;
+  if(!strcmp(name,"bounded-nested-squares"))return bounded_nested_squares;
+  if(!strcmp(name,"closed-rectangle-open-square-enclosure"))return closed_rectangle_open_square_enclosure;
+  if(!strcmp(name,"component-enclosure-cover"))return component_enclosure_cover;
+  if(!strcmp(name,"plane-subset-complement-cover"))return plane_subset_complement_cover;
+  if(!strcmp(name,"bounded-open-square-enclosure"))return bounded_open_square_enclosure;
+  if(!strcmp(name,"grid-polygon-enclosure"))return grid_polygon_enclosure;
+  if(!strcmp(name,"origin-ball-closed-square"))return origin_ball_closed_square;
+  if(!strcmp(name,"bounded-square-enclosure"))return bounded_square_enclosure;
+  if(!strcmp(name,"bounded-unbounded-component"))return bounded_unbounded_component;
+  if(!strcmp(name,"compact-unbounded-component"))return compact_unbounded_component;
+  if(!strcmp(name,"grid-polygon-unbounded-component"))return grid_polygon_unbounded_component;
+  if(!strcmp(name,"closed-rectangle-bounded"))return closed_rectangle_bounded;
+  if(!strcmp(name,"rectangle-exterior-unbounded"))return rectangle_exterior_unbounded;
+  if(!strcmp(name,"rectangle-exterior-connected"))return rectangle_exterior_connected;
+  if(!strcmp(name,"finite-grid-cell-cover"))return finite_grid_cell_cover;
+  if(!strcmp(name,"finite-grid-component-cover"))return finite_grid_component_cover;
+  if(!strcmp(name,"grid-cells-membership"))return grid_cells_membership;
+  if(!strcmp(name,"grid-cells-finite"))return grid_cells_finite;
+  if(!strcmp(name,"grid-cells-valid"))return grid_cells_valid;
+  if(!strcmp(name,"grid-cell-record-geometry"))return grid_cell_record_geometry;
+  if(!strcmp(name,"grid-cell-record-validity"))return grid_cell_record_validity;
+  if(!strcmp(name,"grid-cell-record-member"))return grid_cell_record_member;
+  if(!strcmp(name,"finite-grid-set-cover"))return finite_grid_set_cover;
+  if(!strcmp(name,"polygon-other-trace-inclusion"))return polygon_other_trace_inclusion;
+  if(!strcmp(name,"polygon-parity-other-trace-crossing"))return polygon_parity_other_trace_crossing;
+  if(!strcmp(name,"polygon-other-edges-finite"))return polygon_other_edges_finite;
+  if(!strcmp(name,"polygon-edge-trace-compact"))return polygon_edge_trace_compact;
+  if(!strcmp(name,"polygon-indexed-containment"))return polygon_indexed_containment;
+  if(!strcmp(name,"axis-trace-vertical-coordinate"))return axis_trace_vertical_coordinate;
+  if(!strcmp(name,"polygon-vertical-complement-parity"))return polygon_vertical_complement_parity;
+  if(!strcmp(name,"polygon-trace-split-cover"))return polygon_trace_split_cover;
+  if(!strcmp(name,"polygon-vertical-local-parity"))return polygon_vertical_local_parity;
+  if(!strcmp(name,"vertical-isolated-crossing"))return vertical_isolated_crossing;
+  if(!strcmp(name,"horizontal-avoiding-straddle"))return horizontal_avoiding_straddle;
+  if(!strcmp(name,"horizontal-ball-straddle"))return horizontal_ball_straddle;
+  if(!strcmp(name,"axis-trace-avoiding-ball"))return axis_trace_avoiding_ball;
+  if(!strcmp(name,"point-separated-ball"))return point_separated_ball;
+  if(!strcmp(name,"polygon-edge-isolating-ball"))return polygon_edge_isolating_ball;
+  if(!strcmp(name,"polygon-edge-local-isolation"))return polygon_edge_local_isolation;
+  if(!strcmp(name,"simple-walk-closing-distinct"))return simple_walk_closing_distinct;
+
+  if(!strcmp(name,"grid-polygon-component-cover"))return grid_polygon_component_cover;
+  if(!strcmp(name,"framed-grid-exterior-component-cover"))return framed_grid_exterior_component_cover;
+  if(!strcmp(name,"framed-grid-component-cover"))return framed_grid_component_cover;
+  if(!strcmp(name,"finite-grid-set-component-cover"))return finite_grid_set_component_cover;
+  if(!strcmp(name,"next-coordinate-restrict"))return next_coordinate_restrict;
+  if(!strcmp(name,"grid-neighbor-restrict"))return grid_neighbor_restrict;
+  if(!strcmp(name,"grid-edge-restrict"))return grid_edge_restrict;
+  if(!strcmp(name,"next-coordinate-union"))return next_coordinate_union;
+  if(!strcmp(name,"next-coordinate-padding"))return next_coordinate_padding;
+  if(!strcmp(name,"grid-neighbor-padding"))return grid_neighbor_padding;
+  if(!strcmp(name,"grid-vertex-padding"))return grid_vertex_padding;
+  if(!strcmp(name,"grid-edge-padding"))return grid_edge_padding;
+  if(!strcmp(name,"grid-polygon-frame"))return grid_polygon_frame;
+  if(!strcmp(name,"grid-polygon-framed"))return grid_polygon_framed;
+  if(!strcmp(name,"padded-grid-frame"))return padded_grid_frame;
+  if(!strcmp(name,"padded-grid-finite"))return padded_grid_finite;
+  if(!strcmp(name,"grid-polygon-padding"))return grid_polygon_padding;
+  if(!strcmp(name,"path-component-common-point"))return path_component_common_point;
+  if(!strcmp(name,"path-component-common-subset"))return path_component_common_subset;
+  if(!strcmp(name,"path-connected"))return path_connected;
+  if(!strcmp(name,"path-subset"))return path_subset;
+  if(!strcmp(name,"path-reversed"))return path_reversed;
+  if(!strcmp(name,"path-concat"))return path_concat;
+  if(!strcmp(name,"path-image-connected"))return path_image_connected;
+  if(!strcmp(name,"path-joined-symmetric"))return path_joined_symmetric;
+  if(!strcmp(name,"path-joined-transitive"))return path_joined_transitive;
+  if(!strcmp(name,"concat-parameters"))return concat_parameters;
+  if(!strcmp(name,"concat-half-left"))return concat_half_left;
+  if(!strcmp(name,"concat-half-right"))return concat_half_right;
+  if(!strcmp(name,"concat-image"))return concat_image;
+  if(!strcmp(name,"unit-midpoint"))return unit_midpoint;
+  if(!strcmp(name,"concat-value"))return concat_value;
+  if(!strcmp(name,"concat-endpoints"))return concat_endpoints;
+  if(!strcmp(name,"continuous-concat"))return continuous_concat;
+  if(!strcmp(name,"continuous-glue"))return continuous_glue;
+  if(!strcmp(name,"continuous-glue-cut"))return continuous_glue_cut;
+  if(!strcmp(name,"compose-value"))return compose_value;
+  if(!strcmp(name,"continuous-compose"))return continuous_compose;
+  if(!strcmp(name,"affine-real-continuous"))return affine_real_continuous;
+  if(!strcmp(name,"continuous-affine-reparam"))return continuous_affine_reparam;
+  if(!strcmp(name,"continuous-constant"))return continuous_constant;
+  if(!strcmp(name,"open-bigunion"))return open_bigunion;
+  if(!strcmp(name,"open-intersection"))return open_intersection;
+  if(!strcmp(name,"open-empty"))return open_empty;
+  if(!strcmp(name,"open-plane"))return open_plane;
+  if(!strcmp(name,"open-union"))return open_union;
+  if(!strcmp(name,"distance-nonnegative"))return distance_nonnegative;
+  if(!strcmp(name,"ball-open"))return ball_open;
+  if(!strcmp(name,"distance-zero"))return distance_zero;
+  if(!strcmp(name,"distance-triangle"))return distance_triangle;
+  if(!strcmp(name,"distance-symmetric"))return distance_symmetric;
+  return NULL;
+}
+bool topology_proof_available(const DefinitionChallenge *c){
+  if(!c)return false;
+  /* A wired integration proof is not an implemented theorem until its open
+   * mathematical dependency has a builder. No placeholder is admitted. */
+  if(!strcmp(c->name,"grid-polygon-jordan") &&
+      !topology_proof_available(jordan_challenge("grid-polygon-at-most-two")))return false;
+  return derivation(c->name)!=NULL;
+}
+typedef struct {DefinitionState *topology_state;const DefinitionChallenge *challenge;Symbol symbol;} Request;
+static Theorem build(void *data) {
+  Request *r=data;DefinitionState *prior=topology_state;topology_state=r->topology_state;
+  axioms_prove_metadata();
+  /* Establish the existing algebra interfaces before scoped folding. */
+  require_real_theorem(topology_state,real_challenge("real-normalize-valid"));
+  Symbol abs=require_real_abs(topology_state),distance=require_plane_distance(topology_state);
+  fol_prove_unary(abs);proof_recipes_add_constructor(abs);proof_recipes_add_constructor(distance);
+  Symbol ops[]={require_real_max(topology_state),require_real_le(topology_state),require_real_neg(topology_state),require_real_add(topology_state),require_real_sub(topology_state),require_to_real(topology_state)};
+  for(unsigned i=0;i<6;++i)proof_recipes_add_constructor(ops[i]);
+  proof_profile_enter(r->challenge->name);
+  Theorem t=proof_equation(derivation(r->challenge->name)());
+  Theorem target=topology_opened(r->symbol,X,Y);t=topology_chain(t,fol_equal(get_thm(t)->f,get_thm(target)->f));
+  t=topology_chain(t,proof_symm(target));proof_profile_leave();topology_state=prior;return t;
+}
+Theorem require_topology_theorem(DefinitionState *s,const DefinitionChallenge *c) {
+  if(!topology_proof_available(c)) {
+    fprintf(stderr,"Missing topology proof: %s\n",c?c->name:"(unknown challenge)");
+    theory_require(false,"topology proof not implemented");
+  }
+  Request r={s,c,definition_require(s,&c->recipe)};
+  char key[160];int n=snprintf(key,sizeof(key),"theorem.topology.%s%s",c->name,strrchr(c->recipe.key,'.'));
+  theory_require(n>0 && (size_t)n<sizeof(key),"topology theorem identifier");
+  return lemma_require(key,(ThmBody){boolean.True,r.symbol,X,Y},build,&r);
+}
+
+Theorem topology_distance_coordinates(Symbol a,Symbol b){return distance_coordinates(a,b);}
+
+/* Shared arithmetic/graph interfaces for separately compiled curve calculus. */
+Theorem topology_minimum_lower(Symbol a,Symbol b,Symbol c,Theorem ca,Theorem cb){return min_lower(a,b,c,ca,cb);}
+Theorem topology_absolute_nonnegative(Symbol x){return abs_nonnegative(x);}
+Theorem topology_absolute_triangle(Symbol a,Symbol b){return abs_triangle(a,b);}
+Theorem topology_sum_order(Symbol a,Symbol b,Symbol c,Symbol d,Theorem ab,Theorem cd){return sum_order(a,b,c,d,ab,cd);}
+Theorem topology_unit_member(Symbol t){return unit_interval_membership(t);}
+Theorem topology_real_graph_value(Symbol body,Symbol point,Theorem valid){return real_graph_value(body,point,valid);}
+Theorem topology_actual_real_distance(Symbol a,Symbol b,Theorem ar,Theorem br){return actual_real_distance(a,b,ar,br);}
+Theorem topology_interpolation_convex(Symbol a,Symbol b,Symbol t){return interpolation_convex(a,b,t);}
+Theorem topology_weak_strict_sum(Symbol a,Symbol b,Symbol c,Symbol d,Theorem ab,Theorem cd){return weak_strict_sum(a,b,c,d,ab,cd);}

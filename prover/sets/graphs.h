@@ -22,6 +22,21 @@ Theorem fun_apply_range(Symbol graph,Symbol x);
 /* function(g) && all x in domain(g): apply(g,x) in target
  * -> image(g) subset target. */
 Theorem fun_range_subset(Symbol graph,Symbol target);
+/* function(g) && (all x in domain(g). apply(g,x) in domain(g)
+ *                                     && apply(g,apply(g,x))=x)
+ * -> image(g)=domain(g). */
+Theorem fun_involution_range(Symbol graph);
+/* Fixed-point-free involutions, on the graph's own domain. The condition
+ * says f(x) is in the domain, f(f(x))=x, and f(x)!=x, under one quantifier. */
+Symbol fun_involution_condition(Symbol graph);
+Symbol fun_involution_half(Symbol graph); /* chosen endpoint of each two-cycle */
+/* function(g) && condition(g) -> injective(g). */
+Theorem fun_involution_injective(Symbol graph);
+/* condition(g) && x in domain(g) -> (x in half(g)) = !(g(x) in half(g)). */
+Theorem fun_involution_half_flip(Symbol graph,Symbol x);
+/* function(g) && condition(g) -> injective(r) && (domain(r)=a && image(r)=b),
+ * where a=half(g), b=domain(g) minus a, r=restrict(g,a). */
+Theorem fun_involution_halves(Symbol graph);
 /* function(g) -> image(g)=image(domain(g), b. apply(g,b)). */
 Theorem fun_range_evaluation(Symbol graph);
 Theorem fun_apply_value(Symbol graph, Symbol x, Symbol y);
@@ -35,6 +50,9 @@ Theorem fun_subset_function(Symbol subgraph, Symbol graph);
 Theorem fun_restrict_function(Symbol graph, Symbol domain);
 /* subset(a,domain(g)) -> domain(restrict(g,a))=a; no functionality premise. */
 Theorem fun_restrict_domain_exact(Symbol g,Symbol a);
+/* Exact kernel equality, even for nonfunctional graphs:
+ * domain(restrict(g,a)) = intersection(domain(g),a). */
+Theorem fun_restrict_domain_intersection(Symbol g,Symbol a);
 /* function(g) -> function(restrict(g,a)). */
 Theorem fun_restrict_value(Symbol graph, Symbol domain, Symbol x);
 /* function(g) && (x in domain(g) && x in a) ->

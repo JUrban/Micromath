@@ -7,4 +7,5 @@ Theorem require_cardinal_theorem(DefinitionState *, const DefinitionChallenge *)
 Theorem cardinal_bijection_cardinality(DefinitionState *,Symbol a,Symbol b,Symbol graph);
 /* natural(a) -> card(a)=a. */
 Theorem cardinal_natural_value(DefinitionState *,Symbol a);
+Theorem cardinal_truth(DefinitionState *,const char *,Symbol,Symbol);
 #endif

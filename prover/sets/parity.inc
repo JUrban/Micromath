@@ -76,6 +76,37 @@ static Theorem parity_union_at(Symbol a,Symbol b,Theorem fa,Theorem fb,Theorem d
   Theorem law=cardinal_fact("finite-parity-disjoint-union",a,b,term(boolean.Impl,premise,goal));
   return apply(logic_from_truth(g,law),bool_implications_conjoin(fa,bool_implications_conjoin(fb,disjoint)));
 }
+/* Split the domain once, using the function library's choice orientation.
+ * Finite induction and arithmetic are entirely owned by the shared parity law. */
+static Theorem finite_involution_even(void) {
+  Symbol f=X,d=fun_domain(f),a=fun_involution_half(f),b=set_difference(d,a),r=fun_restrict(f,a);
+  Symbol op=require_set_parity(state),xor=require_xor(state),pa=unary(op,a),pb=unary(op,b);
+  Symbol g=and(is_finite(d),and(fun_function(f),fun_involution_condition(f)));
+  FolFold folds[3],extra[2];set_parity_folds(folds);fol_fold_begin(extra,op);fol_fold_begin(extra+1,xor);
+  Theorem given=logic_assume(g),finite=logic_and_left(given);
+  Theorem halves=bool_implication_transitive(logic_and_right(given),fun_involution_halves(f));
+  Theorem equivalent=equipotent_intro(a,b,r,halves);
+  Theorem law=cardinal_fact("set-parity-invariant",a,b,term(boolean.Impl,equipotent(a,b),eq_value(pa,pb)));
+  Theorem same=apply(logic_from_truth(g,law),equivalent);
+  ThmBody selected=*get_thm(theory_node(a).definition);
+  Theorem subset=logic_from_truth(g,proof_equation(set_select_subset(d,selected.y)));
+  Symbol pre=and(is_finite(d),set_subset(a,d));
+  law=cardinal_fact("finite-subset",a,d,term(boolean.Impl,pre,is_finite(a)));
+  Theorem fa=apply(logic_from_truth(g,law),bool_implications_conjoin(finite,subset));
+  Theorem fb=parity_finite_difference(d,a,finite);
+  Theorem apart=logic_from_truth(g,proof_equation(set_disjoint_difference(a,d)));
+  Theorem parity=parity_union_at(a,b,fa,fb,apart);
+  Theorem join=bool_implication_transitive(subset,set_lattice_selected(true,a,d));
+  join=logic_eq_transitive(logic_from_truth(g,proof_equation(eq_introduce(set_union_difference(a,d)))),join);
+  Theorem change=fol_object_congruence(join,unary(op,context.Bvar0));
+  parity=logic_eq_transitive(logic_eq_symmetry(change),parity);
+  change=fol_object_congruence(logic_eq_symmetry(same),term(xor,ctx_lift(pa),context.Bvar0));
+  parity=logic_eq_transitive(parity,change);
+  Theorem cancel=boolean_equation(term(xor,pa,pa),boolean.False,1,&pa);
+  parity=logic_eq_transitive(parity,logic_from_truth(g,proof_equation(eq_introduce(cancel))));
+  fol_fold_end(extra+1);fol_fold_end(extra);set_parity_end(folds);return parity;
+}
+
 static Theorem finite_parity_symmetric_difference(void) {
   Symbol sym=require_symmetric_difference(state),op=require_set_parity(state),xor=require_xor(state),a=X,b=Y,da=set_difference(a,b),db=set_difference(b,a),join=set_union2(a,b),difference=set_union2(da,db),g=and(is_finite(a),is_finite(b));
   FolFold folds[3],extra[2];set_parity_folds(folds);fol_fold_begin(extra,xor);fol_fold_begin(extra+1,op);

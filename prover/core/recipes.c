@@ -19,6 +19,20 @@ static ProofRecipeStats stats;
 static bool mathematical=true;
 static ProofRecipeBuildObserver build_observer;
 static uint64_t vocabulary_generation;
+static ProofConstructorScope *constructor_scope;
+static Symbol *temporary_constructors;
+static size_t temporary_count,temporary_capacity;
+void proof_constructors_begin(ProofConstructorScope *s) {
+  theory_require(s!=NULL,"constructor scope");
+  s->first=temporary_count;s->previous=constructor_scope;constructor_scope=s;
+}
+void proof_constructors_end(ProofConstructorScope *s) {
+  theory_require(s&&constructor_scope==s,"constructor scopes close in LIFO order");
+  if(temporary_count!=s->first)++vocabulary_generation;
+  while(temporary_count>s->first){Symbol f=temporary_constructors[--temporary_count];atoms[f]=0;--atom_count;}
+  constructor_scope=s->previous;
+  if(!constructor_scope){free(temporary_constructors);temporary_constructors=NULL;temporary_capacity=0;}
+}
 void proof_recipes_observe_builds(ProofRecipeBuildObserver observer) { build_observer=observer; }
 static void observe_build(const ProofRecipe *recipe,bool entering) {
   if (build_observer) build_observer(recipe,entering);
@@ -26,7 +40,7 @@ static void observe_build(const ProofRecipe *recipe,bool entering) {
 
 void proof_recipes_begin(size_t size, const Symbol *constructors, size_t constructor_count) {
   ++vocabulary_generation;
-  theory_require(!entries && size && size<=SIZE_MAX/sizeof(*entries) && constructors &&
+  theory_require(!entries && !constructor_scope && size && size<=SIZE_MAX/sizeof(*entries) && constructors &&
                  constructor_count && constructor_count<=SIZE_MAX/sizeof(*atoms),"recipe scope");
   entries=calloc(size,sizeof(*entries));
   atom_capacity=theory_symbol_count();
@@ -49,7 +63,7 @@ void proof_recipes_begin_boolean(size_t size) {
 }
 void proof_recipes_end(void) {
   ++vocabulary_generation;
-  theory_require(entries!=NULL,"recipe scope end");
+  theory_require(entries!=NULL&&!constructor_scope,"recipe scope end outside constructor scope");
   for (size_t i=0;i<count;++i) if (!entries[i].borrowed) theory_cache_release(entries[i].theorem);
   free(entries); free(atoms); entries=NULL; atoms=NULL; count=capacity=atom_count=atom_capacity=0;
   theory_scratch_reset(scope);
@@ -95,6 +109,15 @@ void proof_recipes_add_constructor(Symbol symbol) {
     atoms=more;memset(atoms+atom_capacity,0,next-atom_capacity);atom_capacity=next;
   }
   atoms[symbol]=1;++atom_count;++vocabulary_generation;
+  if(constructor_scope){
+    if(temporary_count==temporary_capacity){
+      size_t n=temporary_capacity?temporary_capacity*2:64;
+      theory_require(n>temporary_capacity&&n<=SIZE_MAX/sizeof(*temporary_constructors),"temporary constructor capacity");
+      Symbol *more=realloc(temporary_constructors,n*sizeof(*more));
+      theory_require(more!=NULL,"temporary constructor allocation");temporary_constructors=more;temporary_capacity=n;
+    }
+    temporary_constructors[temporary_count++]=symbol;
+  }
 }
 
 typedef struct { Symbol symbol; Theorem proof; } Memo;

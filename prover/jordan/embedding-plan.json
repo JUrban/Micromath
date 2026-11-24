@@ -1,0 +1,302 @@
+{
+  "family": "topology",
+  "target": "continuous-k33-obstruction",
+  "nodes": {
+    "grid-k33-family-obstruction": {
+      "requires": [
+        "nonempty-three-arcs-grid-connected-obstruction"
+      ],
+      "contract": "prover/jordan/EmbeddingMilestones.md#31--fix-the-contract-and-close-its-grid-consumer",
+      "theorem": "grid-k33-family-obstruction"
+    },
+    "k33-vertex-collars": {
+      "requires": [
+        "k33-vertex-avoidance"
+      ],
+      "contract": "prover/jordan/EmbeddingMilestones.md#32--choose-vertex-collars",
+      "theorem": "k33-vertex-collars"
+    },
+    "k33-trimmed-middles": {
+      "requires": [
+        "k33-vertex-collars",
+        "arc-trimmed-middle",
+        "square-neighborhood"
+      ],
+      "contract": "prover/jordan/EmbeddingMilestones.md#33--trim-arcs-at-the-collars",
+      "theorem": "k33-trimmed-middles"
+    },
+    "square-boundary-coordinates": {
+      "requires": [
+        "square-boundary-loop",
+        "closed-curve-half-parameter",
+        "square-boundary-radius",
+        "square-boundary-value-radius",
+        "square-boundary-ports"
+      ],
+      "contract": "prover/jordan/EmbeddingMilestones.md#34--coordinates-on-a-square-boundary",
+      "theorem": "square-boundary-coordinates"
+    },
+    "square-annulus-connectors": {
+      "requires": [
+        "square-boundary-coordinates",
+        "annulus-connector-arc",
+        "annulus-connector-endpoints",
+        "annulus-connector-interior",
+        "annulus-radius-formula"
+      ],
+      "contract": "prover/jordan/EmbeddingMilestones.md#35--ordered-connectors-across-a-square-annulus",
+      "theorem": "square-annulus-connectors"
+    },
+    "square-three-arm-fan": {
+      "requires": [
+        "ordered-square-fan",
+        "scaled-square-coordinates"
+      ],
+      "contract": "prover/jordan/EmbeddingMilestones.md#36--a-local-three-arm-replacement",
+      "theorem": "square-three-arm-fan"
+    },
+    "k33-straight-ended-network": {
+      "requires": [
+        "k33-fan-assignment",
+        "square-fan-arm-geometry"
+      ],
+      "contract": "prover/jordan/EmbeddingMilestones.md#37--assemble-straight-ended-middles",
+      "theorem": "k33-straight-ended-network"
+    },
+    "k33-disjoint-corridors": {
+      "requires": [
+        "k33-straight-ended-network",
+        "finite-compact-corridors"
+      ],
+      "contract": "prover/jordan/EmbeddingMilestones.md#38--disjoint-open-corridors",
+      "theorem": "k33-disjoint-corridors"
+    },
+    "k33-rectilinear-realization": {
+      "requires": [
+        "k33-disjoint-corridors",
+        "protected-rectilinear-joining"
+      ],
+      "contract": "prover/jordan/EmbeddingMilestones.md#39--replace-all-middles-by-rectilinear-walks",
+      "theorem": "k33-rectilinear-realization"
+    },
+    "k33-grid-realization": {
+      "requires": [
+        "k33-rectilinear-realization",
+        "walk-family-simple-grid-refinement"
+      ],
+      "contract": "prover/jordan/EmbeddingMilestones.md#310--refine-and-simplify-on-one-common-grid",
+      "theorem": "k33-grid-realization"
+    },
+    "continuous-k33-obstruction": {
+      "requires": [
+        "k33-grid-realization",
+        "grid-k33-family-obstruction"
+      ],
+      "contract": "prover/jordan/EmbeddingMilestones.md#311--close-continuous-nonplanarity",
+      "theorem": "continuous-k33-obstruction"
+    },
+    "walk-family-grid-refinement": {
+      "requires": [],
+      "contract": "definitions/jordan/grids.c",
+      "theorem": "walk-family-grid-refinement"
+    },
+    "walk-simple-reduction": {
+      "requires": [],
+      "contract": "definitions/jordan/walks.c",
+      "theorem": "walk-simple-reduction"
+    },
+    "nonempty-three-arcs-grid-connected-obstruction": {
+      "requires": [],
+      "contract": "definitions/jordan/k33.c",
+      "theorem": "nonempty-three-arcs-grid-connected-obstruction"
+    },
+    "k33-vertex-avoidance": {
+      "theorem": "k33-vertex-avoidance",
+      "requires": [
+        "arc-remote-halves"
+      ],
+      "contract": "definitions/jordan/collars.c"
+    },
+    "arc-remote-halves": {
+      "theorem": "arc-remote-halves",
+      "requires": [],
+      "contract": "definitions/jordan/collars.c"
+    },
+    "first-contact-open-boundary": {
+      "theorem": "first-contact-open-boundary",
+      "requires": [],
+      "contract": "definitions/jordan/first-contact.c"
+    },
+    "arc-trimmed-middle": {
+      "theorem": "arc-trimmed-middle",
+      "requires": [
+        "first-contact-open-boundary"
+      ],
+      "contract": "definitions/jordan/trimming.c"
+    },
+    "square-neighborhood": {
+      "theorem": "square-neighborhood",
+      "requires": [],
+      "contract": "definitions/jordan/trimming.c"
+    },
+    "square-boundary-loop": {
+      "requires": [],
+      "theorem": "square-boundary-loop",
+      "contract": "definitions/jordan/square-boundary.c"
+    },
+    "closed-curve-half-parameter": {
+      "requires": [],
+      "theorem": "closed-curve-half-parameter",
+      "contract": "definitions/jordan/square-boundary.c"
+    },
+    "square-boundary-radius": {
+      "requires": [],
+      "theorem": "square-boundary-radius",
+      "contract": "definitions/jordan/square-boundary.c"
+    },
+    "square-boundary-value-radius": {
+      "requires": [],
+      "theorem": "square-boundary-value-radius",
+      "contract": "definitions/jordan/square-boundary.c"
+    },
+    "square-boundary-ports": {
+      "requires": [],
+      "theorem": "square-boundary-ports",
+      "contract": "definitions/jordan/square-boundary.c"
+    },
+    "annulus-connector-arc": {
+      "requires": [],
+      "theorem": "annulus-connector-arc",
+      "contract": "definitions/jordan/annulus.c"
+    },
+    "annulus-connector-endpoints": {
+      "requires": [],
+      "theorem": "annulus-connector-endpoints",
+      "contract": "definitions/jordan/annulus.c"
+    },
+    "annulus-connector-interior": {
+      "requires": [],
+      "theorem": "annulus-connector-interior",
+      "contract": "definitions/jordan/annulus.c"
+    },
+    "annulus-radius-formula": {
+      "requires": [],
+      "theorem": "annulus-radius-formula",
+      "contract": "definitions/jordan/annulus.c"
+    },
+    "ordered-square-fan": {
+      "requires": [
+        "square-annulus-connectors",
+        "square-spoke-axes",
+        "square-spokes-meet",
+        "spoke-connector-contact"
+      ],
+      "theorem": "ordered-square-fan",
+      "contract": "prover/jordan/EmbeddingMilestones.md#36--a-local-three-arm-replacement"
+    },
+    "square-spoke-axes": {
+      "requires": [],
+      "theorem": "square-spoke-axes",
+      "contract": "prover/jordan/Interfaces.md#square-three-arm-fan-36"
+    },
+    "square-spokes-meet": {
+      "requires": [],
+      "theorem": "square-spokes-meet",
+      "contract": "prover/jordan/Interfaces.md#square-three-arm-fan-36"
+    },
+    "spoke-connector-contact": {
+      "requires": [],
+      "theorem": "spoke-connector-contact",
+      "contract": "prover/jordan/Interfaces.md#square-three-arm-fan-36"
+    },
+    "scaled-square-coordinates": {
+      "requires": [],
+      "theorem": "scaled-square-coordinates",
+      "contract": "prover/jordan/Interfaces.md#square-three-arm-fan-36"
+    },
+    "k33-fan-assignment": {
+      "theorem": "k33-fan-assignment",
+      "requires": [
+        "k33-trimmed-middles",
+        "square-three-arm-fan"
+      ],
+      "contract": "definitions/jordan/network.c"
+    },
+    "square-fan-arm-geometry": {
+      "theorem": "square-fan-arm-geometry",
+      "requires": [
+        "spoke-connector-contact"
+      ],
+      "contract": "definitions/jordan/fan.c"
+    },
+    "finite-compact-corridors": {
+      "theorem": "finite-compact-corridors",
+      "requires": [
+        "finite-metric-separation",
+        "compact-metric-separation",
+        "metric-tube-open",
+        "metric-tube-contains",
+        "metric-tube-near",
+        "metric-near-disjoint"
+      ],
+      "contract": "definitions/jordan/corridors.c"
+    },
+    "finite-metric-separation": {
+      "theorem": "finite-metric-separation",
+      "requires": [],
+      "contract": "definitions/jordan/metric-family.c"
+    },
+    "compact-metric-separation": {
+      "theorem": "compact-metric-separation",
+      "requires": [],
+      "contract": "definitions/jordan/compactness.c"
+    },
+    "metric-tube-open": {
+      "theorem": "metric-tube-open",
+      "requires": [],
+      "contract": "definitions/jordan/corridors.c"
+    },
+    "metric-tube-contains": {
+      "theorem": "metric-tube-contains",
+      "requires": [],
+      "contract": "definitions/jordan/corridors.c"
+    },
+    "metric-tube-near": {
+      "theorem": "metric-tube-near",
+      "requires": [],
+      "contract": "definitions/jordan/corridors.c"
+    },
+    "metric-near-disjoint": {
+      "theorem": "metric-near-disjoint",
+      "requires": [],
+      "contract": "definitions/jordan/metric-family.c"
+    },
+    "protected-rectilinear-joining": {
+      "theorem": "protected-rectilinear-joining",
+      "requires": [
+        "connected-subset-rectilinear-joined"
+      ],
+      "contract": "definitions/jordan/rectilinear-joining.c"
+    },
+    "connected-subset-rectilinear-joined": {
+      "theorem": "connected-subset-rectilinear-joined",
+      "requires": [
+        "connected-subset-rectilinear-component"
+      ],
+      "contract": "definitions/jordan/rectilinear-joining.c"
+    },
+    "connected-subset-rectilinear-component": {
+      "theorem": "connected-subset-rectilinear-component",
+      "requires": [],
+      "contract": "prover/topology/theorems.c"
+    },
+    "walk-family-simple-grid-refinement": {
+      "theorem": "walk-family-simple-grid-refinement",
+      "requires": [
+        "walk-family-grid-refinement",
+        "walk-simple-reduction"
+      ],
+      "contract": "definitions/jordan/grids.c"
+    }
+  }
+}

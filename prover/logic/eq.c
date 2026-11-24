@@ -487,3 +487,23 @@ Theorem eq_let_round_true(Symbol condition, Symbol body) {
                                      .derive = let_round_true_derive};
   return proof_recipe_apply(&recipe, condition, body, Y);
 }
+
+/* Testing a rounded Boolean for True returns that Boolean. Unlike a rule for
+ * eq(c,True), this identity does not require c itself to be rounded. */
+static Theorem round_true_derive(Symbol c,Symbol unused,Symbol unused2) {
+  (void)unused;(void)unused2;ScratchMark mark=theory_scratch_mark();
+  Symbol t=boolean.True,f=boolean.False,rt=ite_round(c);
+  Theorem diagonal=proof_symm(ite_diagonal(c,t));
+  Theorem out=proof_congruence(equality_axioms.Eq,proof_refl(rt),diagonal);
+  out=proof_trans(out,ite_congruence(equality_axioms.Eq,c,t,f,t,t));
+  Theorem yes=proof_equation_symm(eq_reflexive(t));
+  Theorem no=proof_trans(eq_symmetric_values(f,t),proof_trans(eq_proposition(t,f),eq_select(t,f)));
+  out=proof_trans(out,ite_rewrite(proof_refl(c),yes,no));
+  return theory_scratch_return(mark,out);
+}
+Theorem eq_round_true(Symbol c) {
+  /* As in eq_round_iff, derive on a projection so round remains an
+   * application rather than collapsing to the named unary constructor. */
+  static const ProofRecipe recipe={.library=true,.name="eq rounded true.v1",.arity=3,.equation=true,.derive=round_true_derive};
+  return proof_recipe_apply(&recipe,c,Y,Y);
+}

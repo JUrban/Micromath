@@ -480,6 +480,20 @@ static Symbol challenge_natural_add_interval(DefinitionState *s) {
   const DefinitionExpr *shift=A(image,R(Y),Add(L(R(X)),B)),*sum=Add(R(X),R(Y));
   return definition_expression(s,IMP(AND(Nat(R(X)),Nat(R(Y))),AND(Nat(sum),AND(EQ(A(un,R(X),shift),sum),A(disjoint,R(X),shift)))));
 }
+/* X=(two natural endpoints), Y=the common natural prefix. */
+static Symbol challenge_natural_add_membership(DefinitionState*s) {
+  Operations o=operations(s);Symbol sNat=require_natural(s),sAdd=require_integer_add(s);
+  const DefinitionExpr *a=P0(R(X)),*b=P1(R(X));
+  return definition_expression(s,IMP(AND(AND(Nat(a),Nat(b)),Nat(R(Y))),
+      EQ(IN(Add(R(Y),a),Add(R(Y),b)),IN(a,b))));
+}
+/* X is the endpoint, Y the prefix; the remainder is bounded by succ(X). */
+static Symbol challenge_natural_add_remainder(DefinitionState*s) {
+  Operations o=operations(s);Symbol sNat=require_natural(s),sAdd=require_integer_add(s);
+  Symbol succ=require_successor(s),exists=definition_symbol(s,"quant.ExistsAnd");
+  return definition_expression(s,IMP(AND(AND(Nat(R(X)),Nat(R(Y))),NOT(IN(R(X),R(Y)))),
+      A(exists,IN(B,L(U(succ,R(X)))),EQ(L(R(X)),Add(L(R(Y)),B)))));
+}
 static Symbol challenge_int_add_zero_right(DefinitionState *s) {
   Operations o=operations(s);
   Symbol sToInt=require_to_int(s);
@@ -572,6 +586,30 @@ static Symbol challenge_int_mul_negative(DefinitionState *s) {
   Operations o=operations(s); Symbol sMul=require_integer_mul(s),sMulNat=require_integer_nat_mul(s),sNat=require_natural(s);
   Symbol sNeg=require_integer_neg(s),sNegative=require_negative_natural(s);
   return definition_expression(s,IMP(Nat(R(Y)),EQ(Mul(R(X),Negative(R(Y))),Neg(MulNat(R(X),R(Y))))));
+}
+/* X=(initial,(prefix,suffix)), Y=step body. The shifted step receives
+ * (local index,previous value); Y keeps its binder while free data is lifted. */
+/* The two step functions need agree only below the requested count. */
+static Symbol challenge_nat_recursion_congruence(DefinitionState *s) {
+  Operations o=operations(s);Symbol rec=require_natural_recursion(s),normal=require_to_nat(s),
+    let=definition_symbol(s,"context.Let"),comp=definition_symbol(s,"context.Comp"),
+    tail=definition_symbol(s,"context.Tail"),keep=require_ctx_keep(s),all=definition_symbol(s,"quant.AllImpl");
+  const DefinitionExpr *seed=P0(R(X)),*n=U(normal,P1(R(X))),*f=P0(R(Y)),*g=P1(R(Y)),
+    *shift=U(keep,R(tail)),*arg=PAIR(P0(B),P1(B));
+  const DefinitionExpr *rows=A(all,IN(P0(B),L(n)),
+    EQ(A(let,arg,A(comp,f,shift)),A(let,arg,A(comp,g,shift))));
+  return definition_expression(s,IMP(rows,EQ(A(rec,PAIR(seed,n),f),A(rec,PAIR(seed,n),g))));
+}
+static Symbol challenge_nat_recursion_split(DefinitionState *s) {
+  Operations o=operations(s);
+  Symbol rec=require_natural_recursion(s),normal=require_to_nat(s),add=require_integer_add(s),
+    let=definition_symbol(s,"context.Let"),comp=definition_symbol(s,"context.Comp"),
+    tail=definition_symbol(s,"context.Tail"),keep=require_ctx_keep(s);
+  const DefinitionExpr *initial=P0(R(X)),*m=U(normal,P0(P1(R(X)))),*n=U(normal,P1(P1(R(X)))),
+    *body=A(comp,R(Y),U(keep,R(tail)));
+  Symbol shifted=definition_expression(s,A(let,PAIR(A(add,L(m),P0(B)),P1(B)),body));
+  return definition_expression(s,EQ(A(rec,PAIR(initial,A(add,m,n)),R(Y)),
+    A(rec,PAIR(A(rec,PAIR(initial,m),R(Y)),n),R(shifted))));
 }
 static Symbol challenge_nat_recursion_normalized_step(DefinitionState *s) {
   Operations o=operations(s);
@@ -945,6 +983,8 @@ static const DefinitionChallenge challenges[]={
   {"nat-parity-add","Parity of a natural sum is exclusive-or of the parities",{"challenge.arithmetic.nat-parity-add.v1",NULL,2,0,challenge_nat_parity_add,NULL}},
   {"nat-parity-rounded","Natural parity is a rounded Boolean",{"challenge.arithmetic.nat-parity-rounded.v1",NULL,1,0,challenge_nat_parity_rounded,NULL}},
   {"int-add-cancel-left","Addition cancels on normalized arguments",{"challenge.arithmetic.int-add-cancel-left.v1",NULL,2,0,challenge_int_add_cancel_left,NULL}},
+  {"natural-add-remainder","A natural endpoint outside a prefix has a bounded additive remainder",{"challenge.arithmetic.natural-add-remainder.v1",NULL,2,0,challenge_natural_add_remainder,NULL}},
+  {"natural-add-membership","A common natural prefix preserves membership order",{"challenge.arithmetic.natural-add-membership.v1",NULL,2,0,challenge_natural_add_membership,NULL}},
   {"natural-add-interval","A translated natural interval completes an initial segment",{"challenge.arithmetic.natural-add-interval.v1",NULL,2,0,challenge_natural_add_interval,NULL}},
   {"int-positive-part-mul","Positive part commutes with natural scaling",{"challenge.arithmetic.int-positive-part-mul.v1",NULL,2,0,challenge_positive_mul,NULL}},
   {"int-positive-part-add","Positive part distributes over a clipped summand",{"challenge.arithmetic.int-positive-part-add.v1",NULL,2,0,challenge_positive_add,NULL}},
@@ -1043,6 +1083,8 @@ static const DefinitionChallenge challenges[]={
   {"int-nat-mul-one-left","Repeated addition of one counts the iterations",{"challenge.arithmetic.int-nat-mul-one-left.v1",NULL,1,0,challenge_int_nat_mul_one_left,NULL}},
   {"int-mul-natural","A natural multiplier uses repeated addition",{"challenge.arithmetic.int-mul-natural.v1",NULL,2,0,challenge_int_mul_natural,NULL}},
   {"int-mul-negative","A negative multiplier negates repeated addition",{"challenge.arithmetic.int-mul-negative.v1",NULL,2,0,challenge_int_mul_negative,NULL}},
+  {"nat-recursion-congruence","Step agreement below the count implies equal natural recursions; X=(seed,n), Y=(F,G)",{"challenge.arithmetic.nat-recursion-congruence.v1",NULL,2,0,challenge_nat_recursion_congruence,NULL}},
+  {"nat-recursion-split","Split a natural recursion at an intermediate index; X=(seed,(m,n)), Y=step",{"challenge.arithmetic.nat-recursion-split.v1",NULL,2,2,challenge_nat_recursion_split,NULL}},
   {"nat-recursion-normalized-step","Unconditional natural recursion at a normalized successor",{"challenge.arithmetic.nat-recursion-normalized-step.v1",NULL,2,2,challenge_nat_recursion_normalized_step,NULL}},
   {"int-mul-zero-left","Multiplication zero-left law",{"challenge.arithmetic.int-mul-zero-left.v1",NULL,1,0,challenge_int_mul_zero_left,NULL}},
   {"int-mul-succ-left","Multiplication succ-left law",{"challenge.arithmetic.int-mul-succ-left.v1",NULL,2,0,challenge_int_mul_succ_left,NULL}},

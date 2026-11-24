@@ -2,6 +2,7 @@
 #include "set-theory.h"
 #include "auxiliary.h"
 #include "functions.h"
+#include "pairs.h"
 
 /* These trees only describe terms. definition_expression compiles them in
  * a fixed order, with sharing, and never calls a proof rule or adds an axiom.
@@ -105,15 +106,20 @@ static Symbol build_restrict(DefinitionState *s) {
   Operations o=operations(s); Symbol select=require_select(s);
   return E(A(select,R(X),IN(U(o.p0,B),L(R(Y)))));
 }
-static Symbol build_solution(DefinitionState *s) {
+static Symbol build_solution_kind(DefinitionState *s,bool descendants) {
   Operations o=operations(s);
   Symbol function=require_function(s), domain=require_function_domain(s);
   Symbol apply=require_graph_apply(s), restriction=require_graph_restrict(s), keep=require_ctx_keep(s);
-  /* X=g, Y=F. A local solution has a transitive domain and obeys F there. */
+  /* X=g, Y=F. Both variants use transitive domains; the history is
+   * restricted to immediate members or all transitive descendants. */
+  Symbol tc=descendants?require_transitive_closure(s):0;
+  const DefinitionExpr *predecessors=descendants?U(tc,B):B;
   return E(AND(U(function,R(X)),AND(TRANS(U(domain,R(X))),
     AI(IN(B,L(U(domain,R(X)))),
-       EQ(A(apply,L(R(X)),B),APPLY(Y,PAIR(B,A(restriction,L(R(X)),B)),TAIL))))));
+       EQ(A(apply,L(R(X)),B),APPLY(Y,PAIR(B,A(restriction,L(R(X)),predecessors)),TAIL))))));
 }
+static Symbol build_solution(DefinitionState *s){return build_solution_kind(s,false);}
+static Symbol build_descendant_solution(DefinitionState *s){return build_solution_kind(s,true);}
 static Symbol build_recursion(DefinitionState *s) {
   Operations o=operations(s);
   Symbol closure=require_transitive_closure(s), successor=require_successor(s);
@@ -154,7 +160,15 @@ GETTER(require_natural_successor,"definition.naturalSuccessor.v1","natSucc",1,0,
 GETTER(require_membership_minimum,"definition.membershipMinimum.v1","membershipMinimum",1,1,build_minimum)
 GETTER(require_membership_progressive,"definition.membershipProgressive.v1","membershipProgressive",1,1,build_progressive)
 GETTER(require_graph_apply,"definition.graphApply.v1","graphApply",2,0,build_apply)
+/* Injectivity of the evaluator on a specified set; graph typing is separate. */
+static Symbol build_graph_injective_on(DefinitionState *s) {
+  Operations o=operations(s);Symbol apply=require_graph_apply(s);
+  const DefinitionExpr *a=U(o.p0,B),*b=U(o.p1,B),*f=L(R(X));
+  return E(AI(AND(IN(a,L(R(Y))),IN(b,L(R(Y)))),IMP(EQ(A(apply,f,a),A(apply,f,b)),EQ(a,b))));
+}
+GETTER(require_graph_injective_on,"definition.graphInjectiveOn.v1","graphInjectiveOn",2,0,build_graph_injective_on)
 GETTER(require_graph_restrict,"definition.graphRestrict.v1","graphRestrict",2,0,build_restrict)
+GETTER(require_descendant_recursion_solution,"definition.descendantRecursionSolution.v1","descendantRecursionSolution",2,2,build_descendant_solution)
 GETTER(require_recursion_solution,"definition.recursionSolution.v1","recursionSolution",2,2,build_solution)
 GETTER(require_membership_recursion,"definition.membershipRecursion.v1","membershipRecursion",2,2,build_recursion)
 GETTER(require_natural_recursion,"definition.naturalRecursion.v1","naturalRecursion",2,2,build_nat_recursion)
@@ -193,6 +207,12 @@ static Symbol ordinal_compare(DefinitionState *s) {
 static Symbol ordinal_zero_order(DefinitionState *s) {
   Operations o=operations(s); Symbol ordinal=require_ordinal(s);
   return E(IMP(U(ordinal,R(X)),EQ(IN(ZERO,R(X)),NOT(EQ(R(X),ZERO)))));
+}
+static Symbol ordinal_zero_partition(DefinitionState *s) {
+  Operations o=operations(s);Symbol ordinal=require_ordinal(s),select=require_select(s);
+  Symbol join=definition_symbol(s,"set.Union2"),single=definition_symbol(s,"set.Singleton");
+  return E(IMP(AND(U(ordinal,R(X)),NOT(EQ(R(X),ZERO))),
+    EQ(A(join,A(select,R(X),IN(ZERO,B)),U(single,ZERO)),R(X))));
 }
 static Symbol ordinal_successor_comparison(DefinitionState *s) {
   Operations o=operations(s); Symbol ordinal=require_ordinal(s),succ=require_successor(s);
@@ -235,6 +255,15 @@ static Symbol tc_monotone(DefinitionState *s) {
   Operations o=operations(s); Symbol tc=require_transitive_closure(s);
   return E(IMP(SUB(R(X),R(Y)),SUB(U(tc,R(X)),U(tc,R(Y)))));
 }
+/* Descendant closure is assembled from the rooted closures of members. */
+static Symbol tc_members(DefinitionState *s) {
+  Operations o=operations(s);Symbol tc=require_transitive_closure(s),succ=require_successor(s),iu=definition_symbol(s,"set.Iunion");
+  return E(EQ(U(tc,R(X)),A(iu,R(X),U(tc,U(succ,B)))));
+}
+static Symbol tc_successor(DefinitionState *s) {
+  Operations o=operations(s);Symbol tc=require_transitive_closure(s),succ=require_successor(s);
+  return E(EQ(U(tc,U(succ,R(X))),A(o.union2,U(tc,R(X)),U(o.singleton,R(X)))));
+}
 static Symbol membership_minimum(DefinitionState *s) {
   Operations o=operations(s); Symbol minimum=require_membership_minimum(s);
   const DefinitionExpr *chosen=U(minimum,R(X));
@@ -244,6 +273,22 @@ static Symbol membership_minimum_context(DefinitionState *s) {
   Operations o=operations(s); Symbol minimum=require_membership_minimum(s);
   return E(EQ(A(o.comp,U(minimum,R(X)),R(Y)),
     U(minimum,A(o.comp,R(X),PAIR(B,L(R(Y)))))));
+}
+/* Minimize a value among witnesses of a predicate without constructing a set
+ * of all witnesses. Both arguments are one-variable context bodies. */
+static Symbol minimum_value(DefinitionState *s) {
+  Operations o=operations(s);Symbol keep=require_ctx_keep(s);
+  const DefinitionExpr *p=A(o.comp,R(X),U(keep,TAIL)),*value=A(o.comp,R(Y),U(keep,TAIL));
+  return E(IMP(EX(R(X)),EA(ROUND(R(X)),AI(ROUND(p),NOT(IN(value,L(R(Y))))))));
+}
+static Symbol tc_singleton(DefinitionState *s) {
+  Operations o=operations(s);Symbol tc=require_transitive_closure(s),succ=require_successor(s);
+  return E(EQ(U(tc,U(o.singleton,R(X))),U(tc,U(succ,R(X)))));
+}
+static Symbol tc_induction(DefinitionState *s) {
+  Operations o=operations(s);Symbol keep=require_ctx_keep(s),tc=require_transitive_closure(s);
+  Symbol progressive=E(ALL(IMP(AI(IN(B,L(U(tc,B))),ROUND(APPLY(X,B,TAIL2))),ROUND(R(X)))));
+  return E(IMP(R(progressive),ALL(R(X))));
 }
 static Symbol membership_induction(DefinitionState *s) {
   Operations o=operations(s); Symbol progressive=require_membership_progressive(s);
@@ -300,28 +345,43 @@ static Symbol graph_insertion(DefinitionState *s) {
   const DefinitionExpr *h=A(o.union2,g,U(o.singleton,PAIR(x,y)));
   return E(IMP(AND(U(fn,g),IMP(IN(x,U(domain,g)),EQ(A(apply,g,x),y))),U(fn,h)));
 }
-static Symbol recursion_agreement(DefinitionState *s) {
+static Symbol recursion_agreement_kind(DefinitionState *s,bool descendants) {
   Operations o=operations(s);
-  Symbol solution=require_recursion_solution(s), domain=require_function_domain(s), apply=require_graph_apply(s);
+  Symbol solution=descendants?require_descendant_recursion_solution(s):require_recursion_solution(s), domain=require_function_domain(s), apply=require_graph_apply(s);
   const DefinitionExpr *g=U(o.p0,R(X)),*h=U(o.p1,R(X));
   return E(IMP(AND(A(solution,g,R(Y)),A(solution,h,R(Y))),
     AI(AND(IN(B,L(U(domain,g))),IN(B,L(U(domain,h)))),EQ(A(apply,L(g),B),A(apply,L(h),B)))));
 }
-static Symbol recursion_union(DefinitionState *s) {
-  Operations o=operations(s); Symbol solution=require_recursion_solution(s),keep=require_ctx_keep(s);
+static Symbol recursion_agreement(DefinitionState *s){return recursion_agreement_kind(s,false);}
+static Symbol tc_recursion_agreement(DefinitionState *s){return recursion_agreement_kind(s,true);}
+static Symbol recursion_union_kind(DefinitionState *s,bool descendants) {
+  Operations o=operations(s); Symbol solution=descendants?require_descendant_recursion_solution(s):require_recursion_solution(s),keep=require_ctx_keep(s);
   return E(IMP(AI(IN(B,L(R(X))),A(solution,B,A(o.comp,R(Y),U(keep,TAIL)))),
     A(solution,U(o.bigunion,R(X)),R(Y))));
 }
-static Symbol recursion_extension(DefinitionState *s) {
-  Operations o=operations(s); Symbol solution=require_recursion_solution(s),domain=require_function_domain(s),restriction=require_graph_restrict(s);
+static Symbol recursion_union(DefinitionState *s){return recursion_union_kind(s,false);}
+static Symbol tc_recursion_union(DefinitionState *s){return recursion_union_kind(s,true);}
+static Symbol recursion_extension_kind(DefinitionState *s,bool descendants) {
+  Operations o=operations(s); Symbol solution=descendants?require_descendant_recursion_solution(s):require_recursion_solution(s),domain=require_function_domain(s),restriction=require_graph_restrict(s);
   const DefinitionExpr *g=U(o.p0,R(X)),*x=U(o.p1,R(X));
-  const DefinitionExpr *value=A(o.let,PAIR(x,A(restriction,g,x)),R(Y));
+  Symbol tc=descendants?require_transitive_closure(s):0;
+  const DefinitionExpr *predecessors=descendants?U(tc,x):x;
+  const DefinitionExpr *value=A(o.let,PAIR(x,A(restriction,g,predecessors)),R(Y));
   const DefinitionExpr *h=A(o.union2,g,U(o.singleton,PAIR(x,value)));
-  return E(IMP(AND(A(solution,g,R(Y)),SUB(x,U(domain,g))),A(solution,h,R(Y))));
+  return E(IMP(AND(A(solution,g,R(Y)),SUB(predecessors,U(domain,g))),A(solution,h,R(Y))));
 }
-static Symbol recursion_existence(DefinitionState *s) {
-  Operations o=operations(s); Symbol solution=require_recursion_solution(s),domain=require_function_domain(s),keep=require_ctx_keep(s);
+static Symbol recursion_extension(DefinitionState *s){return recursion_extension_kind(s,false);}
+static Symbol tc_recursion_extension(DefinitionState *s){return recursion_extension_kind(s,true);}
+static Symbol recursion_existence_kind(DefinitionState *s,bool descendants) {
+  Operations o=operations(s); Symbol solution=descendants?require_descendant_recursion_solution(s):require_recursion_solution(s),domain=require_function_domain(s),keep=require_ctx_keep(s);
   return E(EX(AND(A(solution,B,A(o.comp,R(Y),U(keep,TAIL))),IN(L(R(X)),U(domain,B)))));
+}
+static Symbol recursion_existence(DefinitionState *s){return recursion_existence_kind(s,false);}
+static Symbol tc_recursion_existence(DefinitionState *s){return recursion_existence_kind(s,true);}
+static Symbol tc_recursion_domain(DefinitionState *s) {
+  Operations o=operations(s);Symbol solution=require_descendant_recursion_solution(s),domain=require_function_domain(s),
+    keep=require_ctx_keep(s),tc=require_transitive_closure(s),succ=require_successor(s);
+  return E(EX(AND(EQ(U(domain,B),L(U(tc,U(succ,R(X))))),A(solution,B,A(o.comp,R(Y),U(keep,TAIL))))));
 }
 static Symbol natural_recursion_zero(DefinitionState *s) {
   Operations o=operations(s); Symbol rec=require_natural_recursion(s);
@@ -358,9 +418,16 @@ static Symbol singleton_transitive(DefinitionState *s) {
   Operations o=operations(s);
   return E(IMP(TRANS(U(o.singleton,R(X))),EQ(R(X),ZERO)));
 }
+/* Both coordinates are strict transitive descendants of the set encoding. */
+static Symbol kuratowski_descendants(DefinitionState *s) {
+  Operations o=operations(s);Symbol k=require_kuratowski_pair(s),tc=require_transitive_closure(s);
+  const DefinitionExpr *desc=U(tc,A(k,R(X),R(Y)));
+  return E(AND(IN(R(X),desc),IN(R(Y),desc)));
+}
 #define CHALLENGE(name,desc,arity,bind,build) \
   {name,desc,{"challenge.set-theory." name ".v1",NULL,arity,bind,build,NULL}}
 static const SetTheoryChallenge challenges[]={
+  CHALLENGE("kuratowski-descendants","Both encoded coordinates are transitive descendants",2,0,kuratowski_descendants),
   CHALLENGE("nat-successor-union","Union recovers the predecessor of a natural successor",1,0,nat_successor_union),
   CHALLENGE("nat-predecessor","A positive natural is the successor of its natural predecessor",1,0,nat_predecessor),
   CHALLENGE("successor-nonzero","No successor is empty",1,0,successor_nonzero),
@@ -376,6 +443,7 @@ static const SetTheoryChallenge challenges[]={
   CHALLENGE("ordinal-empty","The empty set is an ordinal",0,0,ordinal_empty),
   CHALLENGE("ordinal-member","Members of ordinals are ordinals",2,0,ordinal_member),
   CHALLENGE("ordinal-successor","Successors of ordinals are ordinals",1,0,ordinal_successor),
+  CHALLENGE("ordinal-zero-partition","A nonzero ordinal is its positive members together with zero",1,0,ordinal_zero_partition),
   CHALLENGE("ordinal-zero-order","A nonzero ordinal contains zero",1,0,ordinal_zero_order),
   CHALLENGE("ordinal-successor-comparison","Successor preserves ordinal membership order",2,0,ordinal_successor_comparison),
   CHALLENGE("ordinal-comparison","Any two ordinals are comparable by membership or equality",2,0,ordinal_compare),
@@ -383,6 +451,10 @@ static const SetTheoryChallenge challenges[]={
   CHALLENGE("membership-irreflexive","No set belongs to itself",1,0,membership_irreflexive),
   CHALLENGE("successor-membership","Membership in a successor",2,0,successor_membership),
   CHALLENGE("successor-injective","Successor is injective",2,0,successor_injective),
+  CHALLENGE("tc-induction","Induction using all transitive descendants",1,1,tc_induction),
+  CHALLENGE("tc-singleton","Singleton closure equals the rooted successor closure",1,0,tc_singleton),
+  CHALLENGE("tc-members","Transitive closure is the union of rooted member closures",1,0,tc_members),
+  CHALLENGE("tc-successor","Rooted transitive closure adds the root to its descendants",1,0,tc_successor),
   CHALLENGE("tc-contains","Transitive closure contains the original set",1,0,tc_contains),
   CHALLENGE("tc-transitive","Transitive closure is transitive",1,0,tc_transitive),
   CHALLENGE("tc-least","Transitive closure is the least transitive cover",2,0,tc_least),
@@ -390,6 +462,7 @@ static const SetTheoryChallenge challenges[]={
   CHALLENGE("tc-monotone","Transitive closure preserves inclusion",2,0,tc_monotone),
   CHALLENGE("membership-minimum","A satisfiable predicate has a membership-minimal witness",1,1,membership_minimum),
   CHALLENGE("membership-minimum-context","Membership minimum transports through a context",2,1,membership_minimum_context),
+  CHALLENGE("minimum-value","A satisfiable predicate has a witness whose value is membership-minimal among all witness values",2,3,minimum_value),
   CHALLENGE("membership-induction","Membership induction for an arbitrary predicate",1,1,membership_induction),
   CHALLENGE("nat-zero","Zero is a natural number",0,0,nat_zero),
   CHALLENGE("nat-successor","Successors of natural numbers are natural",1,0,nat_successor),
@@ -397,6 +470,11 @@ static const SetTheoryChallenge challenges[]={
   CHALLENGE("nat-cases","A natural number is zero or the successor of a natural",1,0,nat_cases),
   CHALLENGE("nat-induction","Strong induction on natural numbers",1,1,nat_induction),
   CHALLENGE("nat-weak-induction","Induction from zero and the successor step",1,1,nat_weak_induction),
+  CHALLENGE("tc-recursion-domain","A descendant-recursive solution exists on the exact rooted closure",2,2,tc_recursion_domain),
+  CHALLENGE("tc-recursion-agreement","Descendant-recursive graphs agree on their common domain",2,2,tc_recursion_agreement),
+  CHALLENGE("tc-recursion-union","Union of descendant-recursive local solutions is a solution",2,2,tc_recursion_union),
+  CHALLENGE("tc-recursion-extension","Extend a solution when all transitive descendants are present",2,2,tc_recursion_extension),
+  CHALLENGE("tc-recursion-existence","Every set lies in a descendant-recursive local solution",2,2,tc_recursion_existence),
   CHALLENGE("recursion-agreement","Local recursive graphs agree on their common domain",2,2,recursion_agreement),
   CHALLENGE("recursion-union","A set-sized union of local recursive solutions is a solution",2,2,recursion_union),
   CHALLENGE("recursion-extension","Extend a local solution at an element whose predecessors are present",2,2,recursion_extension),

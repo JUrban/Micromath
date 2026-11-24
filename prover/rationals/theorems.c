@@ -7,6 +7,7 @@
 #include "prover/arithmetic/theorems.h"
 #include "prover/arithmetic/numerals.h"
 #include "prover/sets/theorems.h"
+#include "prover/sets/pairs.h"
 #include "prover/sets/context.h"
 #include "prover/core/setup.h"
 #include "prover/core/library.h"

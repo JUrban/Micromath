@@ -1,0 +1,82 @@
+/* A finite subcover after adjoining the removed open set loses at most that
+ * one set. The remaining family still covers every point of the difference. */
+static Theorem compact_remove_open(void) {
+  require_cardinal_theorem(topology_state,cardinal_challenge("finite-subset"));
+  FolFold basics[4],openfold,selectfold;compact_scopes(basics);
+  Symbol open=require_plane_open(topology_state),compact=require_plane_compact(topology_state),coverop=require_plane_open_cover(topology_state),c=require_complex_set(topology_state);
+  fol_fold_begin(&openfold,open);fol_fold_binder_begin(&selectfold,require_select(topology_state),2);
+  Symbol s=set_difference(X,Y),g=term(boolean.And,unary(compact,X),unary(open,Y));
+  Theorem compactparts=logic_rewrite(logic_extract(g,unary(compact,X)),topology_opened(compact,X,X));
+  ThmBody sd=topology_application(s,require_select(topology_state));Theorem sx=proof_equation(set_select_subset(sd.x,sd.y));
+  Theorem typed=topology_subset_chain(s,X,c,logic_from_truth(g,sx),logic_and_left(compactparts));
+  Theorem outer=topology_opened(compact,s,s);Symbol all=topology_application(get_thm(outer)->f,boolean.And).y,f=fol_witness(all,false),cov=term(coverop,s,f),h=term(boolean.And,g,cov);
+  Theorem covering=logic_rewrite(logic_extract(h,cov),topology_opened(coverop,s,f));
+  Symbol family=set_union2(f,set_singleton(Y)),x=set_subset_witness(X,set_bigunion(family)),k=term(boolean.And,h,set_in(x,X));
+  Symbol member=set_in(x,Y),yes=term(boolean.And,k,member),no=term(boolean.And,k,unary(boolean.Not,member));
+  Theorem yself=logic_from_truth(yes,proof_equation(eq_introduce(proof_refl(Y))));
+  Theorem yin=logic_rewrite_reverse(logic_or_intro(yself,set_in(Y,f),true),set_insert_membership(Y,f,Y));
+  Theorem unionlaw=bigunion_membership(x,family);
+  Theorem first=logic_rewrite_reverse(fol_exists_intro(get_thm(unionlaw)->f,Y,bool_implications_conjoin(yin,logic_extract(yes,member))),unionlaw);
+  Theorem ins=logic_rewrite_reverse(bool_implications_conjoin(logic_extract(no,set_in(x,X)),logic_extract(no,unary(boolean.Not,member))),set_difference_membership(x,X,Y));
+  Theorem inf=topology_subset_member(x,s,set_bigunion(f),logic_weaken(no,logic_and_left(covering)),ins);
+  Theorem ex=logic_rewrite(inf,bigunion_membership(x,f));Symbol u=fol_witness(get_thm(ex)->y,true);Theorem at=fol_exists_eliminate(ex);
+  Theorem um=logic_rewrite_reverse(logic_or_intro(logic_and_left(at),eq_value(u,Y),false),set_insert_membership(u,f,Y));
+  Theorem second=logic_rewrite_reverse(fol_exists_intro(get_thm(unionlaw)->f,u,bool_implications_conjoin(um,logic_and_right(at))),unionlaw);
+  Symbol cases=term(boolean.Or,member,unary(boolean.Not,member));
+  Theorem covers=logic_or_cases(logic_from_truth(k,boolean_tautology(cases,1,&member)),first,second);
+  covers=set_subset_intro(X,set_bigunion(family),logic_curry(covers));
+  Symbol opens=quant_all_implies(set_in(context.Bvar0,ctx_lift(family)),unary(open,context.Bvar0));u=fol_witness(opens,false);k=term(boolean.And,h,set_in(u,family));
+  Theorem disjunction=logic_rewrite(logic_extract(k,set_in(u,family)),set_insert_membership(u,f,Y));
+  Symbol left=term(boolean.And,k,set_in(u,f)),right=term(boolean.And,k,eq_value(u,Y));
+  first=logic_apply(fol_all_eliminate(logic_weaken(left,logic_and_right(covering)),u),logic_extract(left,set_in(u,f)));
+  second=logic_eq_rewrite(logic_extract(right,unary(open,Y)),fol_predicate_congruence(logic_eq_symmetry(logic_extract(right,eq_value(u,Y))),unary(open,context.Bvar0)));
+  Theorem openall=fol_all_intro(opens,logic_curry(logic_or_cases(disjunction,first,second)));
+  Theorem extended=logic_rewrite_reverse(bool_implications_conjoin(covers,openall),topology_opened(coverop,X,family));
+  ex=logic_apply(fol_all_eliminate(logic_weaken(h,logic_and_right(compactparts)),family),extended);
+  ex=logic_rewrite(ex,topology_opened(require_plane_finite_subcover(topology_state),X,family));
+  Symbol selected=fol_witness(get_thm(ex)->y,true);Theorem chosen=fol_exists_eliminate(ex);
+  Symbol j=set_difference(selected,set_singleton(Y));ThmBody jd=topology_application(j,require_select(topology_state));
+  Theorem jsub=logic_from_truth(h,proof_equation(set_select_subset(jd.x,jd.y)));
+  Theorem law=topology_cardinal_truth("finite-subset",j,selected);ThmBody implication=topology_application(get_thm(law)->f,boolean.Impl);
+  Theorem finite=bool_implication_transitive(topology_matched(bool_implications_conjoin(logic_and_left(chosen),jsub),implication.x),proof_as_application(law,boolean.Impl,implication.x,implication.y));
+  u=set_subset_witness(j,f);k=term(boolean.And,h,set_in(u,j));
+  Theorem pieces=logic_rewrite(logic_extract(k,set_in(u,j)),set_difference_membership(u,selected,set_singleton(Y)));
+  Theorem notsame=logic_rewrite(logic_and_right(pieces),proof_diagonal_congruence(boolean.Not,set_singleton_membership(u,Y)));
+  um=topology_subset_member(u,selected,family,logic_weaken(k,logic_and_left(logic_and_right(chosen))),logic_and_left(pieces));
+  disjunction=logic_rewrite(um,set_insert_membership(u,f,Y));
+  left=term(boolean.And,k,set_in(u,f));right=term(boolean.And,k,eq_value(u,Y));
+  second=logic_contradiction(logic_extract(right,eq_value(u,Y)),logic_weaken(right,notsame),set_in(u,f));
+  Theorem subset=set_subset_intro(j,f,logic_curry(logic_or_cases(disjunction,logic_extract(left,set_in(u,f)),second)));
+  x=set_subset_witness(s,set_bigunion(j));k=term(boolean.And,h,set_in(x,s));
+  pieces=logic_rewrite(logic_extract(k,set_in(x,s)),set_difference_membership(x,X,Y));
+  inf=topology_subset_member(x,X,set_bigunion(selected),logic_weaken(k,logic_and_right(logic_and_right(chosen))),logic_and_left(pieces));
+  ex=logic_rewrite(inf,bigunion_membership(x,selected));u=fol_witness(get_thm(ex)->y,true);at=fol_exists_eliminate(ex);
+  Symbol bad=term(boolean.And,k,eq_value(u,Y));
+  Theorem xy=logic_eq_rewrite(logic_weaken(bad,logic_and_right(at)),topology_guarded_argument(sets.In,logic_extract(bad,eq_value(u,Y)),x,true));
+  notsame=topology_negate_after_contradiction(logic_contradiction(xy,logic_weaken(bad,logic_and_right(pieces)),boolean.False));
+  Theorem notsingle=logic_rewrite_reverse(notsame,proof_diagonal_congruence(boolean.Not,set_singleton_membership(u,Y)));
+  um=logic_rewrite_reverse(bool_implications_conjoin(logic_and_left(at),notsingle),set_difference_membership(u,selected,set_singleton(Y)));
+  unionlaw=bigunion_membership(x,j);
+  Theorem inside=logic_rewrite_reverse(fol_exists_intro(get_thm(unionlaw)->f,u,bool_implications_conjoin(um,logic_and_right(at))),unionlaw);
+  covers=set_subset_intro(s,set_bigunion(j),logic_curry(inside));
+  Theorem result=finite_subcover_intro(s,f,j,finite,subset,covers);
+  result=fol_all_intro(all,logic_curry(result));
+  result=logic_rewrite_reverse(bool_implications_conjoin(typed,result),outer);
+  fol_fold_end(&selectfold);fol_fold_end(&openfold);compact_end(basics);return result;
+}
+
+static Theorem compact_relative_complement(void) {
+  require_topology_theorem(topology_state,jordan_challenge("compact-remove-open"));
+  FolFold basics[4],relativefold,interfold,selectfold,openfold;compact_scopes(basics);
+  Symbol relative=require_plane_open_in(topology_state),compact=require_plane_compact(topology_state);
+  fol_fold_begin(&relativefold,relative);fol_fold_begin(&interfold,require_intersection(topology_state));fol_fold_binder_begin(&selectfold,require_select(topology_state),2);
+  fol_fold_begin(&openfold,require_plane_open(topology_state));
+  Symbol g=term(boolean.And,unary(compact,X),term(relative,Y,X));
+  Theorem def=logic_rewrite(logic_extract(g,term(relative,Y,X)),topology_opened(relative,Y,X));
+  Theorem ex=logic_and_right(def);Symbol u=fol_witness(get_thm(ex)->y,true);Theorem at=fol_exists_eliminate(ex);
+  Theorem result=topology_implication("compact-remove-open",X,u,bool_implications_conjoin(logic_extract(g,unary(compact,X)),logic_and_left(at)));
+  Theorem difference=fol_object_congruence(logic_and_right(at),set_difference(ctx_lift(X),context.Bvar0));
+  difference=topology_equal_chain(difference,topology_exact_under(g,set_difference_intersection(X,u)));
+  result=logic_eq_rewrite(result,fol_predicate_congruence(logic_eq_symmetry(difference),unary(compact,context.Bvar0)));
+  fol_fold_end(&openfold);fol_fold_end(&selectfold);fol_fold_end(&interfold);fol_fold_end(&relativefold);compact_end(basics);return result;
+}

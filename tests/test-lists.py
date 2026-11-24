@@ -10,15 +10,21 @@ root = Path(__file__).resolve().parents[1]
 p = argparse.ArgumentParser(description=__doc__)
 p.add_argument('--report', type=Path)
 a = p.parse_args()
-names = ['list-empty', 'to-list-identity', 'to-list-valid', 'to-list-idempotent',
+names = ['list-nonempty-decomposition', 'list-concat-equality', 'list-cons-equality', 'list-cons-normalized', 'list-tail-cons', 'list-tail-empty', 'list-tail-normalized', 'list-empty', 'to-list-identity', 'to-list-valid', 'to-list-idempotent',
          'list-length-natural', 'list-length-normalized', 'list-length-empty',
          'list-singleton-valid', 'list-singleton-length', 'list-singleton-value',
          'list-concat-valid', 'list-concat-length', 'list-concat-normalized',
          'list-concat-value', 'list-concat-left-value', 'list-concat-right-value',
          'list-concat-empty-left', 'list-concat-empty-right', 'list-concat-assoc',
          'list-cons-valid', 'list-snoc-valid', 'list-cons-length', 'list-snoc-length',
-         'list-cons-head', 'list-snoc-last', 'list-singleton-image', 'list-snoc-image',
-         'list-length-valid', 'list-snoc-old-value', 'list-snoc-characterization']
+         'list-cons-head', 'list-cons-tail-value', 'list-snoc-last', 'list-singleton-image', 'list-snoc-image',
+         'list-length-valid', 'list-snoc-old-value', 'list-snoc-characterization',
+         'finite-list-enumeration', 'finite-list-image', 'list-finite',
+         'list-image-finite', 'list-cardinality', 'list-image-cardinality',
+         'list-concat-image', 'bounded-induction', 'finite-predicate-chain',
+         'finite-sequence-constant', 'list-index-induction', 'list-map-empty',
+         'list-map-valid', 'list-map-length', 'list-map-value',
+         'list-map-singleton', 'list-map-concat', 'list-map-cons']
 
 def run(*args, data=None):
     r = subprocess.run(list(map(str, args)), cwd=root, input=data, capture_output=True)

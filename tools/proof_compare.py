@@ -47,7 +47,7 @@ def compare(before, after):
             timing_warnings.append('compiler flags unknown (--no-build or older report)')
         elif config_a != config_b:
             timing_warnings.append('different compiler configurations')
-        if ('profile' in a) != ('profile' in b):
+        if before.get('proof_options', {}).get('profile', 'profile' in a) != after.get('proof_options', {}).get('profile', 'profile' in b):
             timing_warnings.append('profiling differs')
         metrics = {k: delta(a[k], b[k]) for k in ('exported', 'generated', 'bytes')}
         def timing(report, result):
@@ -72,8 +72,9 @@ def compare(before, after):
         if 'named_costs' in a and 'named_costs' in b:
             costs = {k: delta(a['named_costs'][k], b['named_costs'][k])
                      for k in ('preparation', 'target', 'outside')}
-            la = {r['key']: r for r in a['named_costs']['lemmas']}
-            lb = {r['key']: r for r in b['named_costs']['lemmas']}
+            have_details = 'lemmas' in a['named_costs'] and 'lemmas' in b['named_costs']
+            la = {r['key']: r for r in a['named_costs'].get('lemmas', [])} if have_details else {}
+            lb = {r['key']: r for r in b['named_costs'].get('lemmas', [])} if have_details else {}
             for key in la.keys() | lb.keys():
                 values = {k: delta(la.get(key, {}).get(k, 0), lb.get(key, {}).get(k, 0))
                           for k in ('built', 'loaded', 'reused', 'inclusive', 'own')}
@@ -82,7 +83,8 @@ def compare(before, after):
             lemmas.sort(key=lambda r: (-abs(r['own']['delta']), r['key']))
         comparisons.append(dict(challenge=name, mode=mode, comparable=not warnings,
             warnings=warnings, timing_warnings=timing_warnings, metrics=metrics,
-            profile=phases, named_costs=costs, lemmas=lemmas))
+            profile=phases, named_costs=costs, lemmas=lemmas,
+            details_pruned=any(r.get('retention', {}).get('details_pruned', False) for r in (before, after))))
     return dict(comparisons=comparisons,
         only_before=[dict(challenge=n, mode=m) for n,m in sorted(left.keys()-right.keys())],
         only_after=[dict(challenge=n, mode=m) for n,m in sorted(right.keys()-left.keys())],
@@ -111,6 +113,8 @@ def main(argv=None):
         return 0
     for r in result['comparisons']:
         print(f"{r['challenge']} [{r['mode']}]: " + ('comparable' if r['comparable'] else 'CAUTION: unmatched conditions'))
+        if r['details_pruned']:
+            print('  Historical details retired; comparing retained aggregate measurements.')
         for warning in r['warnings']:
             print('  warning: ' + warning)
         for warning in r['timing_warnings']:

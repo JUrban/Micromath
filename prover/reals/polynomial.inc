@@ -98,6 +98,8 @@ static Theorem polynomial_product(RealPolynomial *p,Symbol a,Symbol b) {
   polynomial_visit(p);ThmBody d;
   if(b==boolean.False)return real_exact("real-mul-zero",a,a);
   if(a==boolean.False)return real_chain(real_exact("real-mul-comm",a,b),real_exact("real-mul-zero",b,b));
+  if(b==boolean.True)return real_chain(real_exact("real-mul-one",a,a),polynomial_normal(p,a));
+  if(a==boolean.True)return real_chain(real_exact("real-mul-comm",a,b),real_chain(real_exact("real-mul-one",b,b),polynomial_normal(p,b)));
   if(polynomial_head(b,p->add,&d)) {
     Theorem left=polynomial_product(p,a,d.x),right=polynomial_product(p,a,d.y);
     Theorem t=real_exact("real-distributive",term(boolean.Pair,a,d.x),d.y);
@@ -142,8 +144,8 @@ Theorem real_polynomial_equal(DefinitionState *s,Symbol left,Symbol right,size_t
     ThmBody h=*get_thm(normalized[i]);
     theory_require(h.out==unary(p.to,atoms[i]) && h.f==atoms[i] && h.x==X && h.y==Y,"real polynomial atom normalization proof");
   }
-  const char *deps[]={"real-add-comm","real-add-assoc","real-add-zero","real-add-inverse","real-neg-add","real-mul-comm","real-mul-assoc","real-mul-zero","real-mul-neg","real-distributive"};
-  for(size_t i=0;i<sizeof(deps)/sizeof(*deps);++i)require_real_theorem(s,real_challenge(deps[i]));
+  /* Each rewrite below fetches its own named theorem. In particular an
+   * additive identity must not prepare multiplication and distributivity. */
   Symbol ops[]={p.add,p.sub,p.mul,p.neg,p.to};for(unsigned i=0;i<5;++i)proof_recipes_add_constructor(ops[i]);
   Theorem a=polynomial_expand(&p,left),b=polynomial_expand(&p,right);
   theory_require(get_thm(a)->f==get_thm(b)->f,"real polynomials differ");

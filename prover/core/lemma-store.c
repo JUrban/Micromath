@@ -95,6 +95,10 @@ Theorem lemma_require(const char *key, ThmBody expected,
     ScratchMark mark=theory_scratch_mark();
     proof_profile_lemma_begin(key,expected.f);
     t=build(data);
+    if (t && memcmp(get_thm(t),&expected,sizeof(expected))) {
+      theory_diagnose_theorem(key,t);
+      theory_diagnose_terms("derived lemma expected/actual body",expected.f,get_thm(t)->f);
+    }
     theory_require(t && !memcmp(get_thm(t),&expected,sizeof(expected)),"derived lemma statement");
     theory_retain(t);
     theory_scratch_reset(mark);

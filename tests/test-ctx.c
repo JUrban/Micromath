@@ -92,6 +92,14 @@ int main(void) {
   equality(ctx_normalize(context.Bvar0,boolean.Pair),ctx_comp(context.Bvar0,boolean.Pair),X);
   equality(ctx_normalize(context.Tail,boolean.Pair),ctx_comp(context.Tail,boolean.Pair),Y);
   equality(ctx_normalize(ctx_lift(b),boolean.Pair),ctx_comp(ctx_lift(b),boolean.Pair),ctx_comp(b,Y));
+  /* A dump may retain Lift(X,X) as a distinct node from unary Lift. */
+  Theorem aliasDefinition=theory_reserve(1);
+  Symbol liftAlias=new_node_def(context.Lift,X,X,aliasDefinition);
+  theory_import_node(liftAlias,"oldLiftApplication",aliasDefinition);
+  Symbol aliasEnvironment=ctx_extend(a);
+  equality(ctx_normalize(liftAlias,aliasEnvironment),ctx_comp(liftAlias,aliasEnvironment),X);
+  Symbol projectedAlias=unary(boolean.P0,liftAlias);
+  equality(ctx_normalize(projectedAlias,aliasEnvironment),ctx_comp(projectedAlias,aliasEnvironment),boolean.P0);
   /* An arbitrary environment cannot be silently treated as a pair. */
   equality(ctx_normalize(context.Bvar0,env),ctx_comp(context.Bvar0,env),unary(boolean.P0,env));
   /* The new law also applies to opaque bodies. Its instantiation does not

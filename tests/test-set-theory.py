@@ -43,6 +43,7 @@ with tempfile.TemporaryDirectory(prefix='set-theory-') as directory:
     choices=[line.split()[0] for line in run(BUILDER,'--list').stdout.decode().splitlines()]
     statuses={line.split()[0]:line.split()[1] for line in run(PROVER,'--list').stdout.decode().splitlines()}
     assert set(choices)==set(statuses)
+    assert all(statuses.get(name)=="implemented" for name in ("kuratowski-descendants","tc-members","tc-successor","tc-singleton","tc-induction","tc-recursion-agreement","tc-recursion-union","tc-recursion-extension","tc-recursion-existence","tc-recursion-domain"))
     printed={}
     for name in choices:
         challenge=root/(name+'.umd')
@@ -127,4 +128,19 @@ with tempfile.TemporaryDirectory(prefix='set-theory-') as directory:
     result=run(PROVER,state,proof)
     assert re.search(rb'Exported 4 of [0-9]+ kernel steps',result.stderr),result.stderr
     assert run('./check-solution',state,proof).stdout==b'challenge proven\n'
+    # Alternate both recursion engines in one saved theory. Their templates
+    # use the same C callbacks but must have distinct in-memory and dump keys.
+    for order in (("membership-recursion","tc-recursion-domain"),
+                  ("tc-recursion-domain","membership-recursion")):
+        current=base
+        for i,name in enumerate(order):
+            challenge=root/'mixed-recursion.umd'
+            target=root/f'mixed-state-{i}.umd'
+            run(BUILDER,name,current,challenge)
+            run(PROVER,challenge,proof,'--save-state',target)
+            assert run('./check-solution',challenge,proof).stdout==b'challenge proven\n'
+            current=target
+        result=run(PROVER,current,proof)
+        assert re.search(rb'Exported 4 of [0-9]+ kernel steps',result.stderr),result.stderr
+        assert run('./check-solution',current,proof).stdout==b'challenge proven\n'
 print('Finitary set-theory definitions, printing, proof replay, and continued theory development passed.')

@@ -8,6 +8,8 @@
 Symbol eq_value(Symbol a, Symbol b);
 /* eq(round(a),round(b)) = round(iff(a,b)). */
 Theorem eq_round_iff(Symbol a, Symbol b);
+/* eq(round(c),True) = round(c), with no roundedness premise for c. */
+Theorem eq_round_true(Symbol c);
 Theorem eq_reflexive(Symbol a);             /* True = Eq(a,a) */
 Theorem eq_proposition(Symbol a, Symbol b);  /* eq(a,b) = round(eq(a,b)) */
 Theorem eq_select(Symbol a, Symbol b);       /* I(eq(a,b),a,b) = b */

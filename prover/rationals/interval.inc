@@ -267,7 +267,7 @@ static bool ri_nonnegative_tree(const RationalIntervalNode *n) {
   if(n->kind==3)return ri_nonnegative_tree(n->a);
   return false;
 }
-static Theorem ri_positive_number(RationalCalculator *c,RationalNumber n) {
+Theorem rational_number_not_le_zero(RationalCalculator *c,RationalNumber n) {
   Symbol v=rational_number_value(c,n),zero=boolean.False,guard=ri_le(v,zero);
   if(n.denominator==boolean.True)return rational_natural_not_le_zero(c,n.numerator);
   Theorem t=use(rational_rule("rat-le-scale",term(boolean.Pair,v,zero),n.denominator),logic_assume(guard));
@@ -300,7 +300,7 @@ static Theorem ri_sign(RationalCalculator *c,RationalIntervalNode *n) {
   bool strict=mpq_sgn(n->exact)>0;Symbol compare=strict?less:le;
   if(!n->kind) {
     if(!strict)return ri_number_le(c,(RationalNumber){zero,boolean.True},n->number);
-    return rational_chain(ri_positive_number(c,n->number),proof_symm(opened(less,zero,n->expression)));
+    return rational_chain(rational_number_not_le_zero(c,n->number),proof_symm(opened(less,zero,n->expression)));
   }
   Theorem a=ri_sign(c,n->a),t;
   if(n->kind==1) {

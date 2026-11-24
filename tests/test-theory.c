@@ -165,6 +165,32 @@ static void disposable_ownership(Symbol f,Symbol a,Symbol b) {
     "rebuild indexes surviving duplicate after former representative dies");
   theory_roots_end(roots);theory_collect_definitions(true);
 }
+static void collected_arity(Symbol f) {
+  Theorem definition=theory_define(f,X,X);
+  Symbol value=get_thm(definition)->out;
+  ScratchMark mark=theory_scratch_mark();
+  Theorem projection=theory_scratch_reserve(1),arity=theory_reserve(1);
+  theory_require(rule_proj1(X,X,projection) &&
+    rule_substitute2(definition,projection,projection,definition,arity),"derived unary metadata");
+  theory_unary(value,arity);theory_scratch_reset(mark);
+  theory_collect_definitions(true);
+  theory_require(theory_node(value).definition && theory_node(value).unary,
+    "ordinary collection preserves cached arity behavior");
+  theory_retain(arity);theory_collect_temporary_definitions(true);
+  theory_require(theory_node(value).definition,"external arity owner roots its definition");
+  theory_release(arity);
+  TheoryRoots *roots=theory_roots(&value,1);
+  theory_collect_temporary_definitions(true);
+  theory_require(theory_node(value).unary==arity,"explicit symbol root preserves metadata");
+  theory_roots_end(roots);
+  uint64_t epoch=theory_metadata_epoch();
+  theory_collect_temporary_definitions(true);
+  theory_require(!theory_node(value).definition && !theory_node(value).unary &&
+    !theory_is_reserved(arity) && theory_metadata_epoch()>epoch,
+    "unreachable metadata and definition are reclaimed together");
+  theory_require(get_thm(theory_define(f,X,X))->out>value,"collected arity body receives a fresh symbol");
+}
+
 static void collected_pages(Symbol f,Symbol a) {
   for (unsigned pass=0;pass<3;++pass) {
     Symbol chain[4096],last=a;
@@ -224,6 +250,7 @@ int main(void) {
   allocator_stress(a);
   disposable_ownership(f,a,b);
   collected_pages(f,a);
+  collected_arity(f);
   theory_require(theory_scratch_mark() == 0, "theory scratch released");
   printf("Passed definition-index checks for %u terms and 4096 allocator operations against a slot-ownership model.\n", 3 * count);
   return 0;

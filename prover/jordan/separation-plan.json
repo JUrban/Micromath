@@ -1,0 +1,648 @@
+{
+  "family": "topology",
+  "target": "jordan-curve",
+  "nodes": {
+    "arc-between-closed-targets": {
+      "requires": [
+        "arc-trim-closed-targets"
+      ],
+      "contract": "prover/jordan/SeparationMilestones.md#41--restrict-an-arc-between-two-closed-targets",
+      "theorem": "arc-between-closed-targets"
+    },
+    "three-arcs-protected-arm": {
+      "requires": [
+        "first-contact-restriction",
+        "two-arcs-recenter"
+      ],
+      "contract": "prover/jordan/SeparationMilestones.md#42--protect-one-arm-of-a-three-arm-connection",
+      "theorem": "three-arcs-protected-arm"
+    },
+    "three-arcs-disjoint-star": {
+      "requires": [
+        "three-arcs-protected-arm",
+        "protected-arcs-disjoint-star"
+      ],
+      "contract": "prover/jordan/SeparationMilestones.md#43--extract-a-disjoint-three-arm-star",
+      "theorem": "three-arcs-disjoint-star"
+    },
+    "six-stars-k33-embedding": {
+      "requires": [
+        "three-arcs-disjoint-star",
+        "three-arc-star-arms",
+        "arc-concat"
+      ],
+      "contract": "prover/jordan/SeparationMilestones.md#44--turn-six-overlapping-stars-into-a-labelled-k33-embedding",
+      "theorem": "six-stars-k33-embedding"
+    },
+    "three-component-access-family": {
+      "requires": [
+        "closed-curve-three-windows",
+        "jordan-curve-access",
+        "arc-joined-path-joined",
+        "outside-prefix-separated"
+      ],
+      "contract": "prover/jordan/SeparationMilestones.md#46--build-nine-access-arcs-and-classify-their-intersections",
+      "theorem": "three-component-access-family"
+    },
+    "access-private-terminal-tails": {
+      "requires": [
+        "three-component-access-family",
+        "last-contact-restriction"
+      ],
+      "contract": "prover/jordan/SeparationMilestones.md#47--isolate-private-terminal-tails-within-each-row",
+      "theorem": "access-private-terminal-tails"
+    },
+    "three-component-six-stars": {
+      "requires": [
+        "access-private-terminal-tails",
+        "private-access-split"
+      ],
+      "contract": "prover/jordan/SeparationMilestones.md#48--choose-private-junctions-and-split-the-access-arcs",
+      "theorem": "three-component-six-stars"
+    },
+    "jordan-at-most-two-components": {
+      "requires": [
+        "three-component-access-family",
+        "three-component-six-stars",
+        "six-stars-k33-embedding",
+        "continuous-k33-obstruction"
+      ],
+      "contract": "prover/jordan/SeparationMilestones.md#49--exclude-three-complementary-components",
+      "theorem": "jordan-at-most-two-components"
+    },
+    "closed-curve-coordinate-extrema": {
+      "requires": [
+        "curve-coordinate-extrema"
+      ],
+      "contract": "prover/jordan/SeparationMilestones.md#410--attained-coordinate-bounds-for-compact-curve-images",
+      "theorem": "closed-curve-coordinate-extrema"
+    },
+    "closed-curve-positive-span": {
+      "requires": [
+        "closed-curve-two-arcs",
+        "unit-midpoint",
+        "arc-decomposition-not-horizontal",
+        "arc-decomposition-not-vertical"
+      ],
+      "contract": "prover/jordan/SeparationMilestones.md#411--rule-out-a-flat-simple-closed-curve",
+      "theorem": "closed-curve-positive-span"
+    },
+    "closed-curve-outer-crosscut": {
+      "requires": [
+        "closed-set-outer-crosscut",
+        "closed-curve-coordinate-extrema",
+        "closed-curve-positive-span",
+        "continuous-curve-compact",
+        "compact-closed"
+      ],
+      "contract": "prover/jordan/SeparationMilestones.md#412--construct-the-outer-crosscut",
+      "theorem": "closed-curve-outer-crosscut"
+    },
+    "closed-curve-two-crosscuts": {
+      "requires": [
+        "arc-between-closed-targets",
+        "closed-curve-cut-points",
+        "closed-curve-positive-span",
+        "closed-curve-outer-crosscut",
+        "connected-imag-intermediate",
+        "horizontal-segment-arc",
+        "horizontal-segment-contains",
+        "horizontal-segment-coordinates",
+        "arc-compact",
+        "compact-closed",
+        "continuous-curve-image",
+        "arc-endpoints-distinct",
+        "real-midpoint-bounds"
+      ],
+      "contract": "prover/jordan/Interfaces.md#two-disjoint-crosscuts-413",
+      "theorem": "closed-curve-two-crosscuts"
+    },
+    "connected-complement-five-arcs": {
+      "requires": [
+        "closed-curve-two-crosscuts",
+        "disjoint-crosscuts-join",
+        "continuous-curve-complement-open"
+      ],
+      "contract": "prover/jordan/Interfaces.md#joining-the-crosscuts-and-five-arc-data-414",
+      "theorem": "connected-complement-five-arcs"
+    },
+    "jordan-complement-disconnected": {
+      "requires": [
+        "connected-complement-five-arcs",
+        "five-arcs-k33-embedding",
+        "continuous-k33-obstruction"
+      ],
+      "contract": "prover/jordan/Interfaces.md#five-arcs-to-k33-and-disconnectedness-415",
+      "theorem": "jordan-complement-disconnected"
+    },
+    "jordan-two-path-components": {
+      "theorem": "jordan-two-path-components",
+      "contract": "prover/jordan/Interfaces.md#exact-two-path-components-416",
+      "requires": [
+        "two-path-components-from-bounds",
+        "jordan-complement-disconnected",
+        "jordan-at-most-two-components"
+      ]
+    },
+    "first-contact-restriction": {
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md",
+      "theorem": "first-contact-restriction"
+    },
+    "arc-concat": {
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md",
+      "theorem": "arc-concat"
+    },
+    "closed-curve-two-arcs": {
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md",
+      "theorem": "closed-curve-two-arcs"
+    },
+    "jordan-curve-access": {
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md",
+      "theorem": "jordan-curve-access"
+    },
+    "continuous-k33-obstruction": {
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md",
+      "theorem": "continuous-k33-obstruction"
+    },
+    "continuous-image-compact": {
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md",
+      "theorem": "continuous-image-compact"
+    },
+    "open-connected-arc-joined": {
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md",
+      "theorem": "open-connected-arc-joined"
+    },
+    "path-connected": {
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md",
+      "theorem": "path-connected"
+    },
+    "arc-trim-closed-targets": {
+      "theorem": "arc-trim-closed-targets",
+      "contract": "prover/jordan/SeparationMilestones.md#41--restrict-an-arc-between-two-closed-targets",
+      "requires": [
+        "first-contact-restriction"
+      ]
+    },
+    "arc-follow-boundary-contained": {
+      "theorem": "arc-follow-boundary-contained",
+      "contract": "prover/jordan/SeparationMilestones.md#41--restrict-an-arc-between-two-closed-targets",
+      "requires": [
+        "arc-concat"
+      ]
+    },
+    "two-arcs-join": {
+      "theorem": "two-arcs-join",
+      "contract": "prover/jordan/SeparationMilestones.md#41--restrict-an-arc-between-two-closed-targets",
+      "requires": [
+        "first-contact-restriction",
+        "arc-follow-boundary-contained"
+      ]
+    },
+    "two-arcs-recenter": {
+      "theorem": "two-arcs-recenter",
+      "contract": "prover/jordan/SeparationMilestones.md#42--protect-one-arm-of-a-three-arm-connection",
+      "requires": [
+        "arc-split-interior",
+        "two-arcs-join"
+      ]
+    },
+    "arc-split-interior": {
+      "theorem": "arc-split-interior",
+      "contract": "prover/jordan/SeparationMilestones.md#42--protect-one-arm-of-a-three-arm-connection",
+      "requires": [
+        "arc-subarc"
+      ]
+    },
+    "arc-subarc": {
+      "theorem": "arc-subarc",
+      "contract": "prover/jordan/Interfaces.md#subarcs-211",
+      "requires": []
+    },
+    "protected-arcs-disjoint-star": {
+      "theorem": "protected-arcs-disjoint-star",
+      "requires": [
+        "arc-endpoints-distinct",
+        "arc-split-interior",
+        "first-contact-restriction",
+        "arc-concat"
+      ],
+      "contract": "prover/jordan/Interfaces.md#disjoint-three-arm-stars-43"
+    },
+    "arc-endpoints-distinct": {
+      "theorem": "arc-endpoints-distinct",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#disjoint-three-arm-stars-43"
+    },
+    "three-arc-star-arms": {
+      "theorem": "three-arc-star-arms",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#six-stars-and-a-labelled-embedding-44"
+    },
+    "closed-curve-cut-points": {
+      "requires": [
+        "closed-curve-two-arcs"
+      ],
+      "contract": "prover/jordan/SeparationMilestones.md#45--boundary-cuts-and-three-separated-access-windows",
+      "theorem": "closed-curve-cut-points"
+    },
+    "closed-curve-three-windows": {
+      "requires": [
+        "closed-interval-arc",
+        "subarc-contained",
+        "injective-curve-disjoint-images",
+        "separated-intervals-disjoint"
+      ],
+      "contract": "prover/jordan/SeparationMilestones.md#45--boundary-cuts-and-three-separated-access-windows",
+      "theorem": "closed-curve-three-windows"
+    },
+    "closed-interval-arc": {
+      "theorem": "closed-interval-arc",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#boundary-cuts-and-access-windows-45"
+    },
+    "subarc-contained": {
+      "theorem": "subarc-contained",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#boundary-cuts-and-access-windows-45"
+    },
+    "injective-curve-disjoint-images": {
+      "theorem": "injective-curve-disjoint-images",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#boundary-cuts-and-access-windows-45"
+    },
+    "separated-intervals-disjoint": {
+      "theorem": "separated-intervals-disjoint",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#boundary-cuts-and-access-windows-45"
+    },
+    "arc-joined-path-joined": {
+      "theorem": "arc-joined-path-joined",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#nine-access-arcs-and-intersections-46"
+    },
+    "curve-outside-prefix-joined": {
+      "theorem": "curve-outside-prefix-joined",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#nine-access-arcs-and-intersections-46"
+    },
+    "outside-prefix-separated": {
+      "theorem": "outside-prefix-separated",
+      "requires": [
+        "curve-outside-prefix-joined"
+      ],
+      "contract": "prover/jordan/Interfaces.md#nine-access-arcs-and-intersections-46"
+    },
+    "last-contact-restriction": {
+      "requires": [
+        "closed-real-first-contact",
+        "arc-subarc",
+        "subarc-contained",
+        "reversed-value"
+      ],
+      "contract": "prover/jordan/Interfaces.md#private-terminal-tails-47",
+      "theorem": "last-contact-restriction"
+    },
+    "closed-real-first-contact": {
+      "theorem": "closed-real-first-contact",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#private-terminal-tails-47"
+    },
+    "reversed-value": {
+      "theorem": "reversed-value",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#private-terminal-tails-47"
+    },
+    "private-access-split": {
+      "theorem": "private-access-split",
+      "requires": [
+        "arc-outside-after",
+        "arc-split-interior"
+      ],
+      "contract": "prover/jordan/Interfaces.md#private-junctions-and-six-stars-48"
+    },
+    "arc-outside-after": {
+      "theorem": "arc-outside-after",
+      "requires": [
+        "first-contact-restriction",
+        "arc-subarc"
+      ],
+      "contract": "prover/jordan/Interfaces.md#private-junctions-and-six-stars-48"
+    },
+    "continuous-dominated": {
+      "requires": [],
+      "theorem": "continuous-dominated",
+      "contract": "prover/jordan/Interfaces.md#attained-coordinate-extrema-410"
+    },
+    "continuous-real-coordinate": {
+      "requires": [
+        "continuous-dominated"
+      ],
+      "theorem": "continuous-real-coordinate",
+      "contract": "prover/jordan/Interfaces.md#attained-coordinate-extrema-410"
+    },
+    "continuous-negative-real-coordinate": {
+      "requires": [
+        "continuous-dominated"
+      ],
+      "theorem": "continuous-negative-real-coordinate",
+      "contract": "prover/jordan/Interfaces.md#attained-coordinate-extrema-410"
+    },
+    "continuous-imag-coordinate": {
+      "requires": [
+        "continuous-dominated"
+      ],
+      "theorem": "continuous-imag-coordinate",
+      "contract": "prover/jordan/Interfaces.md#attained-coordinate-extrema-410"
+    },
+    "continuous-negative-imag-coordinate": {
+      "requires": [
+        "continuous-dominated"
+      ],
+      "theorem": "continuous-negative-imag-coordinate",
+      "contract": "prover/jordan/Interfaces.md#attained-coordinate-extrema-410"
+    },
+    "compact-real-minimum": {
+      "requires": [
+        "compact-bounded",
+        "compact-closed",
+        "closed-real-minimum"
+      ],
+      "theorem": "compact-real-minimum",
+      "contract": "prover/jordan/Interfaces.md#attained-coordinate-extrema-410"
+    },
+    "real-curve-minimum": {
+      "requires": [
+        "compact-real-minimum",
+        "continuous-curve-compact",
+        "curve-endpoints"
+      ],
+      "theorem": "real-curve-minimum",
+      "contract": "prover/jordan/Interfaces.md#attained-coordinate-extrema-410"
+    },
+    "curve-coordinate-extrema": {
+      "requires": [
+        "real-curve-minimum",
+        "continuous-real-coordinate",
+        "continuous-negative-real-coordinate",
+        "continuous-imag-coordinate",
+        "continuous-negative-imag-coordinate"
+      ],
+      "theorem": "curve-coordinate-extrema",
+      "contract": "prover/jordan/Interfaces.md#attained-coordinate-extrema-410"
+    },
+    "compact-bounded": {
+      "requires": [],
+      "theorem": "compact-bounded",
+      "contract": "prover/jordan/Interfaces.md#attained-coordinate-extrema-410"
+    },
+    "compact-closed": {
+      "requires": [],
+      "theorem": "compact-closed",
+      "contract": "prover/jordan/Interfaces.md#attained-coordinate-extrema-410"
+    },
+    "closed-real-minimum": {
+      "requires": [],
+      "theorem": "closed-real-minimum",
+      "contract": "prover/jordan/Interfaces.md#attained-coordinate-extrema-410"
+    },
+    "continuous-curve-compact": {
+      "requires": [
+        "continuous-image-compact"
+      ],
+      "theorem": "continuous-curve-compact",
+      "contract": "prover/jordan/Interfaces.md#attained-coordinate-extrema-410"
+    },
+    "curve-endpoints": {
+      "requires": [],
+      "theorem": "curve-endpoints",
+      "contract": "prover/jordan/Interfaces.md#attained-coordinate-extrema-410"
+    },
+    "right-halfplane-open": {
+      "requires": [
+        "ball-point-coordinates"
+      ],
+      "theorem": "right-halfplane-open",
+      "contract": "prover/jordan/Interfaces.md#positive-coordinate-spans-411"
+    },
+    "left-halfplane-open": {
+      "requires": [
+        "ball-point-coordinates"
+      ],
+      "theorem": "left-halfplane-open",
+      "contract": "prover/jordan/Interfaces.md#positive-coordinate-spans-411"
+    },
+    "upper-halfplane-open": {
+      "requires": [
+        "ball-point-coordinates"
+      ],
+      "theorem": "upper-halfplane-open",
+      "contract": "prover/jordan/Interfaces.md#positive-coordinate-spans-411"
+    },
+    "lower-halfplane-open": {
+      "requires": [
+        "ball-point-coordinates"
+      ],
+      "theorem": "lower-halfplane-open",
+      "contract": "prover/jordan/Interfaces.md#positive-coordinate-spans-411"
+    },
+    "connected-real-intermediate": {
+      "requires": [
+        "right-halfplane-open",
+        "left-halfplane-open"
+      ],
+      "theorem": "connected-real-intermediate",
+      "contract": "prover/jordan/Interfaces.md#positive-coordinate-spans-411"
+    },
+    "connected-imag-intermediate": {
+      "requires": [
+        "upper-halfplane-open",
+        "lower-halfplane-open"
+      ],
+      "theorem": "connected-imag-intermediate",
+      "contract": "prover/jordan/Interfaces.md#positive-coordinate-spans-411"
+    },
+    "arc-decomposition-not-horizontal": {
+      "requires": [
+        "connected-real-intermediate",
+        "continuous-curve-image",
+        "complex-coordinate-equality",
+        "real-midpoint-bounds",
+        "arc-endpoints-distinct"
+      ],
+      "theorem": "arc-decomposition-not-horizontal",
+      "contract": "prover/jordan/Interfaces.md#positive-coordinate-spans-411"
+    },
+    "arc-decomposition-not-vertical": {
+      "requires": [
+        "connected-imag-intermediate",
+        "continuous-curve-image",
+        "complex-coordinate-equality",
+        "real-midpoint-bounds",
+        "arc-endpoints-distinct"
+      ],
+      "theorem": "arc-decomposition-not-vertical",
+      "contract": "prover/jordan/Interfaces.md#positive-coordinate-spans-411"
+    },
+    "ball-point-coordinates": {
+      "requires": [],
+      "theorem": "ball-point-coordinates",
+      "contract": "prover/jordan/Interfaces.md#positive-coordinate-spans-411"
+    },
+    "continuous-curve-image": {
+      "requires": [],
+      "theorem": "continuous-curve-image",
+      "contract": "prover/jordan/Interfaces.md#positive-coordinate-spans-411"
+    },
+    "complex-coordinate-equality": {
+      "requires": [],
+      "theorem": "complex-coordinate-equality",
+      "contract": "prover/jordan/Interfaces.md#positive-coordinate-spans-411"
+    },
+    "real-midpoint-bounds": {
+      "requires": [],
+      "theorem": "real-midpoint-bounds",
+      "contract": "prover/jordan/Interfaces.md#positive-coordinate-spans-411"
+    },
+    "unit-midpoint": {
+      "requires": [],
+      "theorem": "unit-midpoint",
+      "contract": "prover/jordan/Interfaces.md#positive-coordinate-spans-411"
+    },
+    "closed-set-outer-crosscut": {
+      "requires": [
+        "first-contact-restriction",
+        "two-arcs-join",
+        "horizontal-segment-arc-any-order",
+        "vertical-segment-arc-any-order",
+        "horizontal-segment-coordinates",
+        "vertical-segment-coordinates",
+        "arc-reversed",
+        "reversed-endpoints",
+        "reversed-image"
+      ],
+      "theorem": "closed-set-outer-crosscut",
+      "contract": "prover/jordan/Interfaces.md#outer-crosscut-412"
+    },
+    "horizontal-segment-arc-any-order": {
+      "requires": [],
+      "theorem": "horizontal-segment-arc-any-order",
+      "contract": "prover/jordan/Interfaces.md#outer-crosscut-412"
+    },
+    "vertical-segment-arc-any-order": {
+      "requires": [],
+      "theorem": "vertical-segment-arc-any-order",
+      "contract": "prover/jordan/Interfaces.md#outer-crosscut-412"
+    },
+    "horizontal-segment-coordinates": {
+      "requires": [],
+      "theorem": "horizontal-segment-coordinates",
+      "contract": "prover/jordan/Interfaces.md#outer-crosscut-412"
+    },
+    "vertical-segment-coordinates": {
+      "requires": [],
+      "theorem": "vertical-segment-coordinates",
+      "contract": "prover/jordan/Interfaces.md#outer-crosscut-412"
+    },
+    "arc-reversed": {
+      "requires": [],
+      "theorem": "arc-reversed",
+      "contract": "prover/jordan/Interfaces.md#outer-crosscut-412"
+    },
+    "reversed-endpoints": {
+      "requires": [],
+      "theorem": "reversed-endpoints",
+      "contract": "prover/jordan/Interfaces.md#outer-crosscut-412"
+    },
+    "reversed-image": {
+      "requires": [],
+      "theorem": "reversed-image",
+      "contract": "prover/jordan/Interfaces.md#outer-crosscut-412"
+    },
+    "horizontal-segment-arc": {
+      "requires": [],
+      "theorem": "horizontal-segment-arc",
+      "contract": "prover/jordan/Interfaces.md#two-disjoint-crosscuts-413"
+    },
+    "horizontal-segment-contains": {
+      "requires": [],
+      "theorem": "horizontal-segment-contains",
+      "contract": "prover/jordan/Interfaces.md#two-disjoint-crosscuts-413"
+    },
+    "arc-compact": {
+      "requires": [],
+      "theorem": "arc-compact",
+      "contract": "prover/jordan/Interfaces.md#two-disjoint-crosscuts-413"
+    },
+    "disjoint-crosscuts-join": {
+      "theorem": "disjoint-crosscuts-join",
+      "contract": "prover/jordan/Interfaces.md#joining-the-crosscuts-and-five-arc-data-414",
+      "requires": [
+        "arc-interior-nonempty",
+        "continuous-curve-image",
+        "arc-compact",
+        "compact-closed",
+        "open-connected-arc-joined",
+        "arc-trim-closed-targets",
+        "curve-endpoints"
+      ]
+    },
+    "arc-interior-nonempty": {
+      "theorem": "arc-interior-nonempty",
+      "contract": "prover/jordan/Interfaces.md#joining-the-crosscuts-and-five-arc-data-414",
+      "requires": []
+    },
+    "continuous-curve-complement-open": {
+      "theorem": "continuous-curve-complement-open",
+      "contract": "prover/jordan/Interfaces.md#joining-the-crosscuts-and-five-arc-data-414",
+      "requires": []
+    },
+    "five-arcs-k33-embedding": {
+      "theorem": "five-arcs-k33-embedding",
+      "contract": "prover/jordan/Interfaces.md#five-arcs-to-k33-and-disconnectedness-415",
+      "requires": [
+        "arc-split-interior",
+        "arc-endpoints-distinct",
+        "curve-endpoints",
+        "arc-reversed",
+        "reversed-endpoints",
+        "reversed-image"
+      ]
+    },
+    "two-path-components-from-bounds": {
+      "theorem": "two-path-components-from-bounds",
+      "contract": "prover/jordan/Interfaces.md#exact-two-path-components-416",
+      "requires": [
+        "path-connected"
+      ]
+    },
+    "jordan-curve": {
+      "theorem": "jordan-curve",
+      "contract": "prover/jordan/Interfaces.md#final-jordan-assembly-step-5",
+      "requires": [
+        "jordan-two-path-components",
+        "jordan-from-path-components"
+      ]
+    },
+    "jordan-from-path-components": {
+      "theorem": "jordan-from-path-components",
+      "contract": "prover/jordan/Interfaces.md#final-jordan-assembly-step-5",
+      "requires": [
+        "two-path-components",
+        "continuous-curve-complement-open"
+      ]
+    },
+    "two-path-components": {
+      "theorem": "two-path-components",
+      "contract": "prover/jordan/Interfaces.md#final-jordan-assembly-step-5",
+      "requires": []
+    }
+  }
+}

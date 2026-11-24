@@ -1,4 +1,5 @@
 #include "theorems.h"
+#include "prover/sets/cardinals.h"
 #include "definitions/functions.h"
 #include "definitions/set-theory.h"
 #include "prover/arithmetic/theorems.h"
@@ -284,9 +285,8 @@ static Theorem single_value(void) {
   Theorem function = logic_and_left(logic_and_left(singleton_properties())),
           member = logic_from_truth(boolean.True,
                                     proof_symm(set_singleton_contains(edge))),
-          v = bool_implication_transitive(
-              bool_implications_conjoin(function, member),
-              fun_apply_value(s, boolean.False, X));
+          v = use_truth(proof_equation(fun_apply_value(s, boolean.False, X)),
+              bool_implications_conjoin(function, member));
   Theorem d =
       chain(proof_congruence(require_graph_apply(state), singleton_def(X),
                              proof_refl(boolean.False)),
@@ -854,73 +854,111 @@ static Theorem snoc_characterization(void) {
 /* Function range as values over its domain. Keep named application at this
  * boundary; the graph library itself has no dependency on list definitions. */
 static Theorem range_values(Symbol f,Theorem function) {
-  Theorem t=bool_implication_transitive(match(function,fun_function(f)),fun_range_evaluation(f));
+  /* Saved graph recipes may retain the named function predicate. Match the
+   * actual recipe premise rather than assuming its expanded representation. */
+  Theorem law=fun_range_evaluation(f);
+  Theorem t=bool_implication_transitive(match(function,get_thm(law)->x),law);
   FolFold raw;fol_unfold_begin(&raw,require_graph_apply(state));
   t=match(t,eq_value(fun_image(f),set_image(fun_domain(f),at(ctx_lift(f),context.Bvar0))));
   fol_fold_end(&raw);return t;
 }
-static Theorem snoc_image(void) {
-  Symbol f=term(require_list_snoc(state),X,Y),old=norm(X),n=len(X),next=unary(require_natural_successor(state),n),range=fun_image(f),before=fun_image(old),target=set_union2(before,set_singleton(Y));
-  Theorem fv=logic_from_truth(boolean.True,truth("list-snoc-valid",X,Y)),ff=logic_and_left(list_parts(f,fv));
-  Theorem of=logic_and_left(list_parts(old,logic_from_truth(boolean.True,truth("to-list-valid",X,X))));
-  Theorem domain=equal_chain(logic_eq_symmetry(valid_length_at(f,fv)),under(boolean.True,eq_law("list-snoc-length",X,Y)));
-  Theorem fixed=use_truth(arithmetic("to-nat-identity",n,n),length_nat(X,boolean.True));
-  Theorem successor=equal_chain(under(boolean.True,opened(require_natural_successor(state),n,n)),map(require_successor(state),fixed));
-  Theorem olddomain=under(boolean.True,chain(proof_symm(length_def(X)),proof_refl(n)));
-  Theorem fr=range_values(f,ff),orr=range_values(old,of),inclusions[2];
-  for(unsigned reverse=0;reverse<2;++reverse) {
-    Symbol a=reverse?target:range,b=reverse?range:target,z=set_subset_witness(a,b),g=both(boolean.True,set_in(z,a));
-    Theorem member=logic_and_right(logic_assume(g)),result;
-    if(!reverse) {
-      member=fol_eq_rewrite_bounded(member,arg(sets.In,logic_weaken(g,fr),z,true),NULL);
-      Symbol body=at(ctx_lift(f),context.Bvar0);member=fol_rewrite(member,set_image_membership(z,fun_domain(f),body));
-      Symbol k=fol_witness(get_thm(member)->y,true);Theorem parts=fol_exists_eliminate(member),inside=logic_and_left(parts),value=logic_and_right(parts);
-      inside=fol_eq_rewrite_bounded(inside,arg(sets.In,logic_weaken(g,equal_chain(domain,successor)),k,true),NULL);
-      Theorem cases=fol_rewrite(inside,exact(set_law("successor-membership",n,k))),branches[2];
-      Symbol h=both(g,set_in(k,n));
-      Theorem same=equal_chain(logic_weaken(h,value),use("list-snoc-old-value",X,term(boolean.Pair,Y,k),logic_and_right(logic_assume(h))));
-      Theorem ind=fol_eq_rewrite_bounded(logic_and_right(logic_assume(h)),arg(sets.In,logic_weaken(h,logic_eq_symmetry(olddomain)),k,true),NULL);
-      Theorem law=fun_apply_range(old,k),in=bool_implication_transitive(match(bool_implications_conjoin(logic_weaken(h,of),ind),get_thm(law)->x),law);
-      FolFold raw;fol_unfold_begin(&raw,require_graph_apply(state));in=match(in,set_in(at(old,k),before));fol_fold_end(&raw);
-      in=fol_eq_rewrite_bounded(in,arg(sets.In,logic_eq_symmetry(same),before,false),NULL);
-      branches[0]=logic_or_intro(in,set_in(z,set_singleton(Y)),false);
-      h=both(g,eq_value(k,n));same=equal_chain(logic_weaken(h,value),arg(require_graph_apply(state),logic_and_right(logic_assume(h)),f,true));
-      same=equal_chain(same,under(h,eq_law("list-snoc-last",X,Y)));
-      in=fol_rewrite_reverse(same,set_singleton_membership(z,Y));
-      branches[1]=logic_or_intro(in,set_in(z,before),true);
-      result=fol_rewrite_reverse(logic_or_cases(cases,branches[0],branches[1]),set_union2_membership(z,before,set_singleton(Y)));
-    } else {
-      Theorem cases=fol_rewrite(member,set_union2_membership(z,before,set_singleton(Y))),branches[2];
-      for(unsigned last=0;last<2;++last) {
-        Symbol h=both(g,set_in(z,last?set_singleton(Y):before)),k;Theorem same,inside;
-        if(!last) {
-          Theorem origin=fol_eq_rewrite_bounded(logic_and_right(logic_assume(h)),arg(sets.In,logic_weaken(h,orr),z,true),NULL);
-          origin=fol_rewrite(origin,set_image_membership(z,fun_domain(old),at(ctx_lift(old),context.Bvar0)));
-          k=fol_witness(get_thm(origin)->y,true);Theorem parts=fol_exists_eliminate(origin);
-          inside=fol_eq_rewrite_bounded(logic_and_left(parts),arg(sets.In,logic_weaken(h,olddomain),k,true),NULL);
-          same=equal_chain(logic_and_right(parts),logic_eq_symmetry(use("list-snoc-old-value",X,term(boolean.Pair,Y,k),inside)));
-          inside=logic_or_intro(inside,eq_value(k,n),false);
-        } else {
-          k=n;same=fol_rewrite(logic_and_right(logic_assume(h)),set_singleton_membership(z,Y));
-          same=equal_chain(same,under(h,proof_symm(eq_law("list-snoc-last",X,Y))));
-          inside=logic_or_intro(under(h,proof_refl(n)),set_in(n,n),true);
-        }
-        inside=fol_rewrite_reverse(inside,exact(set_law("successor-membership",n,k)));
-        inside=fol_eq_rewrite_bounded(inside,arg(sets.In,logic_weaken(h,logic_eq_symmetry(equal_chain(domain,successor))),k,true),NULL);
-        Theorem law=fun_apply_range(f,k),in=bool_implication_transitive(match(bool_implications_conjoin(logic_weaken(h,ff),inside),get_thm(law)->x),law);
-        FolFold raw;fol_unfold_begin(&raw,require_graph_apply(state));in=match(in,set_in(at(f,k),range));fol_fold_end(&raw);
-        branches[last]=fol_eq_rewrite_bounded(in,arg(sets.In,logic_eq_symmetry(same),range,false),NULL);
+/* Range membership through named graph application. */
+static Theorem list_range_origin(Symbol f,Symbol z,Theorem member,Theorem function,Symbol *k) {
+  Theorem values=range_values(f,function);
+  member=fol_eq_rewrite_bounded(member,arg(sets.In,values,z,true),NULL);
+  member=fol_rewrite(member,set_image_membership(z,fun_domain(f),at(ctx_lift(f),context.Bvar0)));
+  *k=fol_witness(get_thm(member)->y,true);return fol_exists_eliminate(member);
+}
+static Theorem list_range_member(Symbol f,Symbol k,Theorem function,Theorem member) {
+  Theorem law=fun_apply_range(f,k),t=bool_implication_transitive(match(bool_implications_conjoin(function,member),get_thm(law)->x),law);
+  FolFold raw;fol_unfold_begin(&raw,require_graph_apply(state));t=match(t,set_in(at(f,k),fun_image(f)));fol_fold_end(&raw);return t;
+}
+static Theorem concat_image(void) {
+  Symbol f=cat(X,Y),a=norm(X),b=norm(Y),n=len(X),m=len(Y),range=fun_image(f),target=set_union2(fun_image(a),fun_image(b));
+  Theorem validities[]={logic_from_truth(boolean.True,truth("list-concat-valid",X,Y)),logic_from_truth(boolean.True,truth("to-list-valid",X,X)),logic_from_truth(boolean.True,truth("to-list-valid",Y,Y))};
+  Theorem functions[]={logic_and_left(list_parts(f,validities[0])),logic_and_left(list_parts(a,validities[1])),logic_and_left(list_parts(b,validities[2]))};
+  Theorem domain=equal_chain(logic_eq_symmetry(valid_length_at(f,validities[0])),under(boolean.True,eq_law("list-concat-length",X,Y))),inclusions[2];
+  for(unsigned reverse=0;reverse<2;++reverse){
+    Symbol from=reverse?target:range,to=reverse?range:target,z=set_subset_witness(from,to),g=both(boolean.True,set_in(z,from));Theorem member=logic_and_right(logic_assume(g)),result,branches[2];
+    if(!reverse){
+      Symbol k;Theorem origin=list_range_origin(f,z,member,logic_weaken(g,functions[0]),&k),km=fol_eq_rewrite_bounded(logic_and_left(origin),arg(sets.In,logic_weaken(g,domain),k,true),NULL);
+      Symbol shifted;Theorem partition=sum_partition(n,m,length_nat(X,g),length_nat(Y,g)),cases=interval_cases(n,k,partition,km,&shifted);ThmBody alternatives=app(get_thm(cases)->y,boolean.Or);
+      for(unsigned side=0;side<2;++side){
+        Symbol h=both(g,side?alternatives.y:alternatives.x),index=k;Theorem indexMember=logic_and_right(logic_assume(h)),same=logic_weaken(h,logic_and_right(origin));
+        if(side){Theorem ex=fol_rewrite(indexMember,set_image_membership(k,m,add(ctx_lift(n),context.Bvar0)));index=fol_witness(get_thm(ex)->y,true);Theorem picked=fol_exists_eliminate(ex);indexMember=logic_and_left(picked);Theorem indexEq=match(logic_and_right(picked),eq_value(k,add(n,index)));same=equal_chain(same,arg(require_graph_apply(state),indexEq,f,true));same=equal_chain(same,right_at(X,Y,index,indexMember));}
+        else same=equal_chain(same,left_at(X,Y,index,indexMember));
+        Symbol source=side?b:a;Theorem sourceDomain=under(h,length_def(side?Y:X));indexMember=fol_eq_rewrite_bounded(indexMember,arg(sets.In,sourceDomain,index,true),NULL);
+        Theorem in=list_range_member(source,index,logic_weaken(h,functions[side+1]),indexMember);in=fol_eq_rewrite_bounded(in,arg(sets.In,logic_eq_symmetry(same),fun_image(source),false),NULL);
+        branches[side]=logic_or_intro(in,set_in(z,fun_image(side?a:b)),side);
+      }
+      result=fol_rewrite_reverse(logic_or_cases(cases,branches[0],branches[1]),set_union2_membership(z,fun_image(a),fun_image(b)));
+    }else{
+      Theorem cases=fol_rewrite(member,set_union2_membership(z,fun_image(a),fun_image(b)));
+      for(unsigned side=0;side<2;++side){
+        Symbol source=side?b:a,h=both(g,set_in(z,fun_image(source))),k;Theorem origin=list_range_origin(source,z,logic_and_right(logic_assume(h)),logic_weaken(h,functions[side+1]),&k);
+        Theorem km=fol_eq_rewrite_bounded(logic_and_left(origin),arg(sets.In,under(h,proof_symm(length_def(side?Y:X))),k,true),NULL);
+        Theorem partition=sum_partition(n,m,length_nat(X,h),length_nat(Y,h)),inside=side?logic_and_left(logic_and_left(sum_right(n,m,k,length_nat(X,h),length_nat(Y,h),km))):sum_left(n,k,partition,km);
+        Symbol index=side?add(n,k):k;Theorem value=side?right_at(X,Y,k,km):left_at(X,Y,k,km),same=equal_chain(logic_and_right(origin),logic_eq_symmetry(value));
+        inside=fol_eq_rewrite_bounded(inside,arg(sets.In,logic_weaken(h,logic_eq_symmetry(domain)),index,true),NULL);
+        Theorem in=list_range_member(f,index,logic_weaken(h,functions[0]),inside);branches[side]=fol_eq_rewrite_bounded(in,arg(sets.In,logic_eq_symmetry(same),range,false),NULL);
       }
       result=logic_or_cases(cases,branches[0],branches[1]);
     }
-    inclusions[reverse]=set_subset_intro(a,b,logic_curry(result));
+    inclusions[reverse]=set_subset_intro(from,to,logic_curry(result));
   }
-  (void)next;
   return logic_close(fol_rewrite(bool_implications_conjoin(inclusions[0],inclusions[1]),set_extensionality(range,target)));
+}
+static Theorem snoc_image(void) {
+  Theorem result=chain(proof_diagonal_congruence(require_function_image(state),opened(require_list_snoc(state),X,Y)),eq_law("list-concat-image",X,single(Y)));
+  Theorem singleImage=chain(proof_diagonal_congruence(require_function_image(state),normalized_single(Y)),eq_law("list-singleton-image",Y,Y));
+  result=chain(result,proof_congruence(sets.Union2,proof_refl(fun_image(norm(X))),singleImage));
+  return proof_equation(eq_introduce(result));
+}
+
+/* No property of the binder body is needed on an empty domain. */
+static Theorem map_empty(void) {
+  Symbol map=require_list_map(state),graph=require_function_graph(state);
+  Theorem outer=opened(map,boolean.False,Y);
+  ThmBody g=app(get_thm(outer)->f,graph);
+  Theorem length=eq_law("list-length-empty",X,Y);
+  Theorem result=chain(outer,proof_congruence(graph,length,proof_refl(g.y)));
+  result=chain(result,opened(graph,boolean.False,g.y));
+  ThmBody image=app(get_thm(result)->f,sets.Image);
+  result=chain(result,set_image_empty(image.y));
+  return eq_introduce(result);
 }
 
 typedef Theorem (*Derivation)(void);
+#include "destructors.inc"
+#include "finite.inc"
+#include "sequences.inc"
+#include "maps.inc"
 static Derivation derivation(const char *n) {
+  if(!strcmp(n,"list-map-valid"))return map_valid;
+  if(!strcmp(n,"list-map-length"))return map_length;
+  if(!strcmp(n,"list-map-value"))return map_value;
+  if(!strcmp(n,"list-map-singleton"))return map_singleton;
+  if(!strcmp(n,"list-map-concat"))return map_concat;
+  if(!strcmp(n,"list-map-cons"))return map_cons;
+  if(!strcmp(n,"list-map-empty"))return map_empty;
+  if(!strcmp(n,"list-cons-tail-value"))return cons_tail_value;
+  if(!strcmp(n,"list-cons-equality"))return cons_equality;
+  if(!strcmp(n,"list-concat-equality"))return concat_equality;
+  if(!strcmp(n,"list-nonempty-decomposition"))return nonempty_decomposition;
+  if(!strcmp(n,"list-tail-cons"))return tail_cons;
+  if(!strcmp(n,"list-tail-empty"))return tail_empty;
+  if(!strcmp(n,"list-tail-normalized"))return tail_normalized;
+  if(!strcmp(n,"list-concat-image"))return concat_image;
+  if(!strcmp(n,"finite-predicate-chain"))return finite_predicate_chain;
+  if(!strcmp(n,"finite-sequence-constant"))return finite_sequence_constant;
+  if(!strcmp(n,"list-index-induction"))return list_index_induction;
+  if(!strcmp(n,"bounded-induction"))return bounded_induction;
+  if(!strcmp(n,"list-finite"))return list_finite;
+  if(!strcmp(n,"list-image-finite"))return list_image_finite;
+  if(!strcmp(n,"list-cardinality"))return list_cardinality;
+  if(!strcmp(n,"list-image-cardinality"))return list_image_cardinality;
+  if(!strcmp(n,"finite-list-enumeration"))return finite_list_enumeration;
+  if(!strcmp(n,"finite-list-image"))return finite_list_image;
   if (!strcmp(n,"list-snoc-image")) return snoc_image;
   if (!strcmp(n,"list-singleton-image")) return singleton_image;
   if (!strcmp(n,"list-length-valid")) return length_valid;
@@ -966,6 +1004,8 @@ static Derivation derivation(const char *n) {
 
   if (!strcmp(n, "list-concat-assoc"))
     return concat_assoc;
+  if (!strcmp(n, "list-cons-normalized"))
+    return cons_normalized;
   if (!strcmp(n, "list-cons-valid"))
     return cons_valid;
   if (!strcmp(n, "list-snoc-valid"))
@@ -986,14 +1026,58 @@ bool list_proof_available(const DefinitionChallenge *c) {
 }
 static void dependencies(const char *name) {
   const char *deps[12] = {0};
+  if(!strcmp(name,"list-concat-equality")){
+    deps[0]="list-concat-left-value";deps[1]="list-concat-right-value";
+    deps[2]="list-concat-length";deps[3]="list-concat-normalized";
+    deps[4]="to-list-valid";deps[5]="list-length-normalized";
+    deps[6]="to-list-identity";deps[7]="list-length-natural";
+    require_arithmetic_theorem(state,arithmetic_challenge("int-add-cancel-left"));
+    require_arithmetic_theorem(state,arithmetic_challenge("int-natural"));
+    require_arithmetic_theorem(state,arithmetic_challenge("to-int-identity"));
+    (void)fun_extensionality(X,Y);
+  }
+  if(!strcmp(name,"list-cons-equality")){deps[0]="list-cons-head";deps[1]="list-tail-cons";deps[2]="list-cons-normalized";}
+  if(!strcmp(name,"list-cons-normalized")){deps[0]="to-list-identity";deps[1]="list-singleton-valid";deps[2]="list-concat-normalized";}
+  if(!strcmp(name,"list-cons-tail-value")) {
+    deps[0]="list-concat-right-value";deps[1]="list-singleton-length";deps[2]="list-length-natural";
+    require_set_theory_theorem(state,set_theory_challenge("nat-member"));
+    require_arithmetic_theorem(state,arithmetic_challenge("int-add-comm"));
+    (void)arithmetic_natural_successor_add(state,logic_assume(nat(X)));
+  }
+  if(!strcmp(name,"list-nonempty-decomposition")) {
+    deps[0]="list-length-natural";deps[1]="to-list-valid";deps[2]="list-length-normalized";
+    deps[3]="to-list-identity";deps[4]="list-cons-valid";deps[5]="list-cons-length";
+    deps[6]="list-cons-head";deps[7]="list-cons-tail-value";
+    const char*names[]={"nat-predecessor","nat-member","ordinal-successor-comparison"};
+    for(size_t i=0;i<sizeof names/sizeof*names;++i)
+      require_set_theory_theorem(state,set_theory_challenge(names[i]));
+    require_arithmetic_theorem(state,arithmetic_challenge("to-nat-identity"));
+    require_arithmetic_theorem(state,arithmetic_challenge("int-add-comm"));
+    (void)arithmetic_natural_successor_add(state,logic_assume(nat(X)));
+    (void)fun_extensionality(X,Y);
+  }
+  if(!strcmp(name,"list-tail-cons")) {
+    deps[0]="list-cons-length";deps[1]="list-cons-valid";deps[2]="to-list-identity";
+    deps[3]="to-list-valid";deps[4]="list-concat-right-value";deps[5]="list-singleton-length";
+    require_set_theory_theorem(state,set_theory_challenge("nat-successor-union"));
+    require_arithmetic_theorem(state,arithmetic_challenge("to-nat-identity"));
+    (void)fun_extensionality(X,Y);
+  }
+  if(!strcmp(name,"list-tail-empty"))deps[0]="list-length-empty";
+  if(!strcmp(name,"list-tail-normalized")){deps[0]="list-length-normalized";deps[1]="to-list-idempotent";}
+
+  if(!strcmp(name,"list-index-induction")){deps[0]="bounded-induction";deps[1]="list-length-natural";}
+  if(!strcmp(name,"list-concat-image")) {deps[0]="list-concat-valid";deps[1]="to-list-valid";deps[2]="list-length-valid";deps[3]="list-concat-length";deps[4]="list-concat-left-value";deps[5]="list-concat-right-value";(void)fun_range_evaluation(X);}
+  if(!strcmp(name,"list-snoc-image")) {deps[0]="list-concat-image";deps[1]="list-singleton-image";deps[2]="list-singleton-valid";deps[3]="to-list-identity";}
+
   if (!strcmp(name,"list-length-valid")) deps[0]="to-list-identity";
   if (!strcmp(name,"list-snoc-old-value")) deps[0]="list-concat-left-value";
-  if (!strcmp(name,"list-snoc-characterization") || !strcmp(name,"list-snoc-image")) {
+  if (!strcmp(name,"list-snoc-characterization")) {
     deps[0]="list-length-valid";deps[1]="list-snoc-valid";deps[2]="list-snoc-length";deps[3]="list-snoc-old-value";deps[4]="list-snoc-last";
     require_set_theory_theorem(state,set_theory_challenge("successor-membership"));
     require_arithmetic_theorem(state,arithmetic_challenge("to-nat-identity"));
     (void)fun_extensionality(X,Y);
-    if (!strcmp(name,"list-snoc-image")) { (void)fun_range_evaluation(X); deps[5]="to-list-valid"; }
+
   }
   if (!strcmp(name, "list-concat-assoc")) {
     deps[0] = "list-concat-left-value";
@@ -1078,6 +1162,7 @@ static void dependencies(const char *name) {
     deps[0] = "list-length-normalized";
     deps[1] = "to-list-idempotent";
   }
+  if(!strcmp(name,"list-map-empty"))deps[0]="list-length-empty";
   for (unsigned i = 0; i < 12 && deps[i]; ++i)
     require_list_theorem(state, list_challenge(deps[i]));
   if (!strcmp(name, "list-empty") || !strcmp(name, "list-singleton-valid"))
@@ -1100,6 +1185,8 @@ static Theorem build(void *data) {
   state = r->s;
   axioms_prove_metadata();
   dependencies(r->c->name);
+  finite_list_dependencies(r->c->name);
+  map_dependencies(r->c->name);
   (void)ite_same_then(X, Y, X, Y);
   FolOperator ops[] = {{require_is_list(state), 0, 1},
                        {require_to_list(state), 0, 1},
@@ -1118,6 +1205,8 @@ static Theorem build(void *data) {
                        {require_natural_successor(state), 0, 1}};
   FolFold folds[15];
   fol_operators_begin(folds, 15, ops);
+  FolFold map_fold;bool mapping=!strncmp(r->c->name,"list-map-",9);
+  if(mapping){FolOperator op={require_list_map(state),2,2};fol_operators_begin(&map_fold,1,&op);}
   bool shortcut = !strncmp(r->c->name, "list-cons-", 10) ||
                   !strncmp(r->c->name, "list-snoc-", 10);
   FolFold shortcut_fold;
@@ -1125,14 +1214,18 @@ static Theorem build(void *data) {
     fol_unfold_begin(&shortcut_fold, !strncmp(r->c->name, "list-cons-", 10)
                                          ? require_list_cons(state)
                                          : require_list_snoc(state));
+  FolFold cardinalFolds[2];bool cardinalInterface=!strcmp(r->c->name,"list-finite")||!strcmp(r->c->name,"list-image-finite")||!strcmp(r->c->name,"list-cardinality")||!strcmp(r->c->name,"list-image-cardinality")||!strncmp(r->c->name,"finite-list-",12);
+  if(cardinalInterface){fol_fold_begin(cardinalFolds,require_finite(state));fol_fold_begin(cardinalFolds+1,require_cardinality(state));}
   proof_profile_enter(r->c->name);
   Theorem t = proof_equation(derivation(r->c->name)()),
           d = opened(r->symbol, X, Y);
   t = chain(t, fol_equal(get_thm(t)->f, get_thm(d)->f));
   t = chain(t, proof_symm(d));
   proof_profile_leave();
+  if(cardinalInterface){fol_fold_end(cardinalFolds+1);fol_fold_end(cardinalFolds);}
   if (shortcut)
     fol_fold_end(&shortcut_fold);
+  if(mapping)fol_operators_end(&map_fold,1);
   fol_operators_end(folds, 15);
   state = previous;
   return t;
@@ -1168,4 +1261,48 @@ Theorem list_function(DefinitionState *s,Symbol x,Theorem is_list) {
 Theorem list_from_function(DefinitionState *s,Symbol x,Theorem function,Theorem natural_domain) {
   DefinitionState *previous=state;state=s;
   Theorem t=make_list(x,function,natural_domain);state=previous;return t;
+}
+
+Theorem list_extensionality(DefinitionState *s,Symbol a,Symbol b,Theorem va,
+    Theorem vb,Theorem lengths,Theorem (*values)(Symbol,Symbol,void *),void *data) {
+  DefinitionState *previous=state;state=s;
+  FolFold domain;fol_unfold_begin(&domain,require_function_domain(s));
+  Theorem t=list_extensional(a,b,va,vb,lengths,values,data);
+  fol_fold_end(&domain);state=previous;return t;
+}
+
+/* Zero length characterizes the normalized empty list. Extensionality has no
+ * value obligations: every purported index lies in the empty domain. */
+static Theorem zero_length_value(Symbol k,Symbol g,void*unused){
+  (void)unused;
+  Theorem member=logic_extract(g,set_in(k,len(norm(X))));
+  Theorem length_view=proof_congruence(sets.In,proof_refl(k),eq_law("list-length-normalized",X,Y));
+  member=logic_rewrite(match(member,get_thm(length_view)->out),length_view);
+  Theorem size=logic_extract(g,eq_value(len(X),boolean.False));
+  Theorem transport=arg(sets.In,size,k,true);
+  member=logic_eq_rewrite(match(member,app(get_thm(transport)->y,equality_axioms.Eq).x),transport);
+  member=match(member,set_in(k,boolean.False));
+  Theorem no=chain(proof_diagonal_congruence(boolean.Not,set_empty(k)),bool_evaluate(neg(boolean.False)));
+  Symbol target=eq_value(term(require_graph_apply(state),norm(X),k),term(require_graph_apply(state),boolean.False,k));
+  return logic_contradiction(member,logic_from_truth(g,proof_symm(no)),target);
+}
+static Theorem zero_length_build(void*data){
+  DefinitionState*previous=state;state=data;
+  Symbol g=eq_value(len(X),boolean.False);
+  Theorem va=logic_from_truth(g,truth("to-list-valid",X,Y)),vb=logic_from_truth(g,truth("list-empty",X,Y));
+  Theorem lengths=equal_chain(under(g,eq_law("list-length-normalized",X,Y)),logic_assume(g));
+  lengths=equal_chain(lengths,under(g,proof_symm(eq_law("list-length-empty",X,Y))));
+  Theorem t=list_extensionality(state,norm(X),boolean.False,va,vb,lengths,zero_length_value,NULL);
+  state=previous;return proof_equation(t);
+}
+Theorem list_empty_from_length(DefinitionState*s,Symbol x,Theorem zero_length){
+  ScratchMark mark=theory_scratch_mark();
+  Symbol length=require_list_length(s),normal=require_to_list(s);
+  fol_prove_unary(length);fol_prove_unary(normal);
+  Symbol formula=term(boolean.Impl,eq_value(unary(length,X),boolean.False),eq_value(unary(normal,X),boolean.False));
+  Theorem rule=lemma_require("lemma.lists.zero-length.v1",(ThmBody){boolean.True,formula,X,Y},zero_length_build,s);
+  rule=proof_equation(proof_template_instantiate(rule,x,Y));
+  ThmBody r=app(get_thm(rule)->f,boolean.Impl);
+  Theorem t=logic_apply(logic_from_truth(get_thm(zero_length)->x,rule),fol_align_conclusion(zero_length,r.x));
+  return theory_scratch_return(mark,t);
 }

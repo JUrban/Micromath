@@ -186,6 +186,16 @@ static Symbol set_parity_invariant(DefinitionState *s) {
   Operations o=operations(s);Symbol parity=require_set_parity(s),eqp=require_equipotent(s);
   return E(IMP(A(eqp,R(X),R(Y)),EQ(U(parity,R(X)),U(parity,R(Y)))));
 }
+/* No order or noncrossing hypothesis: every finite fixed-point-free
+ * involution has an even domain. Application stays in the function interface. */
+static Symbol finite_involution_even(DefinitionState *s) {
+  Operations o=operations(s);Symbol finite=require_finite(s),parity=require_set_parity(s),
+    function=require_function(s),domain=require_function_domain(s),at=require_graph_apply(s);
+  const DefinitionExpr *d=U(domain,R(X)),*v=A(at,L(R(X)),B);
+  const DefinitionExpr *law=AI(IN(B,L(d)),AND(IN(v,L(d)),
+    AND(EQ(A(at,L(R(X)),v),B),NOT(EQ(v,B)))));
+  return E(IMP(AND(U(finite,d),AND(U(function,R(X)),law)),EQ(U(parity,d),R(o.empty))));
+}
 static Symbol finite_parity_disjoint_union(DefinitionState *s) {
   Operations o=operations(s);Symbol parity=require_set_parity(s),finite=require_finite(s),join=definition_symbol(s,"set.Union2"),disjoint=definition_symbol(s,"set.Disjoint"),xor=require_xor(s);
   return E(IMP(AND(U(finite,R(X)),AND(U(finite,R(Y)),A(disjoint,R(X),R(Y)))),EQ(U(parity,A(join,R(X),R(Y))),A(xor,U(parity,R(X)),U(parity,R(Y))))));
@@ -468,7 +478,61 @@ static Symbol nat_cardinality_product(DefinitionState *s) {
 }
 #define CHALLENGE(name,desc,arity,build) \
   {name,desc,{"challenge.cardinals." name ".v1",NULL,arity,0,build,NULL}}
+static Symbol function_domain_equipotent(DefinitionState *s) {
+  Operations o=operations(s);Symbol fn=require_function(s),dom=require_function_domain(s),eqp=require_equipotent(s);
+  return E(IMP(U(fn,R(X)),A(eqp,R(X),U(dom,R(X)))));
+}
+static Symbol function_cardinality(DefinitionState *s) {
+  Operations o=operations(s);Symbol fn=require_function(s),dom=require_function_domain(s),card=require_cardinality(s);
+  return E(IMP(U(fn,R(X)),EQ(U(card,R(X)),U(card,U(dom,R(X))))));
+}
+static Symbol finite_function(DefinitionState *s) {
+  Operations o=operations(s);Symbol fn=require_function(s),dom=require_function_domain(s),finite=require_finite(s);
+  return E(IMP(AND(U(fn,R(X)),U(finite,U(dom,R(X)))),U(finite,R(X))));
+}
+static Symbol finite_function_image(DefinitionState *s) {
+  Operations o=operations(s);Symbol fn=require_function(s),dom=require_function_domain(s),finite=require_finite(s),im=require_function_image(s);
+  return E(IMP(AND(U(fn,R(X)),U(finite,U(dom,R(X)))),U(finite,U(im,R(X)))));
+}
+static Symbol finite_image_cardinality(DefinitionState *s) {
+  Operations o=operations(s);Symbol finite=require_finite(s),card=require_cardinality(s);
+  return E(IMP(U(finite,R(X)),A(o.subset,U(card,A(o.image,R(X),R(Y))),U(card,R(X)))));
+}
+static Symbol finite_function_image_cardinality(DefinitionState *s) {
+  Operations o=operations(s);Symbol fn=require_function(s),dom=require_function_domain(s),finite=require_finite(s),im=require_function_image(s),card=require_cardinality(s);
+  return E(IMP(AND(U(fn,R(X)),U(finite,U(dom,R(X)))),A(o.subset,U(card,U(im,R(X))),U(card,U(dom,R(X))))));
+}
+static Symbol finite_injective_endomorphism(DefinitionState *s) {
+  Operations o=operations(s);Symbol inj=require_injective_function(s),dom=require_function_domain(s),im=require_function_image(s),finite=require_finite(s);
+  return E(IMP(AND(U(finite,U(dom,R(X))),AND(U(inj,R(X)),A(o.subset,U(im,R(X)),U(dom,R(X))))),EQ(U(im,R(X)),U(dom,R(X)))));
+}
+static Symbol injective_filter_cardinality(DefinitionState *s) {
+  Operations o=operations(s);Symbol inj=require_injective_function(s),dom=require_function_domain(s),im=require_function_image(s),
+    card=require_cardinality(s),select=require_select(s),at=require_graph_apply(s),keep=require_ctx_keep(s),
+    let=definition_symbol(s,"context.Let"),comp=definition_symbol(s,"context.Comp"),tail=definition_symbol(s,"context.Tail");
+  const DefinitionExpr *body=A(let,A(at,L(R(X)),B),A(comp,R(Y),U(keep,R(tail))));
+  return E(IMP(U(inj,R(X)),EQ(U(card,A(select,U(dom,R(X)),body)),U(card,A(select,U(im,R(X)),R(Y))))));
+}
+/* Counting a predicate over a normalized natural prefix. The predicate keeps
+ * its own bound argument inside the recursion's (index,accumulator) binder. */
+static Symbol natural_filter_count(DefinitionState *s) {
+  Operations o=operations(s);Symbol select=require_select(s),card=require_cardinality(s),
+    normal=require_to_nat(s),rec=require_natural_recursion(s),next=require_natural_successor(s),keep=require_ctx_keep(s),
+    let=definition_symbol(s,"context.Let"),comp=definition_symbol(s,"context.Comp"),tail=definition_symbol(s,"context.Tail");
+  const DefinitionExpr *body=A(comp,R(Y),U(keep,R(tail))),*value=U(o.p1,B),
+    *step=A(o.ite,A(let,U(o.p0,B),body),PAIR(U(next,value),value));
+  return E(EQ(U(card,A(select,U(normal,R(X)),R(Y))),A(rec,PAIR(R(o.empty),U(normal,R(X))),step)));
+}
 static const DefinitionChallenge challenges[]={
+  CHALLENGE("finite-injective-endomorphism","An injective function on a finite set into itself is onto",1,finite_injective_endomorphism),
+  {"injective-filter-cardinality","An injection preserves the cardinality of predicate-selected indices and values",{"challenge.cardinals.injective-filter-cardinality.v1",NULL,2,2,injective_filter_cardinality,NULL}},
+  {"natural-filter-count","Counting a predicate equals the cardinality of selected natural indices",{"challenge.cardinals.natural-filter-count.v1",NULL,2,2,natural_filter_count,NULL}},
+  CHALLENGE("function-domain-equipotent","A function graph is equipotent to its domain",1,function_domain_equipotent),
+  CHALLENGE("function-cardinality","Function graph and domain have equal cardinalities",1,function_cardinality),
+  CHALLENGE("finite-function","A function on a finite domain has a finite graph",1,finite_function),
+  CHALLENGE("finite-function-image","A function on a finite domain has a finite image",1,finite_function_image),
+  {"finite-image-cardinality","Image cardinality is bounded by its finite source",{"challenge.cardinals.finite-image-cardinality.v1",NULL,2,2,finite_image_cardinality,NULL}},
+  CHALLENGE("finite-function-image-cardinality","Finite function image cardinality is bounded by domain cardinality",1,finite_function_image_cardinality),
   CHALLENGE("ordinal-no-containing-set","No set contains every ordinal",1,no_ordinal_container),
   CHALLENGE("choice-enumeration-recursion","Choice enumeration obeys its recursion equation",2,enumeration_recursion),
   CHALLENGE("choice-enumeration-graph","The enumeration graph is a function on its stage",2,enumeration_graph),
@@ -515,6 +579,7 @@ static const DefinitionChallenge challenges[]={
   CHALLENGE("set-parity-distinct-pair","A pair of distinct elements has even parity",2,set_parity_distinct_pair),
   CHALLENGE("set-parity-rounded","Set parity is a rounded Boolean",1,set_parity_rounded),
   CHALLENGE("set-parity-invariant","Equipotence preserves set parity",2,set_parity_invariant),
+  CHALLENGE("finite-involution-even","A finite fixed-point-free involution has an even domain",1,finite_involution_even),
   CHALLENGE("finite-parity-disjoint-union","Parity of a disjoint finite union is exclusive-or of the parities",2,finite_parity_disjoint_union),
   CHALLENGE("symmetric-difference-membership","Symmetric-difference membership is exclusive-or",2,symmetric_difference_membership),
   CHALLENGE("finite-parity-symmetric-difference","Finite symmetric difference has exclusive-or parity",2,finite_parity_symmetric_difference),

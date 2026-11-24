@@ -97,4 +97,39 @@ Theorem set_difference_union(Symbol a,Symbol b,Symbol c);
 Theorem set_upair_exhaust(Symbol a,Symbol b,Symbol x,Symbol y);
 /* image({a},body) = {let(a,body)}. */
 Theorem set_image_singleton(Symbol a,Symbol body);
+/* disjoint(a,c) && disjoint(b,c) -> disjoint(union(a,b),c). */
+Theorem set_disjoint_union(Symbol a,Symbol b,Symbol c);
+/* subset(a,{p}) && in(p,a) -> eq(a,{p}). */
+Theorem set_singleton_upper_equal(Symbol a,Symbol p);
+/* subset(intersection(a,b),{p}) && not(in(p,b)) -> disjoint(a,b). */
+Theorem set_disjoint_point(Symbol a,Symbol b,Symbol p);
+/* allImpl(b in A,P) && allImpl(b in B,P) -> allImpl(b in union(A,B),P). */
+Theorem set_all_union(Symbol a,Symbol b,Symbol predicate);
+/* roundBool(let(a,P)) -> allImpl(b in singleton(a),P). */
+Theorem set_all_singleton(Symbol a,Symbol predicate);
+/* allImpl(b in empty,P) = True. */
+Theorem set_all_empty(Symbol predicate);
+/* allImpl(b in union(A,{x}),P) =
+ * and(allImpl(b in A,P),roundBool(let(x,P))). No typing premises. */
+Theorem set_all_insert(Symbol a,Symbol x,Symbol predicate);
+/* in(p,A) -> subset(singleton(p),A). */
+Theorem set_singleton_subset_member(Symbol p,Symbol a);
+/* subset(a,c) && subset(b,d) -> subset(intersection(a,b),intersection(c,d)). */
+Theorem set_intersection_monotone(Symbol a,Symbol b,Symbol c,Symbol d);
+/* Bounds on intersection(a,c) and intersection(b,c) bound intersection(union(a,b),c). */
+Theorem set_intersection_union_bound(Symbol a,Symbol b,Symbol c,Symbol target);
+/* disjoint(a,b) -> subset(intersection(a,b),target). */
+Theorem set_disjoint_intersection_subset(Symbol a,Symbol b,Symbol target);
+/* ((a intersect c) subset s && (b intersect c) subset t) && disjoint(s,t)
+ * -> disjoint(a intersect b,c). */
+Theorem set_intersection_bounds_disjoint(Symbol a,Symbol b,Symbol c,Symbol s,Symbol t);
+/* subset(intersection(a,b),c) && disjoint(a,c) -> disjoint(a,b). */
+Theorem set_intersection_bound_disjoint(Symbol a,Symbol b,Symbol c);
+/* subset(a intersect b,c) && disjoint(a intersect b,c) -> disjoint(a,b). */
+Theorem set_separated_intersection_disjoint(Symbol a,Symbol b,Symbol c);
+/* (subset(a,c) && subset(b,d)) && (subset(c intersect d,q) && disjoint(a,q))
+ * -> disjoint(a,b). */
+Theorem set_restricted_intersection_disjoint(Symbol a,Symbol b,Symbol c,Symbol d,Symbol q);
+/* disjoint(a,b) && (in(p,a) && in(q,b)) -> not(eq(p,q)). */
+Theorem set_disjoint_members_distinct(Symbol a,Symbol b,Symbol p,Symbol q);
 #endif

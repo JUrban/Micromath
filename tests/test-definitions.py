@@ -15,6 +15,7 @@ with tempfile.TemporaryDirectory(prefix='definitions-') as directory:
     base, partial, goal, repeated, state, proof = [root/n for n in
         ('base.umd','partial.umd','goal.umd','repeated.umd','state.umd','proof.ump')]
     run('./build-axioms','--fragment','finitary',base)
+    run('./build/tests/test-definitions','collect-constants',base,'-')
     run('./build/tests/test-definitions','auxiliary-adapter',base,repeated)
     run('./build/tests/test-definitions','auxiliary',base,partial)
     run('./build/tests/test-definitions','auxiliary-load',partial,repeated)

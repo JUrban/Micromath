@@ -195,6 +195,22 @@ int main(int argc, char **argv) {
   enum { kinds=51 };
   ThmBody expected[2][kinds];
   proof_recipes_begin_standard(64,false);
+  /* Closed-definition recognition must not invent constancy for variables,
+   * operations or terms containing them. Its retained proof is reusable. */
+  theory_require(!proof_constant_definition(X) && !proof_constant_definition(Y) &&
+                 !proof_constant_definition(boolean.Pair) &&
+                 !proof_constant_definition(term(boolean.Pair,boolean.True,X)),
+                 "open definitions are not constant");
+  Symbol closed=term(boolean.Pair,boolean.True,boolean.False);
+  Theorem constant=proof_constant_definition(closed);
+  ThmBody first=*get_thm(constant),second=*get_thm(constant+1);
+  same(constant,(ThmBody){closed,closed,X,X});
+  same(constant+1,(ThmBody){closed,closed,Y,Y});
+  theory_require(first.out==second.out,"closed definition constancy pair");
+  uint64_t constant_calls=record_proof_input_steps();
+  theory_require(proof_constant_definition(closed)==constant &&
+                 record_proof_input_steps()==constant_calls,
+                 "closed definition constancy reused without kernel calls");
   uint64_t start=record_proof_input_steps();
   for (unsigned i=0;i<2;++i) for (unsigned kind=0;kind<kinds;++kind) {
     ScratchMark mark=theory_scratch_mark();

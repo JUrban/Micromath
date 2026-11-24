@@ -63,6 +63,19 @@ static void lemmas(Symbol graph, Symbol a, Symbol b) {
   equation(set_union_empty(a),set_union2(boolean.False,a),a);
   equation(set_union_insert(a,b,graph),set_union2(a,set_union2(b,set_singleton(graph))),set_union2(set_union2(a,b),set_singleton(graph)));
   arrow(set_disjoint_insert_parts(a,b,graph),set_disjoint(a,set_union2(b,set_singleton(graph))),and(set_disjoint(a,b),unary(boolean.Not,set_in(graph,a))));
+  equation(fun_restrict_domain_intersection(graph,a),fun_domain(fun_restrict(graph,a)),set_intersect2(fun_domain(graph),a));
+  Symbol involution_value=fun_apply(ctx_lift(graph),context.Bvar0);
+  Symbol involution=quant_all_implies(set_in(context.Bvar0,ctx_lift(fun_domain(graph))),
+    and(set_in(involution_value,ctx_lift(fun_domain(graph))),
+        eq_value(fun_apply(ctx_lift(graph),involution_value),context.Bvar0)));
+  arrow(fun_involution_range(graph),and(fun_function(graph),involution),eq_value(fun_image(graph),fun_domain(graph)));
+  Symbol involution_guard=and(fun_function(graph),fun_involution_condition(graph));
+  arrow(fun_involution_injective(graph),involution_guard,fun_injective(graph));
+  Symbol half=fun_involution_half(graph),rest=set_difference(fun_domain(graph),half),restricted=fun_restrict(graph,half);
+  arrow(fun_involution_half_flip(graph,a),and(fun_involution_condition(graph),set_in(a,fun_domain(graph))),
+    eq_value(set_in(a,half),unary(boolean.Not,set_in(fun_apply(graph,a),half))));
+  arrow(fun_involution_halves(graph),involution_guard,and(fun_injective(restricted),
+    and(eq_value(fun_domain(restricted),half),eq_value(fun_image(restricted),rest))));
   arrow(fun_restrict_domain_exact(graph,a),set_subset(a,fun_domain(graph)),eq_value(fun_domain(fun_restrict(graph,a)),a));
   equation(fun_insert_projections(graph,a,b),boolean.True,and(
     eq_value(fun_domain(fun_insert(graph,a,b)),set_union2(fun_domain(graph),set_singleton(a))),
@@ -239,6 +252,8 @@ int main(int argc, char **argv) {
       bool_implication_transitive(proof_refl(a),logic_assume(b));
     else if (!strcmp(argv[1],"bad-proof-apply"))
       logic_apply(logic_from_truth(a,proof_equation(bool_and_projection(a,b,false))),logic_assume(a));
+    else if (!strcmp(argv[1],"bad-proof-contradiction"))
+      logic_contradiction(logic_assume(a),logic_assume(a),boolean.False);
     else if (!strcmp(argv[1],"bad-proof-rewrite"))
       logic_rewrite(logic_assume(a),proof_refl(b));
     else if (!strcmp(argv[1],"bad-proof-match")) {

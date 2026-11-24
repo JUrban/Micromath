@@ -132,6 +132,12 @@ static void lazy_comparison(Symbol f, Symbol a, Symbol b) {
   FolFold scope;
   fol_fold_begin(&scope,definition);
   equation(fol_evaluate(a,body),ite_round(ctx_let(a,body)),ite_round(term(definition,a,b)));
+  /* Projection must retain a folded operand instead of sending the entire
+   * subtree through the lower-level context normalizer. */
+  for(unsigned side=0;side<2;++side) {
+    Symbol projection=side?boolean.P1:boolean.P0,projected=unary(projection,body);
+    equation(fol_value(a,projected),ctx_let(a,projected),unary(projection,term(definition,a,b)));
+  }
   /* Grow the scoped index and restore shadowed operators across removals.
    * This also exercises cache invalidation when the outer fold survives. */
   FolFold nested_scopes[96];
@@ -197,6 +203,9 @@ static void object_substitution(Symbol f,Symbol a,Symbol b) {
   theory_require(!fol_match(rebased,f),"no unrestricted context eta");
   equation(fol_equal(quant_choice(rebased),quant_choice(f)),quant_choice(rebased),quant_choice(f));
   equation(fol_equal(quant_all(rebased),quant_all(f)),quant_all(rebased),quant_all(f));
+  /* Selection, too, observes its predicate only on extended contexts. */
+  Symbol selected=set_select(a,f),selected_rebased=set_select(a,rebased);
+  equation(fol_equal(selected_rebased,selected),selected_rebased,selected);
   /* A cached match must still honor explicit boundaries and zero fuel. */
   proof_cache_begin(128);
   Symbol op=term(boolean.And,X,unary(boolean.Not,Y));
@@ -269,6 +278,80 @@ static void unary_aliases(Symbol a,Symbol b) {
   theory_scratch_reset(mark);
 }
 
+static void guarded_alignment(Symbol a) {
+  ScratchMark mark=theory_scratch_mark();
+  Symbol alias=get_thm(theory_define(boolean.P0,X,X))->out;
+  Symbol plain=eq_value(boolean.P0,a),applied=eq_value(alias,a);
+  Theorem input=logic_assume(plain);
+  ScratchMark unchanged=theory_scratch_mark();
+  theory_require(fol_align_conclusion(input,plain)==input &&
+    fol_align_guard(input,plain)==input && theory_scratch_mark()==unchanged,
+    "exact alignment returns the existing theorem without scratch work");
+  arrow(fol_align_conclusion(input,applied),plain,applied);
+  arrow(fol_align_guard(input,applied),applied,plain);
+  Theorem conversion=fol_equal(applied,plain);
+  arrow(fol_rewrite(input,conversion),plain,plain);
+  arrow(fol_rewrite_reverse(input,conversion),plain,applied);
+  theory_scratch_reset(mark);
+}
+
+static void bounded_alignment(Symbol a) {
+  ScratchMark mark=theory_scratch_mark();
+  Symbol alias=get_thm(theory_define(boolean.P0,X,X))->out;
+  Symbol plain=eq_value(boolean.P0,a),applied=eq_value(alias,a);
+  Theorem input=logic_assume(plain);
+  FolMatchOptions no_work={.work_limit=0};
+  ScratchMark before=theory_scratch_mark();
+  theory_require(fol_align_conclusion_bounded(input,plain,&no_work)==input &&
+    theory_scratch_mark()==before,"bounded exact match does no work");
+  arrow(fol_align_conclusion_bounded(input,applied,NULL),plain,applied);
+  Theorem law=logic_from_truth(plain,proof_symm(bool_implies_refl(applied)));
+  arrow(fol_apply_bounded(law,input,NULL),plain,applied);
+  Theorem same=logic_from_truth(plain,proof_equation(eq_reflexive(applied)));
+  arrow(fol_eq_rewrite_bounded(input,same,NULL),plain,applied);
+  theory_scratch_reset(mark);
+}
+
+static void operator_interfaces(Symbol a,Symbol b) {
+  ScratchMark mark=theory_scratch_mark();
+  Symbol alias=term(boolean.And,X,X);
+  Symbol binder=term(boolean.Pair,X,quant_choice(Y));
+  FolOperator operations[]={{alias,0,1},{binder,2,-1}};
+  FolFold scopes[2],nested;
+  fol_operators_begin(NULL,0,NULL);
+  fol_operators_begin(scopes,2,operations);
+  unsigned mask=9;
+  theory_require(fol_fold_signature(alias,&mask) && mask==0,"unary operator signature");
+  theory_require(fol_fold_signature(binder,&mask) && mask==2,"binder operator signature");
+  fol_unfold_begin(&nested,binder);
+  /* Registered constructors must honor this local representation request,
+   * including projections beneath equality. Reversal proofs use this form. */
+  Symbol projected=unary(boolean.P0,term(binder,a,b));
+  Symbol raw=eq_value(projected,a),reduced=eq_value(a,a);
+  FolMatchOptions boundary={.work_limit=256,.boundaries=&binder,.boundary_count=1};
+  theory_require(!fol_match_with(raw,reduced,&boundary),"explicit boundary overrides local unfolding");
+  equation(fol_equal(raw,reduced),raw,reduced);
+  fol_fold_end(&nested);
+  /* A stored projection alias must be bridged before transporting its
+   * canonical value through context composition. No pair eta is used. */
+  Symbol pair=term(boolean.Pair,a,b);
+  Symbol projectionAlias=get_thm(theory_define(boolean.P1,pair,pair))->out;
+  Symbol oldContext=ctx_comp(projectionAlias,context.Tail),newContext=ctx_comp(b,context.Tail);
+  equation(fol_equal(oldContext,newContext),oldContext,newContext);
+  theory_require(fol_fold_signature(binder,&mask) && mask==2,"restored binder signature");
+  Theorem value=fol_value(b,term(binder,ctx_lift(a),b));
+  Symbol expected=term(binder,a,quant_rebase(b,ctx_extend(b)));
+  theory_require(get_thm(value)->f==expected,"operator group preserves named binder");
+  fol_operators_end(scopes,2);
+  fol_operators_end(NULL,0);
+  theory_require(!fol_fold_signature(binder,&mask),"operator group restores outer scopes");
+  Theorem named=logic_from_truth(term(boolean.And,a,a),proof_equation(eq_reflexive(a)));
+  Theorem converted=fol_as_application_bounded(proof_equation(named),boolean.Impl,
+    unary(alias,a),eq_value(a,a),NULL);
+  arrow(converted,unary(alias,a),eq_value(a,a));
+  theory_scratch_reset(mark);
+}
+
 int main(int argc, char **argv) {
   theory_require(init(), "kernel initialization");
   axioms_init();
@@ -277,7 +360,35 @@ int main(int argc, char **argv) {
   if (argc > 1) {
     Symbol body = eq_value(context.Bvar0, ctx_lift(a));
     Theorem wrong = logic_from_truth(p, proof_equation(eq_reflexive(a)));
-    if (!strcmp(argv[1], "bad-all"))
+    if (!strcmp(argv[1], "bad-operator-unary")) {
+      FolFold fold;FolOperator op={term(boolean.Pair,X,Y),0,1};
+      fol_operators_begin(&fold,1,&op);
+    } else if (!strcmp(argv[1], "bad-operator-mask")) {
+      FolFold fold;FolOperator op={term(boolean.And,X,X),4,-1};
+      fol_operators_begin(&fold,1,&op);
+    } else if (!strcmp(argv[1], "bad-application-endpoint")) {
+      fol_as_application_bounded(proof_refl(a),boolean.Not,b,b,NULL);
+    } else if (!strcmp(argv[1], "bad-bounded-limit") || !strcmp(argv[1], "bad-bounded-boundary")) {
+      Symbol alias=get_thm(theory_define(boolean.P0,X,X))->out;
+      FolMatchOptions options={.work_limit=0};
+      if(!strcmp(argv[1], "bad-bounded-boundary")) {
+        options.work_limit=256;options.boundaries=&alias;options.boundary_count=1;
+      }
+      fol_align_conclusion_bounded(logic_assume(eq_value(alias,a)),eq_value(boolean.P0,a),&options);
+    }
+    else if (!strcmp(argv[1], "bad-bounded-guard")) {
+      Theorem law=logic_from_truth(p,proof_symm(bool_implies_refl(a)));
+      fol_apply_bounded(law,logic_assume(a),NULL);
+    }
+    else if (!strcmp(argv[1], "bad-bounded-eta"))
+      fol_align_conclusion_bounded(logic_assume(a),term(boolean.Pair,unary(boolean.P0,a),unary(boolean.P1,a)),NULL);
+    else if (!strcmp(argv[1], "bad-align-guard"))
+      fol_align_guard(logic_assume(p),a);
+    else if (!strcmp(argv[1], "bad-align-eta"))
+      fol_align_conclusion(logic_assume(a),term(boolean.Pair,unary(boolean.P0,a),unary(boolean.P1,a)));
+    else if (!strcmp(argv[1], "bad-align-shape"))
+      fol_align_conclusion(proof_refl(a),a);
+    else if (!strcmp(argv[1], "bad-all"))
       fol_all_intro(quant_all(body), wrong);
     else if (!strcmp(argv[1], "bad-exists"))
       fol_exists_intro(quant_exists(body), b, wrong);
@@ -299,6 +410,9 @@ int main(int argc, char **argv) {
       theory_require(false, "unknown negative test");
     return 0;
   }
+  operator_interfaces(a,b);
+  bounded_alignment(a);
+  guarded_alignment(a);
   /* A unary operation applied to the formal X is the operation's own node, so ctxLift(X) = ctxComp(X,ctxTail) and
    * its unfolding is the identity.  An unreduced let(w,ctxLift(X)) must still evaluate to X (the environment has to be
    * normalized when the head step makes no progress). */

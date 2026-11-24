@@ -693,3 +693,20 @@ It is proved in the finitary fragment from removing one missing point,
 cardinality monotonicity, and ordinal comparison. It is suitable for
 membership-minimality arguments using `minimum-value`, without converting
 finite cardinalities to integers.
+
+## Counting and finite reindexing
+
+Three reusable finitary challenges support permutation-independent counting:
+
+- `natural-filter-count`: the cardinality of `select(toNat(X), P)` equals the
+  natural recurrence starting at zero and incrementing exactly when `P(i)`
+  holds. P is a binder body; its free context is preserved by `ctxKeep`.
+- `finite-injective-endomorphism`: if a function is injective, its domain is
+  finite and its image lies in that domain, its image equals the domain.
+- `injective-filter-cardinality`: for an injection f, selecting its domain by
+  P(f(x)) and selecting its image by P(y) produces sets of equal cardinality.
+
+The first proof carries finiteness and the count equation in one induction.
+The second excludes a proper image using strict cardinality. The third restricts
+an injection and identifies its selected image. These are ordinary proofs in
+`prover/sets/finite-count.inc`, shared independently of sorting or graph data.

@@ -280,6 +280,9 @@ LAW(real_sup_monotone,
 LAW(real_sup_over_image,
   Symbol sup=require_real_sup(s);Symbol over=require_real_sup_over(s);Symbol image=definition_symbol(s,"set.Image");
   ,EQ(A(over,R(X),R(Y)),U(sup,A(image,R(X),R(Y)))))
+LAW(real_sup_approximation,
+  Symbol defined=require_real_sup_defined(s);Symbol sup=require_real_sup(s);Symbol lt=require_real_less(s);
+  ,IMP(AND(U(defined,R(X)),A(lt,R(Y),U(sup,R(X)))),EA(IN(B,L(R(X))),A(lt,L(R(Y)),B))))
 LAW(real_sup_least,
   Symbol valid=require_real_sup_defined(s);Symbol sup=require_real_sup(s);Symbol upper=require_real_upper_bound(s);Symbol le=require_real_le(s);
   ,IMP(AND(U(valid,R(X)),A(upper,R(X),R(Y))),A(le,U(sup,R(X)),R(Y))))
@@ -340,7 +343,23 @@ LAW(dedekind_cut_context,
 LAW(real_context,
   Symbol op=require_real(s);Symbol comp=definition_symbol(s,"context.Comp");
   ,EQ(A(comp,U(op,R(X)),R(Y)),U(op,A(comp,R(X),R(Y)))))
+LAW(real_less_rational,
+  Symbol to=require_to_rat(s);Symbol less=require_real_less(s);Symbol old=require_rational_less(s);
+  ,EQ(A(less,U(to,R(X)),U(to,R(Y))),A(old,R(X),R(Y))))
+LAW(real_natural,
+  Symbol nat=require_natural(s);Symbol real=require_real(s);
+  ,IMP(U(nat,R(X)),U(real,R(X))))
+LAW(real_natural_successor,
+  Symbol nat=require_natural(s);Symbol succ=require_successor(s);Symbol add=require_real_add(s);
+  ,IMP(U(nat,R(X)),EQ(U(succ,R(X)),A(add,R(X),ONE))))
+LAW(real_natural_less,
+  Symbol nat=require_natural(s);Symbol less=require_real_less(s);
+  ,IMP(AND(U(nat,R(X)),U(nat,R(Y))),EQ(A(less,R(X),R(Y)),IN(R(X),R(Y)))))
 static const DefinitionChallenge challenges[]={
+  {"real-less-rational","Real and rational strict order agree",{"challenge.real.real-less-rational.v1",NULL,2,0,challenge_real_less_rational,NULL}},
+  {"real-natural","Natural numbers are real",{"challenge.real.real-natural.v1",NULL,2,0,challenge_real_natural,NULL}},
+  {"real-natural-successor","Natural successor is real addition of one",{"challenge.real.real-natural-successor.v1",NULL,2,0,challenge_real_natural_successor,NULL}},
+  {"real-natural-less","Strict real order on naturals is membership",{"challenge.real.real-natural-less.v1",NULL,2,0,challenge_real_natural_less,NULL}},
   {"real-mul-neg","Negation commutes with multiplication",{"challenge.real.real-mul-neg.v1",NULL,2,0,challenge_real_mul_neg,NULL}},
   {"real-neg-add","Negation distributes over addition",{"challenge.real.real-neg-add.v1",NULL,2,0,challenge_real_neg_add,NULL}},
   {"real-positive-mul-assoc","Associativity of multiplication of positive parts",{"challenge.real.real-positive-mul-assoc.v1",NULL,2,0,challenge_real_positive_mul_assoc,NULL}},
@@ -434,6 +453,7 @@ static const DefinitionChallenge challenges[]={
   {"real-sup-upper-characterization","Upper bounds are precisely the values above the supremum",{"challenge.real.real-sup-upper-characterization.v1",NULL,2,0,challenge_real_sup_upper_characterization,NULL}},
   {"real-sup-monotone","Supremum preserves inclusion of bounded nonempty real sets",{"challenge.real.real-sup-monotone.v1",NULL,2,0,challenge_real_sup_monotone,NULL}},
   {"real-sup-over-image","Indexed supremum is supremum of the image",{"challenge.real.real-sup-over-image.v1",NULL,2,2,challenge_real_sup_over_image,NULL}},
+  {"real-sup-approximation","Below a supremum lies a larger member of the set",{"challenge.real.real-sup-approximation.v1",NULL,2,0,challenge_real_sup_approximation,NULL}},
   {"real-sup-least","Supremum is the least upper bound",{"challenge.real.real-sup-least.v1",NULL,2,0,challenge_real_sup_least,NULL}},
   {"real-archimedean","Every real is below some natural",{"challenge.real.real-archimedean.v1",NULL,2,0,challenge_real_archimedean,NULL}},
   {"real-rational-density","A rational lies strictly between any two distinct ordered reals",{"challenge.real.real-rational-density.v1",NULL,2,0,challenge_real_rational_density,NULL}},

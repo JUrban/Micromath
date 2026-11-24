@@ -1,0 +1,1471 @@
+{
+  "family": "topology",
+  "target": "jordan-curve-access",
+  "nodes": {
+    "arc-complement-connected": {
+      "requires": [
+        "arc-complement-path-joined"
+      ],
+      "contract": "prover/jordan/ArcComplement.md#consumer-contract",
+      "theorem": "arc-complement-connected"
+    },
+    "finite-chain-nontrapping": {
+      "requires": [
+        "grid-three-family-nontrapping",
+        "grid-two-connected-shared-edge",
+        "finite-predicate-chain"
+      ],
+      "contract": "prover/jordan/ArcAudit.md#2-chain-non-trapping-the-actual-decreasing-argument",
+      "theorem": "grid-chain-nontrapping"
+    },
+    "arc-two-point-clearance": {
+      "requires": [
+        "arc-compact-avoidance"
+      ],
+      "contract": "prover/jordan/ArcComplement.md#analytic-inputs",
+      "theorem": "arc-two-point-clearance"
+    },
+    "arc-compact-avoidance": {
+      "requires": [
+        "arc-compact"
+      ],
+      "contract": "prover/jordan/ArcComplement.md#analytic-inputs",
+      "theorem": "arc-compact-avoidance"
+    },
+    "arc-compact": {
+      "requires": [],
+      "contract": "prover/jordan/ArcComplement.md#analytic-inputs",
+      "theorem": "arc-compact"
+    },
+    "arc-uniform": {
+      "requires": [],
+      "contract": "prover/jordan/ArcComplement.md#analytic-inputs",
+      "theorem": "arc-uniform"
+    },
+    "arc-separated-subintervals": {
+      "requires": [
+        "arc-compact-subsets-separated",
+        "interval-contained",
+        "separated-intervals-disjoint"
+      ],
+      "contract": "prover/jordan/ArcComplement.md#analytic-inputs",
+      "theorem": "arc-separated-subintervals"
+    },
+    "arc-compact-subsets-separated": {
+      "requires": [
+        "injective-curve-disjoint-images"
+      ],
+      "contract": "prover/jordan/ArcComplement.md#analytic-inputs",
+      "theorem": "arc-compact-subsets-separated"
+    },
+    "finite-positive-lower-bound": {
+      "requires": [],
+      "contract": "prover/jordan/ArcComplement.md#analytic-inputs",
+      "theorem": "finite-positive-lower-bound"
+    },
+    "injective-curve-disjoint-images": {
+      "requires": [],
+      "contract": "prover/jordan/ArcComplement.md#analytic-inputs",
+      "theorem": "injective-curve-disjoint-images"
+    },
+    "interval-contained": {
+      "requires": [],
+      "contract": "prover/jordan/ArcComplement.md#analytic-inputs",
+      "theorem": "interval-contained"
+    },
+    "separated-intervals-disjoint": {
+      "requires": [],
+      "contract": "prover/jordan/ArcComplement.md#analytic-inputs",
+      "theorem": "separated-intervals-disjoint"
+    },
+    "grid-polygon-jordan": {
+      "requires": [],
+      "contract": "prover/jordan/ArcComplement.md#finite-construction-to-implement",
+      "theorem": "grid-polygon-jordan"
+    },
+    "arc-complement-path-joined": {
+      "requires": [
+        "arc-exterior-witness",
+        "open-avoiding-set-path"
+      ],
+      "contract": "prover/jordan/ArcComplement.md#consumer-contract",
+      "theorem": "arc-complement-path-joined"
+    },
+    "open-avoiding-set-path": {
+      "requires": [],
+      "contract": "prover/jordan/ArcComplement.md#consumer-contract",
+      "theorem": "open-avoiding-set-path"
+    },
+    "arc-exterior-witness": {
+      "requires": [
+        "arc-neighborhood-chain",
+        "finite-chain-nontrapping",
+        "compact-unbounded-component",
+        "exterior-monotonicity",
+        "grid-chain-connected",
+        "grid-family-support-compact",
+        "path-component-open",
+        "path-component-connected"
+      ],
+      "contract": "prover/jordan/ArcComplement.md#consumer-contract",
+      "theorem": "arc-exterior-witness"
+    },
+    "compact-unbounded-component": {
+      "requires": [],
+      "contract": "prover/jordan/ArcComplement.md#finite-construction-to-implement",
+      "theorem": "compact-unbounded-component"
+    },
+    "surrounding-cycle": {
+      "requires": [
+        "grid-two-connected-cycle-reduction",
+        "interior-edge-pruning",
+        "grid-prune-geometry"
+      ],
+      "contract": "prover/jordan/Interfaces.md#surrounding-cycles",
+      "theorem": "grid-two-connected-surrounding"
+    },
+    "minimal-chain-crosscut": {
+      "requires": [
+        "grid-component-crosscut",
+        "grid-walk-family-edges",
+        "cyclic-path-cuts",
+        "nonempty-three-arcs-grid-separators"
+      ],
+      "contract": "prover/jordan/Interfaces.md#marked-edge-crosscuts",
+      "theorem": "grid-marked-edge-crosscut"
+    },
+    "grid-edge-no-leaves-cycle": {
+      "requires": [
+        "grid-edge-no-leaves-other-end"
+      ],
+      "contract": "prover/jordan/ArcComplement.md#checked-finite-surgery-tools",
+      "theorem": "grid-edge-no-leaves-cycle"
+    },
+    "grid-edge-no-leaves-other-end": {
+      "requires": [
+        "grid-edge-no-leaves-star-other"
+      ],
+      "contract": "prover/jordan/ArcComplement.md#checked-finite-surgery-tools",
+      "theorem": "grid-edge-no-leaves-other-end"
+    },
+    "grid-edge-no-leaves-star-other": {
+      "requires": [],
+      "contract": "prover/jordan/ArcComplement.md#checked-finite-surgery-tools",
+      "theorem": "grid-edge-no-leaves-star-other"
+    },
+    "three-cycle-joining": {
+      "requires": [
+        "polygon-parity-components"
+      ],
+      "contract": "prover/jordan/ArcComplement.md#checked-finite-surgery-tools",
+      "theorem": "three-cycle-joining"
+    },
+    "polygon-parity-components": {
+      "requires": [
+        "grid-polygon-jordan"
+      ],
+      "contract": "prover/jordan/ArcComplement.md#checked-finite-surgery-tools",
+      "theorem": "polygon-parity-components"
+    },
+    "jordan-curve-access": {
+      "requires": [
+        "arc-complement-connected",
+        "complementary-boundary-subarc",
+        "first-contact-restriction",
+        "open-connected-arc-joined",
+        "arc-follow-boundary"
+      ],
+      "contract": "prover/jordan/ArcComplement.md#accessibility-contract-and-finite-construction",
+      "theorem": "jordan-curve-access"
+    },
+    "complementary-boundary-subarc": {
+      "theorem": "complementary-boundary-subarc",
+      "requires": [
+        "closed-curve-two-arcs",
+        "arc-in-decomposition",
+        "arc-reversed"
+      ],
+      "contract": "prover/jordan/Interfaces.md#complementary-boundary-arcs-212"
+    },
+    "first-contact-restriction": {
+      "theorem": "first-contact-restriction",
+      "requires": [
+        "closed-real-first-contact",
+        "affine-subarc-restriction",
+        "arc-subarc"
+      ],
+      "contract": "prover/jordan/FirstContact.md"
+    },
+    "arc-concat": {
+      "requires": [],
+      "contract": "prover/jordan/ArcComplement.md#accessibility-contract-and-finite-construction",
+      "theorem": "arc-concat"
+    },
+    "walk-simple-splice": {
+      "requires": [
+        "walk-simple-reduction"
+      ],
+      "contract": "prover/jordan/ArcComplement.md#checked-finite-surgery-tools",
+      "theorem": "walk-simple-splice"
+    },
+    "walk-simple-reduction": {
+      "requires": [],
+      "contract": "prover/jordan/ArcComplement.md#checked-finite-surgery-tools",
+      "theorem": "walk-simple-reduction"
+    },
+    "open-connected-arc-joined": {
+      "requires": [],
+      "contract": "prover/jordan/ArcComplement.md#accessibility-contract-and-finite-construction",
+      "theorem": "open-connected-arc-joined"
+    },
+    "ear-extraction": {
+      "requires": [
+        "grid-two-connected-union",
+        "grid-avoiding-joined-reflexive",
+        "walk-first-hit",
+        "walk-simple-splice"
+      ],
+      "contract": "prover/jordan/ArcMilestones.md#22--extract-an-ear",
+      "theorem": "grid-two-connected-ear"
+    },
+    "interior-edge-pruning": {
+      "requires": [
+        "grid-prune-access",
+        "grid-prune-geometry",
+        "trapped-pruning"
+      ],
+      "contract": "prover/jordan/Interfaces.md#interior-edge-pruning",
+      "theorem": "grid-interior-pruning"
+    },
+    "grid-avoiding-joined-reflexive": {
+      "requires": [],
+      "contract": "prover/jordan/ArcComplement.md#two-vertex-connectivity",
+      "theorem": "grid-avoiding-joined-reflexive"
+    },
+    "grid-avoiding-joined-transitive": {
+      "requires": [
+        "walk-simple-splice"
+      ],
+      "contract": "prover/jordan/ArcComplement.md#two-vertex-connectivity",
+      "theorem": "grid-avoiding-joined-transitive"
+    },
+    "grid-avoiding-joined-monotone": {
+      "requires": [],
+      "contract": "prover/jordan/ArcComplement.md#two-vertex-connectivity",
+      "theorem": "grid-avoiding-joined-monotone"
+    },
+    "grid-family-vertex-union": {
+      "requires": [],
+      "contract": "prover/jordan/ArcComplement.md#two-vertex-connectivity",
+      "theorem": "grid-family-vertex-union"
+    },
+    "grid-two-connected-union": {
+      "requires": [
+        "grid-avoiding-joined-transitive",
+        "grid-avoiding-joined-monotone",
+        "grid-family-vertex-union"
+      ],
+      "contract": "prover/jordan/ArcComplement.md#two-vertex-connectivity",
+      "theorem": "grid-two-connected-union"
+    },
+    "grid-avoiding-joined-first": {
+      "requires": [],
+      "contract": "prover/jordan/ArcComplement.md#two-vertex-connectivity",
+      "theorem": "grid-avoiding-joined-first"
+    },
+    "grid-two-connected-no-leaves": {
+      "requires": [
+        "grid-avoiding-joined-first"
+      ],
+      "contract": "prover/jordan/ArcComplement.md#two-vertex-connectivity",
+      "theorem": "grid-two-connected-no-leaves"
+    },
+    "grid-two-connected-cycle": {
+      "requires": [
+        "grid-two-connected-no-leaves",
+        "grid-edge-no-leaves-cycle"
+      ],
+      "contract": "prover/jordan/ArcComplement.md#two-vertex-connectivity",
+      "theorem": "grid-two-connected-cycle"
+    },
+    "walk-first-hit": {
+      "requires": [
+        "walk-first-hit-index",
+        "grid-edge-external-contact"
+      ],
+      "contract": "prover/jordan/Interfaces.md#ear-extraction-and-first-contact",
+      "theorem": "grid-walk-first-contact"
+    },
+    "cyclic-path-cuts": {
+      "requires": [
+        "grid-polygon-cut-arms"
+      ],
+      "contract": "prover/jordan/ArcMilestones.md#21--cut-and-reroute-on-a-cycle",
+      "theorem": "grid-polygon-cut-vertices"
+    },
+    "nonempty-theta-separation": {
+      "requires": [
+        "nonempty-three-arcs-grid-separators",
+        "three-cycle-crosscut-obstruction"
+      ],
+      "contract": "prover/jordan/ArcAudit.md#1-surrounding-cycle",
+      "theorem": "nonempty-three-arcs-grid-separation"
+    },
+    "cycle-vertex-avoidance": {
+      "requires": [
+        "grid-polygon-avoiding-indices"
+      ],
+      "contract": "prover/jordan/ArcMilestones.md#21--cut-and-reroute-on-a-cycle",
+      "theorem": "grid-polygon-avoiding-vertex"
+    },
+    "exterior-monotonicity": {
+      "theorem": "exterior-antitone",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#sampled-curve-families-and-arc-chains-29"
+    },
+    "affine-subarc-restriction": {
+      "theorem": "arc-subarc",
+      "requires": [
+        "interval-arc",
+        "subarc-endpoints",
+        "subarc-image",
+        "subarc-interior-image"
+      ],
+      "contract": "prover/jordan/Interfaces.md#subarcs-211"
+    },
+    "closed-real-first-contact": {
+      "theorem": "closed-real-first-contact",
+      "requires": [
+        "curve-contact-compact",
+        "curve-contact-nonempty",
+        "compact-interval-minimum"
+      ],
+      "contract": "prover/jordan/FirstContact.md"
+    },
+    "three-cycle-crosscut-obstruction": {
+      "requires": [],
+      "contract": "prover/jordan/ArcAudit.md#implementation-order-and-honest-completion-gates",
+      "theorem": "three-cycle-crosscut-obstruction"
+    },
+    "arc-interior-connected": {
+      "requires": [],
+      "contract": "prover/jordan/ArcAudit.md#implementation-order-and-honest-completion-gates",
+      "theorem": "arc-interior-connected"
+    },
+    "one-step-walk-trace": {
+      "theorem": "one-step-walk-trace",
+      "requires": [],
+      "contract": "prover/jordan/ArcAudit.md#1-surrounding-cycle"
+    },
+    "nonempty-grid-arms-length": {
+      "theorem": "nonempty-grid-arms-length",
+      "requires": [
+        "one-step-walk-trace"
+      ],
+      "contract": "prover/jordan/ArcAudit.md#1-surrounding-cycle"
+    },
+    "nonempty-grid-arms-polygon": {
+      "theorem": "nonempty-grid-arms-polygon",
+      "requires": [
+        "nonempty-grid-arms-length"
+      ],
+      "contract": "prover/jordan/ArcAudit.md#1-surrounding-cycle"
+    },
+    "nonempty-three-arcs-grid-polygons": {
+      "theorem": "nonempty-three-arcs-grid-polygons",
+      "requires": [
+        "nonempty-grid-arms-polygon"
+      ],
+      "contract": "prover/jordan/ArcAudit.md#1-surrounding-cycle"
+    },
+    "nonempty-three-arcs-grid-separators": {
+      "theorem": "nonempty-three-arcs-grid-separators",
+      "requires": [
+        "nonempty-three-arcs-grid-polygons"
+      ],
+      "contract": "prover/jordan/ArcAudit.md#1-surrounding-cycle"
+    },
+    "closed-real-minimum-exists": {
+      "theorem": "closed-real-minimum-exists",
+      "requires": [],
+      "contract": "prover/jordan/ArcAudit.md#4-accessibility-after-nonseparation"
+    },
+    "closed-real-minimum": {
+      "theorem": "closed-real-minimum",
+      "requires": [
+        "closed-real-minimum-exists"
+      ],
+      "contract": "prover/jordan/ArcAudit.md#4-accessibility-after-nonseparation"
+    },
+    "compact-interval-minimum": {
+      "theorem": "compact-interval-minimum",
+      "requires": [
+        "closed-real-minimum"
+      ],
+      "contract": "prover/jordan/ArcAudit.md#4-accessibility-after-nonseparation"
+    },
+    "grid-polygon-cut-arms": {
+      "theorem": "grid-polygon-cut-arms",
+      "requires": [
+        "nonempty-grid-arms-polygon",
+        "grid-edge-cycle-saturated"
+      ],
+      "contract": "prover/jordan/ArcMilestones.md#21--cut-and-reroute-on-a-cycle"
+    },
+    "grid-walk-avoiding": {
+      "theorem": "grid-walk-avoiding",
+      "requires": [],
+      "contract": "prover/jordan/ArcMilestones.md#21--cut-and-reroute-on-a-cycle"
+    },
+    "grid-polygon-avoiding-indices": {
+      "theorem": "grid-polygon-avoiding-indices",
+      "requires": [
+        "grid-polygon-cut-arms",
+        "grid-walk-avoiding"
+      ],
+      "contract": "prover/jordan/ArcMilestones.md#21--cut-and-reroute-on-a-cycle"
+    },
+    "grid-edge-cycle-saturated": {
+      "theorem": "grid-edge-cycle-saturated",
+      "requires": [],
+      "contract": "prover/jordan/ArcMilestones.md#21--cut-and-reroute-on-a-cycle"
+    },
+    "walk-first-hit-index": {
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#ear-extraction-and-first-contact",
+      "theorem": "walk-first-hit-index"
+    },
+    "grid-edge-external-contact": {
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#ear-extraction-and-first-contact",
+      "theorem": "grid-edge-external-contact"
+    },
+    "grid-prune-access": {
+      "requires": [
+        "cycle-vertex-avoidance",
+        "walk-first-hit",
+        "grid-prune-geometry"
+      ],
+      "contract": "prover/jordan/Interfaces.md#interior-edge-pruning",
+      "theorem": "grid-prune-access"
+    },
+    "grid-prune-geometry": {
+      "requires": [
+        "dense-core-sides",
+        "grid-edge-core"
+      ],
+      "contract": "prover/jordan/Interfaces.md#interior-edge-pruning",
+      "theorem": "grid-prune-geometry"
+    },
+    "trapped-pruning": {
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#interior-edge-pruning",
+      "theorem": "trapped-pruning"
+    },
+    "dense-core-sides": {
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#interior-edge-pruning",
+      "theorem": "dense-core-sides"
+    },
+    "grid-edge-core": {
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#interior-edge-pruning",
+      "theorem": "grid-edge-core"
+    },
+    "simple-grid-walk-geometry": {
+      "requires": [
+        "arc-compact"
+      ],
+      "contract": "prover/jordan/Interfaces.md#surrounding-cycles",
+      "theorem": "simple-grid-walk-geometry"
+    },
+    "compact-separated-trapped": {
+      "requires": [
+        "compact-unbounded-component"
+      ],
+      "contract": "prover/jordan/Interfaces.md#surrounding-cycles",
+      "theorem": "compact-separated-trapped"
+    },
+    "grid-theta-trapped-cycle": {
+      "requires": [
+        "simple-grid-walk-geometry",
+        "compact-separated-trapped",
+        "nonempty-theta-separation"
+      ],
+      "contract": "prover/jordan/Interfaces.md#surrounding-cycles",
+      "theorem": "grid-theta-trapped-cycle"
+    },
+    "grid-two-connected-cycle-reduction": {
+      "requires": [
+        "grid-two-connected-cycle",
+        "ear-extraction",
+        "cyclic-path-cuts",
+        "grid-theta-trapped-cycle"
+      ],
+      "contract": "prover/jordan/Interfaces.md#surrounding-cycles",
+      "theorem": "grid-two-connected-cycle-reduction"
+    },
+    "grid-family-joined-reflexive": {
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#marked-edge-crosscuts",
+      "theorem": "grid-family-joined-reflexive"
+    },
+    "grid-family-joined-transitive": {
+      "requires": [
+        "walk-simple-splice"
+      ],
+      "contract": "prover/jordan/Interfaces.md#marked-edge-crosscuts",
+      "theorem": "grid-family-joined-transitive"
+    },
+    "grid-family-joined-symmetric": {
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#marked-edge-crosscuts",
+      "theorem": "grid-family-joined-symmetric"
+    },
+    "simple-walk-split": {
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#marked-edge-crosscuts",
+      "theorem": "simple-walk-split"
+    },
+    "grid-component-shortest-bridge": {
+      "requires": [
+        "simple-walk-split",
+        "grid-family-joined-transitive"
+      ],
+      "contract": "prover/jordan/Interfaces.md#marked-edge-crosscuts",
+      "theorem": "grid-component-shortest-bridge"
+    },
+    "walk-boundary-vertices": {
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#marked-edge-crosscuts",
+      "theorem": "walk-boundary-vertices"
+    },
+    "grid-family-edge-joined": {
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#marked-edge-crosscuts",
+      "theorem": "grid-family-edge-joined"
+    },
+    "grid-component-crosscut": {
+      "requires": [
+        "grid-component-shortest-bridge",
+        "walk-boundary-vertices",
+        "grid-family-edge-joined",
+        "grid-family-joined-reflexive",
+        "grid-family-joined-symmetric"
+      ],
+      "contract": "prover/jordan/Interfaces.md#marked-edge-crosscuts",
+      "theorem": "grid-component-crosscut"
+    },
+    "grid-walk-family-edges": {
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#marked-edge-crosscuts",
+      "theorem": "grid-walk-family-edges"
+    },
+    "three-cycle-trapped-cover": {
+      "requires": [
+        "three-cycle-joining",
+        "compact-separated-trapped"
+      ],
+      "contract": "prover/jordan/Interfaces.md#chain-surgery",
+      "theorem": "three-cycle-trapped-cover"
+    },
+    "grid-cycle-bridge-decrease": {
+      "requires": [
+        "minimal-chain-crosscut",
+        "three-cycle-trapped-cover"
+      ],
+      "contract": "prover/jordan/Interfaces.md#chain-surgery",
+      "theorem": "grid-cycle-bridge-decrease"
+    },
+    "grid-trapping-cycle-minimum": {
+      "requires": [
+        "surrounding-cycle"
+      ],
+      "contract": "prover/jordan/Interfaces.md#chain-surgery",
+      "theorem": "grid-trapping-cycle-minimum"
+    },
+    "simple-grid-closing-polygon": {
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#chain-surgery",
+      "theorem": "simple-grid-closing-polygon"
+    },
+    "grid-cycle-two-edge-cut": {
+      "requires": [
+        "simple-grid-closing-polygon"
+      ],
+      "contract": "prover/jordan/Interfaces.md#chain-surgery",
+      "theorem": "grid-cycle-two-edge-cut"
+    },
+    "polygon-cut-parity": {
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#chain-surgery",
+      "theorem": "polygon-cut-parity"
+    },
+    "grid-cycle-single-cut-impossible": {
+      "requires": [
+        "polygon-cut-parity"
+      ],
+      "contract": "prover/jordan/Interfaces.md#chain-surgery",
+      "theorem": "grid-cycle-single-cut-impossible"
+    },
+    "grid-edge-label-congruence": {
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#chain-surgery",
+      "theorem": "grid-edge-label-congruence"
+    },
+    "grid-joined-class-transport": {
+      "requires": [
+        "grid-family-joined-transitive",
+        "grid-family-joined-symmetric"
+      ],
+      "contract": "prover/jordan/Interfaces.md#chain-surgery",
+      "theorem": "grid-joined-class-transport"
+    },
+    "grid-cycle-separator-contacts": {
+      "requires": [
+        "grid-cycle-single-cut-impossible",
+        "grid-edge-label-congruence"
+      ],
+      "contract": "prover/jordan/Interfaces.md#chain-surgery",
+      "theorem": "grid-cycle-separator-contacts"
+    },
+    "grid-two-connected-joined": {
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#chain-surgery",
+      "theorem": "grid-two-connected-joined"
+    },
+    "grid-cycle-separated-bridge": {
+      "requires": [
+        "grid-cycle-separator-contacts",
+        "grid-cycle-two-edge-cut",
+        "grid-joined-class-transport",
+        "grid-two-connected-joined"
+      ],
+      "contract": "prover/jordan/Interfaces.md#chain-surgery",
+      "theorem": "grid-cycle-separated-bridge"
+    },
+    "grid-two-connected-shared-edge": {
+      "requires": [
+        "grid-two-connected-union"
+      ],
+      "contract": "prover/jordan/Interfaces.md#chain-surgery",
+      "theorem": "grid-two-connected-shared-edge"
+    },
+    "grid-three-family-nontrapping": {
+      "requires": [
+        "grid-cycle-separated-bridge",
+        "grid-trapping-cycle-minimum",
+        "grid-cycle-bridge-decrease"
+      ],
+      "contract": "prover/jordan/Interfaces.md#chain-surgery",
+      "theorem": "grid-three-family-nontrapping"
+    },
+    "finite-predicate-chain": {
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#chain-surgery",
+      "theorem": "finite-predicate-chain"
+    },
+    "uniform-coordinate-successor": {
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#finite-uniform-grids",
+      "theorem": "uniform-coordinate-successor"
+    },
+    "uniform-coordinate-order": {
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#finite-uniform-grids",
+      "theorem": "uniform-coordinate-order"
+    },
+    "uniform-axis-finite": {
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#finite-uniform-grids",
+      "theorem": "uniform-axis-finite"
+    },
+    "uniform-axis-member": {
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#finite-uniform-grids",
+      "theorem": "uniform-axis-member"
+    },
+    "uniform-axis-next": {
+      "requires": [
+        "uniform-coordinate-order",
+        "uniform-axis-member"
+      ],
+      "contract": "prover/jordan/Interfaces.md#finite-uniform-grids",
+      "theorem": "uniform-axis-next"
+    },
+    "uniform-axis-bracket": {
+      "requires": [
+        "finite-real-crossing"
+      ],
+      "contract": "prover/jordan/Interfaces.md#finite-uniform-grids",
+      "theorem": "uniform-axis-bracket"
+    },
+    "uniform-axis-size-bound": {
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#finite-uniform-grids",
+      "theorem": "uniform-axis-size-bound"
+    },
+    "uniform-bracket-close": {
+      "requires": [
+        "uniform-coordinate-order",
+        "uniform-coordinate-successor"
+      ],
+      "contract": "prover/jordan/Interfaces.md#finite-uniform-grids",
+      "theorem": "uniform-bracket-close"
+    },
+    "uniform-grid-padding": {
+      "requires": [
+        "uniform-axis-size-bound",
+        "uniform-axis-finite"
+      ],
+      "contract": "prover/jordan/Interfaces.md#finite-uniform-grids",
+      "theorem": "uniform-grid-padding"
+    },
+    "uniform-grid-cover": {
+      "requires": [
+        "uniform-grid-padding",
+        "uniform-axis-bracket",
+        "uniform-axis-next"
+      ],
+      "contract": "prover/jordan/Interfaces.md#finite-uniform-grids",
+      "theorem": "uniform-grid-cover"
+    },
+    "uniform-coordinate-four-steps": {
+      "requires": [
+        "uniform-coordinate-successor"
+      ],
+      "contract": "prover/jordan/Interfaces.md#finite-uniform-grids",
+      "theorem": "uniform-coordinate-four-steps"
+    },
+    "uniform-grid-interior-indices": {
+      "requires": [
+        "uniform-grid-padding",
+        "uniform-coordinate-four-steps",
+        "uniform-coordinate-order"
+      ],
+      "contract": "prover/jordan/Interfaces.md#finite-uniform-grids",
+      "theorem": "uniform-grid-interior-indices"
+    },
+    "finite-real-crossing": {
+      "requires": [],
+      "theorem": "finite-real-crossing",
+      "contract": "prover/jordan/Interfaces.md#finite-to-topological-interfaces"
+    },
+    "four-edge-grid-polygon": {
+      "requires": [
+        "zero-walk-simple",
+        "append-walk-simple"
+      ],
+      "theorem": "four-edge-grid-polygon",
+      "contract": "prover/jordan/Interfaces.md#thick-sample-blocks-28"
+    },
+    "zero-walk-simple": {
+      "requires": [],
+      "theorem": "zero-walk-simple",
+      "contract": "prover/jordan/Interfaces.md#thick-sample-blocks-28"
+    },
+    "append-walk-simple": {
+      "requires": [],
+      "theorem": "append-walk-simple",
+      "contract": "prover/jordan/Interfaces.md#thick-sample-blocks-28"
+    },
+    "grid-cell-boundary-polygon": {
+      "requires": [
+        "four-edge-grid-polygon"
+      ],
+      "theorem": "grid-cell-boundary-polygon",
+      "contract": "prover/jordan/Interfaces.md#thick-sample-blocks-28"
+    },
+    "grid-cell-boundary-two-connected": {
+      "requires": [
+        "grid-cell-boundary-polygon",
+        "grid-polygon-two-connected"
+      ],
+      "theorem": "grid-cell-boundary-two-connected",
+      "contract": "prover/jordan/Interfaces.md#thick-sample-blocks-28"
+    },
+    "grid-polygon-two-connected": {
+      "requires": [],
+      "theorem": "grid-polygon-two-connected",
+      "contract": "prover/jordan/Interfaces.md#thick-sample-blocks-28"
+    },
+    "four-edge-grid-trace": {
+      "requires": [
+        "append-walk-trace"
+      ],
+      "theorem": "four-edge-grid-trace",
+      "contract": "prover/jordan/Interfaces.md#thick-sample-blocks-28"
+    },
+    "append-walk-trace": {
+      "requires": [],
+      "theorem": "append-walk-trace",
+      "contract": "prover/jordan/Interfaces.md#thick-sample-blocks-28"
+    },
+    "grid-edge-in-family-support": {
+      "requires": [
+        "grid-edge-support-reflection"
+      ],
+      "theorem": "grid-edge-in-family-support",
+      "contract": "prover/jordan/Interfaces.md#thick-sample-blocks-28"
+    },
+    "grid-edge-support-reflection": {
+      "requires": [],
+      "theorem": "grid-edge-support-reflection",
+      "contract": "prover/jordan/Interfaces.md#thick-sample-blocks-28"
+    },
+    "four-edge-grid-sides": {
+      "requires": [
+        "four-edge-grid-polygon",
+        "four-edge-grid-trace",
+        "grid-edge-in-family-support"
+      ],
+      "theorem": "four-edge-grid-sides",
+      "contract": "prover/jordan/Interfaces.md#thick-sample-blocks-28"
+    },
+    "grid-cell-boundary-sides": {
+      "requires": [
+        "four-edge-grid-sides"
+      ],
+      "theorem": "grid-cell-boundary-sides",
+      "contract": "prover/jordan/Interfaces.md#thick-sample-blocks-28"
+    },
+    "grid-block-two-connected": {
+      "requires": [
+        "grid-cell-boundary-two-connected",
+        "grid-cell-boundary-sides",
+        "grid-two-connected-shared-edge"
+      ],
+      "theorem": "grid-block-two-connected",
+      "contract": "prover/jordan/Interfaces.md#thick-sample-blocks-28"
+    },
+    "interval-weak-bounds": {
+      "requires": [],
+      "theorem": "interval-weak-bounds",
+      "contract": "prover/jordan/Interfaces.md#thick-sample-blocks-28"
+    },
+    "horizontal-segment-closed-rectangle": {
+      "requires": [
+        "interval-weak-bounds"
+      ],
+      "theorem": "horizontal-segment-closed-rectangle",
+      "contract": "prover/jordan/Interfaces.md#thick-sample-blocks-28"
+    },
+    "vertical-segment-closed-rectangle": {
+      "requires": [
+        "interval-weak-bounds"
+      ],
+      "theorem": "vertical-segment-closed-rectangle",
+      "contract": "prover/jordan/Interfaces.md#thick-sample-blocks-28"
+    },
+    "axis-trace-closed-rectangle": {
+      "requires": [
+        "horizontal-segment-closed-rectangle",
+        "vertical-segment-closed-rectangle"
+      ],
+      "theorem": "axis-trace-closed-rectangle",
+      "contract": "prover/jordan/Interfaces.md#thick-sample-blocks-28"
+    },
+    "grid-cell-boundary-trace": {
+      "requires": [
+        "grid-cell-boundary-polygon",
+        "four-edge-grid-trace"
+      ],
+      "theorem": "grid-cell-boundary-trace",
+      "contract": "prover/jordan/Interfaces.md#thick-sample-blocks-28"
+    },
+    "grid-block-support": {
+      "requires": [
+        "grid-cell-boundary-trace",
+        "axis-trace-closed-rectangle"
+      ],
+      "theorem": "grid-block-support",
+      "contract": "prover/jordan/Interfaces.md#thick-sample-blocks-28"
+    },
+    "uniform-window-cover": {
+      "requires": [],
+      "theorem": "uniform-window-cover",
+      "contract": "prover/jordan/Interfaces.md#thick-sample-blocks-28"
+    },
+    "uniform-window-bound": {
+      "requires": [],
+      "theorem": "uniform-window-bound",
+      "contract": "prover/jordan/Interfaces.md#thick-sample-blocks-28"
+    },
+    "uniform-block-overlap": {
+      "theorem": "uniform-block-overlap",
+      "requires": [
+        "close-index-upper",
+        "uniform-window-core-span",
+        "grid-blocks-common-cell"
+      ],
+      "contract": "prover/jordan/Interfaces.md#thick-sample-blocks-28"
+    },
+    "uniform-window-valid": {
+      "theorem": "uniform-window-valid",
+      "requires": [
+        "uniform-axis-next"
+      ],
+      "contract": "prover/jordan/Interfaces.md#thick-sample-blocks-28"
+    },
+    "uniform-window-steps": {
+      "theorem": "uniform-window-steps",
+      "requires": [
+        "uniform-coordinate-successor"
+      ],
+      "contract": "prover/jordan/Interfaces.md#thick-sample-blocks-28"
+    },
+    "close-index-upper": {
+      "theorem": "close-index-upper",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#thick-sample-blocks-28"
+    },
+    "grid-block-core-contained": {
+      "theorem": "grid-block-core-contained",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#thick-sample-blocks-28"
+    },
+    "grid-block-core-valid": {
+      "theorem": "grid-block-core-valid",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#thick-sample-blocks-28"
+    },
+    "grid-blocks-common-cell": {
+      "theorem": "grid-blocks-common-cell",
+      "requires": [
+        "grid-block-core-contained",
+        "grid-block-core-valid",
+        "grid-cell-boundary-sides"
+      ],
+      "contract": "prover/jordan/Interfaces.md#thick-sample-blocks-28"
+    },
+    "metric-block-cover": {
+      "theorem": "metric-block-cover",
+      "requires": [
+        "uniform-window-cover",
+        "ball-point-coordinates"
+      ],
+      "contract": "prover/jordan/Interfaces.md#thick-sample-blocks-28"
+    },
+    "ball-point-coordinates": {
+      "theorem": "ball-point-coordinates",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#thick-sample-blocks-28"
+    },
+    "metric-block-bound": {
+      "theorem": "metric-block-bound",
+      "requires": [
+        "uniform-window-bound"
+      ],
+      "contract": "prover/jordan/Interfaces.md#thick-sample-blocks-28"
+    },
+    "uniform-window-metric": {
+      "theorem": "uniform-window-metric",
+      "requires": [
+        "uniform-window-steps"
+      ],
+      "contract": "prover/jordan/Interfaces.md#thick-sample-blocks-28"
+    },
+    "uniform-window-core-span": {
+      "theorem": "uniform-window-core-span",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#thick-sample-blocks-28"
+    },
+    "uniform-block-valid": {
+      "theorem": "uniform-block-valid",
+      "requires": [
+        "uniform-window-valid"
+      ],
+      "contract": "prover/jordan/Interfaces.md#thick-sample-blocks-28"
+    },
+    "sample-axis-data": {
+      "theorem": "sample-axis-data",
+      "requires": [
+        "uniform-grid-cover",
+        "uniform-grid-padding",
+        "uniform-grid-interior-indices"
+      ],
+      "contract": "prover/jordan/Interfaces.md#thick-sample-blocks-28"
+    },
+    "sample-grid-block": {
+      "theorem": "sample-grid-block",
+      "requires": [
+        "sample-axis-data",
+        "uniform-block-valid",
+        "uniform-window-metric",
+        "metric-block-cover",
+        "metric-block-bound",
+        "grid-block-two-connected",
+        "grid-block-support"
+      ],
+      "contract": "prover/jordan/Interfaces.md#thick-sample-blocks-28"
+    },
+    "sample-grid-overlap": {
+      "theorem": "sample-grid-overlap",
+      "requires": [
+        "sample-axis-data",
+        "uniform-block-valid",
+        "uniform-bracket-close",
+        "uniform-block-overlap",
+        "ball-point-coordinates"
+      ],
+      "contract": "prover/jordan/Interfaces.md#thick-sample-blocks-28"
+    },
+    "arc-neighborhood-chain": {
+      "theorem": "arc-neighborhood-chain",
+      "requires": [
+        "arc-scaled-clearance",
+        "arc-coarse-subdivision",
+        "arc-subdivision-common-separation",
+        "continuous-sampled-grid-connected",
+        "continuous-sampled-grid-cover",
+        "continuous-sampled-grid-support",
+        "continuous-sampled-grid-endpoints",
+        "interval-composed-image",
+        "metric-near-ball",
+        "metric-near-disjoint",
+        "ball-enclosed-exterior",
+        "grid-family-support-complex"
+      ],
+      "contract": "prover/jordan/Interfaces.md#sampled-curve-families-and-arc-chains-29"
+    },
+    "arc-scaled-clearance": {
+      "theorem": "arc-scaled-clearance",
+      "requires": [
+        "arc-two-point-clearance"
+      ],
+      "contract": "prover/jordan/Interfaces.md#sampled-curve-families-and-arc-chains-29"
+    },
+    "arc-coarse-subdivision": {
+      "theorem": "arc-coarse-subdivision",
+      "requires": [
+        "arc-uniform",
+        "uniform-subdivision-control",
+        "subdivision-cell-geometry"
+      ],
+      "contract": "prover/jordan/Interfaces.md#sampled-curve-families-and-arc-chains-29"
+    },
+    "uniform-subdivision-control": {
+      "theorem": "uniform-subdivision-control",
+      "requires": [
+        "natural-reciprocal-small"
+      ],
+      "contract": "prover/jordan/Interfaces.md#sampled-curve-families-and-arc-chains-29"
+    },
+    "natural-reciprocal-small": {
+      "theorem": "natural-reciprocal-small",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#sampled-curve-families-and-arc-chains-29"
+    },
+    "subdivision-cell-geometry": {
+      "theorem": "subdivision-cell-geometry",
+      "requires": [
+        "interval-diameter",
+        "subdivision-index-bounds",
+        "subdivision-step"
+      ],
+      "contract": "prover/jordan/Interfaces.md#sampled-curve-families-and-arc-chains-29"
+    },
+    "interval-diameter": {
+      "theorem": "interval-diameter",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#sampled-curve-families-and-arc-chains-29"
+    },
+    "subdivision-index-bounds": {
+      "theorem": "subdivision-index-bounds",
+      "requires": [
+        "subdivision-endpoints",
+        "subdivision-order"
+      ],
+      "contract": "prover/jordan/Interfaces.md#sampled-curve-families-and-arc-chains-29"
+    },
+    "subdivision-endpoints": {
+      "theorem": "subdivision-endpoints",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#sampled-curve-families-and-arc-chains-29"
+    },
+    "subdivision-order": {
+      "theorem": "subdivision-order",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#sampled-curve-families-and-arc-chains-29"
+    },
+    "subdivision-step": {
+      "theorem": "subdivision-step",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#sampled-curve-families-and-arc-chains-29"
+    },
+    "subdivision-cover": {
+      "theorem": "subdivision-cover",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#sampled-curve-families-and-arc-chains-29"
+    },
+    "arc-subdivision-common-separation": {
+      "theorem": "arc-subdivision-common-separation",
+      "requires": [
+        "arc-subdivision-separated",
+        "finite-metric-separation"
+      ],
+      "contract": "prover/jordan/Interfaces.md#sampled-curve-families-and-arc-chains-29"
+    },
+    "arc-subdivision-separated": {
+      "theorem": "arc-subdivision-separated",
+      "requires": [
+        "arc-separated-subintervals"
+      ],
+      "contract": "prover/jordan/Interfaces.md#sampled-curve-families-and-arc-chains-29"
+    },
+    "finite-metric-separation": {
+      "theorem": "finite-metric-separation",
+      "requires": [
+        "metric-separation-radius",
+        "finite-positive-lower-bound"
+      ],
+      "contract": "prover/jordan/Interfaces.md#sampled-curve-families-and-arc-chains-29"
+    },
+    "metric-separation-radius": {
+      "theorem": "metric-separation-radius",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#sampled-curve-families-and-arc-chains-29"
+    },
+    "continuous-sampled-grid-connected": {
+      "theorem": "continuous-sampled-grid-connected",
+      "requires": [
+        "curve-sample-count-control",
+        "sample-grid-block",
+        "sample-grid-overlap",
+        "grid-chain-connected"
+      ],
+      "contract": "prover/jordan/Interfaces.md#sampled-curve-families-and-arc-chains-29"
+    },
+    "curve-sample-count-control": {
+      "theorem": "curve-sample-count-control",
+      "requires": [
+        "uniform-subdivision-control"
+      ],
+      "contract": "prover/jordan/Interfaces.md#sampled-curve-families-and-arc-chains-29"
+    },
+    "grid-chain-connected": {
+      "theorem": "grid-chain-connected",
+      "requires": [
+        "grid-two-connected-shared-edge"
+      ],
+      "contract": "prover/jordan/Interfaces.md#sampled-curve-families-and-arc-chains-29"
+    },
+    "continuous-sampled-grid-cover": {
+      "theorem": "continuous-sampled-grid-cover",
+      "requires": [
+        "curve-sample-count-control",
+        "subdivision-sample-near",
+        "sample-grid-ball-barrier",
+        "exterior-antitone"
+      ],
+      "contract": "prover/jordan/Interfaces.md#sampled-curve-families-and-arc-chains-29"
+    },
+    "subdivision-sample-near": {
+      "theorem": "subdivision-sample-near",
+      "requires": [
+        "subdivision-cover"
+      ],
+      "contract": "prover/jordan/Interfaces.md#sampled-curve-families-and-arc-chains-29"
+    },
+    "sample-grid-ball-barrier": {
+      "theorem": "sample-grid-ball-barrier",
+      "requires": [
+        "sample-grid-block",
+        "sample-grid-valid",
+        "grid-block-filled-barrier"
+      ],
+      "contract": "prover/jordan/Interfaces.md#sampled-curve-families-and-arc-chains-29"
+    },
+    "sample-grid-valid": {
+      "theorem": "sample-grid-valid",
+      "requires": [
+        "uniform-block-valid",
+        "sample-axis-data"
+      ],
+      "contract": "prover/jordan/Interfaces.md#sampled-curve-families-and-arc-chains-29"
+    },
+    "grid-block-filled-barrier": {
+      "theorem": "grid-block-filled-barrier",
+      "requires": [
+        "grid-cell-filled-barrier",
+        "exterior-antitone"
+      ],
+      "contract": "prover/jordan/Interfaces.md#sampled-curve-families-and-arc-chains-29"
+    },
+    "grid-cell-filled-barrier": {
+      "theorem": "grid-cell-filled-barrier",
+      "requires": [
+        "grid-cell-boundary-cover",
+        "closed-rectangle-closed",
+        "bounded-region-barrier"
+      ],
+      "contract": "prover/jordan/Interfaces.md#sampled-curve-families-and-arc-chains-29"
+    },
+    "grid-cell-boundary-cover": {
+      "theorem": "grid-cell-boundary-cover",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#sampled-curve-families-and-arc-chains-29"
+    },
+    "closed-rectangle-closed": {
+      "theorem": "closed-rectangle-closed",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#sampled-curve-families-and-arc-chains-29"
+    },
+    "bounded-region-barrier": {
+      "theorem": "bounded-region-barrier",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#sampled-curve-families-and-arc-chains-29"
+    },
+    "continuous-sampled-grid-support": {
+      "theorem": "continuous-sampled-grid-support",
+      "requires": [
+        "curve-sample-count-control",
+        "sample-grid-block"
+      ],
+      "contract": "prover/jordan/Interfaces.md#sampled-curve-families-and-arc-chains-29"
+    },
+    "continuous-sampled-grid-endpoints": {
+      "theorem": "continuous-sampled-grid-endpoints",
+      "requires": [
+        "curve-sample-count-control",
+        "subdivision-endpoints"
+      ],
+      "contract": "prover/jordan/Interfaces.md#sampled-curve-families-and-arc-chains-29"
+    },
+    "interval-composed-image": {
+      "theorem": "interval-composed-image",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#sampled-curve-families-and-arc-chains-29"
+    },
+    "metric-near-ball": {
+      "theorem": "metric-near-ball",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#sampled-curve-families-and-arc-chains-29"
+    },
+    "grid-family-support-complex": {
+      "theorem": "grid-family-support-complex",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#sampled-curve-families-and-arc-chains-29"
+    },
+    "metric-near-disjoint": {
+      "theorem": "metric-near-disjoint",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#sampled-curve-families-and-arc-chains-29"
+    },
+    "ball-enclosed-exterior": {
+      "theorem": "ball-enclosed-exterior",
+      "requires": [
+        "ball-square-sandwich",
+        "rectangle-enclosed-exterior"
+      ],
+      "contract": "prover/jordan/Interfaces.md#sampled-curve-families-and-arc-chains-29"
+    },
+    "ball-square-sandwich": {
+      "theorem": "ball-square-sandwich",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#sampled-curve-families-and-arc-chains-29"
+    },
+    "rectangle-enclosed-exterior": {
+      "theorem": "rectangle-enclosed-exterior",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#sampled-curve-families-and-arc-chains-29"
+    },
+    "exterior-antitone": {
+      "theorem": "exterior-antitone",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#sampled-curve-families-and-arc-chains-29"
+    },
+    "compact-finite-union": {
+      "theorem": "compact-finite-union",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#arc-nonseparation-210"
+    },
+    "grid-family-support-compact": {
+      "theorem": "grid-family-support-compact",
+      "requires": [
+        "compact-finite-union"
+      ],
+      "contract": "prover/jordan/Interfaces.md#arc-nonseparation-210"
+    },
+    "path-component-open": {
+      "theorem": "path-component-open",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#arc-nonseparation-210"
+    },
+    "path-component-connected": {
+      "theorem": "path-component-connected",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#arc-nonseparation-210"
+    },
+    "interval-arc": {
+      "theorem": "interval-arc",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#subarcs-211"
+    },
+    "subarc-endpoints": {
+      "theorem": "subarc-endpoints",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#subarcs-211"
+    },
+    "subarc-image": {
+      "theorem": "subarc-image",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#subarcs-211"
+    },
+    "parameter-span-endpoints": {
+      "theorem": "parameter-span-endpoints",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#subarcs-211"
+    },
+    "curve-image-delete-pair": {
+      "theorem": "curve-image-delete-pair",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#subarcs-211"
+    },
+    "subarc-interior-image": {
+      "theorem": "subarc-interior-image",
+      "requires": [
+        "subarc-endpoints",
+        "subarc-image",
+        "parameter-span-endpoints",
+        "curve-image-delete-pair"
+      ],
+      "contract": "prover/jordan/Interfaces.md#subarcs-211"
+    },
+    "closed-curve-parameter-equality": {
+      "theorem": "closed-curve-parameter-equality",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#subarcs-211"
+    },
+    "closed-interval-arc": {
+      "theorem": "closed-interval-arc",
+      "requires": [
+        "closed-curve-parameter-equality",
+        "interval-arc"
+      ],
+      "contract": "prover/jordan/Interfaces.md#subarcs-211"
+    },
+    "closed-wrapped-subarc": {
+      "theorem": "closed-wrapped-subarc",
+      "requires": [
+        "closed-interval-arc",
+        "closed-curve-parameter-equality",
+        "subarc-endpoints",
+        "subarc-image",
+        "arc-concat"
+      ],
+      "contract": "prover/jordan/Interfaces.md#subarcs-211"
+    },
+    "connected-closed-cover": {
+      "theorem": "connected-closed-cover",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#complementary-boundary-arcs-212"
+    },
+    "arc-connected-endpoints": {
+      "theorem": "arc-connected-endpoints",
+      "requires": [
+        "connected-closed-cover",
+        "interval-split",
+        "interval-contained"
+      ],
+      "contract": "prover/jordan/Interfaces.md#complementary-boundary-arcs-212"
+    },
+    "closed-curve-two-arcs": {
+      "theorem": "closed-curve-two-arcs",
+      "requires": [
+        "closed-wrapped-subarc",
+        "closed-interval-arc",
+        "subarc-endpoints",
+        "subarc-image",
+        "closed-curve-parameter-equality"
+      ],
+      "contract": "prover/jordan/Interfaces.md#complementary-boundary-arcs-212"
+    },
+    "arc-in-decomposition": {
+      "theorem": "arc-in-decomposition",
+      "requires": [
+        "connected-closed-cover",
+        "arc-connected-endpoints",
+        "arc-interior-connected",
+        "arc-compact"
+      ],
+      "contract": "prover/jordan/Interfaces.md#complementary-boundary-arcs-212"
+    },
+    "interval-split": {
+      "theorem": "interval-split",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#complementary-boundary-arcs-212"
+    },
+    "arc-reversed": {
+      "theorem": "arc-reversed",
+      "requires": [],
+      "contract": "prover/jordan/Interfaces.md#complementary-boundary-arcs-212"
+    },
+    "curve-contact-compact": {
+      "theorem": "curve-contact-compact",
+      "requires": [
+        "continuous-preimage-open",
+        "relative-open-restrict",
+        "compact-relative-complement",
+        "interval-compact"
+      ],
+      "contract": "prover/jordan/FirstContact.md"
+    },
+    "curve-contact-nonempty": {
+      "theorem": "curve-contact-nonempty",
+      "requires": [],
+      "contract": "prover/jordan/FirstContact.md"
+    },
+    "continuous-preimage-open": {
+      "theorem": "continuous-preimage-open",
+      "requires": [],
+      "contract": "prover/jordan/FirstContact.md"
+    },
+    "relative-open-restrict": {
+      "theorem": "relative-open-restrict",
+      "requires": [],
+      "contract": "prover/jordan/FirstContact.md"
+    },
+    "compact-relative-complement": {
+      "theorem": "compact-relative-complement",
+      "requires": [],
+      "contract": "prover/jordan/FirstContact.md"
+    },
+    "interval-compact": {
+      "theorem": "interval-compact",
+      "requires": [],
+      "contract": "prover/jordan/FirstContact.md"
+    },
+    "arc-subarc": {
+      "theorem": "arc-subarc",
+      "requires": [],
+      "contract": "prover/jordan/FirstContact.md"
+    },
+    "arc-terminal-prefix": {
+      "theorem": "arc-terminal-prefix",
+      "requires": [],
+      "contract": "prover/jordan/Accessibility.md"
+    },
+    "concat-boundary-prefix": {
+      "theorem": "concat-boundary-prefix",
+      "requires": [],
+      "contract": "prover/jordan/Accessibility.md"
+    },
+    "subarc-contained": {
+      "theorem": "subarc-contained",
+      "requires": [],
+      "contract": "prover/jordan/Accessibility.md"
+    },
+    "arc-follow-boundary": {
+      "theorem": "arc-follow-boundary",
+      "requires": [
+        "arc-terminal-prefix",
+        "concat-boundary-prefix",
+        "subarc-contained",
+        "arc-subarc",
+        "arc-concat"
+      ],
+      "contract": "prover/jordan/Accessibility.md"
+    }
+  }
+}
