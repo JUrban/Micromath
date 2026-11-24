@@ -19,7 +19,7 @@ And there can be more to it than it might seem
 * Merges defined constants with their bodies, at the same time doesn't distinguish definitional / proven equality
 * Verifying SAT proofs (RUP-steps in LRAT)
 * Verifying [Vampire](https://vprover.github.io/) proofs (through Isinglass)
-* Verifying some SMT proofs by [Primo](https://primo-solver.github.io/primo/)
+* Verifying some SMT proofs by [Primo](https://primo-solver.github.io/primo/) (QF_UF, LRA, LIA)
 * Clear optimization task for AI's: minimize the number of proof steps.
 * ...
 
@@ -76,11 +76,14 @@ Both challenge builders accept `-` for input or output. For example:
 **Q.** What is the language for proofs, or at least statements?
 **A.** Currently, there is no code for parsing the proofs, or statements. Prover's state can be dumped to a straightforward binary format (`.umd` -- MicroMath Dump), and proofs can be exported into a binary proof format (`.ump` -- MicroMath Proof) as well. More on the formats in [Formats.md](Formats.md). To be able to understand the output of `print-dump`, read Mathematics.md.
 
+**Q.** How to get gist of the code / basic implementation?
+**A.** Check out [implementations](implementations/README.md). They contain standalone implementation of the checker (without integration to the rest of the codebase), and the exporter of the default axioms with the challenge of proving Cantor-Bernstein theorem.
+
 **Q.** How much of this is Vibe-coded?
 **A.** Almost everything (I know that for many people, this is discouraging). Nevertheless, the design is of the system is done by me (human, Mirek Olšák), the small kernel is human-written, as well as Mathematics.md. By the way, the AI coders behave much more competent when they have a logic to rely on ;-).
 
 **Q.** What source files do I need to check to trust it?
-**A.** The official Micromath uses `kernel.c`, `kernel.h` for the kernel including its dump / load. A challenge is checked with `check-solution.c` depending on `snapshot.c` (loading the kernel and the fixed `true`, `false`, and `challenge` roles, and skipping extended metadata), and on `proof-stream.c` replaying the proof file through kernel. To trust the axioms & challenge, either you need to check how they are built in `axioms.c` (called by `build-axioms.c`, using `axiom-declarations.c`) & `definitions/cantor-bernstein.c` (using `definitions/functions.c` and `definitions/definition.c`), or how they are printed using `print-dump.c` (for more advanced prints also `print-context.c`, and `print-numerals.c`). You can also check out standalone implementations of the checker & generator for Cantor-Bernstein challenge in C & Python in [implementations](implementations/README.md).
+**A.** The official Micromath uses `kernel.c`, `kernel.h` for the kernel including its dump / load. A challenge is checked with `check-solution.c` depending on `snapshot.c` (loading the kernel and the fixed `true`, `false`, and `challenge` roles, and skipping extended metadata), and on `proof-stream.c` replaying the proof file through kernel. To trust the axioms & challenge, either you need to check how they are built in `axioms.c` (called by `build-axioms.c`, using `axiom-declarations.c`) & `definitions/cantor-bernstein.c` (using `definitions/functions.c` and `definitions/definition.c`), or how they are printed using `print-dump.c` (for more advanced prints also `print-context.c`, and `print-numerals.c`).
 
 **Q.** How many axioms are used?
 **A.** There are in total 52 = 10 + 10 + 9 + 3 + 11 + 9 axioms in the full setup (not counting auxiliary definitions to state them): 10 axioms about boolean operations & pairing, 10 axioms about context handling, 9 axioms about equality, bool rounding & `ite`, 3 axioms about quantification & choice, 11 axioms about set theory, and 9 axioms about universe handling.
