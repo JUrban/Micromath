@@ -60,7 +60,7 @@ print-dump: build/print-context.o build/print-numerals.o build/kernel.o build/th
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
 definitions/number-demo: build/kernel.o build/theorem-dump.o build/snapshot.o $(DEFINITION_CORE) \
-    build/definitions/functions.o build/definitions/set-theory.o build/definitions/arithmetic.o \
+    build/definitions/functions.o build/definitions/set-theory.o build/definitions/pairs.o build/definitions/arithmetic.o \
     build/definitions/numerals.o build/definitions/number-demo.o
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
