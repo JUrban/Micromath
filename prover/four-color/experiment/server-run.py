@@ -7,10 +7,17 @@ the fixed mathematical prefix and streamed to both independent checkers.
 import argparse
 import os
 from pathlib import Path
-import subprocess
 import sys
+import importlib.util
 
 HERE=Path(__file__).resolve().parent;ROOT=HERE.parents[2];BASE=ROOT/'build/four-color'
+
+def module(name):
+    spec=importlib.util.spec_from_file_location(name,HERE/(name+'.py'))
+    value=importlib.util.module_from_spec(spec);spec.loader.exec_module(value)
+    return value
+
+cli=module('cli-errors')
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
@@ -24,6 +31,8 @@ def main():
     p.add_argument('--proof-window-facts',type=int,default=262144,help='bounded cross-window fact sharing')
     p.add_argument('--checkpoints',action='store_true',help='retain compressed proof bytes and stage state for resuming generation')
     p.add_argument('--resume-run',type=Path,help='resume a checkpointed run; reuse its inputs and replay its saved proof prefix')
+    p.add_argument('--checkpoint-dir',type=Path,help='checkpoint location override, e.g. after moving a run to another checkout')
+    p.add_argument('--check-inputs',action='store_true',help='check required files and cached sizes, then exit without generation or creating output')
     p.add_argument('--input-cache',type=Path,default=BASE/'server-input-cache')
     p.add_argument('--reuse-inputs',type=Path,help='reuse all hash-checked untrusted inputs from this run, even after code fixes; never regenerate missing inputs')
     a=p.parse_args()
@@ -32,14 +41,26 @@ def main():
     if a.reuse_inputs and a.mode not in ('prefix','prove'):p.error('--reuse-inputs requires prefix or prove')
     if a.proof_window_facts<0:p.error('invalid fact cache limit')
     if (a.checkpoints or a.resume_run) and (a.mode!='prove' or not a.proof_window_steps):p.error('checkpoints require prove with proof windows')
+    if a.checkpoint_dir and not (a.checkpoints or a.resume_run):p.error('--checkpoint-dir requires --checkpoints or --resume-run')
     if a.resume_run:
         if a.reuse_inputs:p.error('--resume-run already selects the input run')
         a.reuse_inputs=a.resume_run
-        pointer=a.resume_run/'checkpoint-location.json'
-        if not pointer.is_file():p.error('this run has no proof checkpoint; use --reuse-inputs')
-        import json
-        checkpoint_dir=Path(json.loads(pointer.read_text())['directory'])
+        if a.checkpoint_dir:checkpoint_dir=a.checkpoint_dir.resolve()
+        elif (a.resume_run/'checkpoints/latest.json').is_file():
+            checkpoint_dir=(a.resume_run/'checkpoints').resolve()
+        else:
+            pointer=a.resume_run/'checkpoint-location.json'
+            if not pointer.is_file():p.error(f'no checkpoint pointer at {pointer}; use --checkpoint-dir or --reuse-inputs')
+            checkpoint_dir=Path(module('server-preflight').read_json(pointer)['directory'])
     else:checkpoint_dir=a.output.resolve()/'checkpoints'
+    if a.checkpoint_dir:checkpoint_dir=a.checkpoint_dir.resolve()
+    if a.output.exists():p.error(f'output directory already exists: {a.output}; choose a new output directory')
+    count=module('server-preflight').check(ROOT,a.mode,reuse=a.reuse_inputs,cache=a.input_cache,
+        checkpoint=checkpoint_dir if a.checkpoints or a.resume_run else None,
+        resume=bool(a.resume_run),load_prefix=a.load_prefix)
+    if a.check_inputs:
+        print(f'Server inputs present; {count} prepared configurations checked. Content hashes are verified during replay. No output created.')
+        return
     env=dict(os.environ,MM4CT_WORKSPACE_MIB=str(a.workspace_mib),MM4CT_COLLECT_TEMPORARIES='1')
     env.pop('MICROMATH_PROOF_WINDOW_STEPS',None)
     env['MICROMATH_PROOF_WINDOW_FACTS']=str(a.proof_window_facts)
@@ -51,7 +72,7 @@ def main():
         for n,plan in enumerate(plans,5):
             cmd=[sys.executable,HERE/'presentation-replay.py','--degree',str(n),'--from-plan',plan,
                  '--pipe','--output',a.output/f'degree{n}',*common]
-            subprocess.run(list(map(str,cmd)),env=env,cwd=ROOT,check=True)
+            cli.run(cmd,env=env,cwd=ROOT)
         return
     cmd=[sys.executable,HERE/'full-replay.py','--plans',*plans,'--output',a.output,
          '--input-cache',a.input_cache,*common]
@@ -61,6 +82,6 @@ def main():
     if a.reuse_inputs:cmd+=['--reuse-inputs',a.reuse_inputs.resolve()]
     if a.checkpoints or a.resume_run:cmd+=['--checkpoint-dir',checkpoint_dir]
     if a.resume_run:cmd+=['--resume']
-    subprocess.run(list(map(str,cmd)),env=env,cwd=ROOT,check=True)
+    cli.run(cmd,env=env,cwd=ROOT)
 
-if __name__=='__main__':main()
+if __name__=='__main__':cli.main(main)

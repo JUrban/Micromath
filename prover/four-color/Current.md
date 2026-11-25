@@ -2,6 +2,17 @@
 
 ## Current coverage task (2026-11-24)
 
+2026-11-25 fresh-clone launch support: `server-run.py --check-inputs` reports
+missing reference files, degree archives, tools, run manifests and all 633
+cache entries before search/replay. It checks presence/sizes, not proof validity;
+normal hash verification is unchanged. `--input-cache` can use the old checkout
+without copying it; `--checkpoint-dir` relocates a saved journal. CLI wrappers
+report the cause once with a bounded native log tail; full Python diagnostics
+are saved in an existing run's `error-details.txt` or enabled by `MM4CT_DEBUG=1`.
+Exact copy/rebuild commands and reusable-file inventory are in ServerRun.md.
+Regression: `make check-four-color-server-setup`, input-cache and FIFO lifecycle
+tests. No full-server proof launched or certificate-cost change claimed.
+
 2026-11-25 server restart support: the reported 55,480,606,720-byte run ended
 with producer SIGSEGV (-11), after two presentation reports; checker SIGKILLs
 were runner cleanup. The original fault is **not diagnosed or claimed fixed**.

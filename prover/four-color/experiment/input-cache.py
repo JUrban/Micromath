@@ -24,7 +24,7 @@ def reuse_manifest(run,provenance,names):
     """Select old UNTRUSTED inputs explicitly, never an old theorem or prefix."""
     run=Path(run)
     old=json.loads((run/'run-inventory.json').read_text())
-    current=json.loads(Path(provenance).read_text())
+    current=provenance if isinstance(provenance,dict) else json.loads(Path(provenance).read_text())
     if not old.get('reference') or old['reference']!=current.get('reference'):
         raise ValueError('reused input reference differs from current pinned reference')
     rows=json.loads((run/'prepared-inputs.json').read_text())

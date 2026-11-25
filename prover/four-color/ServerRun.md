@@ -16,6 +16,97 @@ interfaces remain explicit assumptions; no concrete result is admitted.
 
 ## Transfer and build
 
+### Updating through Git or using a fresh clone
+
+Source code comes from the `four-color` branch. The generated/reference inputs
+are deliberately **not in Git**. A fresh clone needs the following from the old
+checkout, preserving their locations relative to the new repository root:
+
+| Data | What to keep/copy | Purpose |
+| --- | --- | --- |
+| `build/four-color/reference/` | Files listed in `prover/four-color/data/reference.sha256` (copying the directory is easiest) | Pinned reference catalog and presentations |
+| `build/four-color/degree5-archive/` … `degree11-archive/` | `plan.json` and `presentation.gz` in each directory | Saved untrusted unavoidability proposals |
+| `build/four-color/server-input-cache/` | Entire cache, including hash-named directories and `entry.json` files | Avoid repeating coloring search and SAT solving |
+| The old run selected by `--reuse-inputs` | **`prepared-inputs.json` and `run-inventory.json`** | Select and verify the exact old cache entries |
+| Checkpoint directory, only for `--resume-run` | Entire directory, including proof chunks, states, `latest.json` and `prefix.umd` | Continue proof generation, then replay its full prefix in both checkers |
+
+The cache need not be copied if the old checkout is still accessible: pass
+`--input-cache /path/to/old/build/four-color/server-input-cache`. Likewise,
+`--reuse-inputs` can point directly to the old run. Neither option searches for
+inputs automatically in other checkouts. The two small run manifests alone do
+**not** contain the cached witnesses or LRAT files. Cache identity/content
+checks survive a directory move; source fixes are allowed with explicit reuse.
+
+For example, run this **from the new checkout**, replacing the old path and run
+name as appropriate:
+
+```sh
+old_repo=/path/to/old/micromath
+mkdir -p build/four-color
+rsync -a "$old_repo/build/four-color/reference" build/four-color/
+for degree in 5 6 7 8 9 10 11; do
+  rsync -a "$old_repo/build/four-color/degree${degree}-archive" build/four-color/
+done
+```
+
+Also retain the CaDiCaL checkout under `sat/cadical/` (it is not in Git). Copy
+its sources if needed, and rebuild it and the Micromath tools in the new clone:
+
+```sh
+mkdir -p sat/cadical
+rsync -a --exclude=.git --exclude=build "$old_repo/sat/cadical/" sat/cadical/
+(cd sat/cadical && ./configure && make -j4)
+make -j4 four-color-replay-tools
+```
+
+Check the layout **without starting search or proof generation**:
+
+```sh
+python3 prover/four-color/experiment/server-run.py prove \
+  --reuse-inputs "$old_repo/build/four-color/server-witness-fixed" \
+  --input-cache "$old_repo/build/four-color/server-input-cache" \
+  --checkpoints --workspace-mib 65536 \
+  --output build/four-color/server-checkpointed --check-inputs
+```
+
+Then run the same command **without `--check-inputs`**. Preflight checks
+presence and cache sizes, without creating the output directory. Reference,
+archive and cache content hashes are still checked during replay. It is not a
+proof check. Preparation tools including CaDiCaL are currently required even
+with reused inputs because the provenance inventory records their binaries.
+
+Do not copy `diagram-batch-*`, `full-replay-*`, `cost-survey-*`, object files or
+old binaries. These are scratch/build products, not reusable inputs. Old
+`.ump` files are not needed for `--reuse-inputs`. Keep old logs for diagnosis,
+but they are not required inputs. If moving the entire project off the old
+filesystem, copy the cache and two run manifests too, then use their new paths.
+The workspace watchdog covers the new repository tree; allow separately for
+cache/checkpoint directories kept outside it.
+
+To resume a moved checkpoint, add an explicit location:
+
+```sh
+python3 prover/four-color/experiment/server-run.py prove \
+  --resume-run /copied/old-run \
+  --checkpoint-dir /copied/checkpoints \
+  --input-cache /copied/server-input-cache \
+  --workspace-mib 65536 --output build/four-color/server-resumed --check-inputs
+```
+
+Remove `--check-inputs` to launch. Without the override, the runner first looks
+for `old-run/checkpoints/latest.json`, then uses `checkpoint-location.json`.
+The latter may still contain the old absolute directory name. An old run
+without a committed checkpoint supports input reuse only.
+
+Failures now print one short error at the failing layer. A native child failure
+includes its log path and a bounded tail. Python details go to
+`error-details.txt` when a run directory already exists; `MM4CT_DEBUG=1` restores
+full tracebacks. Parent wrappers do not repeat giant subprocess argument lists.
+Use a fresh output directory for each actual attempt; a successful preflight
+does not create it.
+
+### Alternative: portable bundle
+
 The portable bundle includes the **current working-tree sources** (including
 uncommitted changes), CaDiCaL source, pinned reference files, and all seven saved
 presentation proposals. It contains no proof files, compiled binaries, Git
@@ -38,7 +129,8 @@ make -j4 four-color-replay-tools build/four-color/presentation-certificate \
 make check-proof-window check-four-color-window check-four-color-archive-audit
 ```
 
-Linux, Python 3, GCC/G++, Make and gzip suffice. The two checkers are the main
+Linux, Python 3, GCC/G++, Make and gzip are required; checkpointing also needs
+the `zstd` command. The two checkers are the main
 kernel checker and `implementations/check.c`, compiled independently. Neither
 has been changed for this run.
 

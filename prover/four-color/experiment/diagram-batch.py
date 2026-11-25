@@ -311,6 +311,8 @@ def check(prefix,logs,runner,memory_mib,seconds):
     link.unlink()
 
 if __name__=='__main__':
-    if '-h' in sys.argv or '--help' in sys.argv:main()
-    else:
-        with module('run-inventory').workspace_guard():main()
+    def entry():
+        if '-h' in sys.argv or '--help' in sys.argv:main()
+        else:
+            with module('run-inventory').workspace_guard():main()
+    module('cli-errors').main(entry)

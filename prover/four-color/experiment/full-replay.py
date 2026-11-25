@@ -11,7 +11,6 @@ import importlib.util
 import json
 from pathlib import Path
 import re
-import subprocess
 import sys
 import tempfile
 
@@ -20,6 +19,8 @@ def module(name):
     spec=importlib.util.spec_from_file_location(name,HERE/(name+'.py'))
     value=importlib.util.module_from_spec(spec);spec.loader.exec_module(value)
     return value
+
+cli=module('cli-errors')
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
@@ -86,8 +87,8 @@ def main():
         if a.resume:command+=['--resume']
         if a.load_prefix:command+=['--load-prefix',a.load_prefix]
         if mirrors:command+=['--reflect-configurations',*mirrors]
-        try:subprocess.run(command,check=True)
+        try:cli.run(command)
         finally:
             if a.output.is_dir():(a.output/'inputs.json').write_text(json.dumps(manifest,indent=2)+'\n')
 
-if __name__=='__main__':main()
+if __name__=='__main__':cli.main(main)

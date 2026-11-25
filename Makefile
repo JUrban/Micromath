@@ -780,6 +780,10 @@ build/four-color/assembly-test: build/tests/four-color-assembly.o build/prover/f
 
 .PHONY: check-four-color-proposal-archive check-four-color-final-assembly
 .PHONY: four-color-replay-tools
+.PHONY: check-four-color-server-setup
+check-four-color-server-setup:
+	python3 tests/test-four-color-server-setup.py
+
 # Includes host witness preparation, not just the proof exporter/checkers.
 four-color-replay-tools: build/four-color/bulk build/four-color/swap-cost build/four-color/family-blocks build/four-color/flip-certificate build/four-color/independent-check check-solution sat/cadical/build/cadical
 check-four-color-proposal-archive: four-color-replay-tools build/four-color/presentation-certificate

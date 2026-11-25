@@ -155,4 +155,4 @@ def main():
     label=f'present{a.degree}:whole' if a.whole_presentation else f'present{a.degree}:{a.fan_line}' if a.fan_line else 'Similar *L6_1[4]' if a.first_similar else None if a.sample else 's4>7' if a.three_hubcaps else 's6>5'
     r=check_cases([] if a.from_plan else [case],search,out,a,reference_subtree=label,proposal_seconds=proposal_seconds)
     print(f'Presentation subtree: {r["generated"]:,} generated / {r["exported"]:,} exported / {r["certificate_bytes"]:,} bytes; both checkers passed; {r["admissions"]} fixed schemas')
-if __name__=='__main__':main()
+if __name__=='__main__':module('cli-errors').main(main)
