@@ -1,0 +1,674 @@
+{
+  "scope": "One fixed argument for a specified exterior; not a proof covering every cf219 exterior.",
+  "graph": {
+    "vertices": 22,
+    "edges": [
+      [
+        0,
+        1
+      ],
+      [
+        0,
+        2
+      ],
+      [
+        0,
+        3
+      ],
+      [
+        0,
+        6
+      ],
+      [
+        0,
+        11
+      ],
+      [
+        0,
+        13
+      ],
+      [
+        0,
+        14
+      ],
+      [
+        1,
+        2
+      ],
+      [
+        1,
+        3
+      ],
+      [
+        1,
+        4
+      ],
+      [
+        1,
+        5
+      ],
+      [
+        1,
+        7
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        2,
+        6
+      ],
+      [
+        2,
+        8
+      ],
+      [
+        2,
+        9
+      ],
+      [
+        2,
+        10
+      ],
+      [
+        3,
+        4
+      ],
+      [
+        3,
+        13
+      ],
+      [
+        3,
+        15
+      ],
+      [
+        3,
+        16
+      ],
+      [
+        4,
+        5
+      ],
+      [
+        4,
+        15
+      ],
+      [
+        4,
+        17
+      ],
+      [
+        4,
+        18
+      ],
+      [
+        5,
+        7
+      ],
+      [
+        5,
+        17
+      ],
+      [
+        5,
+        19
+      ],
+      [
+        5,
+        20
+      ],
+      [
+        6,
+        9
+      ],
+      [
+        6,
+        11
+      ],
+      [
+        6,
+        12
+      ],
+      [
+        7,
+        8
+      ],
+      [
+        7,
+        19
+      ],
+      [
+        7,
+        21
+      ],
+      [
+        8,
+        10
+      ],
+      [
+        8,
+        21
+      ],
+      [
+        9,
+        10
+      ],
+      [
+        9,
+        12
+      ],
+      [
+        11,
+        12
+      ],
+      [
+        11,
+        14
+      ],
+      [
+        13,
+        14
+      ],
+      [
+        13,
+        16
+      ],
+      [
+        15,
+        16
+      ],
+      [
+        15,
+        18
+      ],
+      [
+        17,
+        18
+      ],
+      [
+        17,
+        20
+      ],
+      [
+        19,
+        20
+      ],
+      [
+        19,
+        21
+      ]
+    ],
+    "ring": [
+      10,
+      9,
+      12,
+      11,
+      14,
+      13,
+      16,
+      15,
+      18,
+      17,
+      20,
+      19,
+      21,
+      8
+    ],
+    "contract": [
+      [
+        1,
+        2
+      ]
+    ],
+    "contract_indices": [
+      28
+    ],
+    "program": [
+      "H",
+      "12",
+      "H",
+      "1",
+      "Y",
+      "11",
+      "H",
+      "1",
+      "Y",
+      "10",
+      "H",
+      "1",
+      "Y",
+      "9",
+      "H",
+      "1",
+      "Y",
+      "8",
+      "H",
+      "1",
+      "Y",
+      "7",
+      "H",
+      "1",
+      "Y",
+      "7",
+      "H",
+      "7",
+      "Y",
+      "3",
+      "Y",
+      "4",
+      "Y",
+      "Y",
+      "Y",
+      "2",
+      "Y"
+    ]
+  },
+  "outside_index_edges": [
+    [
+      0,
+      1
+    ],
+    [
+      0,
+      13
+    ],
+    [
+      1,
+      2
+    ],
+    [
+      1,
+      9
+    ],
+    [
+      1,
+      13
+    ],
+    [
+      2,
+      3
+    ],
+    [
+      2,
+      4
+    ],
+    [
+      2,
+      9
+    ],
+    [
+      3,
+      4
+    ],
+    [
+      4,
+      5
+    ],
+    [
+      4,
+      9
+    ],
+    [
+      5,
+      6
+    ],
+    [
+      5,
+      8
+    ],
+    [
+      5,
+      9
+    ],
+    [
+      6,
+      7
+    ],
+    [
+      6,
+      8
+    ],
+    [
+      7,
+      8
+    ],
+    [
+      8,
+      9
+    ],
+    [
+      9,
+      10
+    ],
+    [
+      9,
+      11
+    ],
+    [
+      9,
+      12
+    ],
+    [
+      9,
+      13
+    ],
+    [
+      10,
+      11
+    ],
+    [
+      11,
+      12
+    ],
+    [
+      12,
+      13
+    ]
+  ],
+  "example": {
+    "minimum_swaps": 3,
+    "before": [
+      0,
+      1,
+      0,
+      2,
+      1,
+      3,
+      2,
+      0,
+      1,
+      2,
+      1,
+      3,
+      0,
+      3
+    ],
+    "steps": [
+      {
+        "colors": [
+          0,
+          1
+        ],
+        "component": [
+          7,
+          8
+        ],
+        "after": [
+          0,
+          1,
+          0,
+          2,
+          1,
+          3,
+          2,
+          1,
+          0,
+          2,
+          1,
+          3,
+          0,
+          3
+        ]
+      },
+      {
+        "colors": [
+          1,
+          3
+        ],
+        "component": [
+          4,
+          5
+        ],
+        "after": [
+          0,
+          1,
+          0,
+          2,
+          3,
+          1,
+          2,
+          1,
+          0,
+          2,
+          1,
+          3,
+          0,
+          3
+        ]
+      },
+      {
+        "colors": [
+          0,
+          3
+        ],
+        "component": [
+          2,
+          4
+        ],
+        "after": [
+          0,
+          1,
+          3,
+          2,
+          0,
+          1,
+          2,
+          1,
+          0,
+          2,
+          1,
+          3,
+          0,
+          3
+        ]
+      }
+    ]
+  },
+  "exact_histogram": {
+    "0": 20,
+    "1": 59,
+    "2": 10,
+    "3": 1
+  },
+  "required_initial_masks": [
+    11,
+    2,
+    1,
+    4,
+    2,
+    8,
+    4,
+    1,
+    2,
+    4,
+    14,
+    10,
+    11,
+    9
+  ],
+  "steps": [
+    {
+      "colors": [
+        0,
+        1
+      ],
+      "component": [
+        7,
+        8
+      ],
+      "after": [
+        0,
+        1,
+        0,
+        2,
+        1,
+        3,
+        2,
+        1,
+        0,
+        2,
+        1,
+        3,
+        0,
+        3
+      ],
+      "frontier": [
+        5,
+        6,
+        9
+      ]
+    },
+    {
+      "colors": [
+        1,
+        3
+      ],
+      "component": [
+        4,
+        5
+      ],
+      "after": [
+        0,
+        1,
+        0,
+        2,
+        3,
+        1,
+        2,
+        1,
+        0,
+        2,
+        1,
+        3,
+        0,
+        3
+      ],
+      "frontier": [
+        2,
+        3,
+        6,
+        8,
+        9
+      ]
+    },
+    {
+      "colors": [
+        0,
+        3
+      ],
+      "component": [
+        2,
+        4
+      ],
+      "after": [
+        0,
+        1,
+        3,
+        2,
+        0,
+        1,
+        2,
+        1,
+        0,
+        2,
+        1,
+        3,
+        0,
+        3
+      ],
+      "frontier": [
+        1,
+        3,
+        5,
+        9
+      ]
+    }
+  ],
+  "target_masks": [
+    11,
+    10,
+    14,
+    6,
+    7,
+    6,
+    14,
+    6,
+    7,
+    6,
+    14,
+    10,
+    11,
+    9
+  ],
+  "interior_witness": {
+    "0": 3,
+    "2": 2,
+    "3": 0,
+    "1": 1,
+    "4": 3,
+    "5": 0,
+    "6": 0,
+    "7": 2
+  },
+  "minimization": {
+    "deleted_color_exclusions": 16,
+    "SAT_queries": 35,
+    "masks": [
+      11,
+      7,
+      7,
+      7,
+      14,
+      14,
+      15,
+      3,
+      6,
+      12,
+      14,
+      10,
+      11,
+      9
+    ]
+  },
+  "covered_labelled_exterior_colorings": 5,
+  "premise_LRAT": {
+    "rup_additions": 16,
+    "bytes": 739
+  },
+  "premise_micromath": {
+    "import": {
+      "seconds": 0.0005578450000029989,
+      "cpu_seconds": 0.000385,
+      "peak_rss_kib": 29356,
+      "log": ""
+    },
+    "proof": {
+      "seconds": 0.008493765999446623,
+      "cpu_seconds": 0.008291999999999999,
+      "peak_rss_kib": 29356,
+      "log": "RUP additions 16, unused additions skipped 0, deletions 0, unit hints 76, conflicts 4, redundant hints 47, global clause hints 0\nRUP 16949 kernel calls; Fused OR nodes 4: 52 calls\nPreparation 3742, initial clause proofs 1984, initial clause import/global facts 389, RUP 16949 kernel calls\nexported 14729 of 23070 kernel steps",
+      "library_preparation": 3742,
+      "initial_clause_proofs": 1984,
+      "initial_clause_import": 389,
+      "rup_calls": 16949,
+      "exported_steps": 14729,
+      "generated_calls": 23070,
+      "outside_calls": 6,
+      "problem_setup_calls": 2373,
+      "peak_live_theorems": 6968,
+      "highest_exported_slot": 1242,
+      "certificate_bytes": 138715,
+      "cnf_sha256": "b95da11db37eeca620c21e3255e2a65dfb738078d68987452f323d3d0d372cbf",
+      "challenge_sha256": "94a203a3cecaec950abb3b4fea259117cca8f08df6db57a86fab67175cd35882",
+      "proof_sha256": "7df51e8ec573050f5750bff32a64a5db7a0b575e15eeacefb9be7a5017fd8b4a"
+    },
+    "check": {
+      "seconds": 0.001251605004654266,
+      "cpu_seconds": 0.001071,
+      "peak_rss_kib": 29356,
+      "log": "challenge proven\n"
+    }
+  }
+}

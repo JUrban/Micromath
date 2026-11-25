@@ -1,0 +1,89 @@
+{
+  "configuration": "cf219",
+  "region": [
+    1,
+    3
+  ],
+  "separator": [
+    0,
+    4,
+    5,
+    7,
+    8,
+    13,
+    15,
+    16
+  ],
+  "selected_edge": [
+    1,
+    2
+  ],
+  "swap": [
+    2,
+    3
+  ],
+  "displayed_vertices": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    7,
+    8,
+    13,
+    15,
+    16
+  ],
+  "complete_witness_before": [
+    0,
+    2,
+    2,
+    3,
+    0,
+    1,
+    3,
+    0,
+    1,
+    1,
+    0,
+    2,
+    0,
+    1,
+    3,
+    1,
+    0,
+    3,
+    2,
+    3,
+    2,
+    2
+  ],
+  "complete_witness_after": [
+    0,
+    3,
+    2,
+    2,
+    0,
+    1,
+    3,
+    0,
+    1,
+    1,
+    0,
+    2,
+    0,
+    1,
+    3,
+    1,
+    0,
+    3,
+    2,
+    3,
+    2,
+    2
+  ],
+  "necessary_color_premises": "v1=2 and every separator vertex avoids 2,3; v3=3 is illustrative only",
+  "conclusion": "A coloring of the contracted graph and its exterior yields a coloring of the original graph with the same boundary.",
+  "scope": "Host-checked illustration; not a kernel proof or a claim that all retained blocks have one-switch witnesses."
+}

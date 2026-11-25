@@ -1,0 +1,316 @@
+#!/usr/bin/env python3
+"""Compare separate and shared, independently checked diagram certificates.
+
+One kernel recording proves the conjunction of all diagram challenges. Global
+mathematical interfaces remain admitted; generated interfaces are proved.
+Large inputs and certificates are temporary. No shared-state fact is imported
+as an additional assumption.
+"""
+import argparse
+import importlib.util
+import json
+import os
+import shutil
+from pathlib import Path
+import sys
+import tempfile
+
+HERE=Path(__file__).resolve().parent
+ROOT=HERE.parents[2]
+BASE=ROOT/'build/four-color'
+
+def module(name):
+    spec=importlib.util.spec_from_file_location(name,HERE/(name+'.py'))
+    m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);return m
+
+
+def main():
+    ap=argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('--configurations',nargs='+',default=['cf003','cf004','cf006','cf007','cf009','cf010'])
+    ap.add_argument('--output',type=Path,required=True)
+    ap.add_argument('--seconds',type=int,default=120)
+    ap.add_argument('--memory-mib',type=int,default=2304)
+    ap.add_argument('--wheel',action='store_true',help='two identical tiny fixtures for regression')
+    ap.add_argument('--separate-only',action='store_true',help='check each graph once; omit the shared-recording comparison')
+    ap.add_argument('--semantic',action='store_true',help='refute semantic coloring candidates using checked structures (catalog shapes, implies --separate-only)')
+    ap.add_argument('--exclude',action='store_true',help='prove configurationExcluded using fixed occurrence transport (implies --semantic)')
+    ap.add_argument('--bound',type=Path,help='also close this guarded-bound certificate using the proved source exclusions (implies --exclude)')
+    ap.add_argument('--reflect',action='store_true',help='prove the reflected configuration exclusion from checked permutation correspondence (implies --exclude)')
+    ap.add_argument('--shared-exclusions',action='store_true',help='compare separate exclusions with a single shared semantic catalog recording')
+    ap.add_argument('--shared-only',action='store_true',help='generate the shared recording without duplicate cold proofs for comparison')
+    ap.add_argument('--presentation',type=Path,help='close this complete scoped presentation using the shared exclusions')
+    ap.add_argument('--uniform-bound',type=Path,help='close this uniform source bound using the shared exclusions')
+    ap.add_argument('--degree-cap',action='store_true',help='conclude the unbounded degree exclusion from --uniform-bound')
+    ap.add_argument('--four-color',type=Path,nargs=7,metavar='PRESENTATION',
+                    help='assemble the original challenge using roots 5..11 and --uniform-bound (experimental fixed mathematics)')
+    ap.add_argument('--four-color-prefix',type=Path,nargs='+',metavar='PRESENTATION',
+                    help='bounded integration: prove roots 5 upward, retaining missing degrees in the challenge')
+    ap.add_argument('--reflect-configurations',nargs='+',default=[],help='add checked mirrored exclusions in the shared catalog')
+    ap.add_argument('--raw',action='store_true',help='stream all generated steps without dependency pruning')
+    ap.add_argument('--pipe',action='store_true',help='check the shared raw proof in both kernels without storing it (implies --shared-only --raw)')
+    ap.add_argument('--prefix-only',action='store_true',help='prepare challenge.umd only; no computational facts are proved')
+    ap.add_argument('--load-prefix',type=Path,help='restore this exact separately prepared experimental snapshot')
+    ap.add_argument('--signed-bounds',action='store_true',help='use the explicit optimized signed-count profile for bound/presentation consumers')
+    ap.add_argument('--proof-window-steps',type=int,help='prune bounded windows in raw/streamed export')
+    ap.add_argument('--input-cache',type=Path,help='reuse hash-checked untrusted coloring inputs; never imports proofs')
+    ap.add_argument('--reuse-inputs',type=Path,help='require exact inputs recorded by this prior run; skip search/SAT even when producer code changed')
+    ap.add_argument('--checkpoint-dir',type=Path,help='durable compressed proof journal and stage checkpoints (requires --pipe)')
+    ap.add_argument('--resume',action='store_true',help='resume generation from --checkpoint-dir; replay saved proof bytes in both checkers')
+    args=ap.parse_args()
+    if args.resume and not args.checkpoint_dir:ap.error('--resume requires --checkpoint-dir')
+    if args.checkpoint_dir:
+        if not args.pipe or not args.proof_window_steps:ap.error('checkpoints require --pipe and --proof-window-steps')
+        os.environ['MM4CT_COLLECT_TEMPORARIES']='1'
+    if args.proof_window_steps is not None:
+        if args.proof_window_steps<=0:ap.error('positive proof window required')
+        if not (args.pipe or args.raw or args.prefix_only):ap.error('proof windows require --pipe or --raw')
+        os.environ['MICROMATH_PROOF_WINDOW_STEPS']=str(args.proof_window_steps)
+    if args.signed_bounds:
+        selected=module('bound-options').signed_environment(integrated=True)
+        os.environ.clear();os.environ.update(selected)
+    if args.memory_mib<=0 or args.seconds<=0:ap.error('memory and time limits must be positive')
+    out=args.output.resolve();out.mkdir(parents=True,exist_ok=False)
+    if args.checkpoint_dir:
+        (out/'checkpoint-location.json').write_text(json.dumps(dict(directory=str(args.checkpoint_dir.resolve())))+'\n')
+    if args.prefix_only and (args.load_prefix or args.pipe):ap.error('--prefix-only cannot combine with --load-prefix or --pipe')
+    if args.prefix_only or args.load_prefix:args.shared_only=True
+    if args.load_prefix:args.load_prefix=args.load_prefix.resolve()
+    prefix_count=7
+    if args.four_color_prefix:
+        if args.four_color or not 1<=len(args.four_color_prefix)<7:ap.error('prefix needs 1..6 presentations and excludes --four-color')
+        args.four_color=args.four_color_prefix;prefix_count=len(args.four_color)
+    if args.four_color:
+        if args.presentation or not args.uniform_bound:ap.error('--four-color needs --uniform-bound, and replaces --presentation')
+        args.four_color=[path.resolve() for path in args.four_color]
+        args.degree_cap=True;args.shared_only=True;args.shared_exclusions=True
+    if args.pipe:args.raw=True;args.shared_only=True
+    if args.bound:args.bound=args.bound.resolve();args.exclude=True
+    if args.reflect:args.exclude=True
+    if args.presentation:args.presentation=args.presentation.resolve();args.shared_exclusions=True
+    if args.uniform_bound:
+        if args.presentation:ap.error('choose a presentation or uniform bound consumer')
+        args.uniform_bound=args.uniform_bound.resolve();args.shared_exclusions=True
+    if args.degree_cap and not args.uniform_bound:ap.error('--degree-cap requires --uniform-bound')
+    if args.shared_only:args.shared_exclusions=True
+    if args.input_cache and (not args.shared_only or args.wheel):ap.error('--input-cache requires a shared catalog run')
+    if args.reuse_inputs and not args.input_cache:ap.error('--reuse-inputs requires --input-cache')
+    if args.reflect_configurations:
+        args.shared_exclusions=True
+        if not set(args.reflect_configurations)<=set(args.configurations):ap.error('every mirrored source needs its original configuration')
+    if args.shared_exclusions:
+        if args.bound or args.reflect or args.separate_only:ap.error('--shared-exclusions cannot combine with --bound, --reflect or --separate-only')
+        args.exclude=True
+    if args.exclude:args.semantic=True
+    if args.semantic:
+        if args.wheel:ap.error('--semantic requires catalog shapes with structural witnesses')
+        args.separate_only=not args.shared_exclusions
+    if args.raw and not args.shared_exclusions:args.separate_only=True
+    replay=module('diagram-replay');survey=module('diagram-survey');runner=module('flip-survey')
+    drawing=module('draw-configuration');catalog_path=BASE/'reference/configurations.v'
+    structural=module('structure-input') if args.semantic else None
+    quiz=module('quiz-input') if args.reflect or args.reflect_configurations else None
+    catalog={} if args.wheel else {n:(p,i) for n,p,i in module('bulk-input').read_catalog(catalog_path)}
+    if not args.wheel and any(name not in catalog for name in args.configurations):
+        ap.error('unknown configuration name')
+    inventory=module('run-inventory')
+    inventory.write(out,[sys.executable,*sys.argv],reference=not args.wheel)
+    cache=module('input-cache') if args.input_cache else None
+    cache_key=cache.key(out/'run-inventory.json') if cache else None
+    reused=cache.reuse_manifest(args.reuse_inputs,out/'run-inventory.json',args.configurations) if args.reuse_inputs else None
+    prepared=[]
+    semantic_assumptions=413+int(os.environ.get('MM4CT_COLOR_SPARSE','1')!='0')
+    report={'scope':('Closed guarded bound from actual coloring exclusion; fixed mathematical interfaces only' if args.bound else 'Reflected configuration exclusion under fixed mathematical assumptions' if args.reflect else f'Configuration exclusion under {semantic_assumptions+1} fixed mathematical assumptions' if args.exclude else f'Semantic candidate exclusion under {semantic_assumptions} fixed mathematical assumptions' if args.semantic else 'Combined computational proof under 405 global mathematical schemas')+'; no generated admissions',
+            'raw':args.raw,'signed_bounds':args.signed_bounds,'proof_window_steps':args.proof_window_steps,
+            'catalog_sha256':None if args.wheel else runner.digest(catalog_path),'binary_sha256':runner.digest(BASE/'flip-certificate'),'cases':[]}
+    with tempfile.TemporaryDirectory(prefix='diagram-batch-',dir=BASE) as temp:
+        tmp=Path(temp);manifest=[];reflections=[];cases=['wheel-a','wheel-b'] if args.wheel else args.configurations
+        for name in cases:
+            logs=out/name;logs.mkdir();d=tmp/name;d.mkdir()
+            identity=reused[name]['identity'] if reused is not None else cache_key
+            expected=reused[name]['inputs'] if reused is not None else None
+            cached=cache.load(args.input_cache,identity,name,d,expected=expected) if cache else None
+            if reused is not None and cached is None:
+                raise FileNotFoundError(f'prepared inputs missing: {args.input_cache}/{identity}/{name}; refusing to regenerate')
+            if cached:
+                retained,entry=cached;selected,bundle,lrat,structure=retained
+                if name in args.reflect_configurations:
+                    program,indices=catalog[name]
+                    graph=drawing.configuration(program,indices,with_map=True)
+                    reflections.append((structural.source_tuple(structural.witnesses(graph)),structural.source_tuple(structural.witnesses(quiz.reflect_graph(graph)))))
+                entry=dict(entry,cache_hit=True,cache_identity=identity,retained_bytes=sum(p.stat().st_size for p in retained),discarded_bytes=0)
+                prepared.append(entry);manifest.append(tuple(retained))
+                (out/'prepared-inputs.json').write_text(json.dumps(prepared,indent=2)+'\n')
+                print(name,'cached inputs verified',flush=True)
+                continue
+            if args.wheel:
+                graph={'vertices':5,'ring':[1,2,3,4],'edges':[[0,1],[0,2],[0,3],[0,4],[1,2],[2,3],[3,4],[1,4]],'contract':[[0,1]]}
+                witness=d/'input.witness';witness.write_text(replay.WHEEL)
+            else:
+                program,indices=catalog[name];graph=drawing.configuration(program,indices,with_map=args.semantic)
+                closure=d/'closure'
+                survey.command([sys.executable,HERE/'swap-cost-survey.py','--configuration',name,'--catalog',catalog_path,'--algorithm','segments-single','--seconds',args.seconds,'--memory-mib',args.memory_mib,'--output',closure],logs/'closure.log',args.seconds+10)
+                info=json.loads((closure/'cost.json').read_text());info.pop('layers',None);(logs/'closure.log').write_text(json.dumps(info,indent=2)+'\n')
+                prefix=d/'original';runner.timed([BASE/'swap-cost','--certificate-input',closure/'cost.tsv',prefix],logs/'extract',args.memory_mib,args.seconds)
+                gt=d/'graph.txt';gt.write_text(f'{graph["vertices"]} {len(graph["ring"])} {len(graph["edges"])}\n'+' '.join(map(str,graph['ring']))+'\n'+''.join(f'{a} {b}\n' for a,b in graph['edges']))
+                witness=d/'selected.witness'
+                runner.timed([BASE/'family-blocks',gt,prefix.with_suffix('.witness'),closure/'cost.tsv',logs/'selection.json','--synthesize','--singleton-output','--short-flips','--target-bias','--reuse-bias','--exchange-cover','--dependency-weight',4,'--dag-passes',1,'--shared-evaluations','--evaluation-block-size',5,'--closing-cost',3,'--export-singletons',witness],logs/'selection',args.memory_mib,args.seconds)
+            bundle,cnf=replay.inputs(graph,witness,d,broad=len(graph['ring'])>12,native=True)
+            lrat=d/'problem.lrat'
+            runner.timed([ROOT/'sat/cadical/build/cadical','--quiet','--lrat','--no-binary',cnf,lrat],
+                         logs/'sat',args.memory_mib,args.seconds,expected=20)
+            selected=d/'trimmed.witness';_,selection=replay.trim_witness(witness,cnf,lrat,graph,selected)
+            prefix=d/'separate'
+            command=[BASE/'flip-certificate',selected,prefix,'--diagram',bundle,'--lrat',lrat,'--edge-traces','--tail-sharing','--adaptive-blocks','--count-cache',65536]
+            if args.raw:command+=['--raw']
+            if args.semantic:
+                structure=d/'structure';structural.write(structure,structural.witnesses(graph));command+=['--structure',structure]
+            if name in args.reflect_configurations:
+                reflections.append((structural.source_tuple(structural.witnesses(graph)),structural.source_tuple(structural.witnesses(quiz.reflect_graph(graph)))))
+            reflection=None
+            if args.reflect:
+                reflection=d/'reflection'
+                pair=(structural.source_tuple(structural.witnesses(graph)),structural.source_tuple(structural.witnesses(quiz.reflect_graph(graph))))
+                reflection.write_text('MM4CT-REFLECTION-1 1\n'+structural.encode(pair)+'\n')
+            if args.shared_only:
+                retained=(selected,bundle,lrat,structure)
+                entry=dict(configuration=name,cache_identity=cache_key,inputs=inventory.files(
+                    dict(zip(('witness','diagram','lrat','structure'),retained))),
+                    cnf=inventory.files({'cnf':cnf})['cnf'],selection=selection)
+                entry.update(inventory.retain(d,retained))
+                if cache:cache.save(args.input_cache,cache_key,name,retained,entry)
+                prepared.append(entry)
+                report['input_storage']={key:sum(row[key] for row in prepared)
+                                         for key in ('retained_bytes','discarded_bytes')}
+                (out/'prepared-inputs.json').write_text(json.dumps(prepared,indent=2)+'\n')
+                manifest.append((selected,bundle,lrat,structure))
+                print(name,'inputs prepared',flush=True)
+                continue
+            usage=runner.timed(command,logs/'export',args.memory_mib,args.seconds,
+                               env=dict(os.environ,MICROMATH_DIAGRAM_SEMANTIC=str(int(args.semantic)),MICROMATH_DIAGRAM_EXCLUSION=str(int(args.exclude)),MICROMATH_DIAGRAM_BOUND=str(args.bound) if args.bound else '',MICROMATH_DIAGRAM_REFLECTION=str(reflection) if reflection else ''))
+            r=json.loads(prefix.with_suffix('.json').read_text());r['diagram']=json.loads(Path(str(prefix)+'.diagram.json').read_text());assert r['global_admission_audit']==(409 if args.exclude else 408 if args.semantic else 405)
+            r['retention']=json.loads(Path(str(prefix)+'.retention.json').read_text())
+            if args.semantic:
+                r['candidate']=json.loads(Path(str(prefix)+'.candidate.json').read_text())
+                assert r['combined_global_admissions']==semantic_assumptions+int(args.exclude)+r['candidate']['bound_admissions']+r['candidate']['reflection_admissions']
+                r['structure']=json.loads(Path(str(prefix)+'.structure.json').read_text())
+                if args.reflect:
+                    r['reflection']=json.loads(Path(str(prefix)+'.reflection.json').read_text())
+                    r['reflection_consumer']=json.loads(Path(str(prefix)+'.reflection.exclusions.json').read_text())
+                if args.bound:
+                    r['bound']=json.loads(Path(str(prefix)+'.bound.json').read_text())
+                    r['bound_sources']=json.loads(Path(str(prefix)+'.bound.sources.json').read_text())
+                    r['exclusion_consumer']=json.loads(Path(str(prefix)+'.bound.exclusions.json').read_text())
+            r.update(configuration=name,ring=len(graph['ring']),resources=usage,selection=selection,certificate_bytes=prefix.with_suffix('.ump').stat().st_size,
+                     inputs={key:runner.digest(path) for key,path in
+                             [('witness',selected),('diagram',bundle),('cnf',cnf),('lrat',lrat)]})
+            check(prefix,logs,runner,args.memory_mib,args.seconds);report['cases'].append(r);manifest.append((selected,bundle,lrat,structure) if args.shared_exclusions else (selected,bundle,lrat))
+            # A later resource failure must not discard the small reports of
+            # already independently checked cases along with temporary proofs.
+            (out/'summary.json').write_text(json.dumps(report,indent=2)+'\n')
+            prefix.with_suffix('.ump').unlink();prefix.with_suffix('.umd').unlink()
+            retained=manifest[-1] if args.shared_exclusions else (() if args.separate_only else manifest[-1])
+            inventory.retain(d,retained)
+            print(name,r['generated'],r['exported'],flush=True)
+        if args.separate_only:
+            report['separate']={k:sum(c[k] for c in report['cases']) for k in ['generated','exported','certificate_bytes']}
+            (out/'summary.json').write_text(json.dumps(report,indent=2)+'\n')
+            inventory.finish(out)
+            print(json.dumps(report['separate'],indent=2))
+            return
+        mf=tmp/'manifest';mf.write_text(''.join(' '.join(map(str,row))+'\n' for row in manifest))
+        command=[BASE/'flip-certificate','--batch-exclusions' if args.shared_exclusions else '--batch',mf,tmp/'batch']
+        if args.presentation:command.append(args.presentation)
+        if args.uniform_bound:command+=['--uniform-bound',args.uniform_bound]
+        if args.degree_cap:command+=['--degree-cap']
+        if args.four_color:command+=(['--four-color'] if prefix_count==7 else ['--four-color-prefix',str(prefix_count)])+args.four_color
+        if reflections:
+            rf=tmp/'reflections';rf.write_text('MM4CT-REFLECTION-1 '+str(len(reflections))+'\n'+''.join(structural.encode(pair)+'\n' for pair in reflections))
+            command+=['--reflections',rf]
+        if args.raw:command+=['--raw']
+        if args.load_prefix:command+=['--load-prefix',args.load_prefix]
+        prefix=tmp/'batch'
+        if args.prefix_only:
+            runner.timed(command+['--prefix-only'],out/'batch',args.memory_mib,args.seconds)
+            shutil.copyfile(prefix.with_suffix('.umd'),out/'challenge.umd')
+            shutil.copyfile(Path(str(prefix)+'.fixed-assumptions'),out/'fixed.assumptions')
+            report.update(scope='Experimental challenge and fixed mathematical assumptions; no computational proof',
+                          proven=False,challenge_sha256=runner.digest(out/'challenge.umd'),
+                          challenge_bytes=(out/'challenge.umd').stat().st_size)
+            (out/'summary.json').write_text(json.dumps(report,indent=2)+'\n')
+            inventory.finish(out)
+            print('Prepared',out/'challenge.umd','(no proof)')
+            return
+        if args.pipe:
+            identity=None
+            if args.checkpoint_dir:
+                identity=dict(inputs=[[runner.digest(path) for path in row] for row in manifest],
+                              reflections=runner.digest(rf) if reflections else None,
+                              uniform=runner.digest(args.uniform_bound) if args.uniform_bound else None,
+                              presentations=[runner.digest(path) for path in (args.four_color or [])],
+                              presentation=runner.digest(args.presentation) if args.presentation else None,
+                              signed_bounds=args.signed_bounds,degree_cap=args.degree_cap,
+                              window=args.proof_window_steps,facts=os.environ.get('MICROMATH_PROOF_WINDOW_FACTS','0'))
+            measured=module('stream-check').run(command,prefix,out,args.memory_mib,args.seconds,
+                checkpoint_dir=args.checkpoint_dir,resume=args.resume,identity=identity)
+        else:
+            usage=runner.timed(command,out/'batch',args.memory_mib,args.seconds)
+            check(prefix,out,runner,args.memory_mib,args.seconds)
+            measured=dict(resources=usage,certificate_bytes=prefix.with_suffix('.ump').stat().st_size,
+                          certificate_sha256=runner.digest(prefix.with_suffix('.ump')),streamed=False)
+        r=json.loads(prefix.with_suffix('.json').read_text());r.update(measured)
+        r['generated_this_run']=r['generated']-r.get('resumed_generated_calls',0)
+        r['challenge_sha256']=runner.digest(prefix.with_suffix('.umd'))
+        r['loaded_prefix']=str(args.load_prefix) if args.load_prefix else None
+        shutil.copyfile(Path(str(prefix)+'.fixed-assumptions'),out/'fixed.assumptions')
+        r['per_graph']=[json.loads(Path(str(prefix)+f'-{i}.json').read_text()) for i in range(len(cases))]
+        for i,g in enumerate(r['per_graph']):
+            g['diagram']=json.loads(Path(str(prefix)+f'-{i}.diagram.json').read_text())
+            g['retention']=json.loads(Path(str(prefix)+f'-{i}.retention.json').read_text())
+        report['shared']=r
+        if args.shared_exclusions:r['assembly']=json.loads(Path(str(prefix)+'.assembly.json').read_text())
+        if reflections:
+            r['reflections']=json.loads(Path(str(prefix)+'.reflections.json').read_text())
+            r['reflection_consumer']=json.loads(Path(str(prefix)+'.reflections.exclusions.json').read_text())
+        if args.presentation:
+            r['assembly']=json.loads(Path(str(prefix)+'.assembly.json').read_text())
+            r['presentation']=json.loads(Path(str(prefix)+'.presentation.json').read_text())
+            r['exclusion_consumer']=json.loads(Path(str(prefix)+'.presentation.exclusions.json').read_text())
+            (out/'presentation.assumptions').write_bytes(Path(str(prefix)+'.presentation.assumptions').read_bytes())
+            report['scope']='Complete degree exclusion from live configuration proofs and the supplied scoped presentation; fixed mathematical assumptions remain'
+        if args.uniform_bound:
+            r['uniform']=json.loads(Path(str(prefix)+'.uniform.json').read_text())
+            r['exclusion_consumer']=json.loads(Path(str(prefix)+'.uniform.exclusions.json').read_text())
+            (out/'uniform.assumptions').write_bytes(Path(str(prefix)+'.uniform.assumptions').read_bytes())
+            report['scope']='Uniform outgoing-transfer bound from live configuration proofs and checked source-arity coverage; fixed mathematical assumptions remain'
+            if args.degree_cap:report['scope']='Positive-charge degree range 5..11 from live configuration proofs, checked uniform bound and fixed mathematical charge cap'
+        if args.four_color:
+            r['degrees']=[json.loads(Path(str(prefix)+f'.degree{i}.json').read_text()) for i in range(5,5+prefix_count)]
+            r['degree_exclusions']=[json.loads(Path(str(prefix)+f'.degree{i}.exclusions.json').read_text()) for i in range(5,5+prefix_count)]
+            (out/'final.assumptions').write_bytes(Path(str(prefix)+'.final-assumptions').read_bytes())
+            for i in range(5,5+prefix_count):
+                (out/f'degree{i}.assumptions').write_bytes(Path(str(prefix)+f'.degree{i}.assumptions').read_bytes())
+            report['scope']='Original four-color challenge from live computation, relative to the listed fixed mathematical assumptions'
+            if prefix_count<7:report['scope']=f'Conditional four-color assembly: degrees {5+prefix_count}..11 remain explicit hypotheses, not proved facts'
+            r['remaining_degrees']=list(range(5+prefix_count,12))
+            shutil.copyfile(prefix.with_suffix('.umd'),out/'challenge.umd')
+            r['challenge_sha256']=runner.digest(out/'challenge.umd')
+        report['separate']=None if args.shared_only else {k:sum(c[k] for c in report['cases']) for k in ['generated','exported','certificate_bytes']}
+        report['saved']=None if args.presentation or args.uniform_bound or reflections or args.shared_only else {k:report['separate'][k]-r[k] for k in report['separate']}
+    (out/'summary.json').write_text(json.dumps(report,indent=2)+'\n')
+    inventory.finish(out)
+    print(json.dumps({k:report[k] for k in ['separate','saved']},indent=2))
+
+
+def check(prefix,logs,runner,memory_mib,seconds):
+    runner.timed([ROOT/'check-solution',prefix.with_suffix('.umd'),prefix.with_suffix('.ump')],logs/'kernel-check',memory_mib,seconds)
+    assert 'challenge proven' in (logs/'kernel-check.log').read_text()
+    link=prefix.parent/'challenge.umd';link.unlink(missing_ok=True);link.symlink_to(prefix.with_suffix('.umd'))
+    with prefix.with_suffix('.ump').open('rb') as proof:
+        runner.timed([BASE/'independent-check'],logs/'independent-check',memory_mib,seconds,cwd=prefix.parent,stdin=proof)
+    assert 'challenge proven' in (logs/'independent-check.log').read_text()
+    link.unlink()
+
+if __name__=='__main__':
+    if '-h' in sys.argv or '--help' in sys.argv:main()
+    else:
+        with module('run-inventory').workspace_guard():main()

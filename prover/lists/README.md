@@ -35,7 +35,8 @@ normalize to the empty list, and no value law is claimed outside a list's domain
 `listMap` binds one element in its second argument. Its internal index binder
 rebases F with `ctxKeep`, preserving the element binder and the caller's free
 context. Its validity, length, value, singleton, concatenation and cons laws
-are ordinary finitary library proofs. The implementation in `maps.inc`
+are ordinary finitary library proofs. The 4CT compiler specializes these
+proved laws; no list-map admissions remain. The implementation in `maps.inc`
 shares this module's function-extensionality and interval helpers.
 
 Equal-length splits have the reusable `list-concat-equality` law. With
@@ -50,6 +51,7 @@ listLength(a) = listLength(c) =>
 The split-length condition is essential: equal whole lists can have different
 split positions. Its proof uses function extensionality and concatenation
 indexing, with addition cancellation for the suffix lengths, without induction.
+The 4CT equality shortcut specializes this theorem.
 
 ## Proved interface
 

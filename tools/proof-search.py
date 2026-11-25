@@ -28,6 +28,7 @@ FAMILIES = {'jordan': 'topology', 'cardinal': 'cardinals', 'set-theory': 'sets',
             'real': 'reals', 'complex': 'complex', 'rational': 'rationals',
             'universe': 'universes', 'rank': 'ranks'}
 ROOTS = {'topology': ['prover/topology/theorems.c'], 'cardinals': ['prover/sets/cardinals.c'],
+         'four-color-finitary': ['prover/four-color/theorems.c'],
          'sets': ['prover/sets/theorems.c'], 'arithmetic': ['prover/arithmetic/theorems.c'],
          'reals': ['prover/reals/theorems.c'], 'complex': ['prover/complex/theorems.c'],
          'rationals': ['prover/rationals/theorems.c'], 'universes': ['prover/sets/universe-index.c'],
@@ -79,6 +80,8 @@ def cstring(s):
 @lru_cache(maxsize=None)
 def family_for(path):
     p = Path(path)
+    if p.parts[:2] in [('definitions', 'four-color'), ('prover', 'four-color')]:
+        return 'four-color-finitary' if p.name != 'four-color.c' else 'four-color'
     if p.parts[:2] in [('definitions', 'jordan'), ('prover', 'jordan'), ('prover', 'topology')]:
         return 'topology'
     name = p.stem.removesuffix('-challenges')

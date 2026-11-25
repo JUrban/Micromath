@@ -20,6 +20,7 @@ LratOptions lrat_read_options(void) {
   o.optimized = o.filters && !environment_flag("MICROMATH_FILTER_LEGACY", false);
   o.embedded = o.optimized && environment_flag("MICROMATH_FILTER_EMBED_CNF", true);
   o.lifetimes = o.optimized && !environment_flag("MICROMATH_FILTER_KEEP_PREPARATION", false);
+  o.lazy_exchange = o.optimized && environment_flag("MICROMATH_FILTER_LAZY_EXCHANGE", false);
   o.lazy = o.optimized && !environment_flag("MICROMATH_FILTER_NO_LAZY", false);
   o.negative_and = environment_flag("MICROMATH_FILTER_AND_NEGATIVE", false);
   o.binary = environment_flag("MICROMATH_FILTER_BINARY", false);

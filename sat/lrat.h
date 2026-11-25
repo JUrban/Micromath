@@ -48,6 +48,35 @@ bool sat_lrat_needed(uint64_t id);
  * leaves in order. A defined SAT atom remains a leaf even if its body is OR. */
 void sat_lrat_add(uint64_t id,const int64_t *literals,size_t count,Symbol clause,
                   Theorem premise,bool globally_true);
+/* Direct theory input for the default embedded-filter backend. Requires the
+ * planned/declaration lifecycle, at least two nonconstant literals, and distinct
+ * complemented filter symbols. No ordinary OR-clause theorem is constructed.
+ * For each literal l, let p_l be its complemented atom lifted through (p0,p1),
+ * and F_l(X,Y)=(cnf(p0,p1) && p_l(X)) && Y. Let F be the right-associated
+ * composition F_l0(X,F_l1(X,...F_ln(X,Y))). The supplied theorem must be exactly
+ * False=F(X,Y). The implementation constructs and verifies this representation;
+ * names or a caller-supplied expression never establish the connection to lits.
+ * The source assumption may be any common guard, not necessarily a CNF. */
+void sat_lrat_add_filter(uint64_t id,const int64_t *literals,size_t count,Theorem zero);
+/* Return a stable permutation of source positions: LRAT-requested outputs first,
+ * then premise-only literals. Returns the number of requested outputs. Without
+ * an output plan it returns identity order and zero. No kernel facts are made. */
+size_t sat_lrat_filter_order(uint64_t id,size_t count,size_t *positions);
+/* Effective hint uses predicted by the validated output plan, excluding satisfied
+ * and post-contradiction hints. Returns false if no such plan is available.
+ * This is a preparation hint, never logical evidence or a replay permission. */
+bool sat_lrat_input_usage(uint64_t id,uint64_t *uses,bool *conflict);
+/* As above, but F follows positions[] rather than source order. The array must
+ * be a permutation of every source position; all original literals remain.
+ * Import validates both the permutation and the exact kernel filter equation. */
+void sat_lrat_add_filter_ordered(uint64_t id,const int64_t *literals,size_t count,
+                                 const size_t *positions,Theorem zero);
+/* Single-use unit input. Same complete literal permutation; the plan selects the sole
+ * output. Input order is preserved until its certified cofactor is extracted. Consumes False=And(True,F) directly, where F is the
+ * ordered complemented-literal filter. It derives only the UP orientation;
+ * conflict or repeated uses are rejected. All endpoints are kernel-checked. */
+void sat_lrat_add_filter_unit(uint64_t id,const int64_t *literals,size_t count,
+                              const size_t *positions,Theorem zero);
 /* Returns False=cnf(X,Y). Seekable input gets a dependency pass that skips
  * unused additions (syntax/references are still checked). Learned global
  * units are conservative roots. No recording/scope ownership is taken here. */

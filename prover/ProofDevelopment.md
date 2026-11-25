@@ -425,7 +425,7 @@ from host-side syntax indexes afterward. Imported definitions and externally
 retained laws remain protected. Rebuilding a collected body creates a fresh
 symbol with a recorded kernel definition, never an unchecked restoration.
 Do not enable this globally without auditing every active client's symbol
-ownership.
+ownership. The 4CT standalone evaluator provides a tested example.
 
 Name reusable mathematical lemmas in the lemma store; use bounded caches and
 recipes for temporary applications. Do not retain every intermediate equality.

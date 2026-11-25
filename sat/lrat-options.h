@@ -8,7 +8,7 @@ enum SmallMode { SMALL_GENERIC, SMALL_LIGHT, SMALL_HEAVY, SMALL_AUTO };
 
 typedef struct {
   bool filters, optimized, embedded, lifetimes, lazy;
-  bool negative_and, binary;
+  bool negative_and, binary, lazy_exchange;
   bool profile, clause_profile, orientation_profile;
   enum SmallMode small;
 } LratOptions;

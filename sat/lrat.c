@@ -102,7 +102,7 @@ void sat_lrat_add(uint64_t id, const int64_t *lits, size_t count, Symbol symbol,
   Clause *c;
   if (lrat_state.declared_inputs) {
     c = lrat_clause_find(id);
-    theory_require(c && !c->nodes && c->literals.n == count &&
+    theory_require(c && !c->nodes && !c->filtered && c->literals.n == count &&
                        (!count || !memcmp(c->literals.v, lits, count * sizeof(*lits))),
                    "proof matches declared clause");
     free(c->literals.v);
@@ -138,6 +138,70 @@ void sat_lrat_add(uint64_t id, const int64_t *lits, size_t count, Symbol symbol,
   theory_scratch_reset(mark);
 }
 
+bool sat_lrat_input_usage(uint64_t id,uint64_t *uses,bool *conflict) {
+  Clause *c=lrat_clause_find(id);
+  theory_require(lrat_state.plan_attempted && c && id<=lrat_state.initial_count && uses && conflict,
+                 "native filter input usage query");
+  if(!lrat_state.goals_planned)return false;
+  *uses=c->proof_uses;*conflict=c->conflict_needed;return true;
+}
+
+size_t sat_lrat_filter_order(uint64_t id,size_t count,size_t *positions) {
+  Clause *c=lrat_clause_find(id);
+  theory_require(lrat_state.plan_attempted && c && id<=lrat_state.initial_count &&
+                 c->literals.n==count && positions,"native filter output plan");
+  size_t n=0;
+  if(lrat_state.goals_planned)for(size_t i=0;i<count;++i)
+    if(c->goal_bits && (c->goal_bits[i/64] & (UINT64_C(1)<<(i%64))))positions[n++]=i;
+  size_t active=n;
+  for(size_t i=0;i<count;++i)
+    if(!lrat_state.goals_planned || !c->goal_bits ||
+       !(c->goal_bits[i/64] & (UINT64_C(1)<<(i%64))))positions[n++]=i;
+  theory_require(n==count,"complete native filter order");return active;
+}
+
+void sat_lrat_add_filter(uint64_t id,const int64_t *lits,size_t count,Theorem zero) {
+  sat_lrat_add_filter_ordered(id,lits,count,NULL,zero);
+}
+static void add_native_filter(uint64_t id,const int64_t *lits,size_t count,
+                                const size_t *positions,Theorem zero,bool unit) {
+  theory_require(lrat_state.options.filters && lrat_state.options.embedded &&
+                 lrat_state.declared_inputs && lrat_state.plan_attempted &&
+                 id <= lrat_state.initial_count && sat_lrat_needed(id),
+                 "native filter input requires planned embedded replay");
+  Clause *c=lrat_clause_find(id);
+  theory_require(c && !c->nodes && !c->filtered && count>=2 &&
+                 c->literals.n==count && !memcmp(c->literals.v,lits,count*sizeof(*lits)),
+                 "native filter proof matches declared clause");
+  ScratchMark mark=theory_scratch_mark();
+  if(positions) {
+    bool *seen=alloc(count,sizeof(*seen));
+    for(size_t i=0;i<count;++i) {
+      theory_require(positions[i]<count && !seen[positions[i]],"native filter position permutation");
+      seen[positions[i]]=true;
+    }
+    free(seen);
+  }
+  if(unit){
+    theory_require(lrat_state.goals_planned && c->proof_uses==1 && !c->conflict_needed,
+                   "native unit input used once for propagation");
+    size_t outputs=0;
+    for(size_t i=0;i<count;++i)if(c->goal_bits && (c->goal_bits[i/64]&(UINT64_C(1)<<(i%64)))){
+      ++outputs;}
+    theory_require(outputs==1,"native unit input has one output");
+  }
+  filter_native_input(c,positions,zero,unit);
+  c->native_input=true;
+  theory_scratch_reset(mark);
+}
+
+void sat_lrat_add_filter_ordered(uint64_t id,const int64_t *lits,size_t count,const size_t *positions,Theorem zero){
+  add_native_filter(id,lits,count,positions,zero,false);
+}
+void sat_lrat_add_filter_unit(uint64_t id,const int64_t *lits,size_t count,const size_t *positions,Theorem zero){
+  add_native_filter(id,lits,count,positions,zero,true);
+}
+
 void lrat_clause_release(Clause *c) {
   if (c->pins)
     return;
@@ -170,7 +234,8 @@ Theorem sat_lrat_replay(FILE *file, const char *path) {
   theory_require(file == lrat_state.planned_file, "replay planned LRAT input");
   if (lrat_state.declared_inputs)
     for (uint64_t id = 1; id <= lrat_state.initial_count; ++id)
-      theory_require(!sat_lrat_needed(id) || lrat_clause_find(id)->nodes,
+      theory_require(!sat_lrat_needed(id) || lrat_clause_find(id)->nodes ||
+                         lrat_clause_find(id)->native_input,
                      "needed input clause has a proof");
   uint64_t setup_end = record_proof_input_steps(), last_id = lrat_state.initial_count;
   bool planned = lrat_state.dependencies_planned;

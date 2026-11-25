@@ -7,6 +7,9 @@
  * proof export uses lookup-only mode and keeps its ordinary cache lifetimes. */
 void lemma_store_begin(TheoremMetadata *, bool save);
 void lemma_store_end(void);
+/* Producer restart only: retain named results across checkpoint boundaries. */
+bool lemma_store_checkpoint_write(FILE *);
+bool lemma_store_checkpoint_read(FILE *);
 bool lemma_store_active(void);
 /* Missing -> 0. A supplied expected statement is checked exactly. A named
  * lemma is still an actual kernel theorem, never an admission by its name. */

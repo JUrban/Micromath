@@ -28,6 +28,8 @@ void filter_drop(Filter *f) {
   theory_release(f->lazy_law);
   theory_release(f->form);
   theory_release(f->unary);
+  theory_release(f->wrapped_form);
+  theory_release(f->wrapped_dual);
   theory_release(f->definition);
   theory_release(f->form_equation[0]);
   theory_release(f->form_equation[1]);
@@ -927,6 +929,22 @@ Theorem filter_dual_law(Filter *pos, Filter *neg) {
   return pos->dual;
 }
 
+/* Absorb the observer's True factor into a cached literal-level dual law.
+ * No False=wholeClause intermediate, or per-clause Boolean normalization. */
+static Theorem fwrapped_output(Filter *pos,Filter *neg,Filter *rest,Theorem factor,Theorem zero) {
+  if(!neg->wrapped_form)neg->wrapped_form=theory_retain(theory_define(boolean.And,boolean.True,neg->s));
+  if(!pos->wrapped_dual){
+    Theorem eq=filter_boolean_law(FL_TRUE_LEFT,neg->s,Y,Y);
+    Symbol d=get_thm(neg->wrapped_form)->out;
+    eq=proof_as_application(eq,d,X,Y); // neg = D, by its actual definition
+    Theorem dual=filter_dual_law(pos,neg);ThmBody h=*get_thm(dual);
+    Theorem rewrite=proof_congruence(h.f,proof_refl(h.x),eq);
+    pos->wrapped_dual=theory_retain(proof_as_application(proof_trans(proof_equation(dual),rewrite),h.f,h.x,d));
+  }
+  Theorem raw=filter_substitute2(neg->wrapped_form,proof_app(boolean.True,X,rest->s),factor,zero);
+  return filter_substitute2(pos->wrapped_dual,filter_cnf_fixed(rest),raw,fright_zero(rest));
+}
+
 Theorem filter_dual_finish(Filter *pos, Filter *neg, Filter *mask, Theorem zero) {
   return filter_substitute2(filter_dual_law(pos, neg),
                             lrat_state.options.embedded ? filter_cnf_fixed(mask)
@@ -1192,9 +1210,11 @@ static Filter *fcut(Filter *f, Filter *target, Theorem *predicate, bool *found) 
   return s;
 }
 
-/* Cofactors are only evaluated through composition definitions. Do not build
- * predicate normal forms that would immediately be unfolded during factoring. */
-static Filter *fcofactor(Filter *l, Filter *r) {
+/* Cofactors and native input chains are evaluated through composition
+ * definitions. Do not build predicate normal forms that those consumers never
+ * use. Native chains have literal left children, so orientation shuffles need
+ * only the already prepared literal forms, not composite forms. */
+Filter *filter_compose_unfolded(Filter *l, Filter *r) {
   if (!l)
     return filter_hold(r);
   if (!r)
@@ -1233,6 +1253,13 @@ static Theorem fcofactor_application(Filter *l, Filter *r, Filter *out) {
  * Keep the root result unfolded for its immediate zero/complement use.
  * Only internal path steps need the reusable operator application form. */
 static Theorem filter_exchange_template;
+/* These are literal-pair equations, independent of the clause and RUP mask.
+ * Keep only bounded immutable theorem handles, never mutable tree selections. */
+enum { FILTER_EXCHANGE_CACHE = 32768 };
+typedef struct {Symbol left,target;bool unfolded;Theorem fact;} FilterExchange;
+static FilterExchange filter_exchanges[FILTER_EXCHANGE_CACHE];
+static uint64_t filter_exchange_hits,filter_exchange_misses;
+
 
 static Theorem fexchange_derive(Symbol a, Symbol b, Symbol mask) {
   return proof_as_application(filter_boolean_law(FL_CUT_BASE + 14, b, a, mask), boolean.And, b,
@@ -1243,6 +1270,17 @@ static Theorem fexchange(Filter *l, Filter *target, bool unfolded) {
   unsigned slot = unfolded ? 0 : 1;
   if (l == filter_state.cnf && target->cnf_exchange[slot])
     return target->cnf_exchange[slot];
+  size_t key=(lrat_hash(l->s)^lrat_hash(target->s+1)^slot)&(FILTER_EXCHANGE_CACHE-1);
+  FilterExchange *saved=NULL;
+  // No eviction: a recursive cofactor caller can still hold a returned handle
+  // while preparing another pair. A full probe window simply stays uncached.
+  for(size_t probe=0;probe<8;++probe){
+    FilterExchange *entry=filter_exchanges+((key+probe)&(FILTER_EXCHANGE_CACHE-1));
+    if(!entry->fact){saved=entry;break;}
+    if(entry->left==l->s && entry->target==target->s && entry->unfolded==unfolded){
+      ++filter_exchange_hits;return entry->fact;}
+  }
+  ++filter_exchange_misses;
   ScratchMark mark = theory_scratch_mark();
   if (!filter_exchange_template) {
     static const ProofRecipe recipe = {"filter shuffle with existing applications", .arity = 3,
@@ -1263,7 +1301,13 @@ static Theorem fexchange(Filter *l, Filter *target, bool unfolded) {
                                 result);
   if (l == filter_state.cnf)
     target->cnf_exchange[slot] = theory_retain(result);
-  return theory_scratch_return(mark, result);
+  if(!saved)return theory_scratch_return(mark,result);
+  *saved=(FilterExchange){l->s,target->s,unfolded,theory_retain(result)};
+  theory_scratch_reset(mark);return saved->fact;
+}
+
+Theorem filter_exchange_law(Filter *outer, Filter *inner) {
+  return fexchange(outer, inner, false);
 }
 
 static Filter *fcut_function(Filter *f, Filter *target, Theorem *factor, bool root) {
@@ -1277,7 +1321,7 @@ static Filter *fcut_function(Filter *f, Filter *target, Theorem *factor, bool ro
   bool left =
       f->left->left ? f->left->selected : f->left != filter_state.cnf && f->left->s == target->s;
   if (left) {
-    Filter *part = fcut_function(f->left, target, factor, false), *co = fcofactor(part, f->right);
+    Filter *part = fcut_function(f->left, target, factor, false), *co = filter_compose_unfolded(part, f->right);
     if (!part)
       *factor = f->definition;
     else
@@ -1287,7 +1331,7 @@ static Filter *fcut_function(Filter *f, Filter *target, Theorem *factor, bool ro
     theory_require(!root, "CNF root stays outside the target");
     return co;
   }
-  Filter *part = fcut_function(f->right, target, factor, false), *co = fcofactor(f->left, part);
+  Filter *part = fcut_function(f->right, target, factor, false), *co = filter_compose_unfolded(f->left, part);
   Theorem exchange = fexchange(f->left, target, root);
   if (!part) {
     *factor = exchange;
@@ -1394,6 +1438,14 @@ Theorem filter_pair_refute(size_t index, Symbol mask, Theorem positive, Theorem 
 }
 
 Theorem filter_prepare_output_zero(Filter *pos, Symbol mask, Theorem zero, Theorem base) {
+  if (lrat_state.options.optimized && lrat_state.options.embedded && base) {
+    // The caller already has M=C(X,M) and False=negative(X,M). Apply
+    // positive=diff(C,negative) directly, without constructing positive(X,M)
+    // as an intermediate object and passing through an OR partition.
+    Filter *neg = filter_state.literals[pos->literal_index ^ 1];
+    theory_require(neg != NULL, "opposite filter for direct zero elimination");
+    return filter_substitute2(filter_dual_law(pos, neg), base, zero, fdiff_zero(mask));
+  }
   bool negative = pos->literal_index & 1;
   size_t pair = pos->literal_index & ~(size_t)1;
   Theorem partition = fpair_partition(pair);
@@ -1426,6 +1478,18 @@ static Theorem fprepare_output(Filter *pos, Filter *neg, Symbol mask, Theorem fa
   Theorem zero = filter_substitute2(neg->form, filter_unary_at(neg, mask), proof_app(Y, X, mask),
                                     false_product);
   return filter_prepare_output_zero(pos, mask, zero, 0);
+}
+
+Orientation *filter_wrapped_orientation(struct FilterClause *c,int64_t lit,Theorem zero) {
+  Filter *neg=filter_literal(filter_neg(lit)),*pos=filter_literal(lit),*rest;
+  theory_require(fselect(c,neg->s)==1,"native unit unique output filter");
+  Theorem factor;
+  if(c->tree->left==neg){rest=filter_hold(c->tree->right);factor=c->tree->definition;}
+  else rest=fcut_function(c->tree,neg,&factor,false);
+  theory_require(rest!=NULL,"native unit nonempty cofactor");
+  Orientation *o=alloc(1,sizeof(*o));o->lit=lit;o->tree=rest;
+  o->law=theory_retain(fwrapped_output(pos,neg,rest,factor,zero));
+  filter_drop(neg);filter_drop(pos);return o;
 }
 
 Orientation *filter_orientation(struct FilterClause *c, int64_t lit) {
@@ -1554,6 +1618,10 @@ void filter_algebra_begin(void) {
 }
 
 void filter_algebra_end(void) {
+  if(lrat_state.options.profile)fprintf(stderr,"Filter exchange cache hits %llu; misses %llu; capacity %u\n",
+      (unsigned long long)filter_exchange_hits,(unsigned long long)filter_exchange_misses,FILTER_EXCHANGE_CACHE);
+  for(size_t i=0;i<FILTER_EXCHANGE_CACHE;++i){theory_release(filter_exchanges[i].fact);filter_exchanges[i]=(FilterExchange){0};}
+  filter_exchange_hits=filter_exchange_misses=0;
   for (unsigned i = 0; i < EMBED_LAW_COUNT; ++i) {
     theory_release(embed_templates[i]);
     embed_templates[i] = 0;

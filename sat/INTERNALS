@@ -26,6 +26,70 @@ whose body happens to be OR is still an atom. Initial literal sentinels
 use lrat_constant_literal/lrat_literal_key/lrat_atom rather than open-coding
 abs or negation.
 
+Native theory inputs
+--------------------
+A theory producer can use sat_lrat_add_filter after declaration and planning.
+In embedded-filter mode, it supplies False=F(X,Y), where F is the right-associated
+composition of the declared literals' complemented filters in input order.
+The backend reconstructs that expression and verifies the exact kernel theorem;
+it never trusts a caller's symbolic mapping. This avoids first building an OR
+clause and then converting its absorption theorem back to a filter. The common
+source assumption may be an arbitrary predicate (for example a counterexample
+guard); the historical cnf field name does not require a syntactic conjunction.
+
+sat_lrat_filter_order exposes the LRAT output plan as a stable permutation of
+source positions: requested outputs first, premise-only literals afterwards.
+sat_lrat_add_filter_ordered accepts a zero equation in that right-associated
+order. It checks the array is a complete permutation before reconstructing the
+filter; the declared LRAT clause and its literal order are unchanged. The plan
+is a cost hint, never evidence: a different complete order is valid if and only
+if the supplied kernel equation matches that exact filter. The ordinary native
+API remains available in source order. Without a goal plan the query returns
+identity order. No SAT literal or premise is discarded by this interface.
+sat_lrat_input_usage exposes effective hint-use counts and conflict demand from
+the output plan. These exclude satisfied/post-conflict hints, and are available
+only after a successful plan. They may guide theory preparation; they never
+replace replay or justify dropping a premise.
+
+sat_lrat_add_filter_unit is the single-use unit specialization. It accepts
+False=And(True,F) directly, with the same exact full literal permutation check.
+The validated plan must demand exactly one unit output, one use, and no conflict.
+A kernel-proved cofactor extraction and cached per-literal wrapped dual law give
+S=H_output(X,S); replay evaluates S at its actual mask and applies that law in
+one substitution. No whole-clause zero conversion is made. The prepared clause
+is sealed with only that orientation; unexpected directions/conflicts fail.
+Its correctness still comes from kernel equations, never from the use count.
+
+Literal-pair exchange equations are cached separately from clause layouts.
+The bounded 32768-entry table probes at most eight entries and never evicts during
+a session: recursive cofactor extraction can hold returned theorem handles while
+requesting another pair. Misses beyond that budget use the uncached path. End of
+session releases all entries. No RUP-local theorem or selection bit is cached.
+
+This API currently requires at least two nonconstant literals with distinct
+complemented filter symbols. Units, constants and aliased literals should use
+the ordinary input API. Native clauses own either their retained zero theorem/filter tree or their
+proved unit orientation. They have no signed source tree, and follow deletion
+and orientation lifetimes. After their last planned use, native certificates
+can retire just like learned ones; deferred-replay pins remain authoritative. Native right spines use filter_compose_unfolded: they
+retain composition definitions without preparing composite predicates, forms or
+unary laws. Their distinct literal leaves make orientation shuffles depend only
+on cached literal forms. This constructor is not a drop-in replacement for
+filter_compose in consumers that need composite forms. Input validation accepts
+native_input only after exact
+endpoint validation succeeds. No trusted inference or new kernel rule is added.
+
+MICROMATH_FILTER_LAZY_EXCHANGE=1 selects direct filter-pair commutation for
+inheriting fixed points into nested RUP assumptions. From M=f(X,M) and
+N=neg(X,M), two substitutions through neg(X,f)=f(X,neg) yield N=f(X,N).
+Pairwise exchange schemas use the bounded cache above; no context-local theorem
+is retained there. The general default remains the per-literal tuple scheme:
+with many distinct literal pairs its preparation can be cheaper. The cf219
+diagram driver enables exchange because the complete measured certificate is
+smaller. Both strategies are tested with raw/pruned and nonembedded filters.
+When leaving an embedded RUP, an existing M=C(X,M) and False=negative(X,M)
+are passed directly to positive=diff(C,negative), avoiding an OR partition.
+
 Private implementation map
 --------------------------
 lrat.c                   Stable clause index, public lifecycle, backend dispatch.

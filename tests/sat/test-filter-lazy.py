@@ -64,7 +64,8 @@ with tempfile.TemporaryDirectory(prefix='sat-filter-lazy-') as directory:
                 rows.append(' '.join(words))
             lrat.write_text('\n'.join(rows) + '\n')
             run(['./sat/build-challenge', axioms, cnf, goal])
-            for raw in (False, True):
+            for raw, exchange in ((False, 0), (True, 0), (False, 1), (True, 1)):
+                env["MICROMATH_FILTER_LAZY_EXCHANGE"] = str(exchange)
                 p = run(['./sat/prove-lrat', goal, lrat, proof] + (['--raw'] if raw else []), env=env)
                 m = re.search(rb'Filter lazy deferred (\d+); unit (\d+); conflict (\d+);', p.stderr)
                 assert m and tuple(map(int, m.groups())) == (deferred, units, conflicts), p.stderr
@@ -76,4 +77,4 @@ with tempfile.TemporaryDirectory(prefix='sat-filter-lazy-') as directory:
                 lrat.write_text(invalid)
                 p = subprocess.run(['./sat/prove-lrat', str(goal), str(lrat), str(proof)], env=env, capture_output=True)
                 assert p.returncode != 0 and b'deleted' in p.stderr, p.stderr
-        print(f'{name}: both polarities, compact/raw independent replay passed')
+        print(f'{name}: both polarities, both transports, compact/raw independent replay passed')

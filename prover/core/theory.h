@@ -128,5 +128,10 @@ void theory_snapshot_boundary(void);
 uint64_t theory_clear_unused(void);
 void theory_snapshot_anchor(Theorem after); /* retain a trailing named dummy through kernel trimming */
 void theory_import_node(Symbol symbol, const char *name, Theorem definition);
+/* Producer-only continuation, after restoring the matching kernel snapshot.
+ * Keeps slot IDs/ownership and normalization; not independent proof evidence.
+ * Existing symbol roots and prefix-name storage remain owned by the caller. */
+bool theory_checkpoint_write(FILE *);
+bool theory_checkpoint_read(FILE *);
 
 #endif

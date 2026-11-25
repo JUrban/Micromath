@@ -13,6 +13,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 FAMILIES = {
+    'four-color-finitary': ('four-color-finitary', 'four-color-finitary'),
     'lists': ('list', 'lists'),
     'topology': ('jordan', 'topology'),
     'cardinals': ('cardinal', 'cardinals'),

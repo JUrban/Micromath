@@ -40,6 +40,7 @@ typedef struct Clause {
   bool small_counted; /* Eligible preparation counted by the goal plan. */
   bool conflict_needed;
   bool active;
+  bool native_input;
   struct Clause *next;
 } Clause;
 

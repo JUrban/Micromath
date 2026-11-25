@@ -119,9 +119,12 @@ Theorem filter_global_signed(size_t k) {
   Symbol pair = term(boolean.Pair, X, Y);
   Theorem a = proof_app(boolean.P0, pair, boolean.True),
           b = proof_app(boolean.P1, pair, boolean.True);
-  Theorem cp = filter_substitute2(theory_define(lrat_state.cnf, boolean.P0, boolean.P1), a, b,
+  /* Match filter_lift's normalized application, including a CNF/atom already
+   * known to be constant. A fresh definition would give a different function
+   * symbol from the one in the filter's form theorem. */
+  Theorem cp = filter_substitute2(proof_app(lrat_state.cnf, boolean.P0, boolean.P1), a, b,
                                   proof_refl(lrat_state.cnf));
-  Theorem vp = filter_substitute2(theory_define(lrat_atom(lit), boolean.P0, boolean.P1), a, b,
+  Theorem vp = filter_substitute2(proof_app(lrat_atom(lit), boolean.P0, boolean.P1), a, b,
                                   proof_refl(lrat_atom(lit)));
   Theorem cf = filter_substitute2(filter_state.cnf->form, cp, proof_app(Y, pair, boolean.True),
                                   proof_instantiate(boolean.identity, lrat_state.cnf, Y));
@@ -452,6 +455,41 @@ static void finput_packed(Clause *c) {
   fc->zero = theory_retain(lrat_signed_contradiction(premise, denied, c->nodes[c->root].negative));
   filter_index(fc);
   filter_drop(source.tree);
+}
+
+void filter_native_input(Clause *c,const size_t *positions,Theorem zero,bool unit) {
+  if(!filter_state.cnf)filter_state.cnf=filter_lift(lrat_state.cnf);
+  for(size_t i=0;i<c->literals.n;++i) {
+    theory_require(!lrat_constant_literal(c->literals.v[i]),"native input nonconstant literal");
+    Filter *leaf=filter_literal(-c->literals.v[i]);filter_drop(leaf);
+  }
+  theory_require(finput_distinct(c),"native input distinct filter symbols");
+  Filter *tree=NULL;
+  for(size_t i=c->literals.n;i-->0;) {
+    Filter *leaf=filter_literal(-c->literals.v[positions?positions[i]:i]);
+    Filter *next=filter_compose_unfolded(leaf,tree);filter_drop(leaf);filter_drop(tree);tree=next;
+  }
+  ThmBody h=*get_thm(zero);
+  struct FilterClause *fc=alloc(1,sizeof(*fc));
+  if(unit){
+    theory_require(h.out==boolean.False && h.f==boolean.And && h.x==boolean.True && h.y==tree->s,
+                   "native unit input exact wrapped filter falsity");
+    size_t selected=0;
+    while(selected<c->literals.n && !(c->goal_bits[selected/64]&(UINT64_C(1)<<(selected%64))))++selected;
+    theory_require(selected<c->literals.n,"native unit output position");
+    fc->tree=tree;fc->target_layout=true;filter_index(fc);
+    fc->orientations=filter_wrapped_orientation(fc,c->literals.v[selected],zero);
+    filter_drop(tree);fc->tree=NULL;
+    free(fc->index);free(fc->buckets);fc->index=NULL;fc->buckets=NULL;fc->index_size=fc->index_used=0;
+    // Only this exact orientation is available. A later contradictory use or
+    // different direction must fail instead of fabricating a general clause.
+    fc->sealed=true;fc->target_layout=true;
+  }else{
+    theory_require(h.out==boolean.False && h.f==tree->s && h.x==X && h.y==Y,
+                   "native input exact filter falsity");
+    fc->tree=tree;fc->zero=theory_retain(zero);fc->target_layout=true;filter_index(fc);
+  }
+  c->filtered=fc;
 }
 
 static void finput_prepare(Clause *c) {

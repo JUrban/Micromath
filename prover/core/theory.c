@@ -1,8 +1,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <errno.h>
 #include "prover/core/theory.h"
 #include "prover/core/profile.h"
+#include "prover/core/checkpoint-io.h"
 
 /* Symbol numbers never change, but dead metadata pages need not stay resident.
  * Small pages also keep isolated surviving conflict terms inexpensive. */
@@ -399,6 +401,8 @@ static void collect_definitions(bool force,bool arities) {
   }
   for (TheoryRoots *r=roots;r;r=r->next)
     for (size_t i=0;i<r->count;++i) {
+      if(r->symbols[i]>=symbol_count)
+        fprintf(stderr,"Invalid live root: item %zu/%zu symbol %llu, symbol limit %zu\n",i,r->count,(unsigned long long)r->symbols[i],symbol_count);
       theory_require(r->symbols[i]<symbol_count,"live definition root");
       marked[r->symbols[i]]=1;
     }
@@ -699,7 +703,20 @@ Theorem theory_define(Symbol f, Symbol x, Symbol y) {
     slot = (slot + 1) & (definition_capacity - 1);
   }
   Theorem t = theory_reserve(1);
+  errno = 0;
   Symbol s = new_node_def(f, x, y, t);
+  if (!s) {
+    int error=errno;
+    fprintf(stderr,"Definition failure: f=%llu x=%llu y=%llu last_symbol=%llu "
+      "slot=%llu kernel_capacity=%llu (%.1f MiB), reserved=%zu symbols=%zu "
+      "slot_capacity=%zu allocator_arrays=%.1f MiB definition_index=%.1f MiB; errno=%d (%s)\n",
+      (unsigned long long)f,(unsigned long long)x,(unsigned long long)y,
+      (unsigned long long)get_last_const(),(unsigned long long)t,
+      (unsigned long long)get_thm_limit(),get_thm_limit()*(double)sizeof(ThmBody)/1048576.,
+      reserved_count,symbol_count,slot_capacity,
+      slot_capacity*(double)(sizeof(*slots)+sizeof(*free_runs)+sizeof(*references)+sizeof(*definition_owner))/1048576.,
+      definition_capacity*(double)sizeof(*definitions)/1048576.,error,strerror(error));
+  }
   theory_require(s != 0, "definition");
   record_node(s, NULL, t);
   definitions[slot] = t;
@@ -798,3 +815,74 @@ void theory_diagnose_theorem(const char *op,Theorem t) {
     (unsigned long long)t,(unsigned long long)h.out,(unsigned long long)h.f,
     (unsigned long long)h.x,(unsigned long long)h.y);
 }
+
+/* Restartable producer state. Rebuild the allocator's free-list links rather
+ * than persisting pointers or stale interior free-run bookkeeping. */
+static bool checkpoint_theory(FILE *f,bool write) {
+  if(!checkpoint_header(f,"theory-1",write))return false;
+  size_t old_symbols=symbol_count;
+  size_t ns=symbol_count,nslots=slot_capacity,nscratch=scratch_depth,ndefs=definition_capacity;
+  if(!CP_VALUE(f,ns,write)||!CP_VALUE(f,nslots,write)||!CP_VALUE(f,nscratch,write)||!CP_VALUE(f,ndefs,write))return false;
+  if(ns!=get_last_const()+1 || ns<2 || !nslots || nslots>SIZE_MAX/sizeof(FreeRun) ||
+     nscratch>nslots || ndefs>SIZE_MAX/sizeof(Theorem) || (ndefs&&(ndefs&(ndefs-1))))return false;
+  if(!write){
+    free(slots);free(references);free(definition_owner);free(free_runs);free(scratch_blocks);free(definitions);
+    slots=calloc(nslots,1);references=calloc(nslots,sizeof(*references));
+    definition_owner=calloc(nslots,sizeof(*definition_owner));free_runs=calloc(nslots,sizeof(*free_runs));
+    scratch_blocks=calloc(nscratch?nscratch:1,sizeof(*scratch_blocks));
+    definitions=calloc(ndefs?ndefs:1,sizeof(*definitions));
+    if(!slots||!references||!definition_owner||!free_runs||!scratch_blocks||!definitions)return false;
+    slot_capacity=nslots;scratch_depth=scratch_capacity=nscratch;definition_capacity=ndefs;
+    for(size_t p=0;p<capacity;++p)if(nodes[p])for(size_t j=0;j<NODE_PAGE_SIZE;++j){
+      const char *name=nodes[p][j].name;nodes[p][j]=(TheoryNode){.name=name};
+    }
+    symbol_count=ns;
+    size_t pages=(ns+NODE_PAGE_SIZE-1)>>NODE_PAGE_BITS;
+    if(pages>capacity){
+      TheoryNode **expanded=realloc(nodes,pages*sizeof(*nodes));if(!expanded)return false;
+      nodes=expanded;memset(nodes+capacity,0,(pages-capacity)*sizeof(*nodes));capacity=pages;
+    }
+  }
+#define CP_SCALAR(v) if(!CP_VALUE(f,v,write))return false
+  CP_SCALAR(metadata_epoch);CP_SCALAR(imported_zero);CP_SCALAR(imported_zero_width);
+  CP_SCALAR(collected_at);CP_SCALAR(reserved_count);CP_SCALAR(scratch_live);CP_SCALAR(scratch_peak);
+  CP_SCALAR(slot_extent);CP_SCALAR(node_definitions);CP_SCALAR(definition_count);
+#undef CP_SCALAR
+  if(!CP_ARRAY(f,slots,nslots,write)||!CP_ARRAY(f,references,nslots,write)||
+     !CP_ARRAY(f,definition_owner,nslots,write)||!CP_ARRAY(f,scratch_blocks,nscratch,write)||
+     !CP_ARRAY(f,definitions,ndefs,write))return false;
+  if(slot_extent>nslots||definition_count>ndefs||slots[0]!=SLOT_RESERVED)return false;
+  for(size_t t=1;t<nslots;++t)if(slots[t]>SLOT_IMPORTED||slots[t]==SLOT_CACHE||slots[t]==SLOT_KEPT_CACHE)return false;
+  if(write){
+    for(Symbol s=2;s<ns;++s){TheoryNode n=theory_node(s);
+      if(!n.definition&&!n.unary&&!n.constant)continue;
+      if(!CP_VALUE(f,s,true)||!CP_VALUE(f,n.definition,true)||!CP_VALUE(f,n.unary,true)||!CP_VALUE(f,n.constant,true))return false;
+    }
+    Symbol end=UINT64_MAX;if(!CP_VALUE(f,end,true))return false;
+  }else{
+    Symbol previous=1;
+    for(;;){Symbol s;TheoryNode n={0};if(!CP_VALUE(f,s,false))return false;if(s==UINT64_MAX)break;
+      if(s<=previous||s>=ns||!CP_VALUE(f,n.definition,false)||!CP_VALUE(f,n.unary,false)||!CP_VALUE(f,n.constant,false))return false;
+      previous=s;
+      Theorem ids[]={n.definition,n.unary,n.constant};
+      for(unsigned k=0;k<3;++k)if(ids[k]&&(ids[k]>=nslots||slots[ids[k]]==SLOT_FREE))return false;
+      if(n.definition){ThmBody h=*get_thm(n.definition);if(h.out!=s||h.f>=s||h.x>=s||h.y>=s)return false;}
+      TheoryNode *dest=node_create(s);if(s<old_symbols)n.name=dest->name;*dest=n;
+    }
+    memset(free_heads,0,sizeof(free_heads));memset(free_bins,0,sizeof(free_bins));
+    size_t reserved=0,live=0;
+    for(size_t i=1;i<nslots;){
+      if(slots[i]==SLOT_FREE){size_t begin=i++;while(i<nslots&&slots[i]==SLOT_FREE)++i;link_free(begin,i-begin);}
+      else {if(slots[i]==SLOT_SCRATCH)++live;else ++reserved;++i;}
+    }
+    if(reserved!=reserved_count||live!=scratch_live)return false;
+    for(size_t i=0;i<nscratch;++i){ScratchBlock b=scratch_blocks[i];
+      if(!b.first||b.first>=nslots||b.count>nslots-b.first)return false;
+      for(size_t t=b.first;t<b.first+b.count;++t)if(slots[t]==SLOT_SCRATCH)free_runs[t].length=i;
+    }
+    for(size_t i=0;i<ndefs;++i)if(definitions[i]&&(definitions[i]>=nslots||!definition_owner[definitions[i]]))return false;
+  }
+  return !ferror(f);
+}
+bool theory_checkpoint_write(FILE *f){return checkpoint_theory(f,true);}
+bool theory_checkpoint_read(FILE *f){return checkpoint_theory(f,false);}

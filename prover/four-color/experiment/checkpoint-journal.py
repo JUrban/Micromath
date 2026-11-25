@@ -1,0 +1,200 @@
+"""Durable proof-prefix journal for producer checkpoints (never proof evidence).
+
+Frames are independent zstd streams. A state becomes resumable only when all
+preceding bytes and the state files have been hashed, fsynced and committed.
+Both unchanged checkers replay the journal from the original challenge.
+"""
+import hashlib
+import fcntl
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import uuid
+
+
+def digest(path):
+    h = hashlib.sha256()
+    with Path(path).open('rb') as f:
+        for block in iter(lambda: f.read(1024 * 1024), b''): h.update(block)
+    return h.hexdigest()
+
+
+def sync(path):
+    fd = os.open(path, os.O_RDONLY)
+    try: os.fsync(fd)
+    finally: os.close(fd)
+
+
+def atomic(path, value):
+    temporary = path.with_name(path.name + '.tmp')
+    with temporary.open('w') as f:
+        json.dump(value, f, indent=2); f.write('\n'); f.flush(); os.fsync(f.fileno())
+    temporary.replace(path); sync(path.parent)
+
+
+class Journal:
+    frame_limit = 64 * 1024**2
+
+    def __init__(self, directory, resume=False, identity=None, prefix=None):
+        self.directory = Path(directory).resolve()
+        self.directory.mkdir(parents=True, exist_ok=True)
+        self.lock = (self.directory / '.lock').open('a')
+        try: fcntl.flock(self.lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            self.lock.close()
+            raise ValueError('checkpoint journal is already in use') from None
+        self.latest = None
+        self.chunks = []
+        self.committed = 0
+        self.total = 0
+        self.process = self.output = self.path = None
+        self.frame_bytes = 0
+        self.identity = identity
+        self.prefix = Path(prefix) if prefix else None
+        latest = self.directory / 'latest.json'
+        if resume:
+            if not latest.is_file(): raise ValueError('no committed proof checkpoint; use --reuse-inputs for this old run')
+            self.latest = json.loads(latest.read_text())
+            if self.latest.get('version') != 1: raise ValueError('unsupported producer checkpoint version')
+            if self.latest.get('identity') != identity: raise ValueError('checkpoint inputs or export settings changed')
+            self.chunks = list(self.latest['chunks'])
+            self.committed = len(self.chunks)
+            self.total = self.latest['bytes']
+            if self.total != sum(c['bytes'] for c in self.chunks): raise ValueError('checkpoint journal length mismatch')
+            for row in self.chunks: self.verify(row)
+            for row in self.latest['state_files']: self.verify(row, nested=True)
+            for row in self.latest.get('reports', []):
+                self.verify(row, nested=True)
+                if self.prefix:
+                    shutil.copyfile(self.directory / row['name'], Path(str(self.prefix) + row['suffix']))
+            if digest(self.directory / 'prefix.umd') != self.latest['prefix_sha256']:
+                raise ValueError('checkpoint original challenge changed')
+        elif latest.exists() or any(p.name!='.lock' for p in self.directory.iterdir()):
+            raise ValueError('checkpoint directory is not empty; use resume or a fresh directory')
+        # Only artifacts owned by this journal, not user inputs. Uncommitted
+        # output is unusable without a matching producer state.
+        keep = {r['name'] for r in self.chunks}
+        for path in self.directory.glob('chunk-*'):
+            if path.name not in keep: path.unlink()
+        (self.directory / 'pending.json').unlink(missing_ok=True)
+        (self.directory / 'complete.json').unlink(missing_ok=True)
+        self.previous = None
+        old = self.directory / 'previous.json'
+        if old.exists(): self.previous = json.loads(old.read_text())
+        states = {m['directory'] for m in (self.latest, self.previous) if m}
+        for path in self.directory.glob('stage-*'):
+            if path.name not in states and path.is_dir(): shutil.rmtree(path)
+
+    def verify(self, row, nested=False):
+        name = Path(row['name'])
+        if name.is_absolute() or '..' in name.parts or (not nested and len(name.parts) != 1):
+            raise ValueError('invalid checkpoint artifact path')
+        path = self.directory / name
+        if path.is_symlink() or not path.is_file() or digest(path) != row['sha256']:
+            raise ValueError(f'checkpoint artifact missing or changed: {name}')
+
+    def environment(self):
+        result = {'MM4CT_CHECKPOINT_DIR': str(self.directory)}
+        if self.latest:
+            result.update(MM4CT_RESUME_STATE=str(self.directory / self.latest['directory']),
+                          MM4CT_RESUME_STAGE=str(self.latest['stage']))
+        return result
+
+    def replay(self):
+        for row in self.chunks[:self.committed]:
+            p = subprocess.Popen(['zstd', '-q', '-d', '-c', str(self.directory / row['name'])], stdout=subprocess.PIPE)
+            count = 0
+            try:
+                for block in iter(lambda: p.stdout.read(256 * 1024), b''):
+                    count += len(block); yield block
+                if p.wait() or count != row['bytes']: raise ValueError('damaged checkpoint proof frame')
+            finally:
+                p.stdout.close()
+                if p.poll() is None: p.kill()
+                p.wait()
+
+    def _open(self):
+        self.path = self.directory / ('chunk-' + uuid.uuid4().hex + '.zst.part')
+        self.output = self.path.open('wb')
+        self.process = subprocess.Popen(['zstd', '-q', '-3', '-c'], stdin=subprocess.PIPE, stdout=self.output)
+        self.frame_bytes = 0
+
+    def _finish(self):
+        if not self.process: return
+        self.process.stdin.close()
+        status = self.process.wait(); self.process = None
+        self.output.flush(); os.fsync(self.output.fileno()); self.output.close(); self.output = None
+        if status: raise RuntimeError(f'checkpoint compression failed ({status})')
+        final = self.path.with_suffix(''); self.path.replace(final); self.path = None
+        self.chunks.append(dict(name=final.name, bytes=self.frame_bytes, sha256=digest(final)))
+        self.frame_bytes = 0
+
+    def write(self, data):
+        while data:
+            if not self.process: self._open()
+            n = min(len(data), self.frame_limit - self.frame_bytes)
+            self.process.stdin.write(data[:n]); self.frame_bytes += n; self.total += n; data = data[n:]
+            if self.frame_bytes == self.frame_limit: self._finish()
+
+    def commit_ready(self):
+        pending = self.directory / 'pending.json'
+        if not pending.exists(): return
+        value = json.loads(pending.read_text())
+        if value['bytes'] > self.total: return
+        if value['bytes'] != self.total: raise ValueError('producer checkpoint is not at the journal boundary')
+        name = value['directory']
+        if not name.startswith('stage-') or Path(name).name != name: raise ValueError('invalid producer checkpoint directory')
+        self._finish()
+        files = []
+        for part in ('kernel.zst', 'theory.zst', 'record.zst', 'consumers.zst', 'lemmas.zst'):
+            path = self.directory / name / part
+            files.append(dict(name=name + '/' + part, sha256=digest(path)))
+        reports = []
+        if self.prefix:
+            report_dir = self.directory / name / 'reports'; report_dir.mkdir()
+            # Small diagnostic reports are needed to assemble the final summary
+            # after the original temporary directory has disappeared.
+            for source in self.prefix.parent.glob(self.prefix.name + '*'):
+                if not source.is_file() or source.is_symlink(): continue
+                suffix = source.name[len(self.prefix.name):]
+                if not suffix.endswith(('.json', '.assumptions', '-assumptions')): continue
+                if source.stat().st_size > 16 * 1024**2: raise ValueError('unexpectedly large checkpoint report')
+                target = report_dir / source.name; shutil.copyfile(source, target); sync(target)
+                reports.append(dict(name=str(target.relative_to(self.directory)), suffix=suffix, sha256=digest(target)))
+            sync(report_dir)
+            sync(report_dir.parent)
+        sync(self.directory / 'prefix.umd')
+        value.update(version=1, chunks=list(self.chunks), state_files=files,
+                     reports=reports, identity=self.identity,
+                     prefix_sha256=digest(self.directory / 'prefix.umd'),
+                     scope='Untrusted producer state; only final replay from the original prefix proves the challenge.')
+        if self.latest: atomic(self.directory / 'previous.json', self.latest)
+        atomic(self.directory / 'latest.json', value)
+        self.previous, self.latest = self.latest, value
+        self.committed = len(self.chunks)
+        pending.unlink()
+        accepted = self.directory / name / 'accepted'
+        with accepted.open('w') as f: f.write('durable\n'); f.flush(); os.fsync(f.fileno())
+        sync(accepted.parent)
+        keep = {m['directory'] for m in (self.latest, self.previous) if m}
+        for path in self.directory.glob('stage-*'):
+            if path.name not in keep and path.is_dir(): shutil.rmtree(path)
+        print(f'Proof checkpoint committed: stage {value["stage"]}, {self.total:,} bytes', flush=True)
+
+    def close(self, success=False):
+        if success:
+            self._finish()
+            atomic(self.directory / 'complete.json', dict(bytes=self.total, chunks=self.chunks, checked=True))
+            self.lock.close()
+            return
+        if self.process:
+            self.process.kill()
+            try: self.process.stdin.close()
+            except BrokenPipeError: pass
+            self.process.wait(); self.process = None
+        if self.output: self.output.close(); self.output = None
+        if self.path: self.path.unlink(missing_ok=True); self.path = None
+        for row in self.chunks[self.committed:]: (self.directory / row['name']).unlink(missing_ok=True)
+        self.lock.close()

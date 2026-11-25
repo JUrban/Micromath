@@ -1,0 +1,353 @@
+# Server test of the complete computational 4CT proof
+
+The generator covers the reference's computational command families. A host
+preflight has traversed **all 34,060 local bounds / 541,270 local DAG nodes** in
+all seven saved degree presentations. It checked hint arithmetic, indices,
+split child boxes, and the signed compiler's allowance preconditions. All
+passed; the largest scalar allowance is 10, below its 4096 implementation
+limit. None needs the unsupported empty-target/branch-only source-credit case.
+This preflight is **not kernel evidence** for those instances.
+
+Kernel tests cover the individual constructors, scopes, negative cases and
+integrated small consumers. The remaining gate is the actual full server
+replay, including all required coloring exclusions and roots 7–9. No completed
+4CT proof is claimed before that run succeeds. Difficult, fixed mathematical
+interfaces remain explicit assumptions; no concrete result is admitted.
+
+## Transfer and build
+
+The portable bundle includes the **current working-tree sources** (including
+uncommitted changes), CaDiCaL source, pinned reference files, and all seven saved
+presentation proposals. It contains no proof files, compiled binaries, Git
+repositories or credentials. Create it locally:
+
+```sh
+python3 prover/four-color/experiment/server-bundle.py \
+  --output build/four-color/server-bundle.tar.gz
+```
+
+Copy that file to the server. In a new directory:
+
+```sh
+tar -xzf server-bundle.tar.gz
+cd micromath
+python3 prover/four-color/experiment/server-bundle.py --verify server-manifest.json
+(cd sat/cadical && ./configure && make -j4)
+make -j4 four-color-replay-tools build/four-color/presentation-certificate \
+  build/four-color/archive-audit
+make check-proof-window check-four-color-window check-four-color-archive-audit
+```
+
+Linux, Python 3, GCC/G++, Make and gzip suffice. The two checkers are the main
+kernel checker and `implementations/check.c`, compiled independently. Neither
+has been changed for this run.
+
+## Inventory and optional isolated bound replay
+
+```sh
+python3 prover/four-color/experiment/server-run.py inventory \
+  --output build/four-color/server-inventory
+python3 prover/four-color/experiment/archive-coverage.py \
+  --output build/four-color/server-archive-audit
+```
+
+Inventory verifies gzip content, degree/header, byte count and SHA-256 for all
+seven archives without writing their expanded contents. The actual expanded
+set is **1,165,366,198 bytes**; the full driver's old 512 MiB default was too
+small and is now 2048 MiB. These commands make no kernel-proof claim.
+
+To exercise every unavoidability instance before the coloring work:
+
+```sh
+python3 prover/four-color/experiment/server-run.py bounds \
+  --output build/four-color/server-bounds
+```
+
+This checks the seven complete presentations one at a time through both kernels.
+Configuration exclusions remain explicit hypotheses. It is optional because
+the final run proves these presentations again while discharging those
+hypotheses with actual coloring certificates. A failure records the degree
+and subprocess diagnostics; it never silently substitutes the legacy backend.
+
+## Full run
+
+For a single pass:
+
+```sh
+python3 prover/four-color/experiment/server-run.py prove \
+  --output build/four-color/server-full
+```
+
+Or prepare and inspect the challenge and fixed assumption inventory first:
+
+```sh
+python3 prover/four-color/experiment/server-run.py prefix \
+  --output build/four-color/server-prefix
+python3 prover/four-color/experiment/server-run.py prove \
+  --load-prefix build/four-color/server-prefix/challenge.umd \
+  --output build/four-color/server-full
+```
+
+The second route reuses hash-checked **untrusted inputs**, not previous proofs,
+from `build/four-color/server-input-cache`. It avoids repeating Kempe witness
+search and SAT solving. Kernel proofs are regenerated; exact prefix comparison
+precedes replay. The cache key pins source/binary/reference provenance. A
+corrupt entry fails explicitly rather than being silently regenerated.
+After a source/binary change a different cache key is used; old cache versions
+remain available for explicit reuse. To skip search and SAT solving after a
+fix, keep both the old run directory and `server-input-cache`, and use:
+
+```sh
+python3 prover/four-color/experiment/server-run.py prove \
+  --reuse-inputs build/four-color/server-full-3 \
+  --output build/four-color/server-full-4
+```
+
+Keep the previous resource options (or choose appropriate new ones). This mode
+requires every requested configuration in the old `prepared-inputs.json`, pins
+the reference hashes, and verifies the original cached input sizes/hashes. A
+missing or corrupt entry fails; it never silently starts expensive preparation.
+The old producer identity is recorded even across chained retries. These are
+untrusted computation inputs, not imported axioms or previously proved results.
+Definitions and kernel proofs are still regenerated and independently checked.
+Changing the underlying input format may require a deliberate migration instead.
+
+Ordinary temporary proofs/inputs are removed automatically. `--reuse-inputs`
+alone reuses preparation, not a proof. A run without `--checkpoints` must
+restart its kernel recording after failure.
+In particular, `build/four-color/diagram-batch-*` is scratch space and disappears
+on failure too. Logs and resource reports stay in the requested output directory;
+the reusable inputs stay in `server-input-cache`. Files appearing in scratch
+space are not evidence that proof export has begun: check
+`stream-progress.json`'s `certificate_bytes_read` instead.
+
+The first full-server attempts exhausted the 16 GiB address-space cap while
+preparing all graphs together, before emitting any proof bytes. The corrected
+closed-consumer pipeline materializes one coloring input at a time. It retains
+the first graph and the fixed interface vocabulary in the prefix, then records
+later graph definitions as ordinary kernel steps. Completed private compilers,
+temporary theorem slots and unreachable definitions are retired between graphs.
+Shared scan/flip/cover lemmas and proved source exclusions remain available.
+Small schema-only scaffolds for later graphs remain in memory to keep theorem
+shapes independent of arity laws derived during the proof. They contain neither
+boundary tables nor coloring clauses.
+
+For the final four-color consumer, uniform-bound and degree input terms are
+also deferred until their proofs. Their expected endpoints are independently
+defined in the prefix, and must match the parsed inputs. A cheap degree/header
+check still rejects a swapped degree before export; the full check occurs in
+the recorded proof. No new assumptions may be introduced after the prefix.
+
+The scan cache now stores only visited scan expressions and grows with new
+states; it no longer allocates seven arrays indexed by every kernel symbol.
+The flip-law cache grows with the shared program arena. This preserves reusable
+library proofs without preparing every concrete graph first.
+
+This does not promise constant total memory: shared mathematical facts, the
+current graph, and the current degree proof still require storage. Full-catalog
+peak memory is not yet measured through completion. The next server run reached
+all 633 coloring exclusions at about 6 GiB exporter RSS, with each checker near
+1 GiB, before the runtime-witness failure described below.
+`MM4CT_EAGER_BATCH=1` retains the old schedule
+for matched small comparisons, not as the recommended server path.
+
+After updating sources and rebuilding, reuse the existing inputs, for example:
+
+```sh
+make build/four-color/flip-certificate
+python3 prover/four-color/experiment/server-run.py prove \
+  --reuse-inputs build/four-color/server-full-3 \
+  --output build/four-color/server-full-5 \
+  --memory-mib 32768
+```
+
+The 32 GiB cap is optional headroom on the larger server, **per child process**;
+it is not the memory fix. Keep the proof window enabled (the server default),
+and use a fresh output directory. Old large prefixes cannot be loaded into the
+new schedule; reuse the untrusted input cache instead. Proof bytes are piped to
+both checkers, not accumulated as a certificate file. Logs show each streamed
+graph's preparation/retirement and the surviving slot count. Resource reports
+must end in success before any full-proof claim.
+
+### Repair for `semantic-map-root: direct index natural`
+
+The run which emitted 49,898,493,008 bytes failed in the final degree processing,
+after the coloring exclusions. A bounded live reproduction located a cached
+orbit-count witness whose definition had been collected. The corrected owner
+supplies roots for its cached source and orbit witnesses whenever the direct
+evaluator collects temporary definitions. The correction does not add kernel
+steps, disable collection, or keep all temporary theorems.
+
+Copy `build/four-color/witness-retention-update.tar.gz` to the server and extract
+it at the repository root. This is an incremental source update for the server
+that already received `sequential-preparation-update.tar.gz`:
+
+```sh
+tar -xzf witness-retention-update.tar.gz
+make -j2 build/four-color/flip-certificate \
+  build/four-color/guarded-bound-certificate
+python3 tests/test-four-color-witness-retention.py
+python3 prover/four-color/experiment/server-run.py prove \
+  --reuse-inputs build/four-color/server-full-3 \
+  --output build/four-color/server-witness-fixed \
+  --memory-mib 32768
+```
+
+Choose an unused output directory. The regression passes both checkers and
+fails when the new root callback is disabled. It is not a full-catalog result.
+The previous 49.9 GB is a partial, unverified stream, already above the earlier
+coloring-only forecast; final bytes and peak memory remain to be measured.
+
+When the exporter fails, the streaming runner kills the waiting checker
+processes. Thus their simultaneous `exit: -9` does not itself indicate OOM or
+a rejected proof. New resource reports record `terminated_by_runner` for this
+case. Failure messages now include degree/hubcap/bound coordinates, and stage
+completion messages flush immediately even when stdout is redirected.
+
+Defaults, adjustable on `server-run.py`:
+
+- `--memory-mib 16384`: address-space cap **per process**. The producer and both
+  checkers run concurrently, so this is not a 16 GiB total-machine guarantee.
+- `--workspace-mib 32768`: watchdog for the repository, cached inputs and
+  temporary files. It is not the predicted certificate size.
+- `--seconds 86400`: deadline per preparation/replay subprocess, not a global
+  deadline for the entire multi-stage run.
+- `--proof-window-steps 262144`: about 24 MiB for bounded export history on
+  64-bit platforms. `0` selects the unpruned streaming control.
+- `--proof-window-facts 262144`: bounded exact-fact sharing between windows.
+  Use `0` to disable it; keep this setting unchanged when resuming.
+
+Temporary-theorem collection is enabled. The optimized signed profile now
+preserves workspace, collection and diagnostic controls instead of clearing
+them. An inherited `MM4CT_KERNEL_CALL_BUDGET` still limits proof generation;
+unset a local 6M development limit before a full run.
+
+Proof bytes are streamed to **both checkers**. Without `--checkpoints` they
+are not stored on disk. Reports
+include actual step/byte counts, the stream hash, peak process memory and CPU
+time. `stream-progress.json` shows a long run's current stage and bytes read;
+partial bytes or a prefix dump do not count as success. Read the final
+`summary.json`, both checker logs and `final.assumptions`. The final scope must
+name the original four-color challenge and `remaining_degrees` must be empty.
+
+## Resuming proof generation
+
+Enable durable checkpoints on a new server run:
+
+```sh
+python3 prover/four-color/experiment/server-run.py prove \
+  --reuse-inputs build/four-color/server-witness-fixed \
+  --checkpoints --workspace-mib 65536 \
+  --output build/four-color/server-checkpointed
+```
+
+After a failure, rebuild the producer if fixing a bug, then use a fresh report
+directory and resume the last committed boundary:
+
+```sh
+python3 prover/four-color/experiment/server-run.py prove \
+  --resume-run build/four-color/server-checkpointed \
+  --workspace-mib 65536 \
+  --output build/four-color/server-resumed
+```
+
+The first checkpoint is **after all coloring proofs**, then reflection, uniform
+cap, and each degree 5 through 11. There are no per-graph checkpoints yet. A
+failure during coloring still requires regenerating that phase. Stage numbers
+are 1 (coloring), 2 (reflection), 3 (cap), and 4–10 (degrees 5–11).
+
+This mode stores compressed proof bytes in independent 64 MiB raw frames and
+retains the latest two compressed producer states. `latest.json` is published
+only after the matching proof prefix and state files are hashed and synced.
+Retain the checkpoint directory, the run reports and the input cache. The
+checkpoint directory is locked against concurrent runs. A failed tail is
+discarded; committed frames remain necessary. Disk usage is therefore larger
+than pure streaming: allow room for the compressed journal plus two states,
+inputs and scratch. The workspace limit is a limit, not a size prediction.
+
+Resume reconstructs and compares the original challenge, validates input and
+state hashes, restores theorem ownership and the exporter's slot mapping, and
+continues generation. Named library lemmas survive; temporary proof caches are
+recreated. **Both unchanged checkers replay every saved byte from the original
+challenge**, followed by the new tail. The state dump is not an assumption or
+proof evidence. Checkpoints use a private native-machine format; incompatible
+formats, settings or changed challenge prefixes are rejected. Compatible source
+fixes need not invalidate the checkpoint. Replaying the saved prefix still costs
+checker time, but does not regenerate its proof.
+
+Old runs which discarded the proof stream cannot retroactively resume proof
+generation. Use their prepared inputs once to start a checkpointed run.
+`checkpoint-location.json` lets subsequent resumed report directories point to
+the same journal.
+
+The producer now prints a best-effort backtrace on a fatal signal, using an
+alternate stack. Preserve `batch.log`, the run inventory and the matching
+`build/four-color/flip-certificate` binary. Resolve reported `(+0xOFFSET)`
+frames with `addr2line -Cfipe build/four-color/flip-certificate 0xOFFSET ...`.
+No large core dump is required. Backtraces are diagnostics, not proof evidence;
+the handler cannot guarantee useful output after arbitrary memory corruption.
+
+Bounded regressions:
+
+```sh
+make check-four-color-checkpoint check-proof-window
+python3 tests/test-four-color-final-live.py \
+  --checkpoints --signed-bounds --seconds 60 --memory-mib 2048
+```
+
+The first test interrupts after coloring and resumes with fact caches of 0,
+4096 and 262144 entries. The second integration interrupts after the cap and
+degree 5. Both replay the complete resulting proof in both checkers; this
+small integration keeps missing degrees as explicit challenge hypotheses.
+
+The roughly 30 GB figure is a coloring forecast, **not a measured full-proof
+size**. No new total is extrapolated from the small window-pruning experiment.
+
+## Bounded-memory pruning
+
+`server-run.py` now defaults to `--proof-window-facts 262144`. It requires a
+nonzero proof window; pass `--proof-window-facts 0` for the original slicing-only
+path. Other drivers still use `MICROMATH_PROOF_WINDOW_FACTS`. Run provenance
+records this setting. Keep it unchanged when resuming a checkpoint. Do not
+interrupt an already running proof to enable it.
+
+This experimental option reduces exported steps 15–18% on three checked sample
+batches. It adds about 50–56 MiB producer memory on those samples and makes
+generation slower. The dictionary is bounded, but source/output slot maps add
+memory proportional to slot high-water marks; these can occupy hundreds of MiB
+on a full server run. Both checkers are unchanged. Unlike slicing alone, this
+option remaps theorem slots and reuses emitted exact facts across windows,
+while preserving symbol IDs. See [the measurements](RemainingCosts.md).
+
+`MICROMATH_PROOF_WINDOW_STEPS=N` enables window slicing in the raw recorder;
+the command-line switch above sets it. This keeps the existing `.ump` format
+and kernel/checker unchanged:
+
+1. Record at most N operations, with dependency edges to the exact source
+   versions captured before destination overwrites.
+2. At a boundary, retain **every current destination-slot value**: any may be
+   read by a later proof, including a cache lookup. Walk their dependencies
+   backwards and discard unused overwritten intermediates.
+3. Keep every symbol ID. An unused defining equation becomes an opaque
+   allocation; if a current/future theorem needs the equation, its dependency
+   keeps the definition instead. No symbol or theorem-slot renumbering occurs.
+4. Emit the surviving operations in their original order and forget the window.
+   The final window needs only the actual final theorem.
+
+Memory is O(N), rather than O(total proof steps). A 262,144-step window on the
+matched cf001/cf004 coloring+reflection test reduced **2,547,288 → 2,446,288
+steps**, **33,028,462 → 31,717,451 bytes**. Producer RSS grew from about 79 to
+102 MiB; generation was about 0.78 versus 0.85 CPU seconds in that run. Both
+checkers passed with the same challenge and generated-call count. Windows of
+4096 and 65,536 steps also passed. These are modest, measured savings, not a
+prediction for the full graph catalog.
+
+This bounds **export history only**. Live kernel theorems, definitions, prover
+caches and prepared graph inputs still require memory. It also cannot discard
+all long-lived facts that ultimately turn out unused. A stronger next design
+would flush at explicit graph/hubcap/RUP boundaries with an exact survivor
+contract, retaining the returned results, shared lemmas and cache roots. That
+requires auditing all those roots; inferring liveness from theorem names or
+discarding everything except the last fact would be unsound for subsequent
+replay. The conservative implementation is suitable for the server trial now;
+the stronger variant is not implemented or included in size estimates.

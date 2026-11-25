@@ -14,7 +14,8 @@ PROOF_UNITS_complex = prover/complex/theorems.c
 PROOF_UNITS_rationals = prover/rationals/theorems.c
 PROOF_UNITS_universes = prover/sets/universe-index.c
 PROOF_UNITS_lists = prover/lists/theorems.c
-PROOF_FAMILIES = lists topology cardinals arithmetic sets reals complex rationals universes
+PROOF_UNITS_four-color-finitary = prover/four-color/theorems.c prover/four-color/kempe.c prover/four-color/matchings.c prover/four-color/scans.c prover/four-color/flips.c prover/four-color/compatibility.c prover/four-color/observations.c prover/four-color/covers.cpp
+PROOF_FAMILIES = four-color-finitary lists topology cardinals arithmetic sets reals complex rationals universes
 ifneq ($(strip $(filter-out $(PROOF_FAMILIES),$(PROOF_DEBUG))),)
 $(error Unknown PROOF_DEBUG family: $(PROOF_DEBUG))
 endif
@@ -35,8 +36,8 @@ build/.compile-flags: FORCE_COMPILE_FLAGS
 # The family stamp exists even in optimized mode, so plain make safely restores
 # optimized objects after a debug build. Core/library objects use only base flags.
 define proof_family_flags
-$(addprefix build/,$(PROOF_UNITS_$(1):.c=.o)): private override CFLAGS := $(if $(filter $(1),$(PROOF_DEBUG)),$(PROOF_DEBUG_CFLAGS),$(CFLAGS))
-$(addprefix build/,$(PROOF_UNITS_$(1):.c=.o)): build/.proof-flags-$(1)
+$(addprefix build/,$(patsubst %.cpp,%.o,$(PROOF_UNITS_$(1):.c=.o))): private override CFLAGS := $(if $(filter $(1),$(PROOF_DEBUG)),$(PROOF_DEBUG_CFLAGS),$(CFLAGS))
+$(addprefix build/,$(patsubst %.cpp,%.o,$(PROOF_UNITS_$(1):.c=.o))): build/.proof-flags-$(1)
 build/.proof-flags-$(1): private override CFLAGS := $(if $(filter $(1),$(PROOF_DEBUG)),$(PROOF_DEBUG_CFLAGS),$(CFLAGS))
 build/.proof-flags-$(1): FORCE_COMPILE_FLAGS
 	$$(record_compile_flags)

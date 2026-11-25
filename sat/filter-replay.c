@@ -5,6 +5,7 @@ FilterSession filter_state;
 
 static uint64_t filter_hot_steps;
 static uint64_t filter_hot_uses;
+static uint64_t native_once_units,native_once_unit_steps,native_once_conflicts,native_once_conflict_steps,native_once_materialized;
 static uint64_t filter_assumption_steps;
 
 static uint64_t filter_replay_tree;
@@ -318,9 +319,10 @@ static void fseal_clause(Clause *c) {
 }
 
 void filter_retire_clause(Clause *c, uint64_t round) {
-  /* Keep input/source data and all logical clause records. Units have implicit
-   * uses outside explicit hints, so retain their certificates conservatively. */
-  if (c->pins || c->id <= lrat_state.initial_count || c->literals.n < 2 ||
+  /* Native theory inputs have complete planned certificates and can retire
+   * after their last use too. Keep ordinary source data, logical records, and
+   * units (which can have implicit uses outside explicit hints). */
+  if (c->pins || (c->id <= lrat_state.initial_count && !c->native_input) || c->literals.n < 2 ||
       c->last_proof_use > round || !c->filtered)
     return;
   filter_clause_free(c->filtered);
@@ -397,10 +399,24 @@ typedef struct LazyFrame {
 } LazyFrame;
 
 typedef struct {
-  Theorem x, first, second, w, normal;
+  Theorem x, first, second, w, normal, new_mask, projection;
+  Filter *negative;
 } LazyPack;
 
 static Theorem flazy_lift(Filter *f, Theorem old, LazyPack p) {
+  if (p.negative) {
+    /* N = neg(X,M), M = f(X,M). Substitute through
+     * neg(X,f) = f(X,neg); no tuple packing or predicate conversion. */
+    uint64_t before = record_proof_input_steps();
+    Theorem exchange = filter_exchange_law(p.negative, f);
+    lazy_schema_steps += record_proof_input_steps() - before;
+    before = record_proof_input_steps();
+    Theorem definition = theory_node(get_thm(exchange)->out).definition;
+    Theorem instance = filter_substitute2(definition, p.projection, old, p.new_mask);
+    Theorem result = filter_substitute1(exchange, p.projection, p.new_mask, instance);
+    lazy_lift_steps += record_proof_input_steps() - before;
+    return result;
+  }
   flazy_schema(f);
   uint64_t start = record_proof_input_steps();
   Theorem u = filter_substitute2(f->lazy_u, p.x, p.first, old);
@@ -442,24 +458,30 @@ static LazyFrame *flazy_enter(LazyFrame *parent, Clause *c, int64_t output) {
     Symbol n = get_thm(frame->new_mask)->out;
     assumption = filter_substitute1(filter_cached_idempotent(neg), frame->projection,
                                     frame->new_mask, frame->new_mask);
-    Theorem normal = filter_substitute1(neg->form, filter_unary_at(neg, frame->mask),
-                                        proof_app(Y, X, frame->mask), frame->new_mask);
-    /* Filter application is !d && M; the shared lifting schema consumes M && !d. */
-    normal = proof_as_application(
-        proof_trans(proof_equation(normal),
-                    proof_equation(proof_instantiate(boolean.commutative, neg->p, frame->mask))),
-        boolean.And, frame->mask, neg->p);
-    flazy_schema(filter_state.cnf);
-    Theorem pair = theory_define(boolean.Pair, frame->mask, neg->p);
-    Symbol q = get_thm(pair)->out;
-    Theorem y = proof_app(Y, X, q);
-    Theorem a = filter_substitute1(boolean.pair1, pair, pair, proof_app(X, frame->mask, neg->p));
-    Theorem b = filter_substitute1(boolean.pair2, pair, pair, proof_app(Y, frame->mask, neg->p));
-    pack.first = filter_substitute2(theory_node(lazy_first).definition, y, y, a);
-    pack.second = filter_substitute2(theory_node(lazy_second).definition, y, y, b);
-    pack.x = proof_app(X, X, q);
-    pack.normal = normal;
-    pack.w = filter_substitute2(lazy_pair_and, pack.first, pack.second, normal);
+    if (lrat_state.options.lazy_exchange) {
+      pack.negative = filter_hold(neg);
+      pack.new_mask = frame->new_mask;
+      pack.projection = frame->projection;
+    } else {
+      Theorem normal = filter_substitute1(neg->form, filter_unary_at(neg, frame->mask),
+                                          proof_app(Y, X, frame->mask), frame->new_mask);
+      /* Filter application is !d && M; the shared lifting schema consumes M && !d. */
+      normal = proof_as_application(
+          proof_trans(proof_equation(normal),
+                      proof_equation(proof_instantiate(boolean.commutative, neg->p, frame->mask))),
+          boolean.And, frame->mask, neg->p);
+      flazy_schema(filter_state.cnf);
+      Theorem pair = theory_define(boolean.Pair, frame->mask, neg->p);
+      Symbol q = get_thm(pair)->out;
+      Theorem y = proof_app(Y, X, q);
+      Theorem a = filter_substitute1(boolean.pair1, pair, pair, proof_app(X, frame->mask, neg->p));
+      Theorem b = filter_substitute1(boolean.pair2, pair, pair, proof_app(Y, frame->mask, neg->p));
+      pack.first = filter_substitute2(theory_node(lazy_first).definition, y, y, a);
+      pack.second = filter_substitute2(theory_node(lazy_second).definition, y, y, b);
+      pack.x = proof_app(X, X, q);
+      pack.normal = normal;
+      pack.w = filter_substitute2(lazy_pair_and, pack.first, pack.second, normal);
+    }
     filter_state.mask = n;
     filter_state.projection = proof_app(X, X, n);
     filter_state.base = flazy_lift(filter_state.cnf, frame->base, pack);
@@ -487,6 +509,7 @@ static LazyFrame *flazy_enter(LazyFrame *parent, Clause *c, int64_t output) {
     }
     filter_set_local(lrat_literal_key(lit), fact);
   }
+  filter_drop(pack.negative);
   free(facts);
   lazy_enter_steps += record_proof_input_steps() - start - (lazy_schema_steps - schemas) -
                       (lazy_lift_steps - lifts);
@@ -653,9 +676,13 @@ static Theorem flazy_trace(Reader *r, Clause *c, Numbers hints, Theorem contradi
                    "filter input certificate");
     if (!unit) {
       theory_require(used->filtered->zero, "prepared filter conflict exists");
+      uint64_t start=record_proof_input_steps(),materialized=filter_materialization_steps;
       frame->contradiction = used->filtered->sealed
                                  ? fprogram_close(used->filtered->program, used->filtered->zero)
                                  : filter_close_zero(used->filtered->tree, used->filtered->zero);
+      if(used->native_input && used->proof_uses==1){++native_once_conflicts;
+        native_once_materialized+=filter_materialization_steps-materialized;
+        native_once_conflict_steps+=record_proof_input_steps()-start-(filter_materialization_steps-materialized);}
       ++lrat_state.conflict_count;
     } else {
       Orientation *o = filter_orientation(used->filtered, unit);
@@ -669,6 +696,8 @@ static Theorem flazy_trace(Reader *r, Clause *c, Numbers hints, Theorem contradi
       theory_require((o->program ? o->program->constants || steps == o->program->leaves
                                  : o->tree->constants || steps == o->tree->leaves),
                      "filter width application count");
+      if(used->native_input && used->proof_uses==1){++native_once_units;native_once_unit_steps+=steps;
+        native_once_materialized+=filter_materialization_steps-materialized;}
       filter_hot_steps += steps;
       ++filter_hot_uses;
       ++lrat_state.unit_count;
@@ -796,7 +825,7 @@ Theorem filter_finish(void) {
   theory_require(filter_state.contradiction, "filter final contradiction");
   Symbol pair = term(boolean.Pair, X, Y);
   Theorem bp =
-      filter_substitute2(theory_define(lrat_state.cnf, boolean.P0, boolean.P1),
+      filter_substitute2(proof_app(lrat_state.cnf, boolean.P0, boolean.P1),
                          proof_app(boolean.P0, pair, boolean.True),
                          proof_app(boolean.P1, pair, boolean.True), proof_refl(lrat_state.cnf));
   Theorem identity = proof_instantiate(boolean.identity, lrat_state.cnf, Y);
@@ -833,6 +862,11 @@ void filter_release_clause(Clause *c) {
 }
 
 void filter_end(void) {
+  if(lrat_state.options.profile)fprintf(stderr,"Filter native once: units %llu / %llu calls; conflicts %llu / %llu calls; global materialization %llu calls\n",
+      (unsigned long long)native_once_units,(unsigned long long)native_once_unit_steps,
+      (unsigned long long)native_once_conflicts,(unsigned long long)native_once_conflict_steps,
+      (unsigned long long)native_once_materialized);
+  native_once_units=native_once_unit_steps=native_once_conflicts=native_once_conflict_steps=native_once_materialized=0;
   filter_input_end();
   flazy_end();
   fprogram_end();

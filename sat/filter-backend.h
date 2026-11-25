@@ -7,6 +7,7 @@
 void filter_begin(void);
 void filter_end(void);
 void filter_note_input(Clause *c);
+void filter_native_input(Clause *c,const size_t *positions,Theorem zero,bool unit);
 void filter_release_clause(Clause *c);
 bool filter_has_contradiction(void);
 void filter_rup(Reader *r, Clause *c, Numbers hints);

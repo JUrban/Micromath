@@ -1,9 +1,10 @@
 #include <stdlib.h>
+#include <errno.h>
 #include "prover/core/record.h"
 #include "prover/core/export.h"
 #include "prover/core/profile.h"
 #include "prover/core/theory.h"
-
+#include "prover/core/checkpoint-io.h"
 #ifdef __linux__
 #include <execinfo.h>
 #endif
@@ -19,6 +20,7 @@ static void failed_rule_stack(void) {
 static FILE *output;
 static uint64_t steps, input_steps;
 static bool raw;
+static bool windowed;
 
 static void emit(unsigned op, const uint64_t *args, size_t n, const size_t *sources) {
   if (!output) return;
@@ -26,6 +28,10 @@ static void emit(unsigned op, const uint64_t *args, size_t n, const size_t *sour
   proof_profile_step(op);
   theory_budget_step();
   if (!raw) { proof_export_record(op,args,sources); return; }
+  if(windowed) {
+    if(!proof_window_record(op,args,n)){fputs("Could not export proof window\n",stderr);exit(EXIT_FAILURE);}
+    return;
+  }
   if (!proof_stream_write(output, op, args, n)) {
     fputs("Could not export proof\n", stderr);
     exit(EXIT_FAILURE);
@@ -36,6 +42,15 @@ static void emit(unsigned op, const uint64_t *args, size_t n, const size_t *sour
 static bool begin(FILE *out, bool unoptimized) {
   if (output || !out || !proof_stream_header(out, true)) return false;
   output = out; steps = input_steps = 0; raw = unoptimized;
+  windowed=false;
+  const char *limit=unoptimized?getenv("MICROMATH_PROOF_WINDOW_STEPS"):NULL;
+  if(limit) {
+    char *end;errno=0;unsigned long long n=strtoull(limit,&end,10);
+    if(errno || !*limit || *end || *limit=='-' || !n || n>SIZE_MAX || !proof_window_begin(out,(size_t)n)) {
+      output=NULL;return false;
+    }
+    windowed=true;
+  }
   theory_recording(true);
   if (!raw) proof_export_begin();
   theory_import_replay();
@@ -46,15 +61,28 @@ bool record_proof_begin_raw(FILE *out) { return begin(out,true); }
 void record_proof_preserve_symbol(Symbol s) { if (output && !raw) proof_export_preserve(s); }
 bool record_proof_end(void) {
   if (!output) return false;
-  bool ok = raw || proof_export_write(output);
+  bool ok = raw ? (!windowed || proof_window_end()) : proof_export_write(output);
+  if(windowed)steps=proof_window_steps();
   if (!raw) { steps=proof_export_steps(); proof_export_free(); }
   ok = ok && proof_stream_write(output, PROOF_END, NULL, 0) && fflush(output) == 0;
   output = NULL;
   theory_recording(false);
   return ok;
 }
-uint64_t record_proof_steps(void) { return steps; }
+uint64_t record_proof_steps(void) { return windowed?proof_window_steps():steps; }
 uint64_t record_proof_input_steps(void) { return input_steps; }
+
+bool record_proof_checkpoint_write(FILE *state) {
+  if(!output||!raw||!windowed)return false;
+  return checkpoint_header(state,"record-1",true)&&CP_VALUE(state,input_steps,true)&&
+    proof_window_checkpoint_write(state)&&fflush(output)==0;
+}
+bool record_proof_checkpoint_read(FILE *state,FILE *out) {
+  if(output||!out)return false;
+  if(!checkpoint_header(state,"record-1",false)||!CP_VALUE(state,input_steps,false)||
+     !proof_window_checkpoint_read(state,out))return false;
+  output=out;raw=windowed=true;steps=0;theory_recording(true);return true;
+}
 
 Symbol __real_new_node_opaque(void);
 Symbol __wrap_new_node_opaque(void) {

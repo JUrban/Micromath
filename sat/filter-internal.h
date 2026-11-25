@@ -41,7 +41,7 @@ struct Filter {
   size_t refs;
   FilterCarry *carry; /* Per-literal schemas, never per literal pair. */
   Symbol carry_pack;
-  Theorem carry_p, carry_q, carry_x, carry_value, right_zero, dual;
+  Theorem carry_p, carry_q, carry_x, carry_value, right_zero, dual, wrapped_form, wrapped_dual;
   Theorem lazy_u, lazy_v, lazy_law, signed_form, signed_idempotent;
 };
 
@@ -142,6 +142,10 @@ Theorem filter_argument(Filter *f, bool second);
 Theorem filter_unary_at_filter(Filter *f, Filter *argument);
 Theorem filter_boolean_law(enum FilterLaw kind, Symbol a, Symbol b, Symbol c);
 Filter *filter_compose(Filter *l, Filter *r);
+/* Definition-only composition: no composite predicate/form/unary certificates.
+ * For evaluation cofactors and native right spines with literal left children.
+ * Consumers must use composition definitions and leaf algebra, not f->form. */
+Filter *filter_compose_unfolded(Filter *l, Filter *r);
 Filter *filter_lift(Symbol s);
 Filter *filter_literal(int64_t lit);
 Theorem filter_fold(Filter *f, Symbol m, Theorem absorption);
@@ -150,7 +154,9 @@ Theorem filter_split(Filter *f, int side);
 Theorem filter_idempotent(Filter *f);
 void filter_clause_free(struct FilterClause *c);
 Theorem filter_cnf_fixed(Filter *f);
+Theorem filter_exchange_law(Filter *outer,Filter *inner);
 Theorem filter_dual_law(Filter *pos, Filter *neg);
+Orientation *filter_wrapped_orientation(struct FilterClause *c,int64_t lit,Theorem zero);
 Theorem filter_dual_finish(Filter *pos, Filter *neg, Filter *mask, Theorem zero);
 Filter *filter_literal_prefix(int64_t literal);
 struct FilterClause *filter_candidate(Clause *c);

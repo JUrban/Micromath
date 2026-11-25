@@ -1,0 +1,61 @@
+{
+  "family": "four-color-finitary",
+  "target": "E9",
+  "nodes": {
+    "E1": {
+      "contract": "prover/four-color/EndToEndPlan.md#e1--freeze-exact-consumer-contracts-and-reference-inventory",
+      "requires": []
+    },
+    "E2": {
+      "contract": "prover/four-color/EndToEndPlan.md#e2--derive-the-actual-per-configuration-exclusion",
+      "requires": [
+        "E1"
+      ]
+    },
+    "E3": {
+      "contract": "prover/four-color/EndToEndPlan.md#e3--close-the-complete-degree-7-presentation",
+      "requires": [
+        "E1"
+      ]
+    },
+    "E4": {
+      "contract": "prover/four-color/EndToEndPlan.md#e4--cover-all-remaining-bounded-degrees",
+      "requires": [
+        "E3"
+      ]
+    },
+    "E5": {
+      "contract": "prover/four-color/EndToEndPlan.md#e5--close-unbounded-degree-coverage",
+      "requires": [
+        "E4"
+      ]
+    },
+    "E6": {
+      "contract": "prover/four-color/EndToEndPlan.md#e6--replay-and-summarize-the-full-reducibility-catalog",
+      "requires": [
+        "E2"
+      ]
+    },
+    "E7": {
+      "contract": "prover/four-color/EndToEndPlan.md#e7--discharge-exclusions-and-assemble-combinatorial-4ct",
+      "requires": [
+        "E3",
+        "E4",
+        "E5",
+        "E6"
+      ]
+    },
+    "E8": {
+      "contract": "prover/four-color/EndToEndPlan.md#e8--reach-the-existing-geometric-challenge",
+      "requires": [
+        "E7"
+      ]
+    },
+    "E9": {
+      "contract": "prover/four-color/EndToEndPlan.md#e9--whole-proof-audit-and-reproducible-run",
+      "requires": [
+        "E8"
+      ]
+    }
+  }
+}

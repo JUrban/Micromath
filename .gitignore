@@ -77,3 +77,7 @@ __pycache__/
 
 /definitions/build-list-challenge
 /prover/prove-lists
+
+/definitions/four-color/build-challenge
+/definitions/build-four-color-finitary-challenge
+/prover/prove-four-color-finitary
