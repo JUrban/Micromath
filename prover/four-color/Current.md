@@ -2,6 +2,23 @@
 
 ## Current coverage task (2026-11-24)
 
+2026-11-26 degree-7 crash: the server's own addr2line resolves the repeated
+frames to DirectGround run/program/use_law and the generic prefix-fold step.
+Stack limit was 8 MiB. Replaced deep accumulator recursion with bottom-up
+cache scheduling; bit-comparison short-circuit scans are excluded. No changed
+definitions, assumptions, or checkpoint formats. Matched length-128 regression:
+both paths 5,640 benchmark calls / 2,928,285 total raw steps / 36,338,782 bytes.
+Old length-4096 path exceeds depth 512; fixed path passes on an 8 MiB stack,
+3,102,877 raw steps / 38,822,750 bytes, both checkers. Three outcomes tested:
+Boolean true, Boolean false, and natural count. Temporary proofs removed;
+report build/four-color/fold-stack-regression.json. Full degree-7 probe was
+limited to 20 seconds and did not reach proof export; no full-degree claim.
+Next consumer gate: resume server stage 5 and complete degree 7 (then 8..11).
+Commands and caveats in ServerRun.md; test: make check-four-color-fold-stack.
+Checkpoint regression also passes when creating the saved prefix with the old
+recursive schedule and resuming with the iterative schedule, with fact-cache
+sizes 0/4096/262144; both checkers replay the whole stream in each case.
+
 2026-11-25 fresh-clone launch support: `server-run.py --check-inputs` reports
 missing reference files, degree archives, tools, run manifests and all 633
 cache entries before search/replay. It checks presence/sizes, not proof validity;

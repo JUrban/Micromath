@@ -18,7 +18,7 @@ def signed_environment(base=None,*,integrated=False):
     old=os.environ if base is None else base
     retained={'MM4CT_'+k for k in ('KERNEL_CALL_BUDGET','PROOF_SECONDS',
               'PROOF_MEMORY_MIB','PROOF_SLOTS','TEST_REPORT','WORKSPACE_MIB',
-              'COLLECT_TEMPORARIES','KEEP_COLOR_STATE','TRACE_COMPONENTS','EAGER_BATCH','STOP_AFTER_CHECKPOINT')}
+              'COLLECT_TEMPORARIES','KEEP_COLOR_STATE','TRACE_COMPONENTS','NATIVE_DEPTH_LIMIT','EAGER_BATCH','STOP_AFTER_CHECKPOINT')}
     env={k:v for k,v in old.items() if not k.startswith('MM4CT_') or k in retained}
     env.update({'MM4CT_'+k:'1' for k in SIGNED_FLAGS})
     if integrated:env['MM4CT_SEMANTIC_BOUNDS']='1'

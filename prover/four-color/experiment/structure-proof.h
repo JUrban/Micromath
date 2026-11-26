@@ -224,6 +224,7 @@ size_t structure_admission_count(const StructureProof*);
 // retained in the certificate and independently replayed, even if not used by
 // the final structural target. Measurements go to PREFIX.lookups.tsv.
 void structure_lookup_benchmark(StructureProof*,unsigned maximum_length);
+void structure_fold_benchmark(StructureProof*,unsigned length);
 Theorem structure_prove(StructureProof*); // retained result; caller releases
 // A shared caller may enable collection only after rooting the other clients'
 // complete vocabulary and stopping their evaluation. The active evaluator

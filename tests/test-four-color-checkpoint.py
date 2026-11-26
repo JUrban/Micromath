@@ -21,6 +21,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--inputs',type=Path,help='cache identity directory containing cf001 and cf004')
     p.add_argument('--seconds',type=int,default=60)
+    p.add_argument('--recursive-prefix',action='store_true',help='build checkpoint with the old fold schedule, resume with the iterative schedule')
     a=p.parse_args();stream=module('stream-check');journal=module('checkpoint-journal')
     with tempfile.TemporaryDirectory(prefix='checkpoint-test-',dir=ROOT/'build/four-color') as temp:
         root=Path(temp);manifest=root/'manifest'
@@ -37,6 +38,7 @@ def main():
             cp=root/f'checkpoint-{facts}'
             env=dict(os.environ,MM4CT_COLLECT_TEMPORARIES='1',MICROMATH_PROOF_WINDOW_STEPS='8192',
                      MICROMATH_PROOF_WINDOW_FACTS=str(facts),MM4CT_STOP_AFTER_CHECKPOINT='1')
+            if a.recursive_prefix:env['MM4CT_RECURSIVE_FOLDS']='1'
             def run(label,resume=False):
                 out=root/label;out.mkdir();prefix=out/'batch'
                 cmd=[ROOT/'build/four-color/flip-certificate','--batch-exclusions',manifest,prefix,'--raw']
@@ -50,6 +52,7 @@ def main():
             else:raise AssertionError('producer did not stop at checkpoint')
             latest=json.loads((cp/'latest.json').read_text());assert latest['stage']==1
             env.pop('MM4CT_STOP_AFTER_CHECKPOINT')
+            if a.recursive_prefix:env.pop('MM4CT_RECURSIVE_FOLDS')
             result=run(f'resumed-{facts}',True)
             assert result['checks']['kernel-check']['exit']==result['checks']['independent-check']['exit']==0
             log=(root/f'resumed-{facts}'/'batch.log').read_text()

@@ -1614,7 +1614,22 @@ struct DirectGround::Impl {
   }
   auto fold=c.folds.find(f);if(fold!=c.folds.end()){
    if(ni==numbers.end())theory_diagnose_terms(("direct fold index: "+fold->second).c_str(),a,boolean.False);
-   need(ni!=numbers.end(),"direct fold natural");return ni->second?use(fold->second+"-step",number(ni->second-1),b):use(fold->second+"-zero",X,b);}
+   need(ni!=numbers.end(),"direct fold natural");
+   const unsigned n=ni->second;
+   // Prefix folds always need their previous accumulator. Schedule missing
+   // prefixes bottom-up instead of nesting run/program/use_law for every row.
+   // Keep exactly the existing recurrence proofs and cache ownership. Each
+   // child finds its predecessor already cached, so native stack depth no
+   // longer grows with the number of rows. Small folds retain their old order.
+   // The bit-comparison scan can terminate without its preceding prefix;
+   // eagerly scheduling those prefixes would defeat its short-circuit rule.
+   static const bool recursive=std::getenv("MM4CT_RECURSIVE_FOLDS")!=nullptr;
+   if(n>32&&f!=c.ordered[OT_BIT_SCAN]&&!recursive){
+    unsigned first=n-1;
+    while(first&&!cache.count({f,number(first),b}))--first;
+    for(unsigned i=first;i<n;++i)if(!cache.count({f,number(i),b}))run(f,number(i),b);
+   }
+   return n?use(fold->second+"-step",number(n-1),b):use(fold->second+"-zero",X,b);}
   throw std::runtime_error("direct unsupported primitive "+std::to_string(f));
  }
  Theorem own_bool(Symbol f,Symbol value){unsigned i=f==boolean.Or,j=truth(value);return bools[i][j];}

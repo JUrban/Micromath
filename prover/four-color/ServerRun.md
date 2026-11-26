@@ -324,6 +324,34 @@ name the original four-color challenge and `remaining_degrees` must be empty.
 
 ## Resuming proof generation
 
+### Degree-7 prefix-fold stack failure
+
+The server trace through `DirectGround::Impl::run`, `program`, `use_law` and
+the fold branch of `atom` exposed recursion proportional to the prefix length.
+The evaluator now schedules uncached accumulator prefixes bottom-up, applying
+the same zero/step laws and retaining the same native theorem endpoints. This
+does not raise the stack limit or change assumptions. The separate short-circuit
+bit-comparison scan keeps its lazy evaluation.
+
+`make check-four-color-fold-stack` checks true/false Boolean and counting folds
+in raw export, so even benchmark facts unused by the final challenge are checked
+by both kernels. At length 128 the old/new runs both use 5,640 benchmark calls,
+2,928,285 total raw steps and 36,338,782 bytes. At length 4,096 the recursive
+control exceeds depth 512; the iterative path passes that limit on an 8 MiB
+stack (3,102,877 total raw steps). These are bounded regressions, not a completed
+degree-7/server proof. `MM4CT_RECURSIVE_FOLDS=1` exists only as a regression
+control; leave it unset on the server. `MM4CT_NATIVE_DEPTH_LIMIT` is now retained
+by the signed diagnostic profile.
+
+After updating and rebuilding `build/four-color/flip-certificate`, use
+`--resume-run build/four-color/server-checkpointed` with a fresh output directory.
+The committed stage-5 checkpoint skips generation through degree 6. Both
+checkers still replay the saved proof prefix. Keep the same proof-window/fact
+settings and specify `--input-cache` if using a cache outside this checkout.
+The bounded checkpoint regression also passes with `--recursive-prefix`: it
+creates a checkpoint using the old fold schedule and resumes with the new one,
+then checks the full stream in both kernels (fact caches 0/4096/262144).
+
 Enable durable checkpoints on a new server run:
 
 ```sh

@@ -136,7 +136,7 @@ struct StructureProof {
  std::function<Theorem(Symbol,Symbol,Symbol)> query_override;
  std::ofstream inventory; bool recording=false;
  uint64_t hits=0,cells=0;std::string failure;
- unsigned lookup_benchmark=0;uint64_t benchmark_calls=0;
+ unsigned lookup_benchmark=0,fold_benchmark=0;uint64_t benchmark_calls=0;
  Theorem boolean_left[2][2]{},negation[2]{};
  std::vector<uint64_t> children;std::map<Symbol,uint64_t> costs,counts;
  std::map<std::string,std::pair<uint64_t,uint64_t>> component_costs;
@@ -1437,6 +1437,20 @@ struct StructureProof {
   for(unsigned b=0;b<2;++b)negation[b]=theory_retain(bool_evaluate(u(boolean.Not,b?boolean.True:boolean.False)));
   if(direct)direct->start(boolean_left,negation);
   boolean_preparation=record_proof_input_steps()-boolean_start;
+  if(fold_benchmark){
+   uint64_t before=record_proof_input_steps();
+   // Empty-list reads are zero. Exercise both Boolean accumulator outcomes
+   // and a counting fold, with no large graph or list construction required.
+   Symbol zero_data=pair(boolean.False,number(0));
+   Symbol one_data=pair(boolean.False,number(1));
+   constant(zero_data);constant(one_data);
+   for(unsigned n:{0u,1u,fold_benchmark}){
+    need(get_thm(direct->apply(op[SC_BOUND_ALL],number(n),zero_data))->out==(n?boolean.False:boolean.True),"false prefix fold");
+    need(get_thm(direct->apply(op[SC_BOUND_ALL],number(n),one_data))->out==boolean.True,"true prefix fold");
+    need(get_thm(direct->apply(op[SC_COUNT],number(n),zero_data))->out==number(n),"count prefix fold");
+   }
+   benchmark_calls+=record_proof_input_steps()-before;
+  }
   if(lookup_benchmark){
    uint64_t benchmark_start=record_proof_input_steps();
    need(bool(direct),"lookup benchmark requires direct backend");
@@ -1786,6 +1800,7 @@ void StructureSourceStore::add(Symbol operation,Theorem t,bool indexed){
 void structure_set_source_store(StructureProof*p,StructureSourceStore*store){p->need(!p->recording,"attach source store before proof");p->source_store=std::getenv("MM4CT_NO_SHARED_READBACKS")?nullptr:store;}
 void structure_destroy(StructureProof*p){delete p;}
 void structure_lookup_benchmark(StructureProof*p,unsigned n){p->need(n>=2&&n<=4096,"lookup benchmark range");p->lookup_benchmark=n;}
+void structure_fold_benchmark(StructureProof*p,unsigned n){p->need(n>=2&&n<=16384,"fold benchmark range");p->fold_benchmark=n;}
 Theorem ground_check_equation(StructureProof*p,const char*name,Symbol a,Symbol b){
  p->need(p->recording&&p->direct&&p->family&&p->family->semantic_operations,"semantic rule outside native proof");
  ScratchMark mark=theory_scratch_mark();uint64_t before=record_proof_input_steps();
