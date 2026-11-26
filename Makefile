@@ -784,6 +784,10 @@ build/four-color/assembly-test: build/tests/four-color-assembly.o build/prover/f
 check-four-color-server-setup:
 	python3 tests/test-four-color-server-setup.py
 
+.PHONY: check-four-color-extract-proof
+check-four-color-extract-proof:
+	python3 tests/test-four-color-extract-proof.py
+
 .PHONY: check-four-color-fold-stack
 check-four-color-fold-stack: build/four-color/structure-certificate check-solution build/four-color/independent-check
 	python3 tests/test-four-color-fold-stack.py

@@ -324,6 +324,43 @@ name the original four-color challenge and `remaining_degrees` must be empty.
 
 ## Resuming proof generation
 
+### Extracting the completed proof
+
+A successful checkpointed run retains the complete proof in compressed journal
+chunks. To assemble one uncompressed `.ump` file:
+
+```sh
+python3 prover/four-color/experiment/extract-proof.py \
+  build/four-color/server-checkpointed/checkpoints \
+  --output build/four-color/four-color.ump
+```
+
+Use the checkpoint directory recorded in the successful run's
+`checkpoint-location.json`; a resumed run normally keeps using the original
+journal. The tool reads **`complete.json`**, including the final assembly after
+the last resumable checkpoint. It follows manifest order, not filename order,
+checks compressed SHA-256 hashes and decompressed chunk lengths, and prints
+the final raw certificate's SHA-256 (comparable to `certificate_sha256` in
+`stream-resources.json`). It uses bounded memory and needs additional disk
+space equal to the manifest's uncompressed `bytes` count.
+
+An existing output is never overwritten. The tool writes a temporary file next
+to the requested output, publishes it only after success, and removes it on
+ordinary errors or interruption. A forced kill or power failure may leave a
+hidden `.NAME.*.part` file to remove. Extraction refuses an active producer's
+journal lock. It does not modify or delete the checkpoints.
+
+Extraction verifies storage integrity, not the mathematical proof. Check the
+result against the successful run's challenge as usual:
+
+```sh
+./check-solution build/four-color/server-fold-fixed/challenge.umd \
+  build/four-color/four-color.ump
+```
+
+Regression: `make check-four-color-extract-proof` uses only tiny synthetic
+chunks and tests ordering, final-tail inclusion, corruption and partial cleanup.
+
 ### Degree-7 prefix-fold stack failure
 
 The server trace through `DirectGround::Impl::run`, `program`, `use_law` and
