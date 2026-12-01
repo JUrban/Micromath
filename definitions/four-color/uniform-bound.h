@@ -12,4 +12,10 @@ enum { UB_SUPPORT_ROW=SB_OPS,UB_SUPPORT_ALL,UB_SUPPORT,UB_CASE_ROW,UB_CASE_ALL,
 Symbol four_color_uniform_bound_require(DefinitionState*,unsigned);
 const char*four_color_uniform_bound_name(unsigned);
 bool four_color_uniform_bound_fold(unsigned,unsigned*,unsigned*);
+Symbol four_color_map_discharge_charge_cap_body(DefinitionState *);
+Symbol four_color_uniform_charge_range_body(DefinitionState *);
+Symbol four_color_uniform_source_unsupported_body(DefinitionState *);
+Symbol four_color_map_discharge_source_at_anchor_body(DefinitionState *);
+Symbol four_color_uniform_source_case_index_body(DefinitionState *);
+Symbol four_color_uniform_source_coverage_body(DefinitionState *);
 #endif

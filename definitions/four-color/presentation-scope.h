@@ -18,7 +18,8 @@
  */
 enum { PS_SPLIT_BASE=PP_OPS,PS_LABEL_ROW=PP_OPS+TS_OPS-DR_OPS,PS_LABEL_ALL,PS_NODE_ROW,PS_NODE_ALL,PS_CHECK,
  PS_VALID,PS_FIT,PS_SUCCESS,PS_FORCED,PS_HYP_ROW,PS_HYP_ALL,PS_CLAIM,
- PS_PREMISE,PS_CONCLUSION,PS_OPS };
+ PS_PREMISE,PS_CONCLUSION,
+ PS_LOCAL_ROW,PS_HEADER,PS_OBLIGATION,PS_PROVED_CLAIM,PS_STEP,PS_DIRECT_ROOT,PS_OPS };
 Symbol four_color_presentation_scope_require(DefinitionState *,unsigned);
 const char *four_color_presentation_scope_name(unsigned);
 bool four_color_presentation_scope_fold(unsigned,unsigned*,unsigned*);

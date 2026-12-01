@@ -1,6 +1,7 @@
 #include "internal.h"
 #include "structure.h"
 #include "local-bound.h"
+#include "discharge-score.h"
 #define G(i) four_color_local_bound_require(s,i)
 static Symbol number(DefinitionState*s,unsigned n){Symbol v=definition_symbol(s,"bool.False"),su=require_natural_successor(s);while(n--)v=definition_unary(s,su,v);return v;}
 static Symbol field(DefinitionState*s,Symbol v,unsigned i){Symbol p0=definition_symbol(s,"bool.P0"),p1=definition_symbol(s,"bool.P1");while(i--)v=definition_unary(s,p1,v);return definition_unary(s,p0,v);}
@@ -15,6 +16,7 @@ static Symbol field(DefinitionState*s,Symbol v,unsigned i){Symbol p0=definition_
 #define N(i) R(nums[i])
 #define L1(a) A(cons,a,ZERO)
 #define COMMON Operations o=operations(s);Symbol at=four_color_structure_require(s,SC_AT),lt=four_color_structure_require(s,SC_LT),add=four_color_structure_require(s,SC_ADD),sub=four_color_structure_require(s,SC_SUB),len=require_list_length(s),nat=require_to_nat(s),cons=require_list_cons(s),cat=require_list_concat(s);Symbol nums[3];for(unsigned ni=0;ni<3;++ni)nums[ni]=number(s,ni);(void)o;(void)at;(void)lt;(void)add;(void)sub;(void)len;(void)nat;(void)cons;(void)cat;(void)nums
+Symbol four_color_local_bound_site_list(DefinitionState *s,Symbol local){return field(s,local,2);}
 #define DATA(v) Symbol hub=field(s,v,0),part=field(s,v,1),sites=field(s,v,2),pos=field(s,v,3),neg=field(s,v,4),nodes=field(s,v,5);(void)hub;(void)part;(void)sites;(void)pos;(void)neg;(void)nodes
 #define NODE(v) Symbol box=field(s,v,0),excluded=field(s,v,1),kind=field(s,v,2),pivot=field(s,v,3),yes=field(s,v,4),no=field(s,v,5);(void)box;(void)excluded;(void)kind;(void)pivot;(void)yes;(void)no
 /* Rule fit at rotated observations becomes inverse rotation of the rule box.
@@ -84,3 +86,17 @@ static const DefinitionRecipe recipes[]={
 Symbol four_color_local_bound_require(DefinitionState*s,unsigned i){if(i<DR_OPS)return four_color_discharge_require(s,i);definitions_require(i<LB_OPS,"local-bound operation index");return definition_require(s,&recipes[i-DR_OPS]);}
 const char*four_color_local_bound_name(unsigned i){if(i<DR_OPS)return four_color_discharge_name(i);definitions_require(i<LB_OPS,"local-bound operation index");return recipes[i-DR_OPS].name;}
 bool four_color_local_bound_fold(unsigned i,unsigned*row,unsigned*mode){if(i<DR_OPS)return four_color_discharge_fold(i,row,mode);switch(i){case LB_ALIGN_ALL:case LB_TABLE_ALL:case LB_MEET_ALL:*mode=4;break;case LB_SITE_S_ALL:case LB_SITE_T_ALL:*mode=3;break;case LB_ID_COUNT:case LB_EMPTY_COUNT:case LB_BAD_COUNT:case LB_POSS_COUNT:case LB_FORCE_COUNT:case LB_FIT_COUNT:*mode=1;break;case LB_BOX_EQ_ALL:case LB_SUB_ALL:case LB_COMPAT_ALL:case LB_E_VALID_ALL:case LB_EX_EQ_ALL:case LB_NODE_ALL:case LB_SITE_VALID_ALL:*mode=0;break;default:return false;}*row=i-1;return true;}
+
+/* Y=((hub,site),(front observations,back observations)). The width
+ * premises identify the native inverse-rotation cut with the back block. */
+Symbol four_color_part_fit_native_alignment_body(DefinitionState *s){
+ COMMON;
+ Symbol shift=require_discharge_alignment_shift(s),align=G(LB_ALIGN),fit=G(PT_FIT),all=require_part_observation_fit(s),
+  sum=require_integer_add(s);
+ const DefinitionExpr *env=P0(R(Y)),*front=P0(P1(R(Y))),*back=P1(P1(R(Y)));
+ const DefinitionExpr *n=NAT(P0(env)),*k=A(shift,P0(env),P1(env)),*width=FIVE(n),*a=LEN(front),*b=LEN(back);
+ const DefinitionExpr *guard=AND(EQ(a,FIVE(k)),EQ(A(sum,a,b),width));
+ const DefinitionExpr *normal=A(fit,A(align,R(X),env),A(cat,front,back));
+ const DefinitionExpr *rotated=A(all,R(X),A(cat,back,front));
+ return E(IMP(guard,EQ(normal,rotated)));
+}

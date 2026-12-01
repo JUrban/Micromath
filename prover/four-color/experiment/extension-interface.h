@@ -15,6 +15,8 @@ struct ExtensionInterface {
     void prepare_observations(FourColorScans*,Symbol seeds,Symbol goodness,Symbol proper);
     Theorem observation(unsigned palette,Symbol expected_filter);
     Symbol model() const;
+    // Semantic codeGood(p0(model),p0(runtime)); the seed disjunction is only
+    // its proved compiled representation, never a second semantic predicate.
     Symbol goodness_operation() const;
     BitPathLemmas path_lemmas() const; // already declared fixed prefix
     Theorem goodness(Symbol trace,Symbol second);

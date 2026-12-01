@@ -93,12 +93,14 @@ bool lemma_store_checkpoint_write(FILE *f) {
 }
 bool lemma_store_checkpoint_read(FILE *f) {
   size_t count;
-  if(!state||required_count||!checkpoint_header(f,"lemmas-2",false)||!checkpoint_names(f,false)||!CP_VALUE(f,count,false)||count>get_thm_used_space())return false;
+  if(!state||required_count||!checkpoint_header(f,"lemmas-2",false)||!checkpoint_names(f,false)||!CP_VALUE(f,count,false))return false;
+  Theorem used=get_thm_used_space();
+  if(count>used)return false;
   for(size_t i=0;i<count;++i){
     size_t n;Theorem t;
     if(!CP_VALUE(f,n,false)||!n||n>65536)return false;
     char *key=malloc(n+1);if(!key)return false;
-    if(!checkpoint_bytes(f,key,1,n,false)||memchr(key,0,n)||!CP_VALUE(f,t,false)||!t||t>=get_thm_used_space()||!theory_is_reserved(t)){free(key);return false;}
+    if(!checkpoint_bytes(f,key,1,n,false)||memchr(key,0,n)||!CP_VALUE(f,t,false)||!t||t>=used||!theory_is_reserved(t)){free(key);return false;}
     key[n]=0;grow_required();size_t slot=required_slot(key,required_capacity);
     for(Required*r=required[slot];r;r=r->next)if(!strcmp(r->key,key)){free(key);return false;}
     Required*r=malloc(sizeof(*r));if(!r){free(key);return false;}
@@ -109,8 +111,11 @@ bool lemma_store_checkpoint_read(FILE *f) {
 Theorem lemma_store_lookup(const char *key, const ThmBody *expected) {
   Theorem t;
   if (!state || !theorem_metadata_theorem_id(state,key,&t)) return 0;
-  theory_require(t && t<get_thm_used_space() && theory_is_reserved(t),"loaded lemma slot");
+  theory_require(t && t<get_thm_limit() && theory_is_reserved(t),"loaded lemma slot");
   ThmBody h=*get_thm(t);
+  /* A populated slot is inside used space. Check the boundary directly for
+   * the zero theorem, which shares its representation with reserved gaps. */
+  if(!h.out&&!h.f&&!h.x&&!h.y)theory_require(t<get_thm_used_space(),"loaded lemma slot");
   if (expected && memcmp(&h,expected,sizeof(h))) {
     fprintf(stderr,"Lemma lookup: %s: statement mismatch\n",key);
     theory_require(false,"loaded lemma statement");

@@ -16,12 +16,20 @@ The established mathematical definitions remain authoritative.
 | Combinatorial core | `mapEligible`, `mapColorable`, `minimalMapCounterexample` | Existing finitary map conventions, not a new notion of planar drawing |
 | Final challenge | `challenge.fourcolor.four-color.v1` | Existing finite simple plane-graph vertex coloring statement |
 
-Configuration consumers receive the actual structural data, not a host catalog
-identifier. Reflected maps keep separate data and need a generic proved/admitted
-reflection transport with checked concrete correspondence. A source name must
-never supply an exclusion theorem.
+Configuration consumers receive the actual structural data. Reflected maps
+keep separate data and use the proved reflection transport with checked concrete
+correspondence. A source name must never supply an exclusion theorem.
 
 ## Supplying actual configuration exclusions — first consumer checked
+
+The M6 native path proves `configurationExcluded(D)` from the finitary
+foundation for the checked cf001 and cf004 fixtures, including the reflected
+cf004 entry. Structural, encoding, boundary, palette and occurrence providers
+all use ordinary theorem getters. The actual kernel closure uses the computed
+candidate clauses and the SAT/Kempe refutation. Both checker runs have empty
+fixed-assumption inventories. See [M6.9](M6-Sol.md#m69--providers-direct-compilation-and-regressions)
+for the fixture and cost records. The following discharging examples retain
+their own consumer interfaces.
 
 `prover/four-color/exclusion-catalog.{h,cpp}` owns proved native
 `true = configurationExcluded(D,D)` facts indexed by the **complete source

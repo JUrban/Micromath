@@ -47,10 +47,10 @@ static Symbol assemble(DefinitionState*s) {
     row[c]=E(PAIR(P0(R(e)),PAIR(P1(R(e)),ITE(P1(R(e)),ZERO,R(Y)))));}
   return E(PAIR(PAIR(R(row[0]),R(row[1])),PAIR(R(row[2]),R(row[3]))));
 }
-static GET(require_assemble,"colorMaskProgramStep",2,assemble)
+GET(require_color_mask_program_step,"colorMaskProgramStep",2,assemble)
 static Symbol program(DefinitionState*s) {
   Operations o=operations(s);Symbol rec=require_natural_recursion(s),len=require_list_length(s),
-    norm=require_to_list(s),at=require_graph_apply(s),rev=require_color_reverse_index(s),step=require_assemble(s);
+    norm=require_to_list(s),at=require_graph_apply(s),rev=require_color_reverse_index(s),step=require_color_mask_program_step(s);
   /* Y=(base,(zero-bit template,one-bit template)). Build from the last bit
    * backwards. Templates contain (output,self) rows; only non-self rows
    * receive the recursively constructed continuation. */
@@ -58,7 +58,7 @@ static Symbol program(DefinitionState*s) {
   return E(A(rec,PAIR(P0(R(Y)),U(len,R(X))),
     A(step,ITE(bit,L(P1(P1(R(Y)))),L(P0(P1(R(Y))))),P1(B))));
 }
-static GET(require_program,"colorMaskProgram",2,program)
+GET(require_color_mask_program_core,"colorMaskProgram",2,program)
 Symbol define_color_palette_program(DefinitionState*s,unsigned pal) {
   definitions_require(pal<256&&(pal&3)==0,"edge palette fixes zero");
   unsigned seen=0;for(unsigned c=0;c<4;++c)seen|=1u<<((pal>>(2*c))&3);
@@ -80,7 +80,7 @@ Symbol require_color_mask_program(DefinitionState*s,unsigned d,unsigned pal) {
     for(unsigned b=0;b<2;++b){bool active=e&&e!=d;unsigned output=e^(active&&b?d:0);
       rows[b][c]=E(PAIR(R(colors[(pal>>(2*output))&3]),active?ZERO:ONE));}}
   for(unsigned b=0;b<2;++b)templates[b]=E(PAIR(PAIR(R(rows[b][0]),R(rows[b][1])),PAIR(R(rows[b][2]),R(rows[b][3]))));
-  Symbol op=require_program(s);
+  Symbol op=require_color_mask_program_core(s);
   return E(A(op,R(X),PAIR(R(initial),PAIR(R(templates[0]),R(templates[1])))));
 }
 static Symbol trace_xor(DefinitionState*s) {
@@ -88,11 +88,25 @@ static Symbol trace_xor(DefinitionState*s) {
     norm=require_to_list(s),at=require_graph_apply(s),xor=require_four_color_xor(s);
   return E(A(rec,PAIR(ZERO,U(len,R(X))),A(xor,P1(B),A(at,L(U(norm,R(X))),P0(B)))));
 }
-static GET(require_trace_xor,"colorTraceXor",1,trace_xor)
+GET(require_color_trace_xor,"colorTraceXor",1,trace_xor)
+static Symbol xor_prefix(DefinitionState*s) {
+  Operations o=operations(s);Symbol rec=require_natural_recursion(s),nat=require_to_nat(s),xor=require_four_color_xor(s),
+    let=definition_symbol(s,"context.Let"),comp=definition_symbol(s,"context.Comp"),keep=require_ctx_keep(s),tail=definition_symbol(s,"context.Tail");
+  return E(A(rec,PAIR(ZERO,U(nat,R(X))),A(xor,P1(B),A(let,P0(B),A(comp,R(Y),U(keep,R(tail)))))));
+}
+Symbol require_color_xor_prefix(DefinitionState*s) {
+  static const DefinitionRecipe r={"definition.fourcolor.finite.colorXorPrefix.v1","colorXorPrefix",2,2,xor_prefix,NULL};
+  return definition_require(s,&r);
+}
+static Symbol active_count(DefinitionState*s) {
+  Operations o=operations(s);Symbol norm=require_to_list(s),len=require_list_length(s),at=require_graph_apply(s),select=require_select(s),card=require_nat_cardinality(s);
+  return E(U(card,A(select,U(len,R(X)),NOT(EQ(A(at,L(U(norm,R(X))),B),L(R(Y)))))));
+}
+GET(require_color_active_count,"colorActiveCount",2,active_count)
 static Symbol counted_trace(DefinitionState*s) {
   Operations o=operations(s);Symbol len=require_list_length(s),norm=require_to_list(s),
     at=require_graph_apply(s),select=require_select(s),card=require_nat_cardinality(s),
-    image=require_function_image(s),nz=require_nonzero_colors(s),xor=require_trace_xor(s);
+    image=require_function_image(s),nz=require_nonzero_colors(s),xor=require_color_trace_xor(s);
   /* Y=(direction,(xor,(length ticks,active-port ticks))). */
   const DefinitionExpr *trace=U(norm,R(X)),*direction=P0(R(Y)),*counts=P1(P1(R(Y)));
   Symbol active=E(U(card,A(select,U(len,trace),NOT(EQ(A(at,L(trace),B),L(direction))))));
@@ -100,11 +114,11 @@ static Symbol counted_trace(DefinitionState*s) {
     AND(EQ(U(len,trace),U(len,P0(counts))),
       AND(EQ(R(active),U(len,P1(counts))),EQ(U(xor,trace),P0(P1(R(Y))))))));
 }
-static GET(require_counted_trace,"colorCountedTrace",2,counted_trace)
+GET(require_color_counted_trace,"colorCountedTrace",2,counted_trace)
 Symbol require_color_parameterized_count(DefinitionState*s,unsigned d,unsigned x) {
   definitions_require(d>=1&&d<=3&&x<4,"parameterized counter direction/XOR");
   Operations o=operations(s);Symbol succ=require_successor(s),values[4]={o.zero,o.one,0,0};
   values[2]=definition_unary(s,succ,o.one);values[3]=definition_unary(s,succ,values[2]);
-  Symbol op=require_counted_trace(s);
+  Symbol op=require_color_counted_trace(s);
   return E(A(op,R(X),PAIR(R(values[d]),PAIR(R(values[x]),R(Y)))));
 }

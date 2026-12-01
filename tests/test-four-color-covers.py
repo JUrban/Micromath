@@ -57,8 +57,18 @@ with tempfile.TemporaryDirectory(prefix='matching-covers-',dir=BASE) as temp:
         assert r['sufficient_repeat_steps']==0
         assert (b'sufficient-flips conditional on checked Catalan cover' in inventory) == (mode=='admitted-rules')
         if mode=='compiled':
-            assert inventory.count(b'sufficient flips (global direction schema)')==3
-            assert sum(b'(global' in line and not line.startswith((b'extension ',b'observation ')) for line in inventory.splitlines())==152
+            assert b'sufficient flips (global direction schema)' not in inventory
+            assert b'flip program empty mask (global)' not in inventory
+            assert b'flip program mask bit (global)' not in inventory
+            assert b'move predecessors ' not in inventory
+            assert b'move coverage ' not in inventory
+            assert b'pointwise matching coverage interpretation' not in inventory
+            assert b'matching partners exhausted' not in inventory
+            assert b'matching factor empty' not in inventory
+            assert b'matching last partner' not in inventory
+            assert b'matching next odd partner' not in inventory
+            assert not any(b'(global' in line and not line.startswith((b'extension ',b'observation '))
+                           for line in inventory.splitlines())
             assert r['sufficient']['instances']==r['cover_schemas']
             assert r['sufficient_steps']>0
         for line in inventory.splitlines():

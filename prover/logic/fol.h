@@ -2,6 +2,7 @@
 #define MICROMATH_PROVER_LOGIC_FOL_H
 
 #include "prover/logic/guarded.h"
+#include "prover/core/recipes.h"
 
 /* Scoped preservation of a defined operator. Its context law is proved on
  * first use by exact matching and binder extensionality, never assumed from
@@ -15,6 +16,9 @@ typedef struct FolFold {
   unsigned binders;
   bool function_data;
   bool unfold;
+  /* An operator group preserves syntax even when recipe sharing is disabled. */
+  bool owns_constructors;
+  ProofConstructorScope constructors;
 } FolFold;
 /* Prove and remember f(X,Y)=f(X,X), using its definition. */
 Theorem fol_prove_unary(Symbol operation);

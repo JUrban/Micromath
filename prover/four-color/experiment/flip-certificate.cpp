@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cerrno>
 #include <cstdint>
 #include <cstring>
 #include <fstream>
@@ -27,6 +28,8 @@
 #include "structure-proof.h"
 #include "presentation-proof.h"
 #include <filesystem>
+#include <sys/wait.h>
+#include <unistd.h>
 #include "uniform-bound-proof.h"
 #include "final-assembly.h"
 #include "checkpoint.h"
@@ -43,6 +46,7 @@ extern "C" {
 #include "definitions/four-color/guarded-bound.h"
 #include "prover/logic/guarded.h"
 #include "prover/core/setup.h"
+#include "prover/core/state.h"
 #include "prover/core/record.h"
 #include "prover/core/export.h"
 #include "prover/core/recipes.h"
@@ -55,6 +59,7 @@ extern "C" {
 #include "prover/core/lemma-store.h"
 #include "prover/four-color/scans.h"
 #include "prover/four-color/flips.h"
+#include "prover/four-color/theorems.h"
 }
 #include "shared-interfaces.h"
 using Clock=std::chrono::steady_clock;
@@ -64,12 +69,16 @@ struct BatchLibrary {
     FourColorFlips* flips=nullptr;fourcolor::CoverDefinitions* covers=nullptr;
     FourColorScanProofs* scanProofs=nullptr;FourColorFlipProofs* flipProofs=nullptr;
     fourcolor::CoverProofs* coverProofs=nullptr;
+    fourcolor::BoundaryLemmas boundary{};
+    Theorem occurrence=0;
 };
 static BatchLibrary batch_library;
+static bool combinatorial_export;
 struct FlipExperiment;
 static FlipExperiment* active_experiment=nullptr;
 static Theorem batch_admit(Symbol,Symbol,Symbol,Symbol,const char*);
 static Theorem batch_uncons(Symbol,unsigned*,Symbol*);
+static void shared_coloring_roots(std::vector<Symbol>&);
 struct FlipExperiment {
 
 void require(bool b,const char* s){theory_require(b,s);}
@@ -88,7 +97,6 @@ FILE* inventory;
 bool proved_counts=false,compiled_flips=false;
 FourColorFlips *flip_definitions;
 FourColorFlipProofs *flip_proofs;
-Theorem flip_interfaces[3];
 uint64_t flip_library_steps=0,flip_table_steps=0,flip_schema_steps=0,flip_repeat_steps=0;
 FourColorScans *count_definitions;
 FourColorScanProofs *count_proofs;
@@ -113,6 +121,7 @@ std::vector<Theorem> admitted_theorems;
 uint64_t global_admission_audit=0;
 uint64_t assumptions=0;bool recording=false;
 Theorem assume(Symbol o,Symbol f,Symbol x,Symbol y,const char* kind){
+    if(combinatorial_export)throw std::runtime_error(std::string("missing ordinary four-color provider: ")+kind);
     require(!recording,"all experimental admissions precede recording");
     auto key=std::array<Symbol,4>{o,f,x,y};auto& common=fourcolor::shared_interfaces;
     Theorem t=0;auto old=common.admissions.find(key);
@@ -316,8 +325,8 @@ unsigned prepare_rule(Boundary& b,unsigned width){
     unsigned id=rules.size();rules.push_back(std::move(r));rule_index.emplace(std::move(key),id);return id;
 }
 // Derived during recording from the prepared one-label equations. Edge count
-// equations are proved; flip equations are compiled from the two explicitly
-// admitted generic induction interfaces, unless --admitted-flips is requested.
+// equations and generic program induction interfaces are ordinary proofs,
+// unless the legacy --admitted-flips experiment is explicitly requested.
 // law: Q = f(Pin,Pin); shape: Q = Pout(end,end), or Pout(X,Y)
 // when end is X. Concrete lists are defined directly with Pin/Pout constructors.
 struct BlockRule {unsigned end,output;Theorem law,shape;};
@@ -407,7 +416,7 @@ std::string structure_path;StructureProof* structure=nullptr;Theorem structure_f
 StructureSourceStore source_facts;
 bool semantic_candidate=false;
 bool occurrence_exclusion=false;
-Theorem occurrence_law=0,occurrence_fact=0;
+Theorem occurrence_fact=0;
 uint64_t occurrence_calls=0;
 fourcolor::OccurrenceClosureCost occurrence_cost;
 std::string bound_path;
@@ -423,10 +432,11 @@ GroundCheckFamily reflection_family{};
 uint64_t reflection_calls=0;
 size_t reflection_schemas=0,reflection_admissions=0;
 Theorem reflection_fact=0;
-fourcolor::BoundaryLemmas boundary_laws{};
 Theorem candidate_fact=0;
 fourcolor::CandidateInputCost candidate_cost;
 uint64_t candidate_calls=0;
+uint64_t boundary_library_calls=0;
+uint64_t occurrence_library_calls=0;
 size_t structural_schemas=0,structural_admissions=0;
 uint64_t structural_calls=0,assembly_calls=0;Symbol coloring_challenge=0;
 std::vector<Tree> assembly_tree;unsigned assembly_root=0;TheoryRoots* assembly_roots=nullptr;
@@ -506,8 +516,6 @@ Symbol prepare(int argc,char** argv,TheoremMetadata& metadata,bool isBatch){
     }else{
         good=raw_good;guard=boolean.True;
         diagram_extension_setup(definition_state);
-        if(semantic_candidate)boundary_laws=fourcolor::declare_boundary_input_laws(definition_state,{},batch_admit);
-        if(occurrence_exclusion)occurrence_law=batch_admit(boolean.True,require_encoding_occurrence_transport(definition_state),X,Y,"minimal occurrence supplies semantic candidate (global)");
         if(proved_counts&&!admitted_native)diagram_native_setup(definition_state,count_definitions);
         if(proved_counts&&!admitted_compatibility)diagram_compatibility_setup(definition_state,count_definitions);
         diagram_setup(diagram_path,good,cons,batch_admit,batch_uncons);
@@ -536,9 +544,6 @@ Symbol prepare(int argc,char** argv,TheoremMetadata& metadata,bool isBatch){
         // Reused rules still need their leaf definition handles.
         for(auto& m:b.moves)m.leaf=def(good,flips[m.flip].symbol,flips[m.flip].symbol);}
     prepare_flips();prepare_counts();
-    if(compiled_flips){Symbol lhs[3],rhs[3];four_color_flip_interfaces(flip_definitions,lhs,rhs);
-        const char* names[]={"program-run-cons (generic, induction pending)","program-run-identity (generic, induction pending)"};
-        for(unsigned j=1;j<3;++j)flip_interfaces[j]=assume(lhs[j],rhs[j],X,Y,names[j-1]);}
     if(!diagram_path.empty()&&compiled_rules&&proved_counts&&compiled_flips&&cover_definitions&&diagram_global_interfaces()&&!admitted_compatibility&&!admitted_native){
         size_t audited=diagram_audit_admissions(admitted_theorems);global_admission_audit=audited;
         if(audited)fprintf(inventory,"AUDIT global-only %zu admissions; no concrete graph/seed/color dependencies\n",audited);
@@ -554,7 +559,10 @@ Symbol prepare(int argc,char** argv,TheoremMetadata& metadata,bool isBatch){
     final_root=tree_build(final_tree,target_atoms,0,target_atoms.size());challenge=diagram_path.empty()?final_tree[final_root].symbol:diagram_challenge;
     coloring_challenge=challenge;
     if(!structure_path.empty()){
-        require(global_admission_audit==(occurrence_exclusion?409:semantic_candidate?408:405),"structure assembly requires globally audited coloring interfaces");
+        const size_t expected_color_audit=0;
+        if(global_admission_audit!=expected_color_audit)
+            fprintf(stderr,"Structure coloring admission audit: expected %zu, got %zu\n",expected_color_audit,global_admission_audit);
+        require(global_admission_audit==expected_color_audit,"structure assembly requires globally audited coloring interfaces");
         if(structure)structure_prepare_graph_data(structure,structure_path,diagram_encoding_code(),diagram_encoding_contracts());
         else structure=structure_prepare(definition_state,metadata,structure_path,prefix+".structure",true,true,diagram_encoding_code(),diagram_encoding_contracts(),"","",semantic_candidate,false,false,semantic_candidate,semantic_candidate,batch?batch_admit:nullptr);
         structure_set_source_store(structure,&source_facts);
@@ -631,16 +639,35 @@ Theorem prove(){
         structural_schemas=structure_schema_count(structure)+bound_schemas+reflection_schemas;structural_admissions=structure_admission_count(structure)+bound_admissions+reflection_admissions;
         uint64_t before=record_proof_input_steps();structure_fact=structure_prove(structure);
         structural_calls=record_proof_input_steps()-before;structure_report(structure,false);
-        if(semantic_candidate){before=record_proof_input_steps();
+        if(semantic_candidate){
+            auto boundary_laws=batch?batch_library.boundary:fourcolor::BoundaryLemmas{};
+            if(!boundary_laws.empty){
+                before=record_proof_input_steps();
+                boundary_laws=fourcolor::require_boundary_input_laws(definition_state,{});
+                if(batch){
+                    batch_library.boundary={boundary_laws.paths,theory_retain(boundary_laws.empty),
+                        theory_retain(boundary_laws.cons),theory_retain(boundary_laws.transport)};
+                }
+                boundary_library_calls=record_proof_input_steps()-before;
+            }
+            before=record_proof_input_steps();
             candidate_fact=theory_retain(diagram_candidate_compile(structure,boundary_laws,&candidate_cost));
             candidate_calls=record_proof_input_steps()-before;
         }
-        if(occurrence_exclusion){before=record_proof_input_steps();
+        if(share_structure)proof_share_end();
+        if(occurrence_exclusion){
+            Theorem occurrence_law=batch?batch_library.occurrence:0;
+            if(!occurrence_law){
+                before=record_proof_input_steps();
+                occurrence_law=fourcolor::require_occurrence_input_law(definition_state);
+                if(batch)batch_library.occurrence=theory_retain(occurrence_law);
+                occurrence_library_calls=record_proof_input_steps()-before;
+            }
+            before=record_proof_input_steps();
             occurrence_fact=theory_retain(fourcolor::occurrence_candidate(definition_state,structure,occurrence_law));
             occurrence_calls=record_proof_input_steps()-before;
         }
         structure_destroy(structure);structure=nullptr;
-        if(share_structure)proof_share_end();
     }
         phase(12); // count/flip/compatibility library
         uint64_t before=record_proof_input_steps();
@@ -657,7 +684,7 @@ Theorem prove(){
         if(compiled_flips){before=record_proof_input_steps();
             four_color_flip_prepare_programs(flip_definitions);
             flip_table_steps=record_proof_input_steps()-before;before=record_proof_input_steps();
-            flip_proofs=batch&&batch_library.flipProofs?batch_library.flipProofs:four_color_flip_proofs_begin(definition_state,flip_definitions,count_definitions,count_proofs,flip_interfaces);
+            flip_proofs=batch&&batch_library.flipProofs?batch_library.flipProofs:four_color_flip_proofs_begin(definition_state,flip_definitions,count_definitions,count_proofs);
             if(batch)batch_library.flipProofs=flip_proofs;
             flip_library_steps=record_proof_input_steps()-before;before=record_proof_input_steps();
             for(auto& s:flips){s.base=four_color_flip_empty(flip_proofs,s.compiled);
@@ -721,7 +748,16 @@ Theorem prove(){
     if(diagram_path.empty())for(unsigned i:target_ids){auto& b=boundaries[i];Theorem t=theory_scratch_reserve(3);unique_out(b.fact,b.good_def,t,t+1);final_facts.push_back(t);}
     Theorem final;
     if(diagram_path.empty())final=join(final_tree,final_root,final_facts);
-    else{for(unsigned i:target_ids){auto& b=boundaries[i];diagram_target(b.word,lists[b.list].symbol,b.fact);}final=diagram_replay(lrat_path);}
+    else{
+        for(unsigned i:target_ids){auto& b=boundaries[i];diagram_target(b.word,lists[b.list].symbol,b.fact);}
+        // LRAT may collect definitions while the shared automata and cover
+        // index still hold symbols needed by another configuration.
+        std::vector<Symbol> live;
+        if(batch)shared_coloring_roots(live);
+        std::unique_ptr<TheoryRoots,decltype(&theory_roots_end)> roots(
+            batch?theory_roots(live.data(),live.size()):nullptr,theory_roots_end);
+        final=diagram_replay(lrat_path);
+    }
     ThmBody color=*get_thm(final);
     require(color.out==boolean.True&&color.f==coloring_challenge&&color.x==X&&color.y==Y,"coloring conclusion before assembly");
     if(structure_fact){uint64_t start=record_proof_input_steps();
@@ -805,7 +841,7 @@ Theorem prove(){
     if(semantic_candidate){
         auto&c=candidate_cost;auto&q=c.clauses;
         std::ofstream out(prefix+".candidate.json");
-        out<<"{\"generated\":"<<candidate_calls<<",\"closure\":"<<c.closure
+        out<<"{\"generated\":"<<candidate_calls<<",\"boundary_library\":"<<boundary_library_calls<<",\"closure\":"<<c.closure
            <<",\"boundary\":"<<c.boundary<<",\"input_context\":"<<c.context<<",\"packing\":"<<c.packing
            <<",\"clause_preparation\":"<<q.preparation<<",\"onehot\":"<<q.onehot
            <<",\"edges\":"<<q.edges<<",\"palette\":"<<q.palette
@@ -815,6 +851,7 @@ Theorem prove(){
            <<",\"shared_hits\":"<<q.palette_compilation.shared_hits
            <<",\"instances\":"<<q.palette_compilation.instances<<'}'
            <<",\"occurrence\":"<<occurrence_calls
+           <<",\"occurrence_library\":"<<occurrence_library_calls
            <<",\"occurrence_preparation\":"<<occurrence_cost.preparation
            <<",\"occurrence_instantiation\":"<<occurrence_cost.instantiation
            <<",\"occurrence_closure\":"<<occurrence_cost.closure
@@ -826,7 +863,7 @@ Theorem prove(){
         require(bool(out),"write candidate report");
     }
     std::ostringstream layout_json;layout_json<<'[';for(size_t i=0;i<block_layout.size();++i){if(i)layout_json<<',';layout_json<<block_layout[i];}layout_json<<']';
-    std::ofstream report(prefix+".json");report<<"{\"structural_calls\":"<<structural_calls<<",\"assembly_calls\":"<<assembly_calls<<",\"combined_global_schemas\":"<<(structure_path.empty()?"null":std::to_string(global_admission_audit+structural_schemas))<<",\"combined_global_admissions\":"<<(structure_path.empty()?"null":std::to_string(global_admission_audit+structural_admissions))<<",\"global_admission_audit\":"<<global_admission_audit<<",\"global_admission_fingerprint\":"<<diagram_global_fingerprint()<<",\"sufficient\":"<<sufficient_report<<",\"compiled_rules\":"<<(compiled_rules?"true":"false")<<",\"sufficient_steps\":"<<sufficient_steps<<",\"sufficient_repeat_steps\":"<<sufficient_repeat_steps<<",\"proved_covers\":"<<(cover_definitions?"true":"false")<<",\"cover_steps\":"<<cover_steps<<",\"cover_library_steps\":"<<cover_library_steps<<",\"cover_normalize_steps\":"<<cover_normalize_steps<<",\"cover_closure_steps\":"<<cover_closure_steps<<",\"cover_discharge_steps\":"<<cover_discharge_steps<<",\"cover_repeat_steps\":"<<cover_repeat_steps<<",\"distinct_covers\":"<<(cover_definitions?cover_definitions->covers.size():0)<<",\"cover_union_nodes\":"<<cover_union_nodes<<",\"cover_union_requests\":"<<cover_union_requests<<",\"cover_union_hits\":"<<cover_union_hits<<",\"cover_expansions\":"<<cover_expansions<<",\"compiled_flips\":"<<(compiled_flips?"true":"false")<<",\"flip_library_steps\":"<<flip_library_steps<<",\"flip_table_steps\":"<<flip_table_steps<<",\"flip_schema_steps\":"<<flip_schema_steps<<",\"flip_repeat_steps\":"<<flip_repeat_steps<<",\"proved_counts\":"<<(proved_counts?"true":"false")<<",\"count_library_steps\":"<<count_library_steps<<",\"count_schema_steps\":"<<count_schema_steps<<",\"native_steps\":"<<native_steps<<",\"compatibility_steps\":"<<compatibility_steps<<",\"count_cache\":"<<count_capacity<<",\"count_cache_hits\":"<<count_hits<<",\"block_size\":"<<block_size<<",\"block_layout\":"<<layout_json.str()<<",\"layout_seconds\":"<<layout_seconds<<",\"layout_estimate\":"<<layout_estimate<<",\"block_preparation\":"<<block_preparation<<",\"block_applications\":"<<block_applications<<",\"count_preparation\":"<<count_preparation<<",\"block_recipes\":"<<block_rules.size()<<",\"edge_traces\":"<<(edge_traces?"true":"false")<<",\"tail_sharing\":"<<(tail_sharing?"true":"false")<<",\"identity_tails\":"<<identity_tails<<",\"scope\":\"EXPERIMENTAL remaining interfaces listed in inventory; proved_counts identifies ordinary counter proofs; compiled_flips derives state laws from two admitted induction interfaces; not a standard-theory 4CT proof\",\"boundaries\":"<<count<<",\"derived\":"<<derived<<",\"seeds\":"<<seed_ids.size()<<",\"targets\":"<<target_ids.size()<<",\"flips\":"<<used_flips<<",\"assumptions\":"<<assumptions<<",\"cover_schemas\":"<<rules.size()<<",\"flip_states\":"<<flips.size()<<",\"counter_states\":"<<counters.size()<<",\"list_nodes\":"<<lists.size()<<",\"prefix_slots\":"<<prefix_slots<<",\"cache_capacity\":"<<capacity<<",\"eval_requests\":"<<eval_requests<<",\"eval_hits\":"<<eval_hits<<",\"evaluated_cells\":"<<eval_cells<<",\"seed_steps\":"<<seed_steps<<",\"count_steps\":"<<count_steps<<",\"flip_steps\":"<<flip_steps<<",\"transport_steps\":"<<transport_steps<<",\"join_steps\":"<<join_steps<<",\"close_preparation\":"<<close_preparation<<",\"close_steps\":"<<close_steps<<",\"final_steps\":"<<final_steps<<",\"generated\":"<<generated<<",\"exported\":"<<(batch?"null":std::to_string(record_proof_steps()))<<",\"slots\":"<<get_thm_used_space()<<",\"preparation_seconds\":"<<std::chrono::duration<double>(prepared-started).count()<<",\"generation_seconds\":"<<std::chrono::duration<double>(generated_at-(batch?proof_started:prepared)).count()<<",\"total_seconds\":"<<std::chrono::duration<double>(Clock::now()-started).count()<<"}\n";
+    std::ofstream report(prefix+".json");report<<"{\"structural_calls\":"<<structural_calls<<",\"assembly_calls\":"<<assembly_calls<<",\"combined_global_schemas\":"<<(structure_path.empty()?"null":std::to_string(global_admission_audit+structural_schemas))<<",\"combined_global_admissions\":"<<(structure_path.empty()?"null":std::to_string(global_admission_audit+structural_admissions))<<",\"global_admission_audit\":"<<global_admission_audit<<",\"global_admission_fingerprint\":"<<diagram_global_fingerprint()<<",\"sufficient\":"<<sufficient_report<<",\"compiled_rules\":"<<(compiled_rules?"true":"false")<<",\"sufficient_steps\":"<<sufficient_steps<<",\"sufficient_repeat_steps\":"<<sufficient_repeat_steps<<",\"proved_covers\":"<<(cover_definitions?"true":"false")<<",\"cover_steps\":"<<cover_steps<<",\"cover_library_steps\":"<<cover_library_steps<<",\"cover_normalize_steps\":"<<cover_normalize_steps<<",\"cover_closure_steps\":"<<cover_closure_steps<<",\"cover_discharge_steps\":"<<cover_discharge_steps<<",\"cover_repeat_steps\":"<<cover_repeat_steps<<",\"distinct_covers\":"<<(cover_definitions?cover_definitions->covers.size():0)<<",\"cover_union_nodes\":"<<cover_union_nodes<<",\"cover_union_requests\":"<<cover_union_requests<<",\"cover_union_hits\":"<<cover_union_hits<<",\"cover_expansions\":"<<cover_expansions<<",\"compiled_flips\":"<<(compiled_flips?"true":"false")<<",\"flip_library_steps\":"<<flip_library_steps<<",\"flip_table_steps\":"<<flip_table_steps<<",\"flip_schema_steps\":"<<flip_schema_steps<<",\"flip_repeat_steps\":"<<flip_repeat_steps<<",\"proved_counts\":"<<(proved_counts?"true":"false")<<",\"count_library_steps\":"<<count_library_steps<<",\"count_schema_steps\":"<<count_schema_steps<<",\"native_steps\":"<<native_steps<<",\"compatibility_steps\":"<<compatibility_steps<<",\"count_cache\":"<<count_capacity<<",\"count_cache_hits\":"<<count_hits<<",\"block_size\":"<<block_size<<",\"block_layout\":"<<layout_json.str()<<",\"layout_seconds\":"<<layout_seconds<<",\"layout_estimate\":"<<layout_estimate<<",\"block_preparation\":"<<block_preparation<<",\"block_applications\":"<<block_applications<<",\"count_preparation\":"<<count_preparation<<",\"block_recipes\":"<<block_rules.size()<<",\"edge_traces\":"<<(edge_traces?"true":"false")<<",\"tail_sharing\":"<<(tail_sharing?"true":"false")<<",\"identity_tails\":"<<identity_tails<<",\"scope\":\"EXPERIMENTAL remaining interfaces listed in inventory; proved_counts identifies ordinary counter proofs; compiled_flips derives state laws from proved generic program equations; not a standard-theory 4CT proof\",\"boundaries\":"<<count<<",\"derived\":"<<derived<<",\"seeds\":"<<seed_ids.size()<<",\"targets\":"<<target_ids.size()<<",\"flips\":"<<used_flips<<",\"assumptions\":"<<assumptions<<",\"cover_schemas\":"<<rules.size()<<",\"flip_states\":"<<flips.size()<<",\"counter_states\":"<<counters.size()<<",\"list_nodes\":"<<lists.size()<<",\"prefix_slots\":"<<prefix_slots<<",\"cache_capacity\":"<<capacity<<",\"eval_requests\":"<<eval_requests<<",\"eval_hits\":"<<eval_hits<<",\"evaluated_cells\":"<<eval_cells<<",\"seed_steps\":"<<seed_steps<<",\"count_steps\":"<<count_steps<<",\"flip_steps\":"<<flip_steps<<",\"transport_steps\":"<<transport_steps<<",\"join_steps\":"<<join_steps<<",\"close_preparation\":"<<close_preparation<<",\"close_steps\":"<<close_steps<<",\"final_steps\":"<<final_steps<<",\"generated\":"<<generated<<",\"exported\":"<<(batch?"null":std::to_string(record_proof_steps()))<<",\"slots\":"<<get_thm_used_space()<<",\"preparation_seconds\":"<<std::chrono::duration<double>(prepared-started).count()<<",\"generation_seconds\":"<<std::chrono::duration<double>(generated_at-(batch?proof_started:prepared)).count()<<",\"total_seconds\":"<<std::chrono::duration<double>(Clock::now()-started).count()<<"}\n";
     report.close();if(!diagram_path.empty()){std::ofstream extra(prefix+".diagram.json");extra<<diagram_report()<<'\n';}require(bool(report),"write report");theory_report_slots("flip-certificate",derived);std::cout<<(diagram_path.empty()?"Experimental guarded targets proven; generated=":"Experimental diagram contradiction proven; generated=")<<generated<<" exported="<<record_proof_steps()<<'\n';
     if(!batch)delete cover_definitions;
     diagram_native_end();
@@ -873,13 +910,17 @@ Theorem prove(){
     theory_release(good_identity);theory_release(and_tt);
 }
 };
-static Theorem batch_admit(Symbol o,Symbol f,Symbol x,Symbol y,const char* k){return active_experiment->assume(o,f,x,y,k);}
+static Theorem batch_admit(Symbol o,Symbol f,Symbol x,Symbol y,const char* k){
+    if(combinatorial_export)throw std::runtime_error(std::string("missing ordinary four-color provider: ")+k);
+    return active_experiment->assume(o,f,x,y,k);
+}
 static Theorem batch_uncons(Symbol l,unsigned* c,Symbol* t){return active_experiment->diagram_uncons(l,c,t);}
 static void snapshot(const std::string& path,TheoremMetadata& metadata,Symbol challenge){
     theorem_metadata_set_role(&metadata,"true",boolean.True);theorem_metadata_set_role(&metadata,"false",boolean.False);theorem_metadata_set_role(&metadata,"challenge",challenge);
     FILE* f=fopen(path.c_str(),"wb");theory_require(f&&dump_theorem_snapshot_metadata(f,&metadata)&&!fclose(f),"save experimental snapshot");
 }
 static Theorem shared_consumer_schema(Symbol out,Symbol f,Symbol x,Symbol y,const char* label){
+    if(combinatorial_export)throw std::runtime_error(std::string("missing ordinary four-color provider: ")+label);
     auto& store=fourcolor::shared_interfaces.admissions;auto key=std::array<Symbol,4>{out,f,x,y};
     auto found=store.find(key);if(found!=store.end())return found->second;
     theory_require(!fourcolor::shared_interfaces.sealed,"new consumer admission after fixed prefix was sealed");
@@ -888,8 +929,7 @@ static Theorem shared_consumer_schema(Symbol out,Symbol f,Symbol x,Symbol y,cons
 }
 // Shared automata and cover syntax outlive each diagram. Root their actual
 // vocabulary, not every symbol ever created by a coloring compiler.
-static void collect_coloring_temporaries(){
-    std::vector<Symbol> roots;
+static void shared_coloring_roots(std::vector<Symbol>& roots){
     for(size_t i=0;i<four_color_count_size(batch_library.scans);++i)
         roots.push_back(four_color_count_view(batch_library.scans,i).symbol);
     for(size_t i=0;i<four_color_flip_size(batch_library.flips);++i){
@@ -902,6 +942,10 @@ static void collect_coloring_temporaries(){
         for(const auto&[key,s]:space.factors){(void)key;roots.push_back(s);}
     }
     for(const auto&c:batch_library.covers->covers){roots.push_back(c.sum);roots.push_back(c.body);roots.push_back(c.closed);}
+}
+static void collect_coloring_temporaries(){
+    std::vector<Symbol> roots;
+    shared_coloring_roots(roots);
     TheoryRoots* keep=theory_roots(roots.data(),roots.size());
     theory_collect_temporary_definitions(true);
     theory_roots_end(keep);
@@ -909,7 +953,7 @@ static void collect_coloring_temporaries(){
 // Loading restores the actual kernel, not merely its display metadata. The
 // prepared C handles are usable only for this exact experimental prefix: all
 // theorem bodies, roles and extension bytes must match before restoring it.
-static void restore_prefix(const std::string& input,const std::string& expected){
+static FILE* matching_prefix(const std::string& input,const std::string& expected){
     FILE* source=fopen(input.c_str(),"rb");
     theory_require(source!=nullptr,"open supplied experimental prefix");
     FILE* built=fopen(expected.c_str(),"rb");
@@ -920,16 +964,106 @@ static void restore_prefix(const std::string& input,const std::string& expected)
         if(!na)break;
     }
     same=same&&!ferror(source)&&!ferror(built);bool closed=fclose(built)==0;
-    theory_require(same&&closed,"supplied experimental prefix differs from prepared definitions/assumptions/challenge");
-    theory_require(fseek(source,0,SEEK_SET)==0,"rewind supplied experimental prefix");
+    theory_require(same&&closed,"supplied prefix differs from the expected challenge snapshot");
+    theory_require(fseek(source,0,SEEK_SET)==0,"rewind supplied prefix");
+    return source;
+}
+static void restore_prefix(const std::string& input,const std::string& expected){
+    FILE* source=matching_prefix(input,expected);
     TheoremMetadata loaded{};bool ok=load_theorem_snapshot(source,&loaded);
-    closed=fclose(source)==0;
+    bool closed=fclose(source)==0;
     theory_require(ok&&closed,"load supplied experimental prefix");
     free_theorem_metadata(&loaded);
+}
+static GroundCheckFamily catalog_reflection_family(){
+    return {"catalog-reflection","MM4CT-REFLECTION-1",RF_OPS,RF_CHECK,RF_CONCLUSION,
+            four_color_reflection_require,four_color_reflection_name,four_color_reflection_fold};
+}
+struct FixtureChallenge {
+    std::string structure,reflection,bound,degree;
+    bool active()const{return !structure.empty()||!degree.empty();}
+};
+static bool write_fixture_challenge(const FixtureChallenge& fixture,FILE* output){
+    if(!init())return false;
+    axioms_declare_fragment(AXIOMS_FINITARY);
+    TheoremMetadata metadata{};
+    size_t count;
+    const AxiomIdentifier* ids=axiom_identifiers(&count);
+    for(size_t i=0;i<count;++i){
+        const auto& id=ids[i];
+        bool ok=id.theorem?theorem_metadata_add_theorem_id(&metadata,id.key,id.value):
+            theorem_metadata_add_symbol_id(&metadata,id.key,id.value);
+        theory_require(ok,"exclusion challenge axiom identifier");
+    }
+    DefinitionState* s=definitions_begin(&metadata,nullptr);
+    Symbol target;
+    if(!fixture.degree.empty()){
+        ClosedPresentationFamily family;
+        target=structure_closed_fixture_challenge(s,metadata,fixture.degree,family.family);
+    }else if(!fixture.bound.empty())target=structure_closed_fixture_challenge(s,metadata,fixture.bound,semantic_bound_family(true));
+    else if(!fixture.reflection.empty())target=structure_closed_fixture_challenge(s,metadata,fixture.reflection,catalog_reflection_family());
+    else target=structure_exclusion_challenge(s,metadata,fixture.structure);
+    definitions_end(s);
+    metadata.roles={boolean.True,boolean.False,target};
+    bool ok=dump_theorem_snapshot_metadata(output,&metadata)&&!fflush(output);
+    free_theorem_metadata(&metadata);
+    return ok;
+}
+static bool audit_fixture_challenge(const FixtureChallenge& fixture,FILE* supplied){
+    FILE* expected=tmpfile();
+    if(!expected)return false;
+    bool same=write_fixture_challenge(fixture,expected)&&!fseek(expected,0,SEEK_SET);
+    while(same){
+        unsigned char a[16384],b[16384];
+        size_t na=fread(a,1,sizeof(a),supplied),nb=fread(b,1,sizeof(b),expected);
+        if(na!=nb||memcmp(a,b,na)){same=false;break;}
+        if(!na)break;
+    }
+    same=same&&!ferror(supplied)&&!ferror(expected);
+    return !fclose(expected)&&same;
+}
+static FILE* clean_challenge(const std::string& input,const std::string& output,const FixtureChallenge& fixture){
+    namespace fs=std::filesystem;
+    if(!fs::exists(output)||!fs::equivalent(input,output))
+        fs::copy_file(input,output,fs::copy_options::overwrite_existing);
+    FILE* source=fopen(output.c_str(),"rb");
+    theory_require(source,"open supplied combinatorial challenge");
+    // The audit independently reconstructs the definitions using the bare
+    // kernel. Isolate that construction from the prover's kernel registry.
+    pid_t audit=fork();
+    theory_require(audit>=0,"start combinatorial challenge audit");
+    if(audit==0)_exit((fixture.active()?audit_fixture_challenge(fixture,source):
+                      four_color_audit_combinatorial_challenge(source))?0:1);
+    int status=0;pid_t done;
+    do {done=waitpid(audit,&status,0);} while(done<0&&errno==EINTR);
+    theory_require(done==audit&&WIFEXITED(status)&&WEXITSTATUS(status)==0,
+                   fixture.active()?"expected the definitions-only finitary fixture":
+                                    "expected the definitions-only finitary four-color-combinatorial challenge");
+    theory_require(fseek(source,0,SEEK_SET)==0,"rewind audited combinatorial challenge");
+    return source;
 }
 int main(int argc,char** argv){try{
     fourcolor::install_crash_diagnostics();
     TheoremMetadata metadata{};
+    if(argc>=2&&(std::string(argv[1])=="--build-exclusion-challenge"||std::string(argv[1])=="--build-degree-challenge")){
+        FixtureChallenge fixture;
+        bool degree=std::string(argv[1])=="--build-degree-challenge";
+        theory_require(argc==4||argc==6,"--build-exclusion-challenge STRUCTURE OUT [--reflections FILE | --bound-fixture FILE]");
+        if(degree){
+            theory_require(argc==4,"--build-degree-challenge PRESENTATION OUT");
+            fixture.degree=argv[2];
+        }else fixture.structure=argv[2];
+        if(argc==6){
+            std::string option=argv[4];
+            if(option=="--reflections")fixture.reflection=argv[5];
+            else if(option=="--bound-fixture")fixture.bound=argv[5];
+            else throw std::runtime_error("unknown exclusion challenge consumer: "+option);
+        }
+        FILE* output=fopen(argv[3],"wb");
+        theory_require(output&&write_fixture_challenge(fixture,output)&&!fclose(output),
+                       "write definitions-only fixture challenge");
+        return 0;
+    }
     bool semantic_batch=argc>1&&std::string(argv[1])=="--batch-exclusions";
     if(argc<2||(std::string(argv[1])!="--batch"&&!semantic_batch)){
         FlipExperiment e{};Symbol challenge=e.prepare(argc,argv,metadata,false);
@@ -938,12 +1072,19 @@ int main(int argc,char** argv){try{
     // Semantic manifest adds structural data as a fourth column. Paths are
     // whitespace-free. Every result is generated in this same recording.
     theory_require(argc>=4,"Usage: flip-certificate --batch|--batch-exclusions MANIFEST PREFIX [PRESENTATION|--uniform-bound FILE [--degree-cap]] [--reflections FILE] [--raw]");
-    std::string presentation_path,reflection_input,uniform_input,load_prefix;bool batch_raw=false,degree_cap=false,prefix_only=false;
+    std::string presentation_path,reflection_input,uniform_input,load_prefix,clean_input,target_profile;
+    FixtureChallenge fixture;
+    std::string prefix=argv[3];bool batch_raw=false,degree_cap=false,prefix_only=false;
     std::vector<std::string> final_presentations;
     for(int i=4;i<argc;++i){std::string arg=argv[i];
         if(arg=="--raw")batch_raw=true;
         else if(arg=="--prefix-only")prefix_only=true;
         else if(arg=="--load-prefix"&&i+1<argc&&load_prefix.empty())load_prefix=argv[++i];
+        else if(arg=="--challenge"&&i+1<argc&&clean_input.empty())clean_input=argv[++i];
+        else if(arg=="--target"&&i+1<argc&&target_profile.empty())target_profile=argv[++i];
+        else if(arg=="--exclusion-fixture"&&i+1<argc&&fixture.structure.empty())fixture.structure=argv[++i];
+        else if(arg=="--bound-fixture"&&i+1<argc&&fixture.bound.empty())fixture.bound=argv[++i];
+        else if(arg=="--degree-fixture"&&i+1<argc&&fixture.degree.empty())fixture.degree=argv[++i];
         else if(arg=="--degree-cap"&&semantic_batch)degree_cap=true;
         else if(arg=="--reflections"&&semantic_batch&&i+1<argc)reflection_input=argv[++i];
         else if(arg=="--uniform-bound"&&semantic_batch&&i+1<argc&&uniform_input.empty())uniform_input=argv[++i];
@@ -963,47 +1104,132 @@ int main(int argc,char** argv){try{
     theory_require(!degree_cap||!uniform_input.empty(),"degree cap needs uniform bound data");
     theory_require(final_presentations.empty()||presentation_path.empty(),"final assembly uses seven degree presentations");
     theory_require(!prefix_only||load_prefix.empty(),"--prefix-only and --load-prefix are mutually exclusive");
+    theory_require(target_profile.empty()||target_profile=="geometric"||target_profile=="combinatorial","four-color target profile");
+    theory_require(final_presentations.size()!=7||!target_profile.empty(),"select a four-color target profile");
+    bool bounded_exclusion=!fixture.structure.empty();
+    theory_require(!fixture.active()||(target_profile.empty()&&final_presentations.empty()&&uniform_input.empty()&&presentation_path.empty()),
+                   "bounded finitary fixture expects one supplied challenge");
+    theory_require(fixture.degree.empty()||(!bounded_exclusion&&fixture.bound.empty()),"degree fixture has a single presentation");
+    fixture.reflection=reflection_input;
+    combinatorial_export=target_profile=="combinatorial"||fixture.active();
+    theory_require(combinatorial_export==!clean_input.empty(),"finitary export requires --challenge FILE");
+    if(combinatorial_export){
+        theory_require(semantic_batch&&load_prefix.empty()&&presentation_path.empty()&&
+            (prefix_only||fixture.active()||final_presentations.size()==7),"combinatorial export expects the clean challenge and all seven degree inputs");
+        theory_require(prefix_only||(batch_raw&&getenv("MICROMATH_PROOF_WINDOW_STEPS")),
+                       "combinatorial export requires a bounded raw proof window");
+        theory_require(setenv("MM4CT_STRICT_NATIVE","1",1)==0&&setenv("MM4CT_SEMANTIC_BOUNDS","1",1)==0,
+                       "configure finitary native proof providers");
+    }
     if(!load_prefix.empty()){
         std::filesystem::path dest=std::string(argv[3])+".umd";
         theory_require(std::filesystem::weakly_canonical(load_prefix)!=std::filesystem::weakly_canonical(dest)&&
             (!std::filesystem::exists(dest)||!std::filesystem::equivalent(load_prefix,dest)),
             "supplied prefix must differ from output snapshot path");
     }
+    const char* checkpoint_env=getenv("MM4CT_CHECKPOINT_DIR");
+    theory_require(fixture.bound.empty()||(bounded_exclusion&&!checkpoint_env),
+                   "bounded source consumer uses a single uninterrupted finitary fixture");
+    const char* resume_env=getenv("MM4CT_RESUME_STATE");
+    const char* stage_env=getenv("MM4CT_RESUME_STAGE");
+    const char* resume_bytes=getenv("MM4CT_RESUME_BYTES");
+    unsigned resume_stage=resume_env&&stage_env?std::stoul(stage_env):0;
+    theory_require(!resume_env||(checkpoint_env&&stage_env&&resume_bytes&&(combinatorial_export||resume_stage>=1)&&resume_stage<=10),
+                   "resume checkpoint options");
+    bool resume_after_graphs=resume_env&&resume_stage>=1;
+    FILE *destination=nullptr,*discard=nullptr;
+    std::unique_ptr<fourcolor::BatchCheckpoint> checkpoint;
+    auto start_caches=[&](){proof_cache_begin(8192);proof_cache_identities(65536);lemma_store_begin(&metadata,false);proof_recipes_begin_standard(256,true);};
+    auto stop_caches=[&](){fourcolor::shared_interfaces.clear_proofs();proof_recipes_end();proof_cache_end();};
+    auto open_recording=[&](){
+        if(checkpoint_env){
+            theory_require(semantic_batch&&batch_raw&&getenv("MICROMATH_PROOF_WINDOW_STEPS")&&
+                getenv("MM4CT_COLLECT_TEMPORARIES")&&!getenv("MM4CT_KEEP_COLOR_STATE"),"checkpoint mode needs semantic raw windows and coloring retirement");
+            auto original=std::filesystem::path(checkpoint_env)/"prefix.umd";
+            if(std::filesystem::exists(original)){
+                if(combinatorial_export)theory_require(!fclose(matching_prefix(original.string(),prefix+".umd")),"close checkpoint challenge");
+                else restore_prefix(original.string(),prefix+".umd");
+            }else{
+                theory_require(!resume_env,"resumed checkpoint requires its original challenge");
+                std::filesystem::copy_file(prefix+".umd",original);
+            }
+        }
+        destination=fopen((prefix+".ump").c_str(),"wb");theory_require(destination,"batch proof output");
+        if(checkpoint_env)checkpoint=std::make_unique<fourcolor::BatchCheckpoint>(checkpoint_env,destination);
+        FILE* proof=checkpoint?checkpoint->output():destination;
+        if(combinatorial_export&&resume_env){
+            // Recreate pending consumer handles before restoring the complete
+            // producer state. The journal already holds these proof steps.
+            discard=fopen("/dev/null","wb");theory_require(discard,"open resumed preparation sink");
+            proof=discard;
+        }
+        if(!resume_env||discard){
+            theory_require(batch_raw?record_proof_begin_raw(proof):record_proof_begin(proof),"batch recording");
+            start_caches();
+        }
+    };
+    size_t prefix_kernel_slots=0;
+    uint64_t finitary_startup=0;
+    Symbol supplied_challenge=0;
     fourcolor::shared_interfaces.enabled=true;
-    theory_require(init(),"batch kernel initialization");
-    if(final_presentations.empty())axioms_init();
-    else{
-        axioms_declare();axioms_declare_universes("1");
-        theory_import_begin(axioms_theorem_limit());
-        for(Symbol s=2;s<=get_last_const();++s)theory_import_node(s,nullptr,theory_import_theorem(axioms_definition(s)));
+    if(combinatorial_export){
+        FILE* input=clean_challenge(clean_input,prefix+".umd",fixture);
+        if(prefix_only){
+            theory_require(!fclose(input),"close audited combinatorial challenge");
+            std::cout<<"Audited definitions-only finitary combinatorial challenge\n";
+            return 0;
+        }
+        theory_require(prover_state_load(input,&metadata,AXIOMS_FINITARY),"attach audited combinatorial challenge");
+        theory_require(!fclose(input),"close audited combinatorial challenge");
+        supplied_challenge=metadata.roles.challenge;
+        prefix_kernel_slots=theory_import_input_limit(get_thm_used_space());
+        open_recording();
         axioms_prove_metadata();
+    }else{
+        theory_require(init(),"batch kernel initialization");
+        if(final_presentations.empty())axioms_init();
+        else{
+            axioms_declare();axioms_declare_universes("1");
+            theory_import_begin(axioms_theorem_limit());
+            for(Symbol s=2;s<=get_last_const();++s)theory_import_node(s,nullptr,theory_import_theorem(axioms_definition(s)));
+            axioms_prove_metadata();
+        }
+        size_t n;const AxiomIdentifier* ids=axiom_identifiers(&n);
+        for(size_t i=0;i<n;++i)if(!ids[i].theorem)theorem_metadata_add_symbol_id(&metadata,ids[i].key,ids[i].value);
+        prover_library_attach(&metadata);
     }
-    size_t n;const AxiomIdentifier* ids=axiom_identifiers(&n);
-    for(size_t i=0;i<n;++i)if(!ids[i].theorem)theorem_metadata_add_symbol_id(&metadata,ids[i].key,ids[i].value);
-    prover_library_attach(&metadata);batch_library.state=prover_definitions_begin(&metadata);
+    batch_library.state=prover_definitions_begin(&metadata);
     std::unique_ptr<fourcolor::FinalAssembly> final_assembly;
-    if(!final_presentations.empty())final_assembly=std::make_unique<fourcolor::FinalAssembly>(batch_library.state,shared_consumer_schema);
+    if(!final_presentations.empty())final_assembly=std::make_unique<fourcolor::FinalAssembly>(
+        batch_library.state,shared_consumer_schema,!combinatorial_export);
     batch_library.scans=four_color_scans_begin(batch_library.state,14);
     batch_library.flips=four_color_flips_begin(batch_library.state,batch_library.scans);
     batch_library.covers=new fourcolor::CoverDefinitions(batch_library.state);
-    std::ifstream manifest(argv[2]);std::string w,d,l,prefix=argv[3];
+    std::ifstream manifest(argv[2]);std::string w,d,l;
     std::vector<FlipExperiment*> graphs;std::vector<Symbol> challenges;
     // The closed consumer supplies the challenge independently of coloring
     // witnesses. Only the first graph establishes the fixed coloring schemas.
     // Remaining graphs introduce definitions and proofs inside the recording.
-    const bool lazy_graphs=semantic_batch&&!std::getenv("MM4CT_EAGER_BATCH")&&
-        (final_assembly||!presentation_path.empty()||!uniform_input.empty());
+    const bool lazy_graphs=combinatorial_export||(semantic_batch&&!std::getenv("MM4CT_EAGER_BATCH")&&
+        (final_assembly||!presentation_path.empty()||!uniform_input.empty()));
     std::vector<std::vector<std::string>> graph_args;
     StructureSourceStore source_facts;
     theory_require(bool(manifest),"open batch manifest");
     while(manifest>>w){
         theory_require(bool(manifest>>d>>l),"complete batch manifest row: witness bundle lrat");
         std::vector<std::string> args={argv[0],w,prefix+"-"+std::to_string(graph_args.size()),"--diagram",d,"--lrat",l,"--edge-traces","--tail-sharing","--adaptive-blocks","--count-cache","65536"};
-        if(semantic_batch){std::string structural;theory_require(bool(manifest>>structural),"semantic batch manifest needs structural data");args.push_back("--structure");args.push_back(structural);}
+        if(semantic_batch){
+            std::string structural;
+            theory_require(bool(manifest>>structural),"semantic batch manifest needs structural data");
+            if(bounded_exclusion)theory_require(graph_args.empty()&&std::filesystem::equivalent(structural,fixture.structure),
+                                               "bounded exporter requires its challenge's single structural input");
+            args.push_back("--structure");args.push_back(structural);
+        }
         graph_args.push_back(args);
-        if(lazy_graphs&&graph_args.size()>1){
+        if(combinatorial_export||(lazy_graphs&&graph_args.size()>1)){
             auto* e=new FlipExperiment{};
-            e->structure=structure_prepare_graph_schemas(batch_library.state,metadata,args[2]+".structure",shared_consumer_schema);
+            if(!combinatorial_export)e->structure=structure_prepare_graph_schemas(
+                batch_library.state,metadata,args[2]+".structure",shared_consumer_schema);
             graphs.push_back(e);continue;
         }
         std::cerr<<"Batch prepare graph "<<graphs.size()+1<<" "<<w<<'\n';
@@ -1016,28 +1242,49 @@ int main(int argc,char** argv){try{
         theory_report_slots("batch-prepare",graphs.size());
         if(e->structure)structure_set_source_store(e->structure,&source_facts);
     }
-    theory_require(manifest.eof()&&!graphs.empty(),"nonempty batch manifest");
-    std::vector<FlipExperiment::Tree> tree;unsigned root=graphs[0]->tree_build(tree,challenges,0,challenges.size());Symbol challenge=tree[root].symbol;
+    theory_require(manifest.eof()&&(!graphs.empty()||(bounded_exclusion&&!reflection_input.empty())),"nonempty batch manifest");
+    std::vector<FlipExperiment::Tree> tree;unsigned root=0;Symbol challenge=supplied_challenge;
+    if(!combinatorial_export){
+        root=graphs[0]->tree_build(tree,challenges,0,challenges.size());challenge=tree[root].symbol;
+    }
     std::unique_ptr<fourcolor::ExclusionCatalog> catalog;
     if(semantic_batch)catalog=std::make_unique<fourcolor::ExclusionCatalog>(batch_library.state);
     GroundCheckFamily reflection_family{};StructureProof* reflections=nullptr;
     if(!reflection_input.empty()){
-        reflection_family={"catalog-reflection","MM4CT-REFLECTION-1",RF_OPS,RF_CHECK,RF_CONCLUSION,four_color_reflection_require,four_color_reflection_name,four_color_reflection_fold};
+        reflection_family=catalog_reflection_family();
         reflection_family.exclusion=fourcolor::ExclusionCatalog::resolve;reflection_family.exclusion_data=catalog.get();
         reflections=ground_check_prepare(batch_library.state,metadata,reflection_input,prefix+".reflections",&reflection_family,true,shared_consumer_schema);
-        challenges.push_back(structure_challenge(reflections));tree.clear();root=graphs[0]->tree_build(tree,challenges,0,challenges.size());challenge=tree[root].symbol;
+        if(bounded_exclusion&&fixture.bound.empty())
+            theory_require(structure_challenge(reflections)==challenge,"exact reflected exclusion challenge");
+        if(!combinatorial_export){
+            challenges.push_back(structure_challenge(reflections));tree.clear();
+            root=graphs[0]->tree_build(tree,challenges,0,challenges.size());challenge=tree[root].symbol;
+        }
     }
     ClosedPresentationFamily presentation_family;StructureProof* presentation=nullptr;
     presentation_family.family.source_store=&source_facts;
     std::array<StructureProof*,7> degree_proofs{};
-    GroundCheckFamily uniform_family=uniform_bound_family(degree_cap);StructureProof* uniform=nullptr;
+    GroundCheckFamily uniform_family=uniform_bound_family(degree_cap,std::getenv("MM4CT_SEMANTIC_BOUNDS")!=nullptr);
+    StructureProof* uniform=nullptr;
     uniform_family.source_store=&source_facts;
+    GroundCheckFamily bound_family{};
+    StructureProof* bound=nullptr;
+    if(!fixture.bound.empty()){
+        bound_family=semantic_bound_family(true);
+        bound_family.exclusion=fourcolor::ExclusionCatalog::resolve;
+        bound_family.exclusion_data=catalog.get();
+        bound_family.source_store=&source_facts;
+        bound=ground_check_prepare(batch_library.state,metadata,fixture.bound,prefix+".bound",&bound_family,true,shared_consumer_schema);
+        theory_require(structure_challenge(bound)==challenge,"exact guarded bound fixture challenge");
+    }
+    if(!fixture.degree.empty())presentation_path=fixture.degree;
     if(!presentation_path.empty()){
         require_discharge_map_exact_fit(batch_library.state);require_discharge_part_fit(batch_library.state);
         presentation_family.family.exclusion=fourcolor::ExclusionCatalog::resolve;
         presentation_family.family.exclusion_data=catalog.get();
         presentation=ground_check_prepare(batch_library.state,metadata,presentation_path,prefix+".presentation",&presentation_family.family,true,shared_consumer_schema);
-        challenge=structure_challenge(presentation);
+        if(!fixture.degree.empty())theory_require(structure_challenge(presentation)==challenge,"exact degree fixture challenge");
+        else challenge=structure_challenge(presentation);
     }
     if(!uniform_input.empty()){
         require_discharge_map_exact_fit(batch_library.state);require_discharge_part_fit(batch_library.state);
@@ -1068,61 +1315,72 @@ int main(int argc,char** argv){try{
         theory_require(structure_challenge(uniform)==final_assembly->outside,"final uniform input must conclude the degree range");
         challenge=final_assembly->challenge(final_presentations.size());
         std::ofstream inventory(prefix+".final-assumptions");
-        std::array<Theorem,7> laws={final_assembly->laws.empty,final_assembly->laws.step,final_assembly->laws.cover,
-            final_assembly->laws.eliminate,final_assembly->laws.minimal,final_assembly->laws.geometric,final_assembly->positive};
-        const char*names[]={"empty-interval","extend-interval","degree-cover","positive-hub-elimination","minimality-reduction","drawing-color-transport","Euler-positive-charge"};
-        for(unsigned i=0;i<7;++i){ThmBody h=*get_thm(laws[i]);inventory<<names[i]<<' '<<h.out<<' '<<h.f<<' '<<h.x<<' '<<h.y<<'\n';}
+        std::array<Theorem,6> laws={final_assembly->laws.empty,final_assembly->laws.step,final_assembly->laws.cover,
+            final_assembly->laws.eliminate,final_assembly->laws.geometric,final_assembly->positive};
+        const char*names[]={"empty-interval","extend-interval","degree-cover","positive-hub-elimination","drawing-color-transport","Euler-positive-charge"};
+        if(!combinatorial_export){
+            for(unsigned i=0;i<laws.size();++i){ThmBody h=*get_thm(laws[i]);inventory<<names[i]<<' '<<h.out<<' '<<h.f<<' '<<h.x<<' '<<h.y<<'\n';}
+        }else theory_require(challenge==supplied_challenge,"exact combinatorial challenge symbol");
         theory_require(bool(inventory),"write final mathematical inventory");
     }
     size_t fixed_assumptions=fourcolor::shared_interfaces.admissions.size();
-    const size_t sparse_schema=semantic_batch&&structure_color_sparse_enabled()?1:0;
-    // The sparse path uses the existing fixed incidence-to-dense soundness
-    // theorem; no input-dependent assumption is added.
-    theory_require(presentation||uniform||fixed_assumptions==size_t(semantic_batch?414+sparse_schema+(reflections?1:0):405),"exact fixed shared global schema inventory");
+    const size_t expected_fixed_assumptions=0;
+    if(!presentation&&!uniform&&fixed_assumptions!=expected_fixed_assumptions)
+        fprintf(stderr,"Shared admission inventory: expected %zu, got %zu\n",expected_fixed_assumptions,fixed_assumptions);
+    theory_require(presentation||uniform||fixed_assumptions==expected_fixed_assumptions,"exact fixed shared global schema inventory");
     {std::ofstream inventory(prefix+".fixed-assumptions");
      for(const auto&[shape,t]:fourcolor::shared_interfaces.admissions){
         inventory<<t;for(Symbol s:shape)inventory<<' '<<s;inventory<<'\n';
      }
      theory_require(bool(inventory),"write fixed assumption bodies");}
-    snapshot(prefix+".umd",metadata,challenge);
-    const size_t prefix_kernel_slots=get_thm_used_space();
+    if(!combinatorial_export){
+        snapshot(prefix+".umd",metadata,challenge);
+        prefix_kernel_slots=get_thm_used_space();
+    }
     if(prefix_only){
         std::cout<<"Experimental prefix prepared: "<<fixed_assumptions
                  <<" fixed assumptions; computational results not proved\n";return 0;
     }
     if(!load_prefix.empty())restore_prefix(load_prefix,prefix+".umd");
-    const char* checkpoint_env=getenv("MM4CT_CHECKPOINT_DIR");
-    const char* resume_env=getenv("MM4CT_RESUME_STATE");
-    unsigned resume_stage=resume_env?std::stoul(getenv("MM4CT_RESUME_STAGE")?getenv("MM4CT_RESUME_STAGE"):"0"):0;
-    if(checkpoint_env){
-        theory_require(semantic_batch&&batch_raw&&getenv("MICROMATH_PROOF_WINDOW_STEPS")&&
-            getenv("MM4CT_COLLECT_TEMPORARIES")&&!getenv("MM4CT_KEEP_COLOR_STATE"),"checkpoint mode needs semantic raw windows and coloring retirement");
-        auto original=std::filesystem::path(checkpoint_env)/"prefix.umd";
-        if(std::filesystem::exists(original))restore_prefix(original.string(),prefix+".umd");
-        else std::filesystem::copy_file(prefix+".umd",original);
-    }
-    theory_require(!resume_env||(checkpoint_env&&resume_stage>=1&&resume_stage<=10),"resume checkpoint options");
     // Pending graph compilers still reference prepared definitions which need
     // not occur in the final SAT challenge. Protect the bounded batch prefix.
     std::vector<Symbol> prepared_symbols;for(Symbol s=2;s<=get_last_const();++s)prepared_symbols.push_back(s);
     TheoryRoots* prepared_roots=theory_roots(prepared_symbols.data(),prepared_symbols.size());
-    FILE* destination=fopen((prefix+".ump").c_str(),"wb");theory_require(destination,"batch proof output");
-    std::unique_ptr<fourcolor::BatchCheckpoint> checkpoint;
-    if(checkpoint_env)checkpoint=std::make_unique<fourcolor::BatchCheckpoint>(checkpoint_env,destination);
-    FILE* proof=checkpoint?checkpoint->output():destination;
-    auto start_caches=[&](){proof_cache_begin(8192);proof_cache_identities(65536);lemma_store_begin(&metadata,false);proof_recipes_begin_standard(256,true);};
-    auto stop_caches=[&](){fourcolor::shared_interfaces.clear_proofs();proof_recipes_end();proof_cache_end();};
-    if(!resume_env){theory_require(batch_raw?record_proof_begin_raw(proof):record_proof_begin(proof),"batch recording");start_caches();}
+    if(!combinatorial_export)open_recording();
+    else finitary_startup=record_proof_input_steps();
+    if(discard){
+        stop_caches();
+        theory_require(record_proof_end()&&!fclose(discard),"finish resumed handle preparation");
+    }
     fourcolor::CheckpointState checkpoint_state;
+    checkpoint_state.startup_calls=finitary_startup;
     auto&facts=checkpoint_state.facts;
     uint64_t&streamed_preparation_calls=checkpoint_state.preparation_calls;
+    uint64_t&finitary_assembly_preparation=checkpoint_state.assembly_preparation_calls;
     fourcolor::shared_interfaces.sealed=true;
     const size_t graph_count=graph_args.size();
-    for(size_t i=0;!resume_env&&i<graph_count;++i){
+    auto save_checkpoint=[&](unsigned stage){if(checkpoint){
+        stop_caches();checkpoint_state.stage=stage;checkpoint->save(checkpoint_state,source_facts,*catalog);start_caches();
+    }};
+    auto restore_checkpoint=[&](){
+        lemma_store_begin(&metadata,false);
+        checkpoint->load(resume_env,checkpoint_state,source_facts,*catalog);
+        theory_require(checkpoint_state.stage==resume_stage&&checkpoint_state.bytes==std::stoull(resume_bytes),
+                       "exact committed checkpoint stage and proof offset");
+        start_caches();
+    };
+    if(resume_env&&!resume_after_graphs)restore_checkpoint();
+    else if(combinatorial_export&&!resume_env){
+        uint64_t before=record_proof_input_steps();
+        fourcolor::FinalAssembly::prepare_finitary(batch_library.state);
+        finitary_assembly_preparation=record_proof_input_steps()-before;
+        save_checkpoint(0);
+    }
+    for(size_t i=0;!resume_after_graphs&&i<graph_count;++i){
         ScratchMark graph_scratch=theory_scratch_mark();
         FlipExperiment* e;
         e=graphs[i];
-        if(lazy_graphs&&i>0){
+        if(combinatorial_export||(lazy_graphs&&i>0)){
             std::cerr<<"Batch prepare streamed graph "<<i+1<<" "<<graph_args[i][1]<<'\n';
             std::vector<char*> av;
             for(auto& a:graph_args[i])av.push_back(a.data());
@@ -1139,13 +1397,23 @@ int main(int argc,char** argv){try{
                      <<" kernel_capacity="<<get_thm_limit()<<'\n';
         }
     }
+    if(batch_library.boundary.empty){
+        theory_release(batch_library.boundary.empty);
+        theory_release(batch_library.boundary.cons);
+        theory_release(batch_library.boundary.transport);
+        batch_library.boundary={};
+    }
+    if(batch_library.occurrence){
+        theory_release(batch_library.occurrence);
+        batch_library.occurrence=0;
+    }
     // No coloring client runs again after this boundary. Protect all vocabulary
     // it may still hold while sequential presentation evaluators reclaim only
     // their own newly generated temporary terms. Future evaluators have already
     // been prepared; their vocabulary is protected by the same root set.
     std::vector<Symbol> collection_symbols;TheoryRoots* collection_roots=nullptr;
     if(std::getenv("MM4CT_COLLECT_TEMPORARIES")){
-        if((final_assembly||presentation||uniform||checkpoint)&&!std::getenv("MM4CT_KEEP_COLOR_STATE")){
+        if((final_assembly||presentation||uniform||bound||checkpoint)&&!std::getenv("MM4CT_KEEP_COLOR_STATE")){
             // The remaining consumers use only retained exclusion facts and
             // their already-rooted prepared vocabulary. No coloring callback
             // is called again, so retire its host indexes and theorem caches
@@ -1166,23 +1434,20 @@ int main(int argc,char** argv){try{
         }
         if(reflections)structure_allow_temporary_collection(reflections);
         if(uniform)structure_allow_temporary_collection(uniform);
+        if(bound)structure_allow_temporary_collection(bound);
         if(presentation)structure_allow_temporary_collection(presentation);
         for(auto*p:degree_proofs)if(p)structure_allow_temporary_collection(p);
     }
-    if(resume_env){
+    if(resume_after_graphs){
         // Dispose of already-completed consumers against the fresh prefix,
         // before restoring the ownership counts in the checkpoint.
         if(resume_stage>=2&&reflections){structure_destroy(reflections);reflections=nullptr;}
         if(resume_stage>=3&&uniform){structure_destroy(uniform);uniform=nullptr;}
         for(unsigned i=0;i<7;++i)if(resume_stage>=4+i&&degree_proofs[i]){structure_destroy(degree_proofs[i]);degree_proofs[i]=nullptr;}
-        lemma_store_begin(&metadata,false);
-        checkpoint->load(resume_env,checkpoint_state,source_facts,*catalog);
-        theory_require(checkpoint_state.stage==resume_stage&&facts.size()>=graph_count,"resume stage and graph facts");start_caches();
+        restore_checkpoint();
+        theory_require(facts.size()>=graph_count,"resumed graph facts");
     }
-    auto save_checkpoint=[&](unsigned stage){if(checkpoint){
-        stop_caches();checkpoint_state.stage=stage;checkpoint->save(checkpoint_state,source_facts,*catalog);start_caches();
-    }};
-    if(!resume_env)save_checkpoint(1);
+    if(!resume_after_graphs)save_checkpoint(1);
     uint64_t&reflection_calls=checkpoint_state.reflection_calls;
     if(reflections){uint64_t before=record_proof_input_steps();
         Theorem fact=structure_prove(reflections);facts.push_back(checkpoint?theory_retain(fact):fact);catalog->load(fact);
@@ -1191,7 +1456,7 @@ int main(int argc,char** argv){try{
         save_checkpoint(2);
     }
     uint64_t&presentation_calls=checkpoint_state.presentation_calls;uint64_t&uniform_calls=checkpoint_state.uniform_calls;
-    uint64_t final_calls=0;Theorem result;
+    uint64_t final_calls=0,minimality_preparation=0;Theorem result;
     if(final_assembly){
         uint64_t before=record_proof_input_steps();auto&cap=checkpoint_state.cap;
         if(uniform){cap=theory_retain(structure_prove(uniform));
@@ -1207,7 +1472,8 @@ int main(int argc,char** argv){try{
             save_checkpoint(4+i);
         }
         before=record_proof_input_steps();result=final_assembly->finish(degree_facts,cap,final_presentations.size());
-        final_calls=record_proof_input_steps()-before;
+        minimality_preparation=final_assembly->minimality_preparation;
+        final_calls=record_proof_input_steps()-before-minimality_preparation;
         for(Theorem t:degree_facts)if(t)theory_release(t);
         theory_release(cap);
     }else if(presentation){
@@ -1218,6 +1484,15 @@ int main(int argc,char** argv){try{
         uint64_t before=record_proof_input_steps();
         result=structure_prove(uniform);uniform_calls=record_proof_input_steps()-before;
         structure_report(uniform,false);structure_destroy(uniform);uniform=nullptr;
+    }else if(bound){
+        result=structure_prove(bound);
+        structure_report(bound,false);structure_destroy(bound);
+    }else if(bounded_exclusion){
+        Theorem end=theory_scratch_reserve(4);
+        theory_require(!facts.empty()&&rule_proj1(X,Y,end)&&rule_proj2(X,Y,end+1)&&
+            rule_refl(boolean.True,end+2)&&rule_substitute1(facts.back(),end,end+1,end+2,end+3),
+            "emit exact bounded configuration exclusion");
+        result=end+3;
     }else{
         if(checkpoint){
             Theorem tt=proof_as_application(proof_symm(bool_and_idempotent(boolean.True)),boolean.And,boolean.True,boolean.True);
@@ -1240,9 +1515,13 @@ int main(int argc,char** argv){try{
     ThmBody h=*get_thm(result);
     theory_require(h.out==boolean.True&&h.f==challenge&&h.x==X&&h.y==Y,"batch conjunction conclusion");
     uint64_t generated=record_proof_input_steps();theory_require(fourcolor::shared_interfaces.admissions.size()==fixed_assumptions,"no admissions during batch proving");theory_require(record_proof_end(),"batch export");checkpoint.reset();theory_require(!fclose(destination),"close batch export");
-    if(semantic_batch){std::ofstream assembly(prefix+".assembly.json");assembly<<"{\"presentation_calls\":"<<presentation_calls<<",\"uniform_calls\":"<<uniform_calls<<",\"final_calls\":"<<final_calls<<",\"reflection_calls\":"<<reflection_calls<<",\"catalog_sources\":"<<catalog->size()<<",\"fixed_assumptions\":"<<fixed_assumptions
+    if(semantic_batch){std::ofstream assembly(prefix+".assembly.json");assembly<<"{\"presentation_calls\":"<<presentation_calls<<",\"uniform_calls\":"<<uniform_calls<<",\"final_calls\":"<<final_calls<<",\"minimality_preparation_calls\":"<<minimality_preparation<<",\"reflection_calls\":"<<reflection_calls<<",\"catalog_sources\":"<<catalog->size()<<",\"fixed_assumptions\":"<<fixed_assumptions
         <<",\"lazy_graphs\":"<<(lazy_graphs?"true":"false")<<",\"resident_coloring_compilers\":"<<(lazy_graphs?1:graph_count)
-        <<",\"prefix_kernel_slots\":"<<prefix_kernel_slots<<",\"streamed_preparation_calls\":"<<streamed_preparation_calls<<"}\n";theory_require(bool(assembly),"write presentation assembly report");}
+        <<",\"prefix_kernel_slots\":"<<prefix_kernel_slots<<",\"streamed_preparation_calls\":"<<streamed_preparation_calls
+        <<",\"finitary_startup_calls\":"<<checkpoint_state.startup_calls<<",\"finitary_assembly_preparation_calls\":"<<finitary_assembly_preparation
+        <<",\"target\":\""<<(!fixture.degree.empty()?"degree-exclusion":!fixture.bound.empty()?"source-bound":
+            bounded_exclusion?"configuration-exclusion":combinatorial_export?"combinatorial":final_assembly?"geometric":"fixture")<<"\"}\n";
+        theory_require(bool(assembly),"write presentation assembly report");}
     std::ofstream report(prefix+".json");report<<"{\"generated\":"<<generated<<",\"exported\":"<<record_proof_steps()<<",\"graphs\":"<<graph_count<<",\"shared_hits\":"<<fourcolor::shared_interfaces.hits<<",\"shared_entries\":"<<fourcolor::shared_interfaces.reductions.size()<<",\"rule_hits\":"<<fourcolor::shared_interfaces.rule_hits<<",\"rule_builds\":"<<fourcolor::shared_interfaces.rule_builds<<",\"count_hits\":"<<fourcolor::shared_interfaces.count_hits<<",\"admissions\":"<<fourcolor::shared_interfaces.admissions.size()<<",\"slots\":"<<get_thm_used_space()<<"}\n";
     if(collection_roots)theory_roots_end(collection_roots);
     theory_roots_end(prepared_roots);

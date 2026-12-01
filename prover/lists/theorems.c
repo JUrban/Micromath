@@ -8,6 +8,7 @@
 #include "prover/core/recipes.h"
 #include "prover/core/setup.h"
 #include "prover/logic/ite-rewrite.h"
+#include "prover/logic/boolean-prover.h"
 #include "prover/sets/algebra.h"
 #include "prover/sets/graphs.h"
 #include "prover/sets/theorems.h"
@@ -237,6 +238,16 @@ static Theorem length_empty(void) {
                                               normalized_empty()));
   return proof_equation(eq_introduce(
       chain(d, set_image_empty(unary(boolean.P0, context.Bvar0)))));
+}
+static Theorem nonempty_valid(void){
+ Symbol p=valid(X),g=neg(eq_value(len(X),boolean.False)),h=both(g,neg(p));
+ Theorem normalized=normalize_case(X,logic_and_right(logic_assume(h)),false);
+ Theorem zero=under(h,proof_symm(eq_law("list-length-normalized",X,Y)));
+ zero=equal_chain(zero,map(require_list_length(state),normalized));
+ zero=equal_chain(zero,under(h,eq_law("list-length-empty",X,Y)));
+ zero=fol_align_conclusion(zero,eq_value(len(X),boolean.False));
+ Theorem no=logic_contradiction(zero,logic_and_left(logic_assume(h)),p);
+ return logic_or_cases(logic_from_truth(g,proof_symm(bool_or_complement(p))),logic_and_right(logic_assume(both(g,p))),no);
 }
 static Theorem singleton_properties(void) {
   return logic_from_truth(boolean.True,
@@ -785,6 +796,25 @@ static Theorem cons_head(void) {
                                proof_refl(boolean.False));
   return logic_close(equal_chain(under(boolean.True, d), v));
 }
+static Theorem head_or_empty(void){
+  Theorem d=opened(require_list_head_or(state),boolean.False,X);
+  Symbol head=at(norm(boolean.False),boolean.False);
+  Theorem test=chain(proof_congruence(equality_axioms.Eq,eq_law("list-length-empty",X,Y),proof_refl(boolean.False)),proof_equation_symm(eq_reflexive(boolean.False)));
+  d=chain(d,proof_congruence(conditional.Ite,test,proof_refl(term(boolean.Pair,X,head))));
+  return eq_introduce(chain(d,ite_true(X,head)));
+}
+static Theorem head_or_cons(void){
+  Symbol a=boolean.P0,l=boolean.P1,w=term(require_list_cons(state),a,l),n=len(l),head=at(norm(w),boolean.False),test=eq_value(len(w),boolean.False);
+  Theorem size=eq_law("list-cons-length",a,l),nn=length_nat(l,boolean.True),normal=use_truth(arithmetic("to-nat-identity",n,Y),nn);
+  Theorem next=equal_chain(under(boolean.True,opened(require_natural_successor(state),n,n)),map(require_successor(state),normal));
+  size=chain(size,exact(logic_close(next)));
+  Theorem no=logic_from_truth(boolean.True,set_law("successor-nonzero",n,Y));
+  no=fol_rewrite_reverse(no,proof_diagonal_congruence(boolean.Not,proof_congruence(equality_axioms.Eq,size,proof_refl(boolean.False))));
+  Theorem selected=bool_implication_transitive(no,select_value(test,Y,head,false));
+  Theorem fixed=use("to-list-identity",w,Y,logic_from_truth(boolean.True,truth("list-cons-valid",a,l)));
+  Theorem value=chain(proof_congruence(require_graph_apply(state),exact(logic_close(fixed)),proof_refl(boolean.False)),eq_law("list-cons-head",a,l));
+  return eq_introduce(chain(chain(opened(require_list_head_or(state),w,Y),exact(logic_close(selected))),value));
+}
 static Theorem snoc_last(void) {
   Symbol s = single(Y), n = len(X);
   Theorem v = right_at(X, s, boolean.False, zero_in_single_length(Y)),
@@ -933,19 +963,166 @@ typedef Theorem (*Derivation)(void);
 #include "finite.inc"
 #include "sequences.inc"
 #include "maps.inc"
+#include "induction.inc"
+#include "boolean-folds.inc"
+#include "graphs.inc"
+#include "counts.inc"
+#include "rotation.inc"
+#include "unique.inc"
+#include "last.inc"
+#include "path.inc"
+#include "cycle.inc"
+#include "ordered.inc"
+static Theorem cons_positive_in_tail(void){
+  Symbol head=unary(boolean.P0,X),tail=unary(boolean.P1,X),i=Y;
+  ConsUnique p=cons_unique_setup(head,tail);
+  Symbol given=set_in(i,len(p.whole));
+  Theorem bound=fol_rewrite(logic_assume(given),proof_congruence(sets.In,proof_refl(i),ordinal_cons_length(head,tail)));
+  IndexSplit rows=split_cons_index(&p,i,bound);
+  Symbol g=get_thm(rows.noValue)->x;
+  Theorem typed=logic_from_truth(g,truth("list-cons-valid",head,tail));
+  Theorem norm=use("to-list-identity",p.whole,Y,typed);
+  Theorem normalized=arg(require_graph_apply(state),norm,i,false);
+  Theorem at=equal_chain(normalized,rows.noValue);
+  return order_at_range(tail,rows.previous,rows.previousBound,logic_eq_symmetry(at));
+}
+#include "prefix.inc"
+#include "path-range.inc"
+#include "path-outside.inc"
+#include "concat-path.inc"
+#include "concat-path-split.inc"
+#include "concat-injective-split.inc"
+#include "snoc-path.inc"
+#include "first-split.inc"
+#include "collision.inc"
+static Theorem cyclic_index(void){
+ Symbol n=len(X),g=set_in(Y,n),succ=require_successor(state),next=require_natural_successor(state),si=unary(next,Y),same=eq_value(si,n),j=ite(same,boolean.False,si);
+ Theorem nn=logic_from_truth(g,truth("list-length-natural",X,Y)),ny=use_truth(set_law("nat-member",n,Y),bool_implications_conjoin(nn,logic_assume(g)));
+ Theorem on=logic_and_left(fol_rewrite(nn,opened(require_natural(state),n,n))),oy=logic_and_left(fol_rewrite(ny,opened(require_natural(state),Y,Y)));
+ Theorem order=use_truth(set_law("ordinal-successor-comparison",Y,n),bool_implications_conjoin(oy,on)),member=logic_eq_rewrite(logic_assume(g),logic_eq_symmetry(order));
+ Theorem normal=use_truth(arithmetic("to-nat-identity",Y,Y),ny),nextValue=equal_chain(under(g,opened(next,Y,Y)),map(succ,normal));
+ member=fol_eq_rewrite_bounded(member,arg(sets.In,logic_eq_symmetry(nextValue),unary(succ,n),false),NULL);
+ Theorem cases=fol_rewrite(member,exact(set_law("successor-membership",n,si)));
+ Theorem nz=set_member_nonempty(n,Y,logic_assume(g)),zeroOrder=use_truth(set_law("ordinal-zero-order",n,Y),on),zero=logic_eq_rewrite(nz,logic_eq_symmetry(zeroOrder));
+ Symbol yes=both(g,same),no=both(g,neg(same));Theorem first=logic_eq_rewrite(logic_weaken(yes,zero),arg(sets.In,logic_eq_symmetry(logic_weaken(yes,select_value(same,boolean.False,si,true))),n,false));
+ Symbol atoms[]={set_in(si,n),same},form=term(boolean.Impl,both(term(boolean.Or,atoms[0],atoms[1]),neg(atoms[1])),atoms[0]);
+ Theorem second=use_truth(boolean_tautology(form,2,atoms),bool_implications_conjoin(logic_weaken(no,cases),logic_and_right(logic_assume(no))));
+ second=logic_eq_rewrite(second,arg(sets.In,logic_eq_symmetry(logic_weaken(no,select_value(same,boolean.False,si,false))),n,false));
+ Theorem split=logic_from_truth(g,proof_symm(bool_or_complement(same)));(void)j;return logic_or_cases(split,first,second);
+}
 static Derivation derivation(const char *n) {
+  if(!strcmp(n,"list-rotate-by-zero"))return rotate_by_zero;
+  if(!strcmp(n,"list-rotate-by-step"))return rotate_by_step;
+  if(!strcmp(n,"list-rotate-by-head"))return rotate_by_head;
+  if(!strcmp(n,"list-cons-injective"))return cons_injective;
+  if(!strcmp(n,"list-cons-positive-in-tail"))return cons_positive_in_tail;
+  if(!strcmp(n,"list-last-or-empty"))return last_or_empty;
+  if(!strcmp(n,"list-last-or-cons"))return last_or_cons;
+  if(!strcmp(n,"list-last-or-snoc"))return last_or_snoc;
+  if(!strcmp(n,"list-last-or-member"))return last_or_member;
+  if(!strcmp(n,"list-last-or-map"))return last_or_map;
+  if(!strcmp(n,"list-path-cons"))return path_cons;
+  if(!strcmp(n,"list-cycle-path"))return cycle_path;
+  if(!strcmp(n,"list-ordered-empty"))return ordered_empty;
+  if(!strcmp(n,"list-ordered-members"))return ordered_members;
+  if(!strcmp(n,"list-ordered-same"))return ordered_same;
+  if(!strcmp(n,"list-ordered-cons"))return ordered_cons;
+  if(!strcmp(n,"list-prefix-take"))return prefix_take;
+  if(!strcmp(n,"list-prefix-transitive"))return prefix_transitive;
+  if(!strcmp(n,"list-first-matching-split"))return first_matching_split;
+  if(!strcmp(n,"list-map-collision-factor"))return map_collision_factor;
+  if(!strcmp(n,"list-map-normalized"))return map_normalized;
+  if(!strcmp(n,"list-injective-range-count"))return list_injective_range_count;
+  if(!strcmp(n,"list-prefix-cons"))return prefix_cons;
+  if(!strcmp(n,"list-prefix-range"))return prefix_range;
+  if(!strcmp(n,"list-simple-path-closed-range"))return simple_path_closed_range;
+  if(!strcmp(n,"list-path-closed-range"))return path_closed_range;
+  if(!strcmp(n,"list-path-membership-outside"))return list_path_membership_outside;
+  if(!strcmp(n,"list-path-membership-inside"))return list_path_membership_inside;
+  if(!strcmp(n,"list-path-value-successor"))return path_value_successor;
+  if(!strcmp(n,"list-simple-path-value-predecessor"))return simple_path_value_predecessor;
+  if(!strcmp(n,"list-concat-path"))return concat_linked;
+  if(!strcmp(n,"list-concat-path-split"))return concat_path_split;
+  if(!strcmp(n,"list-concat-injective"))return concat_injective;
+  if(!strcmp(n,"list-concat-injective-split"))return concat_injective_split;
+  if(!strcmp(n,"list-concat-cons-shorter"))return concat_cons_shorter;
+  if(!strcmp(n,"list-concat-block-lengths"))return concat_block_lengths;
+  if(!strcmp(n,"list-concat-right-last"))return concat_right_last;
+  if(!strcmp(n,"list-concat-ordered-right"))return concat_ordered_right;
+  if(!strcmp(n,"list-ordered-from-head"))return ordered_from_head;
+  if(!strcmp(n,"list-last-or-fallback"))return last_or_fallback;
+  if(!strcmp(n,"list-prefix-injective"))return prefix_injective;
+  if(!strcmp(n,"list-prefix-path"))return prefix_path;
+  if(!strcmp(n,"list-prefix-ordered"))return prefix_ordered;
+  if(!strcmp(n,"list-prefix-cut"))return prefix_cut;
+  if(!strcmp(n,"list-ordered-last"))return ordered_last;
+  if(!strcmp(n,"list-last-at-index"))return list_last_at_index;
+  if(!strcmp(n,"list-snoc-prefix"))return snoc_prefix;
+  if(!strcmp(n,"list-snoc-injective"))return snoc_injective;
+  if(!strcmp(n,"list-path-snoc"))return path_snoc;
+  if(!strcmp(n,"list-path-snoc-split"))return path_snoc_split;
+  if(!strcmp(n,"list-snoc-cons"))return snoc_cons;
+  if(!strcmp(n,"list-snoc-normalized"))return snoc_normalized;
+  if(!strcmp(n,"natural-and-fold-zero"))return natural_and_fold_zero;
+  if(!strcmp(n,"natural-and-fold-successor"))return natural_and_fold_successor;
+  if(!strcmp(n,"natural-and-fold-round"))return natural_and_fold_round;
+  if(!strcmp(n,"natural-and-fold-head"))return natural_and_fold_head;
+  if(!strcmp(n,"natural-and-fold-congruence"))return natural_and_fold_congruence;
+  if(!strcmp(n,"natural-and-fold-split"))return natural_and_fold_split;
+  if(!strcmp(n,"natural-and-fold-member"))return natural_and_fold_member;
+  if(!strcmp(n,"list-and-fold-empty"))return list_and_fold_empty;
+  if(!strcmp(n,"list-and-fold-round"))return list_and_fold_round;
+  if(!strcmp(n,"list-and-fold-cons"))return list_and_fold_cons;
+  if(!strcmp(n,"list-and-fold-raw-cons"))return list_and_fold_raw_cons;
+  if(!strcmp(n,"list-and-fold-normalized"))return list_and_fold_normalized;
+  if(!strcmp(n,"list-and-fold-raw-concat"))return list_and_fold_raw_concat;
+  if(!strcmp(n,"list-and-fold-concat"))return list_and_fold_concat;
+  if(!strcmp(n,"natural-or-fold-zero"))return natural_or_fold_zero;
+  if(!strcmp(n,"natural-or-fold-successor"))return natural_or_fold_successor;
+  if(!strcmp(n,"natural-or-fold-singleton"))return natural_or_fold_singleton;
+  if(!strcmp(n,"natural-or-fold-head"))return natural_or_fold_head;
+  if(!strcmp(n,"natural-or-fold-congruence"))return natural_or_fold_congruence;
+  if(!strcmp(n,"natural-or-fold-round"))return natural_or_fold_round;
+  if(!strcmp(n,"list-or-fold-round"))return list_or_fold_round;
+  if(!strcmp(n,"list-or-fold-empty"))return list_or_fold_empty;
+  if(!strcmp(n,"list-or-fold-raw-cons"))return list_or_fold_raw_cons;
+  if(!strcmp(n,"list-or-fold-raw-concat"))return list_or_fold_raw_concat;
+  if(!strcmp(n,"list-or-fold-indexed"))return list_or_fold_indexed;
+  if(!strcmp(n,"natural-or-fold-recursion"))return natural_or_fold_recursion;
+  if(!strcmp(n,"natural-or-fold-upper-bound"))return natural_or_fold_upper_bound;
+  if(!strcmp(n,"natural-and-fold-round-map"))return natural_and_fold_round_map;
+  if(!strcmp(n,"natural-or-fold-scale"))return natural_or_fold_scale;
+  if(!strcmp(n,"finite-or-fold-scale"))return finite_or_fold_scale;
+  if(!strcmp(n,"finite-or-fold-upper-bound"))return finite_or_fold_upper_bound;
+  if(!strcmp(n,"finite-or-fold-image"))return finite_or_fold_image;
+  if(!strcmp(n,"finite-or-fold-union"))return finite_or_fold_union;
+  if(!strcmp(n,"finite-or-fold-product"))return finite_or_fold_product;
+  if(!strcmp(n,"finite-or-fold-singleton"))return finite_or_fold_singleton;
+  if(!strcmp(n,"finite-choice-or-fold-round"))return finite_choice_or_fold_round;
+  if(!strcmp(n,"finite-choice-or-fold-recursion-round"))return finite_choice_or_fold_recursion_round;
+  if(!strcmp(n,"list-head-or-empty"))return head_or_empty;
+  if(!strcmp(n,"list-head-or-cons"))return head_or_cons;
+  if(!strcmp(n,"list-structural-induction"))return structural_induction;
+  if(!strcmp(n,"list-snoc-induction"))return snoc_induction;
   if(!strcmp(n,"list-map-valid"))return map_valid;
   if(!strcmp(n,"list-map-length"))return map_length;
   if(!strcmp(n,"list-map-value"))return map_value;
+  if(!strcmp(n,"list-map-image"))return map_image;
   if(!strcmp(n,"list-map-singleton"))return map_singleton;
   if(!strcmp(n,"list-map-concat"))return map_concat;
   if(!strcmp(n,"list-map-cons"))return map_cons;
+  if(!strcmp(n,"list-map-snoc"))return map_snoc;
+  if(!strcmp(n,"list-map-prefix"))return map_prefix;
   if(!strcmp(n,"list-map-empty"))return map_empty;
   if(!strcmp(n,"list-cons-tail-value"))return cons_tail_value;
   if(!strcmp(n,"list-cons-equality"))return cons_equality;
   if(!strcmp(n,"list-concat-equality"))return concat_equality;
   if(!strcmp(n,"list-nonempty-decomposition"))return nonempty_decomposition;
+  if(!strcmp(n,"list-nonempty-snoc-decomposition"))return nonempty_snoc_decomposition;
+  if(!strcmp(n,"list-nonempty-valid"))return nonempty_valid;
   if(!strcmp(n,"list-tail-cons"))return tail_cons;
+  if(!strcmp(n,"list-tail-length-bound"))return tail_length_bound;
+  if(!strcmp(n,"list-tail-length-shorter"))return tail_length_shorter;
   if(!strcmp(n,"list-tail-empty"))return tail_empty;
   if(!strcmp(n,"list-tail-normalized"))return tail_normalized;
   if(!strcmp(n,"list-concat-image"))return concat_image;
@@ -954,6 +1131,7 @@ static Derivation derivation(const char *n) {
   if(!strcmp(n,"list-index-induction"))return list_index_induction;
   if(!strcmp(n,"bounded-induction"))return bounded_induction;
   if(!strcmp(n,"list-finite"))return list_finite;
+  if(!strcmp(n,"list-cyclic-index"))return cyclic_index;
   if(!strcmp(n,"list-image-finite"))return list_image_finite;
   if(!strcmp(n,"list-cardinality"))return list_cardinality;
   if(!strcmp(n,"list-image-cardinality"))return list_image_cardinality;
@@ -1006,6 +1184,15 @@ static Derivation derivation(const char *n) {
     return concat_assoc;
   if (!strcmp(n, "list-cons-normalized"))
     return cons_normalized;
+  if (!strcmp(n, "list-cons-concat"))return cons_concat;
+  if (!strcmp(n, "list-tail-bounded-value"))return tail_bounded_value;
+  if (!strcmp(n, "list-graph-shape"))return graph_shape;
+  if (!strcmp(n, "list-prefix-graph-cons"))return prefix_graph_cons;
+  if (!strcmp(n, "list-tail-prefix-graph"))return tail_prefix_graph;
+  if (!strcmp(n, "list-graph-cons"))return graph_cons;
+  if (!strcmp(n, "list-prefix-count-cons"))return prefix_count_cons;
+  if (!strcmp(n, "list-prefix-rank-cons"))return prefix_rank_cons;
+  if (!strcmp(n, "list-filter-count-cons"))return filter_count_cons;
   if (!strcmp(n, "list-cons-valid"))
     return cons_valid;
   if (!strcmp(n, "list-snoc-valid"))
@@ -1025,7 +1212,188 @@ bool list_proof_available(const DefinitionChallenge *c) {
   return c && derivation(c->name);
 }
 static void dependencies(const char *name) {
+  if(!strcmp(name,"list-map-collision-factor")){
+    const char *const laws[]={"list-empty","list-snoc-induction","list-map-valid","list-map-empty","list-map-snoc","list-map-normalized",
+      "list-map-image","list-map-concat","list-snoc-injective","list-first-matching-split","list-concat-injective-split",
+      "list-concat-assoc","list-snoc-cons","list-snoc-valid","list-snoc-normalized","list-singleton-valid",
+      "list-concat-empty-right","to-list-valid","to-list-identity","to-list-idempotent"};
+    for(unsigned i=0;i<sizeof(laws)/sizeof(*laws);++i)(void)require_list_theorem(state,list_challenge(laws[i]));
+    (void)fun_empty_properties();
+  }
   const char *deps[12] = {0};
+  if(!strncmp(name,"list-rotate-by-",15)){
+    (void)arithmetic("to-nat-identity",X,Y);
+    (void)arithmetic("to-nat-closed",X,Y);
+    (void)set_law("nat-zero",X,Y);
+    (void)set_law("nat-successor",X,Y);
+    (void)set_law("nat-recursion-zero",X,Y);
+    (void)arithmetic("nat-recursion-normalized-step",X,Y);
+    if(!strcmp(name,"list-rotate-by-head"))(void)arithmetic("nat-recursion-head",X,Y);
+  }
+  if(!strcmp(name,"list-cons-injective")||!strcmp(name,"list-path-cons")){
+    deps[0]="list-cons-length";deps[1]="list-cons-head";deps[2]="list-cons-valid";
+    deps[3]="list-cons-tail-value";deps[4]="list-length-natural";deps[5]="list-length-valid";
+    deps[6]="list-length-normalized";deps[7]="to-list-valid";
+    const char *rules[]={"nat-successor","nat-member","nat-predecessor","ordinal-successor-comparison",
+      "ordinal-zero-order","successor-nonzero","successor-injective"};
+    for(unsigned i=0;i<sizeof(rules)/sizeof(*rules);++i)(void)set_law(rules[i],X,Y);
+    (void)arithmetic("to-nat-identity",X,Y);
+    if(!strcmp(name,"list-cons-injective")){
+      (void)fun_injective_values(X,X,Y);
+      (void)fun_injective_from_values(X);
+      (void)fun_apply_range(X,Y);
+      (void)fun_range_evaluation(X);
+    }else{
+      deps[8]="to-list-identity";
+      (void)set_law("nat-zero",X,Y);
+    }
+  }
+  if(!strcmp(name,"list-last-or-empty"))deps[0]="list-length-empty";
+  if(!strcmp(name,"list-ordered-empty"))deps[0]="list-length-empty";
+  if(!strcmp(name,"list-prefix-take")){
+    deps[0]="list-graph-shape";deps[1]="to-list-identity";
+    (void)arithmetic("to-nat-identity",X,Y);
+    (void)fun_graph_value(state,X,Y,X);
+  }
+  if(!strcmp(name,"list-first-matching-split")){
+    const char *items[]={"list-structural-induction","list-cons-valid","list-cons-normalized","list-empty",
+      "to-list-valid","to-list-identity","list-cons-concat","list-concat-empty-left"};
+    memcpy(deps,items,sizeof(items));
+    (void)list_cons_image(state,X,Y);
+  }
+  if(!strcmp(name,"list-prefix-cons")){
+    const char *items[]={"list-cons-length","list-length-natural","list-cons-valid","list-cons-head","list-cons-tail-value",
+      "to-list-identity","to-list-valid","list-length-valid","list-length-normalized"};
+    memcpy(deps,items,sizeof(items));
+    const char *rules[]={"nat-successor","nat-member","nat-predecessor","ordinal-successor-comparison","ordinal-successor-subset"};
+    for(unsigned i=0;i<sizeof(rules)/sizeof(*rules);++i)(void)set_law(rules[i],X,Y);
+    (void)arithmetic("to-nat-identity",X,Y);
+  }
+  if(!strcmp(name,"list-cons-positive-in-tail")){
+    const char *items[]={"list-cons-length","list-length-natural","list-cons-valid","list-cons-head","list-cons-tail-value",
+      "to-list-identity","to-list-valid","list-length-valid","list-length-normalized"};
+    memcpy(deps,items,sizeof(items));
+    const char *rules[]={"nat-successor","nat-member","nat-predecessor","ordinal-successor-comparison"};
+    for(unsigned i=0;i<sizeof(rules)/sizeof(*rules);++i)(void)set_law(rules[i],X,Y);
+    (void)arithmetic("to-nat-identity",X,Y);(void)fun_apply_range(X,Y);
+  }
+  if(!strcmp(name,"list-prefix-cut")){
+    deps[0]="list-prefix-take";deps[1]="list-length-natural";deps[2]="list-length-valid";
+    deps[3]="list-length-normalized";deps[4]="to-list-valid";
+    const char *rules[]={"transitive-successor-subset","ordinal-difference-separation","nat-member",
+      "nat-successor","ordinal-zero-order","successor-nonzero","nat-successor-union"};
+    for(unsigned i=0;i<sizeof(rules)/sizeof(*rules);++i)(void)set_law(rules[i],X,Y);
+    (void)fun_apply_range(X,Y);
+  }
+  if(!strcmp(name,"list-prefix-range")||!strcmp(name,"list-prefix-injective")){
+    deps[0]="to-list-valid";deps[1]="list-length-normalized";deps[2]="list-length-valid";
+    (void)fun_apply_range(X,Y);
+    (void)fun_range_evaluation(X);
+    if(!strcmp(name,"list-prefix-injective")){
+      (void)fun_injective_values(X,X,Y);
+      (void)fun_injective_from_values(X);
+    }
+  }
+  if(!strcmp(name,"list-ordered-last")||!strcmp(name,"list-last-at-index")){
+    (void)set_law("successor-nonzero",X,Y);
+    (void)set_law("nat-successor-union",X,Y);
+    if(!strcmp(name,"list-ordered-last")){
+      deps[0]="to-list-valid";deps[1]="list-length-normalized";deps[2]="list-length-valid";deps[3]="list-length-natural";
+      const char *rules[]={"nat-member","successor-membership","nat-predecessor","ordinal-subset-order"};
+      for(unsigned i=0;i<sizeof(rules)/sizeof(*rules);++i)(void)set_law(rules[i],X,Y);
+      (void)fun_range_evaluation(X);
+    }
+  }
+  if(!strcmp(name,"list-snoc-prefix")||!strcmp(name,"list-snoc-injective")||
+     !strcmp(name,"list-path-snoc")||!strcmp(name,"list-path-snoc-split")){
+    deps[0]="list-snoc-valid";deps[1]="list-snoc-length";deps[2]="list-snoc-last";deps[3]="list-snoc-old-value";
+    deps[4]="list-length-natural";deps[5]="to-list-identity";
+    (void)arithmetic("to-nat-identity",X,Y);
+    (void)set_law("successor-membership",X,Y);
+    (void)set_law("successor-nonzero",X,Y);
+    (void)set_law("nat-successor-union",X,Y);
+    if(!strcmp(name,"list-path-snoc"))(void)set_law("nat-member",X,Y);
+    if(!strcmp(name,"list-path-snoc-split")){
+      deps[6]="list-snoc-prefix";deps[7]="list-prefix-path";
+      (void)set_law("nat-predecessor",X,Y);
+    }
+    if(!strcmp(name,"list-snoc-injective")){
+      deps[6]="to-list-valid";deps[7]="list-length-normalized";deps[8]="list-length-valid";
+      (void)fun_injective_values(X,X,Y);
+      (void)fun_injective_from_values(X);
+      (void)fun_apply_range(X,Y);
+    }
+  }
+  if(!strcmp(name,"list-snoc-cons"))deps[0]="list-cons-concat";
+  if(!strcmp(name,"list-snoc-normalized")){
+    deps[0]="list-concat-normalized";deps[1]="list-singleton-valid";deps[2]="to-list-identity";
+  }
+  if(!strncmp(name,"list-ordered-",13)&&strcmp(name,"list-ordered-empty")&&strcmp(name,"list-ordered-last")){
+    deps[0]="to-list-valid";deps[1]="list-length-normalized";deps[2]="list-length-valid";
+    (void)fun_apply_range(X,Y);
+    (void)fun_range_evaluation(X);
+    if(!strcmp(name,"list-ordered-cons")){
+      deps[3]="list-cons-length";deps[4]="list-cons-head";deps[5]="list-cons-valid";
+      deps[6]="list-cons-tail-value";deps[7]="list-length-natural";deps[8]="to-list-identity";
+      const char *rules[]={"nat-successor","nat-member","nat-predecessor","ordinal-successor-comparison",
+        "ordinal-successor-subset","ordinal-zero-order","successor-nonzero"};
+      for(unsigned i=0;i<sizeof(rules)/sizeof(*rules);++i)(void)set_law(rules[i],X,Y);
+      (void)arithmetic("to-nat-identity",X,Y);
+    }
+  }
+  if(!strcmp(name,"list-last-or-cons")){
+    deps[0]="list-cons-length";deps[1]="list-cons-head";deps[2]="list-cons-valid";
+    deps[3]="list-cons-tail-value";deps[4]="list-length-natural";deps[5]="to-list-identity";
+    const char *rules[]={"nat-successor-union","nat-predecessor","successor-nonzero","successor-membership"};
+    for(unsigned i=0;i<sizeof(rules)/sizeof(*rules);++i)(void)set_law(rules[i],X,Y);
+    (void)arithmetic("to-nat-identity",X,Y);
+  }
+  if(!strcmp(name,"list-last-or-member")){
+    deps[0]="list-length-natural";deps[1]="list-length-normalized";deps[2]="to-list-valid";deps[3]="list-length-valid";
+    (void)set_law("nat-predecessor",X,Y);
+    (void)set_law("successor-membership",X,Y);
+    (void)fun_apply_range(X,Y);
+  }
+  if(!strcmp(name,"list-last-or-snoc")){
+    deps[0]="list-snoc-length";deps[1]="list-snoc-last";deps[2]="list-snoc-valid";
+    deps[3]="list-length-natural";deps[4]="to-list-identity";
+    (void)set_law("nat-successor-union",X,Y);
+    (void)set_law("successor-nonzero",X,Y);
+    (void)arithmetic("to-nat-identity",X,Y);
+  }
+  if(!strcmp(name,"list-last-or-map")){
+    deps[0]="list-map-length";deps[1]="list-map-value";deps[2]="list-map-valid";
+    deps[3]="list-length-natural";deps[4]="to-list-identity";
+    (void)set_law("nat-predecessor",X,Y);
+    (void)set_law("successor-membership",X,Y);
+  }
+  if(!strcmp(name,"list-cycle-path")){
+    deps[0]="list-length-natural";
+    const char *rules[]={"nat-successor","nat-member","nat-predecessor","nat-successor-union","successor-membership",
+      "membership-irreflexive","ordinal-subset-order","transitive-successor-subset"};
+    for(unsigned i=0;i<sizeof(rules)/sizeof(*rules);++i)(void)set_law(rules[i],X,Y);
+    (void)arithmetic("to-nat-identity",X,Y);
+  }
+  if(!strcmp(name,"list-head-or-empty"))deps[0]="list-length-empty";
+  if(!strcmp(name,"list-head-or-cons")){
+    deps[0]="list-cons-length";deps[1]="list-length-natural";deps[2]="list-cons-valid";
+    deps[3]="to-list-identity";deps[4]="list-cons-head";
+    require_set_theory_theorem(state,set_theory_challenge("successor-nonzero"));
+    require_arithmetic_theorem(state,arithmetic_challenge("to-nat-identity"));
+  }
+  if(!strcmp(name,"list-structural-induction")||!strcmp(name,"list-snoc-induction")){
+    deps[0]=!strcmp(name,"list-snoc-induction")?"list-nonempty-snoc-decomposition":"list-nonempty-decomposition";
+    deps[1]="list-length-natural";
+    deps[2]="to-list-valid";deps[3]="list-length-valid";
+    require_set_theory_theorem(state,set_theory_challenge("nat-induction"));
+    require_set_theory_theorem(state,set_theory_challenge("successor-membership"));
+  }
+  if(!strcmp(name,"list-nonempty-snoc-decomposition")){
+    deps[0]="list-prefix-take";deps[1]="list-snoc-characterization";deps[2]="list-length-natural";
+    deps[3]="list-length-valid";deps[4]="to-list-valid";deps[5]="list-length-normalized";deps[6]="list-last-at-index";
+    (void)set_law("nat-predecessor",X,Y);
+    (void)arithmetic("to-nat-identity",X,Y);
+  }
   if(!strcmp(name,"list-concat-equality")){
     deps[0]="list-concat-left-value";deps[1]="list-concat-right-value";
     deps[2]="list-concat-length";deps[3]="list-concat-normalized";
@@ -1038,6 +1406,55 @@ static void dependencies(const char *name) {
   }
   if(!strcmp(name,"list-cons-equality")){deps[0]="list-cons-head";deps[1]="list-tail-cons";deps[2]="list-cons-normalized";}
   if(!strcmp(name,"list-cons-normalized")){deps[0]="to-list-identity";deps[1]="list-singleton-valid";deps[2]="list-concat-normalized";}
+  if(!strcmp(name,"list-cons-concat"))deps[0]="list-concat-assoc";
+  if(!strcmp(name,"list-graph-shape")){
+    deps[0]="list-length-valid";(void)fun_graph_function(state,X,Y);(void)fun_graph_domain(state,X,Y);
+  }
+  if(!strcmp(name,"list-prefix-count-cons")){
+    deps[0]="list-cons-valid";deps[1]="to-list-identity";
+    deps[2]="list-cons-head";deps[3]="list-cons-tail-value";
+    require_cardinal_theorem(state,cardinal_challenge("natural-filter-shift"));
+    (void)set_select_congruence(X,Y,Y);
+  }
+  if(!strcmp(name,"list-prefix-rank-cons")){
+    deps[0]="list-prefix-count-cons";deps[1]="list-length-natural";deps[2]="list-cons-length";
+    require_cardinal_theorem(state,cardinal_challenge("natural-filter-restrict"));
+    require_set_theory_theorem(state,set_theory_challenge("ordinal-successor-subset"));
+    require_set_theory_theorem(state,set_theory_challenge("nat-successor"));
+    require_arithmetic_theorem(state,arithmetic_challenge("to-nat-identity"));
+  }
+  if(!strcmp(name,"list-filter-count-cons")){
+    deps[0]="list-prefix-rank-cons";deps[1]="list-length-natural";deps[2]="list-cons-length";
+    require_arithmetic_theorem(state,arithmetic_challenge("to-nat-identity"));
+    (void)set_subset_reflexive(X);(void)set_lattice_selected(false,X,Y);
+  }
+  if(!strcmp(name,"list-graph-cons")){
+    deps[0]="list-graph-shape";deps[1]="list-cons-length";deps[2]="list-cons-valid";
+    deps[3]="list-cons-head";deps[4]="list-cons-tail-value";deps[5]="to-list-identity";
+    (void)set_law("nat-successor",X,Y);(void)set_law("nat-member",X,Y);(void)set_law("nat-cases",X,Y);
+    (void)set_law("ordinal-successor-comparison",X,Y);(void)arithmetic("to-nat-identity",X,Y);
+    (void)fun_graph_value(state,X,Y,X);
+  }
+  if(!strcmp(name,"list-prefix-graph-cons")){
+    deps[0]="list-graph-cons";deps[1]="list-cons-valid";deps[2]="to-list-identity";
+    deps[3]="list-cons-head";deps[4]="list-cons-tail-value";
+    (void)fun_graph_congruence(state,X,X,Y);
+  }
+  if(!strcmp(name,"list-tail-prefix-graph")){
+    deps[0]="list-cons-valid";deps[1]="to-list-identity";deps[2]="list-cons-tail-value";
+    (void)set_law("nat-member",X,Y);(void)arithmetic("int-add-comm",X,Y);
+    (void)arithmetic_natural_successor_add(state,logic_assume(nat(X)));
+    (void)fun_graph_congruence(state,X,X,Y);
+  }
+  if(!strcmp(name,"list-tail-bounded-value")){
+    deps[0]="list-nonempty-decomposition";deps[1]="list-tail-normalized";deps[2]="list-tail-empty";
+    deps[3]="list-length-empty";deps[4]="list-cons-tail-value";deps[5]="list-length-natural";
+    (void)set_law("ordinal-successor-comparison",X,Y);
+  }
+  if(!strcmp(name,"list-tail-length-bound")||!strcmp(name,"list-tail-length-shorter")){
+    deps[0]="list-nonempty-decomposition";deps[1]="list-tail-normalized";deps[2]="list-tail-empty";
+    deps[3]="list-length-empty";
+  }
   if(!strcmp(name,"list-cons-tail-value")) {
     deps[0]="list-concat-right-value";deps[1]="list-singleton-length";deps[2]="list-length-natural";
     require_set_theory_theorem(state,set_theory_challenge("nat-member"));
@@ -1056,6 +1473,7 @@ static void dependencies(const char *name) {
     (void)arithmetic_natural_successor_add(state,logic_assume(nat(X)));
     (void)fun_extensionality(X,Y);
   }
+  if(!strcmp(name,"list-nonempty-valid")){deps[0]="list-length-normalized";deps[1]="list-length-empty";}
   if(!strcmp(name,"list-tail-cons")) {
     deps[0]="list-cons-length";deps[1]="list-cons-valid";deps[2]="to-list-identity";
     deps[3]="to-list-valid";deps[4]="list-concat-right-value";deps[5]="list-singleton-length";
@@ -1066,7 +1484,77 @@ static void dependencies(const char *name) {
   if(!strcmp(name,"list-tail-empty"))deps[0]="list-length-empty";
   if(!strcmp(name,"list-tail-normalized")){deps[0]="list-length-normalized";deps[1]="to-list-idempotent";}
 
+  if(!strcmp(name,"list-cyclic-index")){
+    deps[0]="list-length-natural";
+    const char*names[]={"nat-member","ordinal-successor-comparison","successor-membership","ordinal-zero-order"};
+    for(unsigned i=0;i<4;++i)require_set_theory_theorem(state,set_theory_challenge(names[i]));
+    require_arithmetic_theorem(state,arithmetic_challenge("to-nat-identity"));
+  }
   if(!strcmp(name,"list-index-induction")){deps[0]="bounded-induction";deps[1]="list-length-natural";}
+  if(!strcmp(name,"list-simple-path-closed-range")||!strcmp(name,"list-path-closed-range")||
+     !strcmp(name,"list-simple-path-value-predecessor")){
+    deps[0]="bounded-induction";deps[1]="list-length-natural";deps[2]="list-length-valid";
+    deps[3]="list-length-normalized";deps[4]="to-list-valid";
+    const char *rules[]={"nat-member","ordinal-successor-comparison","transitive-successor-subset"};
+    for(unsigned i=0;i<sizeof(rules)/sizeof(*rules);++i)(void)set_law(rules[i],X,Y);
+    (void)fun_apply_range(X,Y);
+    (void)fun_range_evaluation(X);
+    if(strcmp(name,"list-path-closed-range")){
+      const char *simpleRules[]={"nat-predecessor","successor-membership","membership-irreflexive"};
+      for(unsigned i=0;i<sizeof(simpleRules)/sizeof(*simpleRules);++i)(void)set_law(simpleRules[i],X,Y);
+      (void)fun_injective_values(X,X,Y);
+    }
+  }
+  if(!strcmp(name,"list-path-value-successor")){
+    deps[0]="list-last-at-index";deps[1]="list-length-natural";
+    const char *rules[]={"nat-member","nat-successor","transitive-successor-subset","ordinal-subset-order"};
+    for(unsigned i=0;i<sizeof(rules)/sizeof(*rules);++i)(void)set_law(rules[i],X,Y);
+  }
+  if(!strcmp(name,"list-path-membership-outside")||!strcmp(name,"list-path-membership-inside")){
+    deps[0]="list-path-closed-range";deps[1]="list-length-natural";deps[2]="list-length-valid";
+    deps[3]="list-length-normalized";deps[4]="to-list-valid";
+    (void)set_law("ordinal-zero-order",X,Y);(void)fun_range_evaluation(X);(void)fun_apply_range(X,Y);
+  }
+  if(!strcmp(name,"list-concat-cons-shorter")){
+    deps[0]="list-cons-length";deps[1]="list-concat-length";deps[2]="list-length-natural";
+    const char *const rules[]={"nat-zero","nat-successor","ordinal-successor-comparison"};
+    for(unsigned i=0;i<sizeof(rules)/sizeof(*rules);++i)(void)set_law(rules[i],X,Y);
+    const char *const arith[]={"to-nat-identity","natural-add-membership","int-add-comm"};
+    for(unsigned i=0;i<sizeof(arith)/sizeof(*arith);++i)(void)arithmetic(arith[i],X,Y);
+    (void)arithmetic_successor_zero(state);
+    (void)arithmetic_natural_successor_add(state,logic_assume(nat(X)));
+  }
+  if(!strcmp(name,"list-concat-block-lengths")){
+    deps[0]="list-concat-length";deps[1]="list-length-natural";
+    const char *const arith[]={"natural-add-membership","int-add-zero-right","int-natural","to-int-identity","int-add-comm","int-add-assoc"};
+    for(unsigned i=0;i<sizeof(arith)/sizeof(*arith);++i)(void)arithmetic(arith[i],X,Y);
+    (void)set_law("nat-zero",X,Y);
+  }
+  if(!strcmp(name,"list-concat-path")||!strcmp(name,"list-concat-path-split")||!strcmp(name,"list-concat-injective")||
+     !strcmp(name,"list-concat-injective-split")||
+     !strcmp(name,"list-concat-right-last")||!strcmp(name,"list-concat-ordered-right")){
+    deps[0]="list-concat-valid";deps[1]="list-concat-length";deps[2]="to-list-identity";
+    deps[3]="list-length-natural";deps[4]="list-concat-left-value";deps[5]="list-concat-right-value";
+    (void)arithmetic("natural-add-interval",X,Y);
+    const char *rules[]={"nat-member","nat-successor","nat-zero","nat-predecessor",
+      "successor-membership","transitive-successor-subset","ordinal-subset-order"};
+    for(unsigned i=0;i<sizeof(rules)/sizeof(*rules);++i)(void)set_law(rules[i],X,Y);
+    const char *arith[]={"natural-add-membership","to-int-identity","int-natural","int-add-zero-right","int-add-succ-right","int-succ-natural"};
+    for(unsigned i=0;i<sizeof(arith)/sizeof(*arith);++i)(void)arithmetic(arith[i],X,Y);
+    if(!strcmp(name,"list-concat-path")||!strcmp(name,"list-concat-path-split")||
+       !strcmp(name,"list-concat-right-last"))deps[6]="list-last-at-index";
+    if(!strcmp(name,"list-concat-path-split"))(void)set_law("ordinal-zero-order",X,Y);
+    if(!strcmp(name,"list-concat-injective")||!strcmp(name,"list-concat-injective-split")){
+      deps[6]="list-length-valid";deps[7]="list-length-normalized";deps[8]="to-list-valid";
+      (void)fun_injective_values(X,X,Y);(void)fun_injective_from_values(X);
+      (void)fun_apply_range(X,Y);(void)fun_range_evaluation(X);
+    }
+    if(!strcmp(name,"list-concat-injective-split"))(void)arithmetic("int-add-cancel-left",X,Y);
+  }
+  if(!strcmp(name,"list-ordered-from-head")){
+    deps[0]="list-length-valid";deps[1]="list-length-normalized";deps[2]="to-list-valid";
+    (void)fun_range_evaluation(X);
+  }
   if(!strcmp(name,"list-concat-image")) {deps[0]="list-concat-valid";deps[1]="to-list-valid";deps[2]="list-length-valid";deps[3]="list-concat-length";deps[4]="list-concat-left-value";deps[5]="list-concat-right-value";(void)fun_range_evaluation(X);}
   if(!strcmp(name,"list-snoc-image")) {deps[0]="list-concat-image";deps[1]="list-singleton-image";deps[2]="list-singleton-valid";deps[3]="to-list-identity";}
 
@@ -1162,6 +1650,10 @@ static void dependencies(const char *name) {
     deps[0] = "list-length-normalized";
     deps[1] = "to-list-idempotent";
   }
+  if(!strcmp(name,"list-map-image")){
+    deps[0]="list-map-valid";deps[1]="list-map-length";deps[2]="list-map-value";
+    deps[3]="to-list-valid";deps[4]="to-list-identity";(void)fun_range_evaluation(X);
+  }
   if(!strcmp(name,"list-map-empty"))deps[0]="list-length-empty";
   for (unsigned i = 0; i < 12 && deps[i]; ++i)
     require_list_theorem(state, list_challenge(deps[i]));
@@ -1187,6 +1679,7 @@ static Theorem build(void *data) {
   dependencies(r->c->name);
   finite_list_dependencies(r->c->name);
   map_dependencies(r->c->name);
+  boolean_fold_dependencies(r->c->name);
   (void)ite_same_then(X, Y, X, Y);
   FolOperator ops[] = {{require_is_list(state), 0, 1},
                        {require_to_list(state), 0, 1},
@@ -1205,7 +1698,18 @@ static Theorem build(void *data) {
                        {require_natural_successor(state), 0, 1}};
   FolFold folds[15];
   fol_operators_begin(folds, 15, ops);
-  FolFold map_fold;bool mapping=!strncmp(r->c->name,"list-map-",9);
+  bool boolean_fold=strstr(r->c->name,"-fold-")!=NULL;
+  FolFold boolean_folds[9];
+  if(boolean_fold){FolOperator ops[]={{require_natural_and_fold(state),2,2},
+    {require_natural_recursion(state),2,2},{require_successor(state),0,1}};
+    fol_operators_begin(boolean_folds,3,ops);
+    fol_fold_function_data_begin(boolean_folds+3,require_natural_recursion(state));
+    fol_fold_function_data_begin(boolean_folds+4,require_natural_and_fold(state));
+    fol_fold_function_data_begin(boolean_folds+5,require_list_and_fold(state));
+    fol_fold_begin(boolean_folds+6,require_function_image(state));
+    fol_fold_function_data_begin(boolean_folds+7,require_natural_or_fold(state));
+    fol_fold_function_data_begin(boolean_folds+8,require_list_or_fold(state));}
+  FolFold map_fold;bool mapping=!strncmp(r->c->name,"list-map-",9)||!strcmp(r->c->name,"list-last-or-map");
   if(mapping){FolOperator op={require_list_map(state),2,2};fol_operators_begin(&map_fold,1,&op);}
   bool shortcut = !strncmp(r->c->name, "list-cons-", 10) ||
                   !strncmp(r->c->name, "list-snoc-", 10);
@@ -1214,7 +1718,7 @@ static Theorem build(void *data) {
     fol_unfold_begin(&shortcut_fold, !strncmp(r->c->name, "list-cons-", 10)
                                          ? require_list_cons(state)
                                          : require_list_snoc(state));
-  FolFold cardinalFolds[2];bool cardinalInterface=!strcmp(r->c->name,"list-finite")||!strcmp(r->c->name,"list-image-finite")||!strcmp(r->c->name,"list-cardinality")||!strcmp(r->c->name,"list-image-cardinality")||!strncmp(r->c->name,"finite-list-",12);
+  FolFold cardinalFolds[2];bool cardinalInterface=!strcmp(r->c->name,"list-finite")||!strcmp(r->c->name,"list-image-finite")||!strcmp(r->c->name,"list-cardinality")||!strcmp(r->c->name,"list-image-cardinality")||!strcmp(r->c->name,"list-injective-range-count")||!strncmp(r->c->name,"finite-list-",12);
   if(cardinalInterface){fol_fold_begin(cardinalFolds,require_finite(state));fol_fold_begin(cardinalFolds+1,require_cardinality(state));}
   proof_profile_enter(r->c->name);
   Theorem t = proof_equation(derivation(r->c->name)()),
@@ -1226,6 +1730,7 @@ static Theorem build(void *data) {
   if (shortcut)
     fol_fold_end(&shortcut_fold);
   if(mapping)fol_operators_end(&map_fold,1);
+  if(boolean_fold){for(unsigned i=9;i-->3;)fol_fold_end(boolean_folds+i);fol_operators_end(boolean_folds,3);}
   fol_operators_end(folds, 15);
   state = previous;
   return t;
@@ -1257,6 +1762,26 @@ Theorem list_equation(DefinitionState *s, const char *n, Symbol a, Symbol b) {
 Theorem list_function(DefinitionState *s,Symbol x,Theorem is_list) {
   DefinitionState *previous=state;state=s;
   Theorem t=logic_and_left(list_parts(x,is_list));state=previous;return t;
+}
+Theorem list_index_range(DefinitionState*s,Symbol word,Symbol index,Theorem valid,Theorem bound){
+ ScratchMark mark=theory_scratch_mark();
+ Theorem function=list_function(s,word,valid),domain=use_truth(list_truth(s,"list-length-valid",word,Y),valid);
+ bound=fol_eq_rewrite_bounded(bound,fol_object_congruence(domain,set_in(ctx_lift(index),context.Bvar0)),NULL);
+ Theorem result=use_truth(proof_equation(fun_apply_range(word,index)),bool_implications_conjoin(function,bound));
+ FolFold raw[2];fol_unfold_begin(&raw[0],require_graph_apply(s));fol_unfold_begin(&raw[1],require_function_image(s));
+ result=fol_align_conclusion(result,set_in(term(require_graph_apply(s),word,index),unary(require_function_image(s),word)));
+ fol_fold_end(&raw[1]);fol_fold_end(&raw[0]);return theory_scratch_return(mark,result);
+}
+Theorem list_range_witness(DefinitionState*s,Symbol word,Symbol value,Theorem member,Symbol*index){
+ ScratchMark mark=theory_scratch_mark();Symbol normal=unary(require_to_list(s),word),guard=get_thm(member)->x;
+ Theorem function=list_function(s,normal,logic_from_truth(guard,list_truth(s,"to-list-valid",word,Y)));
+ FolFold raw;fol_unfold_begin(&raw,require_function_image(s));
+ Theorem origin=fun_range_witness(normal,value,function,member,index);fol_fold_end(&raw);
+ fol_unfold_begin(&raw,require_list_length(s));
+ Theorem bound=fol_align_conclusion(logic_and_left(origin),set_in(*index,unary(require_list_length(s),word)));fol_fold_end(&raw);
+ fol_unfold_begin(&raw,require_graph_apply(s));
+ Theorem entry=fol_align_conclusion(logic_and_right(origin),eq_value(value,term(require_graph_apply(s),normal,*index)));fol_fold_end(&raw);
+ return theory_scratch_return(mark,bool_implications_conjoin(bound,entry));
 }
 Theorem list_from_function(DefinitionState *s,Symbol x,Theorem function,Theorem natural_domain) {
   DefinitionState *previous=state;state=s;
@@ -1305,4 +1830,91 @@ Theorem list_empty_from_length(DefinitionState*s,Symbol x,Theorem zero_length){
   ThmBody r=app(get_thm(rule)->f,boolean.Impl);
   Theorem t=logic_apply(logic_from_truth(get_thm(zero_length)->x,rule),fol_align_conclusion(zero_length,r.x));
   return theory_scratch_return(mark,t);
+}
+static Theorem cons_image_build(void*data){
+ DefinitionState*previous=state;state=data;
+ Symbol image=require_function_image(state),single=require_list_singleton(state),c=require_list_cons(state),one=unary(single,X);
+ Theorem fixed=use("to-list-identity",one,Y,logic_from_truth(boolean.True,truth("list-singleton-valid",X,Y)));
+ Theorem oneImage=chain(proof_diagonal_congruence(image,exact(logic_close(fixed))),eq_law("list-singleton-image",X,Y));
+ if(get_thm(oneImage)->f!=set_singleton(X))
+  oneImage=chain(oneImage,proof_equation(theory_node(get_thm(oneImage)->f).definition));
+ Theorem cd=opened(c,X,Y);ThmBody catBody=app(get_thm(cd)->f,require_list_concat(state));
+ if(catBody.x!=one){
+  Theorem alias=proof_equation(theory_node(catBody.x).definition);
+  cd=chain(cd,proof_congruence(require_list_concat(state),alias,proof_refl(Y)));
+ }
+ Theorem t=proof_diagonal_congruence(image,cd);
+ t=chain(t,eq_law("list-concat-image",one,Y));
+ t=chain(t,proof_congruence(sets.Union2,oneImage,proof_refl(unary(image,norm(Y)))));
+ state=previous;return t;
+}
+Theorem list_cons_image(DefinitionState*s,Symbol head,Symbol tail){
+ Symbol image=require_function_image(s),c=require_list_cons(s),normal=require_to_list(s);
+ (void)list_truth(s,"list-singleton-valid",X,Y);
+ (void)list_truth(s,"to-list-identity",X,Y);
+ (void)list_equation(s,"list-singleton-image",X,Y);
+ (void)list_equation(s,"list-concat-image",X,Y);
+ FolOperator ops[]={{image,0,1},{c,0,2},{normal,0,1},{require_list_singleton(s),0,1},{require_list_concat(s),0,2}};
+ FolFold folds[5];fol_operators_begin(folds,5,ops);
+ Symbol left=unary(image,term(c,X,Y)),right=set_union2(set_singleton(X),unary(image,unary(normal,Y)));
+ Theorem t=lemma_require("lemma.lists.cons-image.v1",(ThmBody){left,right,X,Y},cons_image_build,s);
+ t=proof_equation(proof_template_instantiate(t,head,tail));fol_operators_end(folds,5);return t;
+}
+
+static Theorem graph_snoc_build(void*data){
+ DefinitionState*previous=state;state=data;
+ Symbol graph=require_function_graph(state),succ=require_successor(state),next=require_natural_successor(state),n=X,body=Y,g=nat(n),sn=unary(succ,n),f=term(graph,n,body),larger=term(graph,sn,body),value=ctx_let(n,body);
+ Theorem number=logic_assume(g),shape=use("list-graph-shape",n,body,number),length=logic_and_right(shape),normal=use("to-list-identity",f,Y,logic_and_left(shape));
+ Theorem lengthnext=equal_chain(map(next,length),equal_chain(under(g,opened(next,n,n)),map(succ,use_truth(arithmetic("to-nat-identity",n,Y),number))));
+ Theorem domain=equal_chain(logic_from_truth(g,proof_equation(fun_graph_domain(state,sn,body))),logic_eq_symmetry(lengthnext));
+ Theorem rule=truth("list-snoc-characterization",term(boolean.Pair,f,value),larger);ThmBody prem=app(app(get_thm(rule)->f,boolean.Impl).x,boolean.And),rest=app(prem.y,boolean.And);Symbol q=app(rest.y,boolean.And).x,i=fol_witness(q,false),h=both(g,set_in(i,len(f)));
+ Theorem im=fol_eq_rewrite_bounded(logic_and_right(logic_assume(h)),arg(sets.In,logic_weaken(h,length),i,true),NULL);
+ Theorem sm=fol_rewrite_reverse(logic_or_intro(im,eq_value(i,n),false),exact(set_law("successor-membership",n,i)));
+ Theorem left=graph_cons_value(sn,body,i,sm),right=equal_chain(arg(require_graph_apply(state),logic_weaken(h,normal),i,false),graph_cons_value(n,body,i,im));
+ Theorem old=fol_all_intro(q,logic_curry(equal_chain(left,logic_eq_symmetry(right))));
+ Theorem self=logic_from_truth(g,proof_equation(eq_reflexive(n))),nm=fol_rewrite_reverse(logic_or_intro(self,set_in(n,n),true),exact(set_law("successor-membership",n,n)));
+ Theorem last=equal_chain(arg(require_graph_apply(state),length,larger,true),graph_cons_value(sn,body,n,nm));
+ Theorem result=use_truth(rule,bool_implications_conjoin(logic_from_truth(g,proof_equation(fun_graph_function(state,sn,body))),bool_implications_conjoin(domain,bool_implications_conjoin(old,last))));
+ state=previous;return proof_equation(result);
+}
+Theorem list_graph_snoc(DefinitionState*s,Symbol n,Symbol body){
+ (void)list_truth(s,"list-graph-shape",X,Y);(void)list_truth(s,"to-list-identity",X,Y);(void)list_truth(s,"list-snoc-characterization",X,Y);
+ Symbol graph=require_function_graph(s),succ=require_successor(s),snoc=require_list_snoc(s),nat=require_natural(s);
+ FolOperator ops[]={{graph,2,2},{succ,0,1},{snoc,0,2},{nat,0,1},{require_list_length(s),0,1},{require_graph_apply(s),0,2},{require_to_list(s),0,1}};FolFold folds[7];fol_operators_begin(folds,7,ops);
+ Symbol formula=term(boolean.Impl,unary(nat,X),eq_value(term(graph,unary(succ,X),Y),term(snoc,term(graph,X,Y),ctx_let(X,Y))));
+ Theorem t=lemma_require("lemma.lists.graph-snoc.v1",(ThmBody){boolean.True,formula,X,Y},graph_snoc_build,s);
+ t=proof_equation(proof_template_instantiate(t,n,body));fol_operators_end(folds,7);return t;
+}
+
+typedef struct { DefinitionState *s; bool right; } ConcatIndexRequest;
+static Theorem concat_index_build(void *data){
+  ConcatIndexRequest *v=data;DefinitionState *previous=state;state=v->s;
+  Symbol a=boolean.P0,b=boolean.P1,n=len(a),m=len(b),g=set_in(Y,v->right?m:n);
+  Theorem nn=length_nat(a,g),nm=length_nat(b,g),member=logic_assume(g),result;
+  if(v->right)result=logic_and_left(logic_and_left(sum_right(n,m,Y,nn,nm,member)));
+  else result=sum_left(n,Y,sum_partition(n,m,nn,nm),member);
+  Symbol index=v->right?add(n,Y):Y;
+  Theorem size=under(g,eq_law("list-concat-length",a,b));
+  result=fol_eq_rewrite_bounded(result,arg(sets.In,logic_eq_symmetry(size),index,true),NULL);
+  state=previous;return proof_equation(result);
+}
+Theorem list_concat_index(DefinitionState *s,Symbol a,Symbol b,Symbol index,
+                          Theorem member,bool right){
+  ScratchMark mark=theory_scratch_mark();
+  (void)list_truth(s,"list-length-natural",X,Y);
+  (void)list_equation(s,"list-concat-length",X,Y);
+  (void)require_arithmetic_theorem(s,arithmetic_challenge("natural-add-interval"));
+  Symbol length=require_list_length(s),concat=require_list_concat(s),plus=require_integer_add(s);
+  FolOperator ops[]={{length,0,1},{concat,0,2},{plus,0,2},{require_to_list(s),0,1}};
+  FolFold scopes[4];fol_operators_begin(scopes,4,ops);
+  Symbol left=boolean.P0,other=boolean.P1,n=unary(length,left),m=unary(length,other),
+    at=right?term(plus,n,Y):Y,inside=set_in(at,unary(length,term(concat,left,other))),
+    formula=term(boolean.Impl,set_in(Y,right?m:n),inside);
+  ConcatIndexRequest context={s,right};
+  Theorem law=lemma_require(right?"lemma.lists.concat-index-right.v1":"lemma.lists.concat-index-left.v1",
+    (ThmBody){boolean.True,formula,X,Y},concat_index_build,&context);
+  law=proof_equation(proof_template_instantiate(law,term(boolean.Pair,a,b),index));
+  ThmBody premise=app(get_thm(law)->f,boolean.Impl);
+  Theorem result=logic_apply(logic_from_truth(get_thm(member)->x,law),fol_align_conclusion(member,premise.x));
+  fol_operators_end(scopes,4);return theory_scratch_return(mark,result);
 }

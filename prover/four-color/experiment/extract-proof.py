@@ -15,6 +15,10 @@ import re
 import subprocess
 import tempfile
 
+_spec = importlib.util.spec_from_file_location('checkpoint_journal', Path(__file__).with_name('checkpoint-journal.py'))
+_journal = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_journal)
+
 
 def digest(path):
     value = hashlib.sha256()
@@ -54,6 +58,9 @@ def manifest(directory):
             raise ValueError(f'checkpoint chunk missing or not a regular file: {chunk}')
     if sum(row['bytes'] for row in rows) != total:
         raise ValueError(f'chunk byte counts do not add up in {path}')
+    if value.get('version') == 2:
+        _journal.verify_chunks(directory, rows, total, value['stored_bytes'])
+        _journal.verify_prefix(directory, value['prefix_sha256'], value['identity'])
     return value
 
 
@@ -101,6 +108,8 @@ def extract(directory, output):
                         process.wait()
                 stream.flush()
                 os.fsync(stream.fileno())
+            if data.get('version') == 2 and sha.hexdigest() != data['sha256']:
+                raise ValueError('reconstructed proof SHA-256 mismatch')
             # Atomic, no-overwrite publication, including if another process
             # creates output while we are extracting. No second full-size copy.
             os.link(temporary, output)

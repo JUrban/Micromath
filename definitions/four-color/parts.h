@@ -18,6 +18,10 @@ enum { PT_EMPTY,PT_CONTAINS,PT_SUBSET,PT_DISJOINT,PT_MEET,PT_SAME,
  PT_SPLIT_ROW,PT_SPLIT_ALL,PT_ROT_ROW,PT_ROT_ALL,PT_FIT_ROW,PT_FIT_ALL,
  PT_SHIFT_ROW,PT_SHIFT_ALL,PT_CHECK,PT_FIT,PT_SHIFT_FIT,PT_INSTANCE,PT_CONCLUSION,PT_SAMPLE,PT_OPS };
 Symbol four_color_parts_require(DefinitionState *,unsigned);
+Symbol four_color_part_rotation_certificate(DefinitionState *,Symbol box,Symbol rotated,Symbol cut);
 const char *four_color_parts_name(unsigned);
 bool four_color_parts_fold(unsigned,unsigned *row,unsigned *mode);
+Symbol require_part_observation_fit(DefinitionState *);
+Symbol four_color_part_observation_fit_body(DefinitionState *);
+Symbol four_color_part_observation_prefix_body(DefinitionState *);
 #endif

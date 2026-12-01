@@ -1,4 +1,4 @@
-"""Defined flip programs: all schemas checked under two generic interfaces."""
+"""Flip compiler from ordinary finitary program equations; both replay checkers."""
 from pathlib import Path
 import json
 import re
@@ -56,10 +56,10 @@ with tempfile.TemporaryDirectory(prefix='flip-schema-', dir=BASE) as temp:
         inventory = prefix.with_suffix('.assumptions').read_text()
         assert ('flip-empty ' in inventory) == admitted
         assert ('flip-cons ' in inventory) == admitted
-        assert ('program-run-cons ' in inventory) != admitted
-        assert ('program-run-identity ' in inventory) != admitted
+        assert 'program-run-cons ' not in inventory
+        assert 'program-run-identity ' not in inventory
         assert 'program-run-empty ' not in inventory
         assert report['flip_repeat_steps'] == 0
         assert (report['flip_schema_steps'] > 0) != admitted
         check(prefix, d)
-print('Flip schemas: all four letters, six palettes, inactive/self transitions, identity and fourteen-port masks; both checkers passed. Two generic induction interfaces remain admitted.')
+print('Flip schemas: all four letters, six palettes, inactive/self transitions, identity and fourteen-port masks; both checkers passed. Standalone schemas have no extra assumptions; compiled experiments prove both generic interfaces.')

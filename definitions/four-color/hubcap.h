@@ -11,4 +11,9 @@ enum { HC_WEIGHT_ROW,HC_WEIGHT_SUM,HC_COVER_ROW,HC_COVER_ALL,
 Symbol four_color_hubcap_require(DefinitionState *,unsigned);
 const char *four_color_hubcap_name(unsigned);
 bool four_color_hubcap_fold(unsigned,unsigned *row,unsigned *mode);
+Symbol four_color_hubcap_weight_sum_body(DefinitionState *);
+Symbol four_color_hubcap_positive_sum_body(DefinitionState *);
+Symbol four_color_hubcap_negative_sum_body(DefinitionState *);
+Symbol four_color_hubcap_total_sum_body(DefinitionState *);
+Symbol four_color_hubcap_weighted_aggregation_body(DefinitionState *);
 #endif

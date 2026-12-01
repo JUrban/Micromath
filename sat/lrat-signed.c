@@ -6,14 +6,14 @@ static Theorem *lifted;
 
 static size_t node(Clause *c, Symbol symbol, Theorem d, size_t left, size_t right, size_t index,
                    bool negative, unsigned signs) {
-  size_t i = c->used++;
-  c->nodes[i] = (Node){.symbol = symbol,
-                       .definition = d ? theory_retain(d) : 0,
-                       .left = left,
-                       .right = right,
-                       .index = index,
-                       .negative = negative,
-                       .signs = signs};
+  size_t i = c->proof->used++;
+  c->proof->nodes[i] = (Node){.symbol = symbol,
+                              .definition = d ? theory_retain(d) : 0,
+                              .left = left,
+                              .right = right,
+                              .index = index,
+                              .negative = negative,
+                              .signs = signs};
   return i;
 }
 
@@ -44,7 +44,7 @@ static size_t import_tree(Clause *c, Symbol loaded, bool root, size_t *position,
   theory_require(d && h.f == boolean.Or, "snapshot clause tree matches its literals");
   size_t a = import_tree(c, h.x, false, position, NULL);
   size_t b = import_tree(c, h.y, false, position, NULL);
-  Node na = c->nodes[a], nb = c->nodes[b];
+  Node na = c->proof->nodes[a], nb = c->proof->nodes[b];
   unsigned signs = na.negative + 2 * nb.negative;
   if (conversion)
     *conversion = 0;
@@ -61,7 +61,7 @@ static size_t build_tree(Clause *c, size_t first, size_t count) {
   }
   size_t left = count / 2 + count % 2;
   size_t a = build_tree(c, first, left), b = build_tree(c, first + left, count - left);
-  Node na = c->nodes[a], nb = c->nodes[b];
+  Node na = c->proof->nodes[a], nb = c->proof->nodes[b];
   unsigned signs = na.negative + 2 * nb.negative;
   Theorem d = proof_app(signed_operator(signs), na.symbol, nb.symbol);
   Symbol result = get_thm(d)->out;
@@ -69,16 +69,17 @@ static size_t build_tree(Clause *c, size_t first, size_t count) {
 }
 
 void lrat_signed_build(Clause *c, Numbers list, Symbol loaded) {
+  lrat_clause_prepare(c);
   c->literals = list;
   theory_require(list.n <= (SIZE_MAX - 3) / 2, "clause tree capacity");
-  c->nodes = alloc(2 * list.n + 3, sizeof(*c->nodes));
+  c->proof->nodes = alloc(2 * list.n + 3, sizeof(*c->proof->nodes));
   if (loaded) {
     size_t position = 0;
-    c->root = import_tree(c, loaded, true, &position, &c->conversion);
+    c->proof->root = import_tree(c, loaded, true, &position, &c->proof->conversion);
     theory_require(position == list.n, "snapshot clause has too few literals");
   } else
-    c->root = build_tree(c, 0, list.n);
-  c->symbol = c->nodes[c->root].symbol;
+    c->proof->root = build_tree(c, 0, list.n);
+  c->proof->symbol = c->proof->nodes[c->proof->root].symbol;
 }
 
 Clause *lrat_signed_new(uint64_t id, Numbers list, Symbol loaded) {
@@ -112,7 +113,7 @@ static Theorem known_fact(int64_t lit) {
 }
 
 static void assumptions(Clause *c, size_t i, Theorem fact) {
-  Node *n = c->nodes + i;
+  Node *n = c->proof->nodes + i;
   if (n->left == SIZE_MAX) {
     if (n->index != SIZE_MAX) {
       int64_t lit = c->literals.v[n->index];
@@ -134,7 +135,7 @@ static void assumptions(Clause *c, size_t i, Theorem fact) {
 
 static Theorem collapse(Clause *c, size_t i, Symbol mask) {
   ScratchMark mark = theory_scratch_mark();
-  Node *n = c->nodes + i;
+  Node *n = c->proof->nodes + i;
   Theorem result;
   if (n->left == SIZE_MAX) {
     if (n->index == SIZE_MAX || c->literals.v[n->index] == 0)
@@ -156,7 +157,7 @@ static Theorem collapse(Clause *c, size_t i, Symbol mask) {
 
 static Theorem descend_unit(Clause *c, size_t i, size_t target, Theorem premise) {
   ScratchMark mark = theory_scratch_mark();
-  Node *n = c->nodes + i;
+  Node *n = c->proof->nodes + i;
   if (i == target)
     return theory_scratch_return(mark, premise);
   bool right = target > n->left;
@@ -173,9 +174,9 @@ Theorem lrat_signed_contradiction(Theorem truth, Theorem falsity, bool negative)
 }
 
 static Theorem clause_premise(Clause *c) {
-  if (c->truth)
-    return signed_truth(lrat_state.environment, c->truth);
-  return signed_weaken(c->absorption, lrat_state.environment_app);
+  if (c->proof->truth)
+    return signed_truth(lrat_state.environment, c->proof->truth);
+  return signed_weaken(c->proof->absorption, lrat_state.environment_app);
 }
 
 /* Units and all intermediate selected branches stay in their signed
@@ -189,13 +190,14 @@ Theorem lrat_signed_propagate(Clause *c, int64_t unit) {
       known_fact(c->literals.v[i]);
   }
   ScratchMark mark = theory_scratch_mark();
-  Theorem premise = (unit && occurrences == 1 && c->nodes[c->root].left != SIZE_MAX && c->truth)
-                        ? c->truth
+  Theorem premise = (unit && occurrences == 1 && c->proof->nodes[c->proof->root].left != SIZE_MAX &&
+                     c->proof->truth)
+                        ? c->proof->truth
                         : clause_premise(c);
   theory_require(++hint_id != 0, "hint generation overflow");
   if (!unit || occurrences == 1) {
-    for (size_t i = 0; i < c->used; ++i) {
-      Node n = c->nodes[i];
+    for (size_t i = 0; i < c->proof->used; ++i) {
+      Node n = c->proof->nodes[i];
       if (n.index == SIZE_MAX)
         continue;
       int64_t lit = c->literals.v[n.index];
@@ -210,10 +212,11 @@ Theorem lrat_signed_propagate(Clause *c, int64_t unit) {
     Theorem result;
     if (unit) {
       theory_require(target != SIZE_MAX, "unit descent target");
-      result = descend_unit(c, c->root, target, premise);
+      result = descend_unit(c, c->proof->root, target, premise);
     } else
-      result = lrat_signed_contradiction(premise, collapse(c, c->root, lrat_state.environment),
-                                         c->nodes[c->root].negative);
+      result =
+          lrat_signed_contradiction(premise, collapse(c, c->proof->root, lrat_state.environment),
+                                    c->proof->nodes[c->proof->root].negative);
     return theory_scratch_return(mark, result);
   }
   /* Repeated unknown occurrences can straddle both branches. Falsify the
@@ -231,8 +234,10 @@ Theorem lrat_signed_propagate(Clause *c, int64_t unit) {
     lifted[k] = lit == unit ? signed_block(mask) : signed_weaken(known_fact(lit), mask);
     lift_epoch[k] = hint_id;
   }
-  Theorem false_clause = collapse(c, c->root, extended), true_clause = signed_weaken(premise, mask);
-  Theorem zero = lrat_signed_contradiction(true_clause, false_clause, c->nodes[c->root].negative);
+  Theorem false_clause = collapse(c, c->proof->root, extended),
+          true_clause = signed_weaken(premise, mask);
+  Theorem zero = lrat_signed_contradiction(true_clause, false_clause,
+                                           c->proof->nodes[c->proof->root].negative);
   zero = sat_false_unfold(zero, mask);
   return theory_scratch_return(mark, signed_finish(lrat_state.environment, atom, unit < 0, zero));
 }
@@ -308,19 +313,21 @@ void lrat_signed_rup(Reader *r, Clause *c, Numbers hints) {
   theory_require(++lrat_state.round_id != 0, "RUP generation overflow");
   bool singleton = c->literals.n == 1, empty = c->literals.n == 0;
   bool direct = singleton && !lrat_state.cnf_false && direct_binary_unit(c, hints);
-  Theorem env_app = (empty || direct) ? 0
-                                      : proof_app(signed_filter(!c->nodes[c->root].negative),
-                                                  lrat_state.cnf, c->symbol);
+  Theorem env_app = (empty || direct)
+                        ? 0
+                        : proof_app(signed_filter(!c->proof->nodes[c->proof->root].negative),
+                                    lrat_state.cnf, c->proof->symbol);
   lrat_state.environment_app = env_app;
   lrat_state.environment = (empty || direct) ? lrat_state.cnf : get_thm(env_app)->out;
   Theorem contradiction = 0, direct_result = 0;
   if (lrat_state.cnf_false && empty)
     contradiction = lrat_state.cnf_false;
   else if (lrat_state.cnf_false) {
-    direct_result = signed_exfalso(lrat_state.cnf_false, c->symbol, c->nodes[c->root].negative);
+    direct_result = signed_exfalso(lrat_state.cnf_false, c->proof->symbol,
+                                   c->proof->nodes[c->proof->root].negative);
   } else if (!direct) {
     if (!empty)
-      assumptions(c, c->root, signed_block(env_app));
+      assumptions(c, c->proof->root, signed_block(env_app));
     for (size_t i = 0; i < c->literals.n && !contradiction; ++i)
       if (known(-c->literals.v[i]))
         contradiction = opposites(c->literals.v[i]);
@@ -354,7 +361,7 @@ void lrat_signed_rup(Reader *r, Clause *c, Numbers hints) {
     if (multiple)
       fail(r, "hint is neither unit nor conflicting");
     Theorem result = lrat_signed_propagate(used, unit);
-    if (used->truth)
+    if (used->proof->truth)
       ++lrat_state.global_hint_count;
     if (!unit) {
       ++lrat_state.conflict_count;
@@ -386,7 +393,8 @@ void lrat_signed_rup(Reader *r, Clause *c, Numbers hints) {
     learned = direct_result;
   else {
     Theorem zero = sat_false_unfold(contradiction, env_app);
-    learned = signed_finish(lrat_state.cnf, c->symbol, c->nodes[c->root].negative, zero);
+    learned = signed_finish(lrat_state.cnf, c->proof->symbol,
+                            c->proof->nodes[c->proof->root].negative, zero);
   }
   if (singleton) {
     size_t k = lrat_literal_key(-c->literals.v[0]);
@@ -396,10 +404,11 @@ void lrat_signed_rup(Reader *r, Clause *c, Numbers hints) {
     theory_scratch_reset(mark);
     return;
   }
-  c->absorption = theory_retain(learned);
-  ThmBody h = *get_thm(c->absorption);
-  theory_require(h.out == lrat_state.cnf && h.f == signed_filter(c->nodes[c->root].negative) &&
-                     h.x == lrat_state.cnf && h.y == c->symbol,
+  c->proof->absorption = theory_retain(learned);
+  ThmBody h = *get_thm(c->proof->absorption);
+  theory_require(h.out == lrat_state.cnf &&
+                     h.f == signed_filter(c->proof->nodes[c->proof->root].negative) &&
+                     h.x == lrat_state.cnf && h.y == c->proof->symbol,
                  "learned signed clause absorption");
   lrat_signed_learn(c);
   theory_scratch_reset(mark);

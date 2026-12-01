@@ -379,3 +379,42 @@ Theorem four_color_subtract_before(DefinitionState*s,Symbol endpoint,Symbol inde
  Theorem t=lemma_require("lemma.fourcolor.arithmetic.subtract-before.v1",(ThmBody){boolean.True,formula,X,Y},build_subtract_before,s);
  return proof_equation(proof_template_instantiate(t,endpoint,index));
 }
+
+static Symbol suffix_index_formula(DefinitionState *s) {
+ Symbol nat=require_natural(s),plus=require_integer_add(s),sub=four_color_structure_require(s,SC_SUB);
+ Symbol i=unary(boolean.P0,X),m=unary(boolean.P1,X),r=term(sub,i,m);
+ Symbol guard=both(both(unary(nat,i),unary(nat,m)),both(unary(nat,Y),unary(boolean.Not,set_in(i,m))));
+ Symbol member=eq_value(set_in(i,term(plus,m,Y)),set_in(r,Y));
+ return term(boolean.Impl,guard,both(unary(nat,r),member));
+}
+
+static Theorem build_suffix_index(void *data) {
+ DefinitionState *s=data;
+ Symbol nat=require_natural(s),plus=require_integer_add(s),sub=four_color_structure_require(s,SC_SUB);
+ Symbol i=unary(boolean.P0,X),m=unary(boolean.P1,X),b=context.Bvar0;
+ Theorem remainder=four_color_finitary_fact(s,"structure-subtract-remainder",X,Y);
+ (void)law(s,"natural-add-membership",true,X,Y);
+ FolOperator ops[]={{nat,0,1},{plus,0,2},{sub,0,2}};
+ FolFold folds[sizeof ops/sizeof *ops];fol_operators_begin(folds,sizeof folds/sizeof *folds,ops);
+ ThmBody formula=view(suffix_index_formula(s),boolean.Impl);
+ Symbol g=formula.x,r=term(sub,i,m);
+ Theorem given=logic_assume(g),positions=logic_and_left(given),rest=logic_and_right(given);
+ Theorem nm=logic_and_right(positions),nw=logic_and_left(rest);
+ remainder=proof_equation(proof_template_instantiate(remainder,i,m));
+ Theorem chosen=apply(remainder,bool_implications_conjoin(positions,logic_and_right(rest)));
+ Theorem typed=logic_and_left(chosen),representation=logic_and_right(chosen);
+ Theorem shifted=apply(law(s,"natural-add-membership",true,term(boolean.Pair,r,Y),m),
+   bool_implications_conjoin(bool_implications_conjoin(typed,nw),nm));
+ Theorem first=fol_object_congruence(representation,set_in(b,ctx_lift(term(plus,m,Y))));
+ Theorem translated=difference_chain(first,shifted);
+ Theorem result=fol_align_conclusion(bool_implications_conjoin(typed,translated),formula.y);
+ fol_operators_end(folds,sizeof folds/sizeof *folds);
+ return proof_equation(result);
+}
+
+Theorem four_color_suffix_index(DefinitionState *s,Symbol index,Symbol prefix,Symbol width) {
+ (void)fol_prove_unary(require_natural(s));
+ ThmBody shape={boolean.True,suffix_index_formula(s),X,Y};
+ Theorem t=lemma_require("lemma.fourcolor.arithmetic.suffix-index.v1",shape,build_suffix_index,s);
+ return proof_equation(proof_template_instantiate(t,term(boolean.Pair,index,prefix),width));
+}

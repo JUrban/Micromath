@@ -10,6 +10,9 @@ Symbol require_color_program_entry(DefinitionState *);
 Symbol require_color_program_emit(DefinitionState *);
 Symbol require_color_program_advance(DefinitionState *);
 Symbol require_color_program_run(DefinitionState *);
+Symbol require_color_program_state(DefinitionState *);
+/* The existing closed identity table, without allocating a scan/compiler arena. */
+Symbol four_color_identity_program(DefinitionState *);
 typedef struct FourColorFlips FourColorFlips;
 typedef struct {
   unsigned direction,palette,mask,next[4],color[4];
@@ -20,8 +23,8 @@ unsigned four_color_flip(FourColorFlips *,unsigned direction,unsigned palette,un
 FourColorFlip four_color_flip_view(const FourColorFlips *,unsigned);
 size_t four_color_flip_size(const FourColorFlips *);
 Symbol four_color_flip_identity_program(FourColorFlips *);
-/* Endpoints: empty run (proved), cons recurrence and identity program
- * (their general induction proofs are still pending).
+/* Endpoints: empty run, cons recurrence and identity program.
+ * All three have ordinary finitary proofs.
  * Defining these expressions introduces no assumption. */
 void four_color_flip_interfaces(FourColorFlips *,Symbol lhs[3],Symbol rhs[3]);
 void four_color_flips_end(FourColorFlips *);

@@ -26,7 +26,7 @@ def run(command,prefix,logs,memory_mib,seconds,*,env=None,checkpoint_dir=None,re
     if fifo.exists() or link.exists() or link.is_symlink():
         raise ValueError('stream checking needs a fresh certificate prefix/directory')
     processes=[];handles=[];started=time.monotonic();deadline=started+seconds
-    digest=hashlib.sha256();count=0;fd=None;successful=False
+    digest=hashlib.sha256();count=0;fd=None;successful=False;stored_bytes=None
     next_progress=started
     journal=None
     if checkpoint_dir:
@@ -153,9 +153,10 @@ def run(command,prefix,logs,memory_mib,seconds,*,env=None,checkpoint_dir=None,re
         for checker in checkers:
             if 'challenge proven' not in (logs/(checker['label']+'.log')).read_text():
                 raise RuntimeError(f'{checker["label"]} did not prove the challenge')
+        stored_bytes=journal.finish(digest.hexdigest()) if journal else None
         successful=True
         return dict(resources=generator['usage'],certificate_bytes=count,
-                    certificate_sha256=digest.hexdigest(),streamed=True,
+                    certificate_sha256=digest.hexdigest(),stored_certificate_bytes=stored_bytes,streamed=True,
                     resumed_stage=resumed['stage'] if resumed else None,
                     replayed_certificate_bytes=resumed['bytes'] if resumed else 0,
                     resumed_generated_calls=resumed.get('generated',0) if resumed else 0,
@@ -173,6 +174,7 @@ def run(command,prefix,logs,memory_mib,seconds,*,env=None,checkpoint_dir=None,re
         # Partial bytes are diagnostic only, never a checked certificate.
         (logs/'stream-resources.json').write_text(json.dumps(dict(
             successful=successful,certificate_bytes=count,certificate_sha256=digest.hexdigest(),
+            stored_certificate_bytes=stored_bytes,
             resumed_stage=resumed['stage'] if resumed else None,
             replayed_certificate_bytes=resumed['bytes'] if resumed else 0,
             processes={entry['label']:entry['usage'] for entry in processes},

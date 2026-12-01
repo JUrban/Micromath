@@ -10,6 +10,26 @@ root=Path(__file__).resolve().parents[1]
 api=runpy.run_path(str(root/'tools/proof-plan.py'))
 plan=json.loads((root/'prover/jordan/grid-plan.json').read_text())
 api['validate'](plan)
+focused=api['focus_nodes'](plan,'grid-polygon-at-most-two')
+assert 'grid-polygon-at-most-two' in focused
+assert 'grid-polygon-jordan' not in focused
+for node in focused.values():assert set(node['requires'])<=set(focused)
+try:api['focus_nodes'](plan,'missing')
+except ValueError:pass
+else:raise AssertionError('unknown focus accepted')
+# A cold source-only view must not run or infer availability from a binary.
+source=subprocess.run(['python3','tools/proof-plan.py','prover/four-color/mathematical-plan.json',
+    '--focus','color-bit-reconstruction','--source-only','--contract','--json'],
+    cwd=root,check=True,capture_output=True,text=True)
+source=json.loads(source.stdout)
+assert source['target']=='color-bit-reconstruction'
+assert source['nodes']['color-bit-reconstruction']['builder']=='unchecked'
+assert source['contract_text'].startswith('#')
+assert not any(n['observations'] for n in source['nodes'].values())
+assert 'ordinary-combinatorial-four-color' not in source['nodes']
+section=api['contract_text']('tools/README.md#integration-plans')
+assert section.startswith('## Integration plans')
+assert '\n## ' not in section
 for mutate in [
     lambda p:p['nodes'][p['target']].update(status='proved'),
     lambda p:p['nodes'][p['target']]['requires'].append('missing'),

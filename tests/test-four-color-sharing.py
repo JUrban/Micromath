@@ -18,11 +18,14 @@ with tempfile.TemporaryDirectory(prefix='sharing-', dir=BASE) as tmp:
     assert run.returncode == 0, (run.stdout[-4000:], run.stderr[-4000:])
     r = json.loads((output / 'summary.json').read_text())
     shared = r['shared']
-    assert shared['graphs'] == 2 and shared['admissions'] == 405
+    assert shared['graphs'] == 2 and shared['admissions'] == 0
     assert shared['rule_hits'] > 0 and shared['count_hits'] > 0
     assert all(r['saved'][k] > 0 for k in ('generated', 'exported', 'certificate_bytes'))
     assert all(g['exported'] is None for g in shared['per_graph'])
     assert shared['per_graph'][1]['count_library_steps'] == 0
+    assert shared['per_graph'][1]['flip_library_steps'] == 0
+    assert shared['per_graph'][0]['sufficient']['constructor_preparation'] > 0
+    assert shared['per_graph'][1]['sufficient']['constructor_preparation'] == 0
     for graph in shared['per_graph']:
         retention=graph['retention']
         assert retention['private_recipe_references']>0
@@ -74,7 +77,7 @@ with tempfile.TemporaryDirectory(prefix='sharing-', dir=BASE) as tmp:
         run=subprocess.run(command,cwd=ROOT,capture_output=True,timeout=90)
         assert run.returncode==0,(run.stdout[-2000:],run.stderr[-3000:])
         shared=json.loads((output/'summary.json').read_text())['shared']
-        assert shared['graphs']==1 and shared['admissions']==415
+        assert shared['graphs']==1 and shared['admissions']==10
         assert shared['assembly']['catalog_sources']==1
         if mode=='raw':single_raw=shared
         if mode=='pipe':
@@ -100,7 +103,7 @@ with tempfile.TemporaryDirectory(prefix='sharing-', dir=BASE) as tmp:
         run=subprocess.run(command,cwd=ROOT,capture_output=True,timeout=90)
         assert run.returncode==0,(run.stdout[-2000:],run.stderr[-3000:])
         result=json.loads((output/'summary.json').read_text());shared=result['shared']
-        assert shared['graphs']==2 and shared['admissions']==416
+        assert shared['graphs']==2 and shared['admissions']==11
         assert shared['assembly']['catalog_sources']==4
         assert shared['reflections']['cases']==2 and shared['reflections']['admissions']==1
         assert shared['reflection_consumer']['queries']==2

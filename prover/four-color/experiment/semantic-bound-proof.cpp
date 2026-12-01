@@ -13,6 +13,7 @@
 #include <stdexcept>
 extern "C" {
 #include "definitions/four-color/semantic-bound.h"
+#include "definitions/four-color/source-bound.h"
 #include "definitions/four-color/quiz.h"
 #include "definitions/four-color/structure.h"
 #include "definitions/four-color/scalar-count.h"
@@ -28,6 +29,7 @@ namespace {
 bool direct_ranges(){return std::getenv("MM4CT_DIRECT_RANGES")||std::getenv("MM4CT_GUARDED_SCALAR");}
 bool constructor_catalog(){return std::getenv("MM4CT_LAZY_BOXES")&&!std::getenv("MM4CT_INDEXED_CATALOG");}
 bool balanced_catalog(){const char*v=std::getenv("MM4CT_BALANCED_CATALOG");return constructor_catalog()&&(!v||std::string(v)!="0");}
+const char *disjoint_rule(){return std::getenv("MM4CT_BOUNDED_DISJOINT")?"semantic-upper-disjoint-bounded":"semantic-upper-disjoint";}
 void verify_catalog_queries(StructureProof*);
 struct Syntax {
  DefinitionState*s;
@@ -50,7 +52,7 @@ struct Syntax {
  void rule(const char*name,Symbol result,Symbol premise){
   laws.push_back({name,result,a(conditional.Ite,premise,p(boolean.True,result))});
  }
- std::vector<GroundEquation> build(bool guarded){
+ std::vector<GroundEquation> build(bool guarded,bool source_bound=false){
   const Symbol z=boolean.False,t=boolean.True;
   // Constructor traversal of the catalog: preserve order and multiplicity,
   // without repeatedly indexing the entire input at each row. These fixed
@@ -69,6 +71,7 @@ struct Syntax {
    Symbol nat=require_to_nat(s),head=p0(X),tail=p1(X);
    for(auto item:{std::pair<Symbol,const char*>{source,"catalog-source"},
                   {target,"catalog-target"}}){
+    if(item.first==target&&source_bound)continue;
     Symbol f=item.first;std::string name=item.second;
     Symbol c=u(conv,head);
     Symbol rest=a(f,tail,Y);
@@ -102,14 +105,14 @@ struct Syntax {
    laws.push_back({"box-splice-head",sp(u(succ,X),a(cons,p0(Y),p0(p1(Y))),z,p1(p1(Y))),a(cons,p0(Y),sp(X,p0(p1(Y)),z,p1(p1(Y))))});
    Symbol n=p0(X),k=p1(X),parts=p0(Y),tail=p1(Y),l=p0(parts),r=p1(parts),size=u(len,l);
    laws.push_back({"box-splice-skip",sp(n,a(cons,l,r),u(succ,k),tail),sp(n,r,k,tail)});
-   Symbol available=a(minus,size,k);
-   Symbol cat_rhs=a(conditional.Ite,a(lt,k,size),p(
-    a(conditional.Ite,le(n,available),p(sp(n,l,k,tail),sp(available,l,k,sp(a(minus,n,available),r,z,tail)))),
-    sp(n,r,a(minus,k,size),tail)));
+   Symbol natural=require_to_nat(s),nn=u(natural,n),kk=u(natural,k),available=a(minus,size,kk);
+   Symbol cat_rhs=a(conditional.Ite,a(lt,kk,size),p(
+    a(conditional.Ite,le(nn,available),p(sp(n,l,k,tail),sp(available,l,k,sp(a(minus,nn,available),r,z,tail)))),
+    sp(n,r,a(minus,kk,size),tail)));
    laws.push_back({"box-splice-concat",sp(n,a(cat,l,r),k,tail),cat_rhs});
    // A rotation is two padded slices. Its scalar cut depends only on hub/site,
    // never on the rule being rotated. No per-cell modular arithmetic remains.
-   Symbol align=four_color_local_bound_require(s,LB_ALIGN),hub=p0(Y),site=p1(Y);
+   Symbol align=four_color_local_bound_require(s,LB_ALIGN),hub=u(natural,p0(Y)),site=u(natural,p1(Y));
    Symbol one=u(succ,z),two=u(succ,one);
    auto five=[&](Symbol v){return a(add,v,a(add,a(add,v,v),a(add,v,v)));};
    Symbol shift=a(minus,a(conditional.Ite,a(lt,site,two),p(a(add,hub,site),site)),two);
@@ -128,15 +131,15 @@ struct Syntax {
      laws.push_back({"box-align-range",a(range_at,a(align,X,env),p1(Y)),
       a(conditional.Ite,a(lt,index,w),p(a(range_at,X,pos),p(z,z)))});
     Symbol decode=four_color_discharge_require(s,DR_BOX);
-    Symbol q=u(nat,Y),sector=a(at,X,q),tag=u(nat,p0(sector));
     laws.push_back({"box-decode-length",u(len,u(decode,X)),five(u(len,X))});
-    for(unsigned r=0;r<5;++r){Symbol digit=z;for(unsigned j=0;j<r;++j)digit=u(succ,digit);
-     Symbol range=a(at,p1(sector),digit),threshold=z;
-     for(unsigned j=2;j<=r;++j)threshold=u(succ,threshold);
-     if(r>=2)range=a(conditional.Ite,le(threshold,tag),p(range,p(z,z)));
-     laws.push_back({"box-decode-at-"+std::to_string(r),a(at,u(decode,X),a(add,five(q),digit)),
-      a(conditional.Ite,a(lt,q,u(len,X)),p(range,z))});
-    }
+    Symbol part=p0(X),q=p0(p1(X)),digit=p1(p1(X)),five_literal=z;
+    for(unsigned j=0;j<5;++j)five_literal=u(succ,five_literal);
+    Symbol value=a(at,u(decode,part),Y);
+    Symbol cell=a(at,a(four_color_discharge_require(s,DR_BOX_ROW),q,part),digit);
+    Symbol position=both(eq(Y,a(add,five(q),digit)),both(a(lt,q,u(len,part)),a(lt,digit,five_literal)));
+    laws.push_back({"box-decode-position",value,a(conditional.Ite,position,p(cell,value))});
+    Symbol outside=a(at,u(decode,X),Y);
+    laws.push_back({"box-decode-outside",outside,a(conditional.Ite,no(a(lt,u(nat,Y),u(len,u(decode,X)))),p(z,outside))});
     Symbol table=four_color_local_bound_require(s,LB_TABLE);
     Symbol onto=require_local_table_onto(s);
     laws.push_back({"box-table-onto",a(table,X,Y),a(onto,X,p(Y,z))});
@@ -159,15 +162,16 @@ struct Syntax {
   Symbol witness=std::getenv("MM4CT_BOUNDED_DISJOINT")?
    both(a(lt,j,u(len,box)),both(a(lt,j,u(len,d)),a(dis,a(at,box,j),a(at,d,j)))):
    a(dis,a(read,box,j),a(read,d,j));
-  rule("semantic-upper-disjoint",a(up,X,p(one(d),z)),witness);
+  rule(disjoint_rule(),a(up,X,p(one(d),z)),witness);
   rule("semantic-upper-excluded",a(up,X,p(one(d),z)),both(a(lt,j,u(len,excluded)),eq(a(at,excluded,j),d)));
   Symbol one_number=u(require_natural_successor(s),z);
   rule("semantic-lower-contained",a(low,X,p(one(Y),one_number)),both(le(u(len,Y),u(len,box)),a(sub,box,Y)));
   Symbol left=p0(Y),right=p1(Y),ls=p0(left),rs=p0(right),ln=p1(left),rn=p1(right);
+  Symbol norm=require_to_nat(s),joined_count=a(add,u(norm,ln),u(norm,rn));
   for(auto f:{up,low})rule(f==up?"semantic-upper-join":"semantic-lower-join",
-   a(f,X,p(a(cat,ls,rs),a(add,ln,rn))),both(a(f,X,left),a(f,X,right)));
+   a(f,X,p(a(cat,ls,rs),joined_count)),both(a(f,X,left),a(f,X,right)));
   for(auto f:{up,low})rule(f==up?"semantic-upper-cons":"semantic-lower-cons",
-   a(f,X,p(a(cons,ls,rs),a(add,ln,rn))),both(a(f,X,p(one(ls),ln)),a(f,X,right)));
+   a(f,X,p(a(cons,ls,rs),joined_count)),both(a(f,X,p(one(ls),ln)),a(f,X,right)));
   for(auto f:{up,low})rule(f==up?"semantic-upper-exclusions":"semantic-lower-exclusions",
    a(f,X,Y),a(f,p(p0(X),z),Y));
   Symbol refines=require_local_state_refines(s);
@@ -183,7 +187,7 @@ struct Syntax {
    rule("semantic-charge-skip-excluded",a(bound,m,nd),
     both(a(up,st,p(one(Y),z)),b(m,child,lim)));
   }
-  if(std::getenv("MM4CT_SYMBOLIC_STATES")){
+  if(source_bound||std::getenv("MM4CT_SYMBOLIC_STATES")){
    Symbol covers=require_local_exclusions_cover(s);
    laws.push_back({"semantic-exclusions-empty",a(covers,X,z),t});
    laws.push_back({"semantic-exclusions-same",a(covers,X,X),t});
@@ -198,6 +202,11 @@ struct Syntax {
   if(std::getenv("MM4CT_SYMBOLIC_STATES")){
    Symbol read=four_color_parts_require(s,PT_AT),range=four_color_parts_require(s,PT_MEET);
    Symbol mask=require_local_range_box(s),nat=require_to_nat(s),succ=require_natural_successor(s);
+   // localRangeBox recurses on its actual argument. A coordinate supplied
+   // by the scalar checker is natural, witnessed by its normalization.
+   auto mask_law=[&](const char*name,Symbol lhs,Symbol result,Symbol index){
+    laws.push_back({name,lhs,a(conditional.Ite,eq(u(nat,index),index),p(result,lhs))});
+   };
    laws.push_back({"box-meet-length",u(len,a(meet,X,Y)),u(len,X)});
    laws.push_back({"box-meet-at",a(at,a(meet,p0(X),p1(X)),Y),
     a(conditional.Ite,a(lt,u(nat,Y),u(len,p0(X))),p(a(range,a(read,p0(X),Y),a(read,p1(X),Y)),z))});
@@ -207,20 +216,21 @@ struct Syntax {
     laws.push_back({"box-meet-range",a(read,a(meet,p0(X),p1(X)),Y),
      a(conditional.Ite,a(lt,u(nat,Y),u(len,p0(X))),
       p(a(range,a(read,p0(X),Y),a(read,p1(X),Y)),p(z,z)))});
-    // A missing restriction leaves this coordinate unchanged, also outside
-    // the first box. Unlike raw-at this needs no duplicate length witness.
+    // A missing restriction leaves the normalized endpoints, also outside the
+    // first box. The original entry need not be a pair of natural endpoints.
     Symbol queried=a(read,a(meet,p0(X),p1(X)),Y);
+    Symbol left_range=a(read,p0(X),Y),normal_range=p(u(nat,p0(left_range)),u(nat,p1(left_range)));
     laws.push_back({"box-meet-range-unrestricted",queried,
-     a(conditional.Ite,eq(a(read,p1(X),Y),p(z,z)),p(a(read,p0(X),Y),queried))});
-    laws.push_back({"box-mask-range",a(read,a(mask,p0(X),p1(X)),Y),
-     a(conditional.Ite,eq(u(nat,Y),u(nat,p0(X))),p(p1(X),p(z,z)))});
+     a(conditional.Ite,eq(a(read,p1(X),Y),p(z,z)),p(normal_range,queried))});
+    mask_law("box-mask-range",a(read,a(mask,p0(X),p1(X)),Y),
+     a(conditional.Ite,eq(u(nat,Y),u(nat,p0(X))),p(p1(X),p(z,z))),p0(X));
    }
-   laws.push_back({"box-mask-length",u(len,a(mask,X,Y)),u(succ,X)});
+   mask_law("box-mask-length",u(len,a(mask,X,Y)),u(succ,X),X);
    laws.push_back({"box-meet-list",u(require_to_list(s),a(meet,X,Y)),a(meet,X,Y)});
-   laws.push_back({"box-mask-list",u(require_to_list(s),a(mask,X,Y)),a(mask,X,Y)});
+   mask_law("box-mask-list",u(require_to_list(s),a(mask,X,Y)),a(mask,X,Y),X);
    Symbol index=p0(X),value=p1(X);
-   laws.push_back({"box-mask-at",a(at,a(mask,index,value),Y),a(conditional.Ite,eq(u(nat,Y),u(nat,index)),
-    p(value,a(conditional.Ite,a(lt,u(nat,Y),u(nat,index)),p(p(z,z),z))))});
+   mask_law("box-mask-at",a(at,a(mask,index,value),Y),a(conditional.Ite,eq(u(nat,Y),u(nat,index)),
+    p(value,a(conditional.Ite,a(lt,u(nat,Y),u(nat,index)),p(p(z,z),z)))),index);
    Symbol offset=require_local_subset_offset(s),source=p0(X),start=p1(X),head=p0(Y),tail=p1(Y);
    Symbol next=p(source,u(succ,start)),included=four_color_parts_require(s,PT_SUBSET);
    Symbol within=std::getenv("MM4CT_INTERVAL_FACTS")?require_local_range_within(s):0;
@@ -235,15 +245,15 @@ struct Syntax {
    laws.push_back({"box-offset-cons",a(offset,X,a(cons,head,tail)),
     both(within?a(within,source,p(start,head)):a(included,a(read,source,start),head),a(offset,next,tail))});
    laws.push_back({"box-offset-concat",a(offset,X,a(cat,head,tail)),
-    both(a(offset,X,head),a(offset,p(source,a(add,start,u(len,head))),tail))});
+    both(a(offset,X,head),a(offset,p(source,a(add,u(nat,start),u(len,head))),tail))});
    if(std::getenv("MM4CT_SKIP_CONSTRAINT_RUNS")){
     Symbol prefix=require_local_universal_prefix(s);
     laws.push_back({"box-prefix-empty",a(prefix,z,Y),u(require_to_list(s),Y)});
     laws.push_back({"box-prefix-cons",a(prefix,u(succ,X),Y),a(cons,p(z,z),a(prefix,X,Y))});
     laws.push_back({"box-offset-prefix",a(offset,X,a(prefix,p0(Y),p1(Y))),
-     a(offset,p(source,a(add,p0(Y),start)),p1(Y))});
+     a(offset,p(source,a(add,u(nat,p0(Y)),start)),p1(Y))});
     if(std::getenv("MM4CT_RUN_BOXES")){
-     laws.push_back({"box-prefix-length",u(len,a(prefix,X,Y)),a(add,X,u(len,Y))});
+     laws.push_back({"box-prefix-length",u(len,a(prefix,X,Y)),a(add,u(nat,X),u(len,Y))});
      laws.push_back({"box-prefix-list",u(require_to_list(s),a(prefix,X,Y)),a(prefix,X,Y)});
      Symbol ix=u(nat,Y),n=u(nat,p0(X)),tail=p1(X),inside=a(lt,ix,n),rest=a(four_color_structure_require(s,SC_SUB),ix,n);
      laws.push_back({"box-prefix-at",a(at,a(prefix,p0(X),tail),Y),a(conditional.Ite,inside,p(p(z,z),a(at,tail,rest)))});
@@ -301,11 +311,11 @@ struct Syntax {
   Symbol model=p0(X),node=p1(X),state=p0(node),limits=p1(node),uval=p0(Y),lval=p1(Y);
   Symbol targets=four_color_local_bound_require(s,LB_TARGETS),sources=four_color_local_bound_require(s,LB_SOURCES);
   rule("semantic-charge-arithmetic",a(bound,model,node),both(a(up,state,p(u(targets,model),uval)),
-   both(a(low,state,p(u(sources,model),lval)),le(a(add,uval,p1(limits)),a(add,lval,p0(limits))))));
+   both(a(low,state,p(u(sources,model),lval)),le(a(add,u(norm,uval),p1(limits)),a(add,u(norm,lval),p0(limits))))));
   rule("semantic-charge-upper-only",a(bound,model,node),both(a(up,state,p(u(targets,model),Y)),
-   le(a(add,Y,p1(limits)),p0(limits))));
+   le(a(add,u(norm,Y),p1(limits)),u(norm,p0(limits)))));
   if(std::getenv("MM4CT_SIGNED_COUNTS")){
-   Symbol residual=p0(Y),selected=p0(p1(Y)),k=p1(p1(Y)),src=u(sources,model);
+   Symbol residual=p0(Y),selected=p0(p1(Y)),k=u(norm,p1(p1(Y))),src=u(sources,model);
    Symbol mixed=require_local_mixed_count_upper(s),same=require_local_count_equivalent(s);
    Symbol below=require_local_pattern_count_below(s);
    laws.push_back({"source-subtable-empty",a(below,z,Y),t});
@@ -342,7 +352,7 @@ struct Syntax {
   // Relate only the root semantic statement to the original consumer. This
   // does not mention the search DAG at all. Repeated sites keep multiplicity.
   Symbol decode=four_color_discharge_require(s,DR_BOX),conclusion=four_color_local_bound_require(s,LB_CONCLUSION);
-  Symbol root=u(decode,field(X,1)),hub=field(X,0);
+  Symbol root=u(decode,field(X,1)),hub=u(norm,field(X,0));
   Symbol five=a(add,hub,a(add,a(add,hub,hub),a(add,hub,hub)));
   Symbol same=four_color_local_bound_require(s,LB_BOX_EQ);
   if(std::getenv("MM4CT_REFLEXIVE_BOXES"))laws.push_back({"semantic-box-same",a(same,X,X),t});
@@ -351,15 +361,46 @@ struct Syntax {
   if(!guarded)return laws;
   if(std::getenv("MM4CT_QUIZ_KEYS")){
    Symbol count=four_color_structure_require(s,SC_LIST_COUNT);
-   laws.push_back({"quiz-parent-key-count",a(four_color_quiz_require(s,QZ_PARENT_COUNT),X,Y),
-    a(count,a(require_quiz_parent_keys(s),X,p1(Y)),p0(Y))});
-   laws.push_back({"quiz-face-key-count",a(four_color_quiz_require(s,QZ_FACE_COUNT),X,Y),
-    a(count,a(require_quiz_face_keys(s),X,p1(Y)),p0(Y))});
+   Symbol natural=eq(u(norm,X),X);
+   Symbol parents=a(four_color_quiz_require(s,QZ_PARENT_COUNT),X,Y);
+   Symbol faces=a(four_color_quiz_require(s,QZ_FACE_COUNT),X,Y);
+   laws.push_back({"quiz-parent-key-count",parents,a(conditional.Ite,natural,
+    p(a(count,a(require_quiz_parent_keys(s),X,p1(Y)),p0(Y)),parents))});
+   laws.push_back({"quiz-face-key-count",faces,a(conditional.Ite,natural,
+    p(a(count,a(require_quiz_face_keys(s),X,p1(Y)),p0(Y)),faces))});
   }
   Symbol local=p0(X),matches=p1(X),n=field(local,0),part=field(local,1);
   Symbol boxes=four_color_semantic_bound_require(s,NB_MATCH_BOX_ALL);
+  if(source_bound){
+   // X=(state,(table,bound)) for the node rules. Every child proves the
+   // same count bound, with the fit assumptions updated by its branch.
+   Symbol st=p0(X),table_limit=p1(X),v=p0(st),excluded=p1(st);
+   Symbol selected=a(at,excluded,Y),evidence=both(a(lt,Y,u(len,excluded)),
+    both(le(u(len,selected),u(len,v)),a(sub,v,selected)));
+   rule("semantic-upper-empty",a(up,st,table_limit),both(a(lt,Y,u(len,v)),u(empty,a(at,v,Y))));
+   rule("semantic-upper-impossible",a(up,st,table_limit),evidence);
+   rule("semantic-upper-coordinate",a(up,st,table_limit),both(a(cover,v,Y),
+    both(a(up,p(p0(Y),excluded),table_limit),a(up,p(p1(Y),excluded),table_limit))));
+   rule("semantic-upper-split",a(up,st,table_limit),both(le(u(len,Y),u(len,v)),
+    both(a(up,p(a(meet,v,Y),excluded),table_limit),a(up,p(v,a(cons,Y,excluded)),table_limit))));
+   rule("semantic-upper-weaken",a(up,st,p(p0(table_limit),Y)),both(a(up,st,table_limit),
+    le(u(norm,p1(table_limit)),u(norm,Y))));
+   Symbol root=p0(Y),active=p1(Y),hub=u(norm,n),width=a(add,hub,a(add,a(add,hub,hub),a(add,hub,hub)));
+   Symbol table=four_color_source_bound_require(s,SB_TABLE);
+   Symbol vector=four_color_source_bound_require(s,SB_ACTIVE_VECTOR);
+   Symbol state=p(root,a(boxes,u(len,active),active));
+   rule("semantic-source-root",a(vector,X,active),both(eq(u(len,root),width),
+    both(a(same,root,u(decode,part)),a(up,state,p(u(table,X),field(local,3))))));
+   Symbol checked=four_color_guarded_bound_require(s,GB_MATCH_ALL),
+    hubs=four_color_semantic_bound_require(s,NB_MATCH_HUB_ALL),
+    map=four_color_source_bound_require(s,SB_MAP_CONCLUSION),num=u(len,Y);
+   rule("semantic-source-map",u(map,X),both(a(require_local_exclusions_cover(s),matches,Y),
+    both(a(checked,num,Y),both(a(hubs,num,p(n,Y)),a(vector,X,Y)))));
+   return laws;
+  }
   Symbol base_ex=a(boxes,u(len,matches),matches);
-  Symbol width=a(add,n,a(add,a(add,n,n),a(add,n,n)));
+  Symbol normal_n=u(norm,n);
+  Symbol width=a(add,normal_n,a(add,a(add,normal_n,normal_n),a(add,normal_n,normal_n)));
   Symbol vector=four_color_guarded_bound_require(s,GB_VECTOR_CONCLUSION);
   rule("semantic-guarded-root",u(vector,X),both(eq(u(len,Y),width),both(a(same,Y,u(decode,part)),
    b(local,p(Y,base_ex),p(field(local,3),field(local,4))))));
@@ -446,8 +487,8 @@ struct Compiler {
   uint64_t start=record_proof_input_steps();
   ProofConstructorScope scope{};proof_constructors_begin(&scope);
   Symbol offset=require_local_subset_offset(s),prefix=require_local_universal_prefix(s);
-  Symbol succ=require_natural_successor(s),add=four_color_structure_require(s,SC_ADD);
-  for(Symbol op:{sub,offset,within,prefix,cons,cat,succ,add})proof_recipes_add_constructor(op);
+  Symbol succ=require_natural_successor(s),add=four_color_structure_require(s,SC_ADD),norm=require_to_nat(s);
+  for(Symbol op:{sub,offset,within,prefix,cons,cat,succ,add,norm})proof_recipes_add_constructor(op);
   const auto&ranges=box(source);std::vector<Symbol>constraints;
   Symbol predicate=boolean.True;
   for(unsigned j=0;j<ranges.size();++j){auto r=ranges[j];if(!r.lo&&!r.hi)continue;
@@ -505,6 +546,7 @@ struct Compiler {
      Symbol witness;const char*rule;std::vector<Theorem>facts;
      if(h.f==prefix){
       facts.push_back(self(self,h.y,j+integer(h.x)));
+      facts.push_back(ground_check_apply(p,norm,h.x,h.x));
       facts.push_back(ground_check_apply(p,add,h.x,n(j)));
       witness=pair(h.x,h.y);rule="box-offset-prefix";
      }else {
@@ -656,7 +698,7 @@ struct Compiler {
   const auto&ex=exclusions(second(state));int witness;
   if(ex.count(target))rule("semantic-upper-excluded",state,pair(target,n(ex.at(target))));
   else if((witness=disjoint(first(state),target))>=0){
-   rule("semantic-upper-disjoint",state,pair(target,n(witness)));
+   rule(disjoint_rule(),state,pair(target,n(witness)));
   }
   else if((witness=excluded_intersection(state,target))>=0)rule("semantic-upper-intersection-excluded",state,pair(target,n(witness)));
   else throw std::runtime_error("missing zero-count witness");
@@ -879,6 +921,80 @@ struct Compiler {
   Theorem result=rule(name,state,pair(pair(shape.f==cat?a.first:shape.x,n(a.second)),pair(b.first,n(b.second))));
   ThmBody h=*get_thm(result);if(first(h.y)!=table)throw std::runtime_error("semantic count table shape mismatch");
   return save(a.second+b.second);
+ }
+ Symbol run_source(Symbol input){
+  DefinitionState*s=ground_check_definitions(p);
+  up=require_local_count_upper(s);
+  Symbol data=first(input),matches=second(input),hub=field(data,0);
+  const auto&nodes=list(field(data,5));
+  const auto&available=list(matches);
+  if(nodes.empty())throw std::runtime_error("empty source DAG");
+  // Only match rows cited by the proposal enter the root's exclusions.
+  // Presence and same-hub evidence are proved separately for this list.
+  std::set<unsigned> selected;
+  for(Symbol row:nodes)if(integer(field(row,2))==3){
+   unsigned index=integer(field(row,3));
+   if(index>=available.size()||integer(field(available[index],1))!=integer(hub))
+    throw std::runtime_error("invalid selected source match");
+   selected.insert(index);
+  }
+  std::vector<Symbol> chosen;
+  for(unsigned index:selected)chosen.push_back(available[index]);
+  Symbol active=ground_check_make_list(p,chosen);
+  Symbol box_fold=four_color_semantic_bound_require(s,NB_MATCH_BOX_ALL);
+  Symbol excluded=apply(box_fold,n(chosen.size()),active);
+  Symbol root=field(nodes.back(),0);
+  if(symbolic)root=apply(ground_check_operation(p,DR_BOX),field(data,1),field(data,1));
+  Symbol root_state=pair(root,excluded);
+  Symbol table=ground_check_operation(p,SB_TABLE);
+  targets=apply(table,input,input);
+  target_rows=list(targets);
+  Symbol limit=field(data,3),limits=pair(targets,limit);
+  std::set<std::pair<unsigned,Symbol>> completed;
+  auto visit=[&](auto&&self,unsigned index,Symbol state)->void{
+   if(!completed.insert({index,state}).second)return;
+   Symbol row=nodes.at(index),v=first(state),e=second(state),args=pair(state,limits);
+   Symbol hint=field(row,3);
+   unsigned kind=integer(field(row,2));
+   if(kind==0){
+    unsigned upper=upper_count(state).second;
+    if(upper!=integer(limit))
+     rule("semantic-upper-weaken",pair(state,pair(targets,n(upper))),limit);
+   }else if(kind==1){
+    const auto&ranges=box(v);
+    auto empty_range=std::find_if(ranges.begin(),ranges.end(),empty);
+    if(empty_range!=ranges.end())rule("semantic-upper-empty",args,n(empty_range-ranges.begin()));
+    else{
+     const auto&exclusions=list(e);
+     auto item=std::find_if(exclusions.begin(),exclusions.end(),[&](Symbol x){return contained(v,x);});
+     if(item==exclusions.end())throw std::runtime_error("missing impossible-source witness");
+     rule("semantic-upper-impossible",args,n(item-exclusions.begin()));
+    }
+   }else if(kind==3){
+    Symbol matched=field(available.at(integer(hint)),2);
+    rule("semantic-upper-impossible",args,n(exclusions(e).at(matched)));
+   }else if(kind==2||kind==4){
+    unsigned yes=integer(field(row,4)),no=integer(field(row,5));
+    if(yes>=index||no>=index)throw std::runtime_error("invalid source dependency");
+    if(kind==2){
+     Symbol pivot=target_rows.at(integer(hint));
+     Symbol left=get_thm(rule("semantic-refine-meet",state,pivot))->y;
+     Symbol right=get_thm(rule("semantic-refine-exclusion",state,pivot))->y;
+     parents.emplace(left,state);parents.emplace(right,state);
+     self(self,yes,left);self(self,no,right);
+     rule("semantic-upper-split",args,pivot);
+    }else{
+     Symbol children=symbolic?get_thm(rule("semantic-cover-masks",v,hint))->y:
+       cover(v,integer(first(hint)),second(hint));
+     self(self,yes,pair(first(children),e));self(self,no,pair(second(children),e));
+     rule("semantic-upper-coordinate",args,children);
+    }
+   }else throw std::runtime_error("invalid source node kind");
+  };
+  visit(visit,nodes.size()-1,root_state);
+  rule("semantic-source-root",input,pair(root,active));
+  prove_exclusions(matches,active);
+  return active;
  }
  void run(Symbol input_data,bool guarded){
   Symbol data=guarded?first(input_data):input_data;
@@ -1242,7 +1358,7 @@ void verify_quiz_key_queries(StructureProof*p){
  }
  ground_check_note_cost(p,"quiz-key-regression",record_proof_input_steps()-start);
 }
-void prepare(StructureProof*p,Symbol data,bool guarded){
+void prepare(StructureProof*p,Symbol data,bool guarded,bool source=false){
  if(direct_ranges()&&std::getenv("MM4CT_VERIFY_RANGES"))verify_range_queries(p);
  if(std::getenv("MM4CT_BLOCK_PRUNING")&&std::getenv("MM4CT_VERIFY_TABLE_BANDS"))verify_table_bands(p);
  Compiler c{};c.p=p;
@@ -1270,7 +1386,15 @@ void prepare(StructureProof*p,Symbol data,bool guarded){
  if(std::getenv("MM4CT_VERIFY_RUN_BOXES"))verify_run_queries(p);
  if(c.parent_count&&std::getenv("MM4CT_VERIFY_QUIZ_KEYS"))verify_quiz_key_queries(p);
  if(constructor_catalog()&&std::getenv("MM4CT_VERIFY_CATALOG"))verify_catalog_queries(p);
- c.run(data,guarded);
+ if(source){
+  Symbol active=c.run_source(data);
+  c.rule("semantic-source-map",data,active);
+  auto*s=ground_check_definitions(p);
+  ground_check_release_semantic(p,{c.up,require_local_box_cover(s),require_local_state_refines(s),
+   require_local_exclusions_cover(s),four_color_source_bound_require(s,SB_ACTIVE_VECTOR)});
+  if(std::getenv("MM4CT_RESIDUAL_COUNTS"))
+   ground_check_release_semantic(p,{require_local_count_equivalent(s)});
+ }else c.run(data,guarded);
 }
 Theorem decoded_box_value(StructureProof*p,Symbol part){
  auto*s=ground_check_definitions(p);Symbol decode=four_color_discharge_require(s,DR_BOX);
@@ -1580,8 +1704,14 @@ Theorem box_query(StructureProof*p,Symbol f,Symbol a,Symbol b){
  if(av&&f==len&&a==b)return ground_check_native_rule(p,ah.f==align?"box-align-length":ah.f==meet?"box-meet-length":ah.f==mask?"box-mask-length":"box-decode-length",ah.x,ah.y);
  if(av&&f==at){if(ah.f==meet||ah.f==mask)return ground_check_native_rule(p,ah.f==meet?"box-meet-at":"box-mask-at",ground_check_make_pair(p,ah.x,ah.y),b);
   if(ah.f==align)return std::getenv("MM4CT_ALIGNMENT_READERS")?aligned_read(p,f,ah.x,ah.y,b):ground_check_native_rule(p,"box-align-at",ah.x,ground_check_make_pair(p,ah.y,b));
-  unsigned index=ground_check_natural(p,b);std::string rule="box-decode-at-"+std::to_string(index%5);
-  return ground_check_native_rule(p,rule.c_str(),ah.x,ground_check_number(p,index/5));
+  unsigned index=ground_check_natural(p,b);
+  Symbol sector=ground_check_number(p,index/5),digit=ground_check_number(p,index%5);
+  Symbol width=get_thm(ground_check_apply(p,len,ah.x,ah.x))->out;
+  Symbol lt=four_color_structure_require(s,SC_LT);
+  Theorem bounded=ground_check_apply(p,lt,sector,width);
+  if(get_thm(bounded)->out!=boolean.True)return ground_check_native_rule(p,"box-decode-outside",ah.x,b);
+  Symbol coords=ground_check_make_pair(p,sector,digit);
+  return ground_check_native_rule(p,"box-decode-position",ground_check_make_pair(p,ah.x,coords),b);
  }
  if(symbolic&&av&&a==b&&f==require_to_list(s)&&(ah.f==meet||ah.f==mask))
   return ground_check_native_rule(p,ah.f==meet?"box-meet-list":"box-mask-list",ah.x,ah.y);
@@ -1612,6 +1742,27 @@ Theorem box_query(StructureProof*p,Symbol f,Symbol a,Symbol b){
  return result;
 }
 }
+static std::vector<Symbol> bound_reference_roots(DefinitionState*s,bool source){
+ std::vector<Symbol> roots;
+ if(source)roots.push_back(four_color_source_bound_require(s,SB_CHECK));
+ bool scalar=std::getenv("MM4CT_SCALAR_BOUNDS")||std::getenv("MM4CT_GUARDED_SCALAR");
+ if(std::getenv("MM4CT_LAZY_BOXES")&&(!std::getenv("MM4CT_INDEXED_ALIGNMENT")||scalar)){
+  roots.push_back(four_color_discharge_require(s,DR_BOX_ALL));
+  roots.push_back(four_color_local_bound_require(s,LB_ALIGN_ALL));
+ }else if(!std::getenv("MM4CT_INDEXED_ALIGNMENT")&&std::getenv("MM4CT_VERIFY_ALIGNMENT"))
+  roots.push_back(four_color_local_bound_require(s,LB_ALIGN_ALL));
+ if(scalar&&!source){
+  roots.push_back(require_local_pattern_apart(s));
+  if(std::getenv("MM4CT_VERIFY_CATALOG"))
+   for(unsigned i:std::array<unsigned,4>{DR_SOURCE_ALL,DR_TARGET_ALL,DR_SYM_ALL,LB_TABLE_ALL})
+    roots.push_back(four_color_local_bound_require(s,i));
+  if(std::getenv("MM4CT_VERIFY_PREDICATE_GUARDS"))roots.push_back(four_color_parts_require(s,PT_FIT));
+  if(std::getenv("MM4CT_GUARDED_SCALAR")){
+   auto extra=guarded_scalar_ground_roots(s);roots.insert(roots.end(),extra.begin(),extra.end());
+  }
+ }
+ return roots;
+}
 GroundCheckFamily semantic_bound_family(bool guarded){
  GroundCheckFamily f={"semantic-bound","MM4CT-LOCAL-BOUND-1",LB_OPS,LB_CONCLUSION,LB_CONCLUSION,four_color_local_bound_require,four_color_local_bound_name,four_color_local_bound_fold};
  f.normalize_lists=true;native_bound_recipes(f);
@@ -1624,7 +1775,10 @@ GroundCheckFamily semantic_bound_family(bool guarded){
  semantic_bound_configure(f,guarded);
  f.prepare_case=guarded?+[](StructureProof*p,Symbol v){prepare(p,v,true);}: +[](StructureProof*p,Symbol v){prepare(p,v,false);};return f;
 }
-void semantic_bound_configure(GroundCheckFamily&f,bool guarded){
+static void configure_bound_family(GroundCheckFamily&f,bool guarded,bool source){
+ f.semantic_bounds=true;
+ f.reference_roots=source?+[](DefinitionState*s){return bound_reference_roots(s,true);}:
+   +[](DefinitionState*s){return bound_reference_roots(s,false);};
  // Native box slices/prefixes return ordinary totalized list constructors.
  // Their readback needs the constructor normalization laws in every consumer.
  f.normalize_lists=true;
@@ -1657,7 +1811,6 @@ void semantic_bound_configure(GroundCheckFamily&f,bool guarded){
  if(!std::getenv("MM4CT_INDEXED_ALIGNMENT")){
   f.native_operations=+[](DefinitionState*s){return std::vector<Symbol>{require_local_box_splice(s),four_color_local_bound_require(s,LB_ALIGN)};};
   f.native_apply=native_box;
-  if(std::getenv("MM4CT_VERIFY_ALIGNMENT"))f.reference_roots=+[](DefinitionState*s){return std::vector<Symbol>{four_color_local_bound_require(s,LB_ALIGN_ALL)};};
   if(std::getenv("MM4CT_LAZY_BOXES")){
    f.native_operations=+[](DefinitionState*s){std::vector<Symbol>v{require_local_box_splice(s),four_color_local_bound_require(s,LB_ALIGN),four_color_discharge_require(s,DR_BOX),four_color_local_bound_require(s,LB_TABLE),require_local_table_onto(s)};
     if(constructor_catalog())for(unsigned i:{DR_SOURCE,DR_TARGET,DR_SYM})v.push_back(four_color_discharge_require(s,i));
@@ -1665,7 +1818,7 @@ void semantic_bound_configure(GroundCheckFamily&f,bool guarded){
     if(std::getenv("MM4CT_SYMBOLIC_STATES")){v.push_back(four_color_local_bound_require(s,LB_MEET));v.push_back(four_color_local_bound_require(s,LB_SUB));v.push_back(require_local_range_box(s));v.push_back(require_local_subset_offset(s));
      if(std::getenv("MM4CT_SKIP_CONSTRAINT_RUNS"))v.push_back(require_local_universal_prefix(s));}return v;};
    f.query=box_query;
-   if(direct_ranges()||std::getenv("MM4CT_INTERVAL_FACTS")||std::getenv("MM4CT_QUIZ_KEYS"))f.query_operations=+[](DefinitionState*s){
+   if(direct_ranges()||std::getenv("MM4CT_REFLEXIVE_BOXES")||std::getenv("MM4CT_INTERVAL_FACTS")||std::getenv("MM4CT_QUIZ_KEYS"))f.query_operations=+[](DefinitionState*s){
     std::vector<Symbol>v;if(direct_ranges())v.push_back(four_color_parts_require(s,PT_AT));
     if(std::getenv("MM4CT_REFLEXIVE_BOXES"))v.push_back(four_color_local_bound_require(s,LB_BOX_EQ));
     if(std::getenv("MM4CT_INTERVAL_FACTS"))v.push_back(require_local_range_within(s));
@@ -1676,16 +1829,11 @@ void semantic_bound_configure(GroundCheckFamily&f,bool guarded){
    f.deferred_value=+[](DefinitionState*s,Symbol f){return f==four_color_local_bound_require(s,LB_ALIGN)||f==four_color_discharge_require(s,DR_BOX)||
     (std::getenv("MM4CT_RUN_BOXES")&&f==require_local_universal_prefix(s))||
     (std::getenv("MM4CT_SYMBOLIC_STATES")&&(f==four_color_local_bound_require(s,LB_MEET)||f==require_local_range_box(s)));};
-   f.reference_roots=+[](DefinitionState*s){return std::vector<Symbol>{four_color_discharge_require(s,DR_BOX_ALL),four_color_local_bound_require(s,LB_ALIGN_ALL)};};
   }
  }
- if(std::getenv("MM4CT_SCALAR_BOUNDS")||std::getenv("MM4CT_GUARDED_SCALAR")){
+ if(!source&&(std::getenv("MM4CT_SCALAR_BOUNDS")||std::getenv("MM4CT_GUARDED_SCALAR"))){
   if(!std::getenv("MM4CT_LAZY_BOXES"))throw std::runtime_error("scalar bounds require lazy box import");
   f.symbolic_equations=+[](DefinitionState*s){auto v=scalar_bound_equations(s);if(std::getenv("MM4CT_GUARDED_SCALAR")){auto w=guarded_scalar_equations(s);v.insert(v.end(),w.begin(),w.end());}return v;};
-  f.reference_roots=+[](DefinitionState*s){std::vector<Symbol>v{four_color_discharge_require(s,DR_BOX_ALL),four_color_local_bound_require(s,LB_ALIGN_ALL),require_local_pattern_apart(s)};
-   if(std::getenv("MM4CT_VERIFY_CATALOG"))for(unsigned i:std::array<unsigned,4>{DR_SOURCE_ALL,DR_TARGET_ALL,DR_SYM_ALL,LB_TABLE_ALL})v.push_back(four_color_local_bound_require(s,i));
-   if(std::getenv("MM4CT_VERIFY_PREDICATE_GUARDS"))v.push_back(four_color_parts_require(s,PT_FIT));
-   if(std::getenv("MM4CT_GUARDED_SCALAR")){auto w=guarded_scalar_ground_roots(s);v.insert(v.end(),w.begin(),w.end());}return v;};
  }
  if(!guarded){
   f.equations=+[](DefinitionState*s){return Syntax(s).build(false);};
@@ -1702,4 +1850,23 @@ void semantic_bound_configure(GroundCheckFamily&f,bool guarded){
   }
   return v;};
 }
+void semantic_bound_configure(GroundCheckFamily&f,bool guarded){configure_bound_family(f,guarded,false);}
 void semantic_bound_prove_guarded(StructureProof*p,Symbol data){prepare(p,data,true);}
+
+void semantic_source_bound_configure(GroundCheckFamily&f){
+ configure_bound_family(f,true,true);
+ f.equations=+[](DefinitionState*s){return Syntax(s).build(true,true);};
+ f.semantic_operations=+[](DefinitionState*s){
+  auto ops=operations(s,false);
+  ops.push_back(require_local_exclusions_cover(s));
+  for(unsigned id:{SB_ACTIVE_VECTOR,SB_MAP_CONCLUSION})ops.push_back(four_color_source_bound_require(s,id));
+  return ops;
+ };
+}
+
+void semantic_source_bound_prove(StructureProof*p,Symbol data){
+ Symbol check=ground_check_operation(p,SB_CHECK);
+ if(get_thm(ground_check_apply(p,check,data,data))->out!=boolean.True)
+  throw std::runtime_error("source-bound certificate rejected by input checks");
+ prepare(p,data,true,true);
+}

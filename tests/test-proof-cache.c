@@ -143,6 +143,69 @@ static void shared_derivation(Symbol a,Symbol b,const Symbol *heads,size_t count
   theory_scratch_reset(mark);
 }
 
+static void shared_handle_growth(Symbol a) {
+  enum { count=1024 };
+  Symbol symbols[count];
+  Theorem handles[count];
+  size_t reserved=theory_reserved_count();
+  proof_share_begin();
+  for (size_t i=0;i<count;++i) {
+    ScratchMark mark=theory_scratch_mark();
+    symbols[i]=theory_opaque("sharing growth");
+    Theorem result=theory_scratch_reserve(1);
+    theory_require(rule_refl(symbols[i],result),"sharing growth identity");
+    proof_share_save(result); handles[i]=result;
+    theory_scratch_reset(mark);
+  }
+  ProofShareStats stats=proof_share_stats();
+  theory_require(stats.entries==count && stats.capacity>=2*count &&
+    stats.table_bytes==stats.capacity*sizeof(Theorem) &&
+    stats.peak_table_bytes==stats.table_bytes+stats.table_bytes/2,
+    "sharing index stores only handles across repeated growth");
+
+  /* Force kernel theorem storage past its old capacity while keys remain
+   * indexed. Queries must reacquire bodies, never borrow old arena pointers. */
+  Theorem old_limit=get_thm_limit();
+  ScratchMark mark=theory_scratch_mark();
+  Theorem block=theory_scratch_reserve((size_t)old_limit+1);
+  theory_require(rule_refl(a,block+old_limit) && get_thm_limit()>old_limit,
+                 "sharing regression crosses kernel capacity");
+  theory_scratch_reset(mark);
+  uint64_t before=record_proof_input_steps();
+  for (size_t i=0;i<count;++i) {
+    ThmBody key={symbols[i],symbols[i],X,Y};
+    theory_require(proof_share_get(key)==handles[i],"sharing growth preserves exact handle");
+    same_body(handles[i],key);
+  }
+  theory_require(record_proof_input_steps()==before,"sharing lookup emits no kernel steps");
+  mark=theory_scratch_mark();
+  Theorem duplicate=theory_scratch_reserve(1);
+  theory_require(rule_refl(symbols[0],duplicate),"sharing duplicate identity");
+  proof_share_save(duplicate);
+  theory_require(!theory_is_reserved(duplicate) && proof_share_stats().entries==count,
+                 "duplicate admission keeps caller scratch and original handle");
+  theory_scratch_reset(mark);
+  theory_require(!proof_share_get((ThmBody){symbols[0],symbols[0],Y,X}),
+                 "sharing compares the full statement");
+  Theorem kept=theory_keep(handles[0]),retained=theory_retain(handles[count-1]);
+  theory_retain(handles[1]);theory_release(handles[1]);
+  theory_require(proof_share_get((ThmBody){symbols[1],symbols[1],X,Y})==handles[1],
+                 "borrower release preserves cache ownership");
+  printf("Sharing index: %zu entries, %zu capacity, %zu bytes, %zu peak table bytes.\n",
+         stats.entries,stats.capacity,stats.table_bytes,stats.peak_table_bytes);
+  proof_share_end();
+  same_body(kept,(ThmBody){symbols[0],symbols[0],X,Y});
+  same_body(retained,(ThmBody){symbols[count-1],symbols[count-1],X,Y});
+  theory_require(theory_reserved_count()==reserved+2 && !proof_share_stats().table_bytes &&
+                 !proof_share_stats().peak_table_bytes,"sharing teardown releases index and owners");
+  theory_release(retained);theory_retain(kept);theory_release(kept);
+  proof_share_begin();
+  theory_require(!proof_share_get((ThmBody){symbols[0],symbols[0],X,Y}),
+                 "new sharing scope has no stale handle");
+  proof_share_end();
+  theory_require(theory_reserved_count()==reserved,"sharing growth cleanup");
+}
+
 static void identity_cache(Symbol a,Symbol b,Symbol f) {
   size_t reserved=theory_reserved_count();
   proof_cache_begin(2); proof_cache_identities(2);
@@ -348,6 +411,7 @@ int main(void) {
 
   local_substitution(f,a,b);
   shared_derivation(a,b,heads,sizeof(heads)/sizeof(*heads));
+  shared_handle_growth(a);
   bounded_sharing(a,b,f);
   shared_cache_hits(a,b);
   shared_instances(a,b);

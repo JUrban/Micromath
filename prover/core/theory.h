@@ -46,6 +46,8 @@ void theory_budget_unfold(Symbol operation);
  * in its size, with amortized table growth. No address ordering is promised. */
 Theorem theory_reserve(size_t count);
 size_t theory_reserved_count(void);
+/* Read-only allocator capacity for boundary-aware diagnostics and tests. */
+size_t theory_slot_capacity(void);
 bool theory_is_reserved(Theorem theorem);
 /* Scratch uses any unreserved slots that are not currently live temporaries.
  * Resetting a mark releases temporaries created since that mark, without
@@ -80,8 +82,8 @@ void theory_cache_release(Theorem result);
 /* Definition collection is opt-in, at proof boundaries. Ordinary live
  * theorems root their terms. Also register symbol arrays retained by C code;
  * the array must remain allocated until its root handle is removed. Collection
- * releases empty metadata pages without renumbering symbols; querying a
- * node in a released page returns empty metadata. */
+ * releases empty pages and packs sparsely occupied old pages without
+ * renumbering symbols. Querying a collected node returns empty metadata. */
 typedef struct TheoryRoots TheoryRoots;
 TheoryRoots *theory_roots(const Symbol *symbols,size_t count);
 void theory_roots_end(TheoryRoots *roots);

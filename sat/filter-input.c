@@ -232,16 +232,20 @@ bool filter_global_rup(Reader *r, Clause *c, Numbers hints) {
     }
     if (satisfied)
       continue;
-    if (!multiple && u->deferred.n) {
+    if (multiple || !u->proof) {
+      possible = false;
+      continue;
+    }
+    if (u->proof->deferred.n) {
       if (depth == frame_capacity)
         frames = finput_grow(frames, &frame_capacity, sizeof(*frames));
       if (recipe_count == recipe_capacity)
         recipes = finput_grow(recipes, &recipe_capacity, sizeof(*recipes));
       recipes[recipe_count++] = (GlobalStep){u, out};
-      frames[depth++] = (GlobalFrame){u, u->deferred, 0, out};
+      frames[depth++] = (GlobalFrame){u, u->proof->deferred, 0, out};
       continue;
     }
-    if (multiple || !u->nodes || (!u->absorption && !u->truth)) {
+    if (!u->proof->nodes || (!u->proof->absorption && !u->proof->truth)) {
       possible = false;
       continue;
     }
@@ -302,9 +306,9 @@ bool filter_global_rup(Reader *r, Clause *c, Numbers hints) {
     theory_release(lrat_state.cnf_false);
     lrat_state.cnf_false = theory_retain(result);
   } else {
-    if (!c->nodes)
+    if (!c->proof->nodes)
       lrat_signed_build(c, c->literals, 0);
-    c->absorption = theory_retain(result);
+    c->proof->absorption = theory_retain(result);
     size_t k = lrat_literal_key(target);
     if (!lrat_state.global[k ^ 1]) {
       lrat_state.global[k ^ 1] = theory_retain(result);
@@ -331,7 +335,7 @@ bool filter_global_rup(Reader *r, Clause *c, Numbers hints) {
  * then carry that mask through the original signed source tree. Each internal
  * node uses a fixed local join; no expanded De Morgan equality tree is built. */
 static Theorem finput_false(Clause *c, size_t at, Theorem mask) {
-  Node *n = c->nodes + at;
+  Node *n = c->proof->nodes + at;
   if (n->left == SIZE_MAX) {
     int64_t lit = n->index == SIZE_MAX ? 0 : c->literals.v[n->index];
     if (!lit)
@@ -349,10 +353,10 @@ static Theorem finput_false(Clause *c, size_t at, Theorem mask) {
     return result;
   }
   Theorem left = finput_false(c, n->left, mask), right = finput_false(c, n->right, mask);
-  Theorem def =
-      filter_substitute1(n->definition, proof_app(c->nodes[n->left].symbol, boolean.P0, boolean.P1),
-                         proof_app(c->nodes[n->right].symbol, boolean.P0, boolean.P1),
-                         proof_app(n->symbol, boolean.P0, boolean.P1));
+  Theorem def = filter_substitute1(
+      n->definition, proof_app(c->proof->nodes[n->left].symbol, boolean.P0, boolean.P1),
+      proof_app(c->proof->nodes[n->right].symbol, boolean.P0, boolean.P1),
+      proof_app(n->symbol, boolean.P0, boolean.P1));
   return signed_join(n->signs, def, left, right, NULL);
 }
 
@@ -365,7 +369,7 @@ typedef struct {
  * its parent's absorption in two substitutions; the signed node is joined
  * locally. There is no separate expanded complement of the source tree. */
 static InputPacked finput_pack(Clause *c, size_t at) {
-  Node n = c->nodes[at];
+  Node n = c->proof->nodes[at];
   InputPacked out = {0};
   out.lifted = proof_app(n.symbol, boolean.P0, boolean.P1);
   out.unary = filter_substitute2(out.lifted, boolean.p0_unary, boolean.p1_unary, out.lifted);
@@ -419,9 +423,9 @@ static bool finput_distinct(Clause *c) {
 }
 
 static void finput_packed(Clause *c) {
-  InputPacked source = finput_pack(c, c->root);
+  InputPacked source = finput_pack(c, c->proof->root);
   struct FilterClause *fc = alloc(1, sizeof(*fc));
-  c->filtered = fc;
+  c->proof->filtered = fc;
   Theorem denied, mask;
   if (lrat_state.options.embedded && !source.tree->constants && finput_distinct(c)) {
     fc->tree = filter_hold(source.tree);
@@ -441,8 +445,8 @@ static void finput_packed(Clause *c) {
                               proof_app(Y, X, source.tree->s), fc->tree->definition);
   }
   Theorem premise;
-  if (c->truth) {
-    Theorem truth = filter_substitute1(c->truth, proof_app(X, boolean.P0, boolean.P1),
+  if (c->proof->truth) {
+    Theorem truth = filter_substitute1(c->proof->truth, proof_app(X, boolean.P0, boolean.P1),
                                        proof_app(Y, boolean.P0, boolean.P1),
                                        proof_app(boolean.True, boolean.P0, boolean.P1));
     truth =
@@ -450,9 +454,10 @@ static void finput_packed(Clause *c) {
     premise = signed_truth(fc->tree->s, truth);
   } else {
     Theorem cp = proof_app(lrat_state.cnf, boolean.P0, boolean.P1);
-    premise = signed_weaken(filter_substitute1(c->absorption, cp, source.lifted, cp), mask);
+    premise = signed_weaken(filter_substitute1(c->proof->absorption, cp, source.lifted, cp), mask);
   }
-  fc->zero = theory_retain(lrat_signed_contradiction(premise, denied, c->nodes[c->root].negative));
+  fc->zero = theory_retain(
+      lrat_signed_contradiction(premise, denied, c->proof->nodes[c->proof->root].negative));
   filter_index(fc);
   filter_drop(source.tree);
 }
@@ -489,7 +494,7 @@ void filter_native_input(Clause *c,const size_t *positions,Theorem zero,bool uni
                    "native input exact filter falsity");
     fc->tree=tree;fc->zero=theory_retain(zero);fc->target_layout=true;filter_index(fc);
   }
-  c->filtered=fc;
+  c->proof->filtered=fc;
 }
 
 static void finput_prepare(Clause *c) {
@@ -527,7 +532,7 @@ static void finput_prepare(Clause *c) {
   Clause shortened = *c;
   shortened.literals = residual;
   shortened.goal_bits = goals;
-  c->filtered = filter_candidate(&shortened);
+  c->proof->filtered = filter_candidate(&shortened);
   free(residual.v);
   free(goals);
   size_t saved_round = lrat_state.round_id, undo = filter_state.undo_size;
@@ -535,12 +540,12 @@ static void finput_prepare(Clause *c) {
   Theorem saved_projection = filter_state.projection, saved_base = filter_state.base;
   ++filter_state.context_depth;
   ++lrat_state.round_id;
-  Filter *root = c->filtered->tree;
+  Filter *root = c->proof->filtered->tree;
   filter_state.mask = root->s;
   filter_state.projection = proof_app(X, X, filter_state.mask);
   filter_state.base = 0;
-  if (c->filtered->small) {
-    filter_state.base = filter_small_assumptions(c->filtered->small);
+  if (c->proof->filtered->small) {
+    filter_state.base = filter_small_assumptions(c->proof->filtered->small);
   } else if (root->left) {
     filter_assumptions(root->left, filter_split(root, 0));
     filter_assumptions(root->right, filter_split(root, 1));
@@ -553,19 +558,19 @@ static void finput_prepare(Clause *c) {
                   proof_equation(proof_instantiate(boolean.commutative, filter_state.mask,
                                                    filter_state.cnf->p))),
       boolean.And, filter_state.cnf->p, filter_state.mask);
-  Theorem denied = finput_false(c, c->root, mask), premise;
+  Theorem denied = finput_false(c, c->proof->root, mask), premise;
   Theorem cp = proof_app(lrat_state.cnf, boolean.P0, boolean.P1),
-          sp = proof_app(c->symbol, boolean.P0, boolean.P1);
-  if (c->truth) {
-    Theorem truth = filter_substitute1(c->truth, proof_app(X, boolean.P0, boolean.P1),
+          sp = proof_app(c->proof->symbol, boolean.P0, boolean.P1);
+  if (c->proof->truth) {
+    Theorem truth = filter_substitute1(c->proof->truth, proof_app(X, boolean.P0, boolean.P1),
                                        proof_app(Y, boolean.P0, boolean.P1),
                                        proof_app(boolean.True, boolean.P0, boolean.P1));
     truth = filter_substitute2(sp, proof_refl(boolean.P0), proof_refl(boolean.P1), truth);
     premise = signed_truth(filter_state.mask, truth);
   } else
-    premise = signed_weaken(filter_substitute1(c->absorption, cp, sp, cp), mask);
-  c->filtered->zero =
-      theory_retain(lrat_signed_contradiction(premise, denied, c->nodes[c->root].negative));
+    premise = signed_weaken(filter_substitute1(c->proof->absorption, cp, sp, cp), mask);
+  c->proof->filtered->zero = theory_retain(
+      lrat_signed_contradiction(premise, denied, c->proof->nodes[c->proof->root].negative));
   filter_context_restore(undo);
   --filter_state.context_depth;
   lrat_state.round_id = saved_round;
@@ -605,13 +610,13 @@ Theorem filter_input_use(Clause *c, int64_t output) {
           proof_trans(proof_equation(false_cnf), filter_boolean_law(FL_FALSE_LEFT, Y, Y, Y));
       return filter_close_zero(filter_state.cnf, proof_symm(false_cnf));
     }
-    if (!c->input_law || c->input_output != remaining) {
-      theory_release(c->input_law);
-      c->input_law = theory_retain(flift_global(remaining, result));
-      c->input_output = remaining;
+    if (!c->proof->input_law || c->proof->input_output != remaining) {
+      theory_release(c->proof->input_law);
+      c->proof->input_law = theory_retain(flift_global(remaining, result));
+      c->proof->input_output = remaining;
     }
-    Theorem fact = filter_substitute1(c->input_law, filter_state.projection, filter_state.base,
-                                      filter_state.base);
+    Theorem fact = filter_substitute1(c->proof->input_law, filter_state.projection,
+                                      filter_state.base, filter_state.base);
     if (output) {
       theory_require(output == remaining, "global residual output");
       return fact;

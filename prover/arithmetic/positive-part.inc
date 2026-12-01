@@ -270,16 +270,16 @@ static Theorem lattice_expand(Symbol value) {
       ThmBody body=*get_thm(theory_node(value).definition);
       Theorem a=lattice_expand(body.x),b=body.x==body.y?a:lattice_expand(body.y);
       t=proof_congruence(body.f,a,b);
-      return proof_trans(t,positive_group_normal(get_thm(t)->f));
+      return group_chain(group_chain(proof_refl(value),t),positive_group_normal(get_thm(t)->f));
     }
-    return proof_trans(t,lattice_expand(get_thm(t)->f));
+    return group_chain(t,lattice_expand(get_thm(t)->f));
   }
   if (group_head(value,to_nat,&h) || group_head(value,to_int,&h) ||
       group_head(value,require_integer_add(state),&h) || group_head(value,require_integer_sub(state),&h) ||
       group_head(value,require_integer_neg(state),&h)) {
     Theorem a=lattice_expand(h.x),b=h.x==h.y?a:lattice_expand(h.y);
     Theorem t=proof_congruence(h.f,a,b);
-    return proof_trans(t,positive_group_normal(get_thm(t)->f));
+    return group_chain(group_chain(proof_refl(value),t),positive_group_normal(get_thm(t)->f));
   }
   return proof_refl(value);
 }
@@ -310,9 +310,14 @@ static Theorem positive_annihilate(Symbol x) {
   return proof_trans(t,group_equal(term(sub,p,p),boolean.False));
 }
 static Theorem minimum_commutative(void) {
-  Symbol min=require_integer_min(state),sub=require_integer_sub(state);
-  Theorem rule=positive_exact_normal(positive_negative(term(sub,X,Y)));
-  return eq_introduce(lattice_equal(term(min,X,Y),term(min,Y,X),1,&rule));
+  Symbol min=require_integer_min(state),sub=require_integer_sub(state),neg=require_integer_neg(state);
+  Symbol x=un(to_int,X),y=un(to_int,Y),difference=term(sub,x,y);
+  Theorem reverse=group_equal(term(sub,y,x),un(neg,difference));
+  Theorem parts=group_chain(proof_diagonal_congruence(to_nat,reverse),positive_negative(difference));
+  Symbol expanded=term(sub,y,get_thm(parts)->f),canonical=term(sub,x,un(to_nat,difference));
+  Theorem second=group_chain(opened(min,Y,X),proof_congruence(sub,proof_refl(y),parts));
+  second=group_chain(second,group_equal(expanded,canonical));
+  return eq_introduce(group_chain(opened(min,X,Y),proof_symm(second)));
 }
 static Theorem minimum_associative(void) {
   Symbol min=require_integer_min(state),sub=require_integer_sub(state),a=boolean.P0,b=boolean.P1,c=Y;

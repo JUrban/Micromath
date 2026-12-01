@@ -42,6 +42,7 @@ int main(int argc,char**argv){try{
  if(uniform){--argc;++argv;}
  bool vector=argc==4&&std::string(argv[1])=="--vector";
  bool sample=argc==4&&std::string(argv[1])=="--sample";
+ if((source||uniform)&&std::getenv("MM4CT_SEMANTIC_BOUNDS"))semantic=true;
  if((argc!=3&&!sample&&!vector)||((source||uniform)&&(sample||vector))||(source&&uniform)){std::cerr<<"Usage: guarded-bound-certificate [--semantic] [--legacy|--direct] [--indexed-sources] [--reuse-sources|--reuse-source FILE|--reuse-bound FILE] [--raw] [--source|--uniform|--degree-cap|--sample|--vector] INPUT PREFIX\n";return 2;}
  GroundCheckFamily family={"guarded-bound","MM4CT-GUARDED-BOUND-1",GB_OPS,GB_CHECK,GB_MAP_CONCLUSION,four_color_guarded_bound_require,four_color_guarded_bound_name,four_color_guarded_bound_fold};
  family.source_check=GB_QM_BASE+QZ_CHECK;family.source_local=GB_QM_BASE+QZ_LOCAL;
@@ -53,11 +54,19 @@ int main(int argc,char**argv){try{
   family.source_check=GB_QM_BASE+QZ_CHECK;family.source_local=GB_QM_BASE+QZ_LOCAL;
   family.intermediate=SB_INTERMEDIATE;family.normalize_lists=true;
   native_bound_recipes(family);
+  if(semantic){
+   family.check=family.conclusion;family.intermediate=0;
+   family.prepare_case=semantic_source_bound_prove;
+   semantic_source_bound_configure(family);
+  }
  }
  if(vector){family.conclusion=GB_VECTOR_CONCLUSION;family.intermediate=0;}
- if(uniform)family=uniform_bound_family(cap);
+ if(uniform)family=uniform_bound_family(cap,semantic);
  if(sample){family.intermediate=0;family.check=GB_SAMPLE;family.conclusion=GB_SAMPLE;}
- if(semantic){if(source||uniform||sample||vector)throw std::runtime_error("semantic mode currently accepts guarded map bounds");family=semantic_bound_family(true);}
+ if(semantic){
+  if(!direct||sample||vector)throw std::runtime_error("semantic mode requires direct map bounds");
+  if(!source&&!uniform)family=semantic_bound_family(true);
+ }
  if(indexed_sources){if(!direct||source||uniform||sample||vector)throw std::runtime_error("indexed sources require native guarded map bounds");family.source_check=GB_QM_BASE+QZ_CHECK;family.source_local=GB_QM_BASE+QZ_LOCAL;}
  const char*input=argv[(sample||vector)?2:1];const char*output=argv[(sample||vector)?3:2];
  if(!init())throw std::runtime_error("kernel initialization");

@@ -51,7 +51,7 @@ with (contextlib.nullcontext(debug_dir) if debug_dir else tempfile.TemporaryDire
     prepared=tmp/'prepared'
     prepare=list(command);prepare[prepare.index('--pipe')]='--prefix-only'
     prepare[prepare.index('--output')+1]=prepared
-    result=subprocess.run(list(map(str,prepare)),capture_output=True,timeout=seconds+180)
+    result=subprocess.run(list(map(str,prepare)),capture_output=True,timeout=seconds+156)
     assert result.returncode==0,(result.stdout[-1500:],result.stderr[-2000:])
     initial=json.loads((prepared/'summary.json').read_text())
     assert initial['proven'] is False and not list(prepared.rglob('*.ump'))
@@ -60,7 +60,7 @@ with (contextlib.nullcontext(debug_dir) if debug_dir else tempfile.TemporaryDire
         cp=tmp/'checkpoints';command+=['--checkpoint-dir',cp,'--proof-window-steps','65536']
         for stage in (3,4):
             command[command.index('--output')+1]=tmp/f'interrupted-{stage}'
-            stopped=subprocess.run(list(map(str,command)),capture_output=True,timeout=seconds+180,
+            stopped=subprocess.run(list(map(str,command)),capture_output=True,timeout=seconds+156,
                 env=dict(os.environ,MM4CT_STOP_AFTER_CHECKPOINT=str(stage),MICROMATH_PROOF_WINDOW_FACTS='4096'))
             stopped_out=Path(command[command.index('--output')+1])
             log=(stopped_out/'batch.log').read_text() if (stopped_out/'batch.log').exists() else ''
@@ -69,22 +69,33 @@ with (contextlib.nullcontext(debug_dir) if debug_dir else tempfile.TemporaryDire
             if '--resume' not in command:command+=['--resume']
         command[command.index('--output')+1]=output
         os.environ['MICROMATH_PROOF_WINDOW_FACTS']='4096'
-    result=subprocess.run(list(map(str,command)),capture_output=True,timeout=seconds+180)
+    result=subprocess.run(list(map(str,command)),capture_output=True,timeout=seconds+156)
     assert result.returncode==0,(result.stdout[-2000:],result.stderr[-3000:],(output/'batch.log').read_text()[-4000:] if (output/'batch.log').exists() else '')
     report=json.loads((output/'summary.json').read_text());shared=report['shared']
-    sparse=1 if args.signed_bounds else int(os.environ.get('MM4CT_COLOR_SPARSE','1')!='0')
-    assert shared['admissions']==(612 if args.signed_bounds else 446)+sparse,shared['admissions']
+    prefix_assumptions=(prepared/'fixed.assumptions').read_bytes()
+    assert (output/'fixed.assumptions').read_bytes()==prefix_assumptions
+    assert shared['admissions']==len(prefix_assumptions.splitlines())
+    if not args.signed_bounds:assert shared['admissions']==33,shared['admissions']
     assert len(shared['degrees'])==args.degree_count
     assert shared['remaining_degrees']==list(range(5+args.degree_count,12))
     assert 'Conditional' in report['scope'] and shared['streamed']
-    assert shared['generated']<(25000000 if args.degree_count==1 else 100000000),shared['generated']
+    replay_limit=25000000 if args.degree_count==1 else 100000000
+    if not args.checkpoints:
+        library=[row['candidate']['occurrence_library'] for row in shared['per_graph']]
+        assert all(row['combined_global_admissions']==0 for row in shared['per_graph'])
+        assert 0 < library[0] < 35000000 and not any(library[1:]),library
+        assert shared['generated']-library[0]<replay_limit,shared['generated']
+    else:
+        assert shared['generated']<replay_limit+35000000,shared['generated']
     assert shared['assembly']['final_calls']<5000,shared['assembly']
+    assert shared['assembly']['minimality_preparation_calls']>0,shared['assembly']
     for log in ('kernel-check.log','independent-check.log'):
         assert 'challenge proven' in (output/log).read_text()
     assert (output/'challenge.umd').is_file()
     assert shared['challenge_sha256']==initial['challenge_sha256']
     assert shared['loaded_prefix']==str(prepared/'challenge.umd')
-    assert len((output/'final.assumptions').read_text().splitlines())==7
+    assumptions=(output/'final.assumptions').read_text().splitlines()
+    assert len(assumptions)==6 and all(not row.startswith('minimality-reduction ') for row in assumptions)
     assert not list(tmp.rglob('*.ump'))
     report['test_options']={key:os.environ.get(key) for key in
                             ('MM4CT_COLLECT_TEMPORARIES','MM4CT_KEEP_COLOR_STATE')}

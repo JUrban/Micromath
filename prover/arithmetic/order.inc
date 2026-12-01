@@ -17,10 +17,12 @@ static Theorem minimum_law(const char *name,Symbol a,Symbol b) {
 static Theorem maximum_negated_derive(Symbol max,Symbol a,Symbol b,Symbol unused) {
   (void)unused;
   Symbol min=require_integer_min(state),minus=require_integer_neg(state);
+  (void)exact_arithmetic("int-neg-involution",X,Y);
+  (void)fol_prove_unary(minus);
   Symbol m=term(min,un(minus,a),un(minus,b));
   Theorem t=negate_equation(opened(max,a,b));
-  t=proof_trans(t,exact_arithmetic("int-neg-involution",m,m));
-  return proof_trans(t,known_integer_normalized(m));
+  t=group_chain(t,exact_arithmetic("int-neg-involution",m,m));
+  return group_chain(t,known_integer_normalized(m));
 }
 static Theorem maximum_negated(Symbol a,Symbol b) {
   const ProofRecipe r={.library=true,.name="integer max negation duality.v3",.arity=2,.equation=true,.parameter=require_integer_max(state),.derive_for=maximum_negated_derive};
@@ -48,33 +50,43 @@ static Theorem maximum_idempotent(void) {
   return eq_introduce(proof_trans(t,exact_arithmetic("int-neg-involution",X,X)));
 }
 static Theorem maximum_commutative(void) {
-  Symbol max=require_integer_max(state),minus=require_integer_neg(state);
-  Theorem t=opened(max,X,Y);
-  t=proof_trans(t,negate_equation(minimum_law("int-min-comm",un(minus,X),un(minus,Y))));
-  return eq_introduce(proof_trans(t,proof_symm(opened(max,Y,X))));
+  Symbol max=require_integer_max(state),min=require_integer_min(state),minus=require_integer_neg(state);
+  Theorem commute=minimum_law("int-min-comm",X,Y);
+  FolOperator ops[]={{minus,0,1},{min,0,2}};
+  FolFold folds[2];fol_operators_begin(folds,2,ops);
+  Theorem inside=proof_equation(proof_template_instantiate(commute,un(minus,X),un(minus,Y)));
+  Theorem t=group_chain(opened(max,X,Y),negate_equation(inside));
+  t=group_chain(t,proof_symm(opened(max,Y,X)));
+  fol_operators_end(folds,2);
+  return eq_introduce(t);
 }
 static Theorem maximum_associative(void) {
   Symbol max=require_integer_max(state),min=require_integer_min(state),minus=require_integer_neg(state);
+  (void)minimum_law("int-min-assoc",X,Y);
+  (void)fol_prove_unary(minus);
   Symbol a=boolean.P0,b=boolean.P1,c=Y,na=un(minus,a),nb=un(minus,b),nc=un(minus,c);
   Theorem left=opened(max,term(max,a,b),c);
   Theorem inner=proof_congruence(min,maximum_negated(a,b),proof_refl(nc));
-  inner=proof_trans(inner,minimum_law("int-min-assoc",term(boolean.Pair,na,nb),nc));
-  left=proof_trans(left,negate_equation(inner));
+  inner=group_chain(inner,minimum_law("int-min-assoc",term(boolean.Pair,na,nb),nc));
+  left=group_chain(left,negate_equation(inner));
   Theorem right=opened(max,a,term(max,b,c));
-  right=proof_trans(right,negate_equation(proof_congruence(min,proof_refl(na),maximum_negated(b,c))));
-  return eq_introduce(proof_trans(left,proof_symm(right)));
+  right=group_chain(right,negate_equation(proof_congruence(min,proof_refl(na),maximum_negated(b,c))));
+  return eq_introduce(group_chain(left,proof_symm(right)));
 }
 static Theorem maximum_absorption(void) {
-  Symbol max=require_integer_max(state),min=require_integer_min(state),minus=require_integer_neg(state),na=un(minus,X),nb=un(minus,Y);
+  Symbol max=require_integer_max(state),min=require_integer_min(state),minus=require_integer_neg(state);
+  (void)minimum_law("int-min-absorption",X,Y);
+  (void)fol_prove_unary(minus);
+  Symbol na=un(minus,X),nb=un(minus,Y);
   Theorem t=opened(max,X,term(min,X,Y));
   Theorem inner=proof_congruence(min,proof_refl(na),minimum_negated(X,Y));
   Theorem law=minimum_law("int-min-absorption",na,nb);
   if (get_thm(inner)->f!=get_thm(law)->out)
-    inner=proof_trans(inner,proof_congruence(min,proof_refl(na),opened(max,na,nb)));
-  inner=proof_trans(inner,law);
-  t=proof_trans(t,negate_equation(inner));
-  t=proof_trans(t,normalized_unary(minus,na));
-  return eq_introduce(proof_trans(t,exact_arithmetic("int-neg-involution",X,X)));
+    inner=group_chain(inner,proof_congruence(min,proof_refl(na),opened(max,na,nb)));
+  inner=group_chain(inner,law);
+  t=group_chain(t,negate_equation(inner));
+  t=group_chain(t,normalized_unary(minus,na));
+  return eq_introduce(group_chain(t,exact_arithmetic("int-neg-involution",X,X)));
 }
 
 static Theorem canonical_less(Symbol a,Symbol b) {
@@ -127,10 +139,10 @@ static Theorem less_normalized_derive(Symbol operator,Symbol a,Symbol b,Symbol u
   (void)operator;(void)unused;
   Symbol min=require_integer_min(state),eq=equality_axioms.Eq;
   Theorem m=normalized_argument(min,un(to_int,a),b,true);
-  m=proof_trans(m,normalized_argument(min,a,b,false));
+  m=group_chain(m,normalized_argument(min,a,b,false));
   Theorem e=proof_congruence(eq,m,exact_arithmetic("to-int-idempotent",b,b));
-  Theorem t=proof_trans(canonical_less(un(to_int,a),un(to_int,b)),proof_congruence(boolean.Not,e,e));
-  return proof_trans(t,proof_symm(canonical_less(a,b)));
+  Theorem t=group_chain(canonical_less(un(to_int,a),un(to_int,b)),proof_congruence(boolean.Not,e,e));
+  return group_chain(t,proof_symm(canonical_less(a,b)));
 }
 static Theorem less_normalized(Symbol a,Symbol b) {
   const ProofRecipe r={.library=true,.name="integer order normalized arguments.v2",.arity=2,.equation=true,.parameter=require_integer_less(state),.derive_for=less_normalized_derive};

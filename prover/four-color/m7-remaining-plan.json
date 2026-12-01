@@ -1,0 +1,405 @@
+{
+  "family": "four-color-finitary",
+  "target": "M7.complete",
+  "nodes": {
+    "existing-occurrence": {
+      "contract": "prover/four-color/M7-Sol.md#what-already-exists",
+      "requires": [],
+      "theorem": "quiz-match-occurrence"
+    },
+    "existing-converse": {
+      "contract": "prover/four-color/M7-Sol.md#what-already-exists",
+      "requires": [],
+      "theorem": "map-discharge-converse-fit"
+    },
+    "existing-hubcap": {
+      "contract": "prover/four-color/M7-Sol.md#what-already-exists",
+      "requires": [],
+      "theorem": "hubcap-weighted-aggregation"
+    },
+    "existing-scope": {
+      "contract": "prover/four-color/M7-Sol.md#what-already-exists",
+      "requires": [],
+      "theorem": "presentation-asymmetric-split"
+    },
+    "existing-initial-root": {
+      "contract": "prover/four-color/M7-Sol.md#what-already-exists",
+      "requires": [],
+      "theorem": "presentation-degree-root"
+    },
+    "existing-uniform-range": {
+      "contract": "prover/four-color/M7-Sol.md#what-already-exists",
+      "requires": [],
+      "theorem": "uniform-charge-range"
+    },
+    "M7.R0": {
+      "contract": "prover/four-color/M7-Sol.md#r0-recover-the-checked-endpoints",
+      "requires": ["existing-occurrence", "existing-converse", "existing-hubcap", "existing-scope", "existing-initial-root", "existing-uniform-range"]
+    },
+    "M7.R1": {
+      "contract": "prover/four-color/M7-Sol.md#r1-source-semantic-bound",
+      "requires": ["M7.R0"],
+      "theorem": "semantic-source-root"
+    },
+    "M7.R2": {
+      "contract": "prover/four-color/M7-Sol.md#r2-source-native-generator",
+      "requires": ["M7.R1"]
+    },
+    "M7.R3": {
+      "contract": "prover/four-color/M7-Sol.md#r3-source-bound-on-actual-maps",
+      "requires": ["M7.R2", "existing-occurrence"],
+      "theorem": "semantic-source-map"
+    },
+    "unsupported-source-arity": {
+      "contract": "prover/four-color/M7-Sol.md#r4-uniform-source-coverage",
+      "requires": [],
+      "theorem": "uniform-source-unsupported"
+    },
+    "M7.R4": {
+      "contract": "prover/four-color/M7-Sol.md#r4-uniform-source-coverage",
+      "requires": ["M7.R3", "unsupported-source-arity", "existing-initial-root", "existing-uniform-range"],
+      "theorem": "uniform-source-coverage"
+    },
+    "M7.R5": {
+      "contract": "prover/four-color/M7-Sol.md#r5-plain-split-on-actual-observations",
+      "requires": ["M7.R0", "plain-split-cover"],
+      "theorem": "presentation-plain-split-force"
+    },
+    "plain-split-cover": {
+      "contract": "prover/four-color/M7-Sol.md#r5-plain-split-on-actual-observations",
+      "requires": [],
+      "theorem": "presentation-plain-split-cover"
+    },
+    "M7.R6": {
+      "contract": "prover/four-color/M7-Sol.md#r6-existing-typed-constructor-updates",
+      "requires": ["M7.R5", "typed-retained-part", "actual-typed-sector-fit"],
+      "theorem": "map-discharge-typed-retained-fit"
+    },
+    "typed-split-prefix": {
+      "contract": "prover/four-color/M7-Sol.md#r7-typed-constructor-promotion",
+      "requires": [],
+      "theorem": "part-fit-typed-split-prefix"
+    },
+    "typed-split-read": {
+      "contract": "prover/four-color/M7-Sol.md#r7-typed-constructor-promotion",
+      "requires": ["typed-split-prefix"],
+      "theorem": "part-fit-typed-split-read"
+    },
+    "typed-split-update": {
+      "contract": "prover/four-color/M7-Sol.md#r7-typed-constructor-promotion",
+      "requires": ["typed-split-read"],
+      "theorem": "part-fit-typed-split-update"
+    },
+    "typed-split-fields": {
+      "contract": "prover/four-color/M7-Sol.md#r6-existing-typed-constructor-updates",
+      "requires": [],
+      "theorem": "discharge-typed-split-fields"
+    },
+    "typed-split-intervals": {
+      "contract": "prover/four-color/M7-Sol.md#r6-existing-typed-constructor-updates",
+      "requires": [],
+      "theorem": "discharge-typed-split-intervals"
+    },
+    "typed-split-valid-intervals": {
+      "contract": "prover/four-color/M7-Sol.md#r6-existing-typed-constructor-updates",
+      "requires": ["strict-split-endpoints", "cut-order"],
+      "theorem": "discharge-typed-split-valid-intervals"
+    },
+    "typed-retained-part": {
+      "contract": "prover/four-color/M7-Sol.md#r6-existing-typed-constructor-updates",
+      "requires": ["typed-retained-sector", "typed-split-valid-part"],
+      "theorem": "discharge-typed-split-retained-part"
+    },
+    "typed-retained-sector": {
+      "contract": "prover/four-color/M7-Sol.md#r6-existing-typed-constructor-updates",
+      "requires": ["typed-split-fields", "typed-split-valid-intervals", "typed-retained-location"],
+      "theorem": "discharge-typed-split-retained-sector"
+    },
+    "typed-retained-location": {
+      "contract": "prover/four-color/M7-Sol.md#r6-existing-typed-constructor-updates",
+      "requires": ["typed-sector-valid-fields"],
+      "theorem": "discharge-typed-split-retained-location"
+    },
+    "strict-split-endpoints": {
+      "contract": "prover/four-color/M7-Sol.md#r6-existing-typed-constructor-updates",
+      "requires": [],
+      "theorem": "degree-range-strict-split"
+    },
+    "cut-order": {
+      "contract": "prover/four-color/M7-Sol.md#r6-existing-typed-constructor-updates",
+      "requires": [],
+      "theorem": "degree-range-cut-order"
+    },
+    "actual-sector-cut": {
+      "contract": "prover/four-color/M7-Sol.md#r6-existing-typed-constructor-updates",
+      "requires": ["typed-split-intervals", "actual-sector-minimum"],
+      "theorem": "map-discharge-sector-cut"
+    },
+    "actual-typed-split-cell": {
+      "contract": "prover/four-color/M7-Sol.md#r6-existing-typed-constructor-updates",
+      "requires": ["actual-sector-cut", "typed-split-fields", "actual-sector-raw-cell"],
+      "theorem": "map-discharge-typed-split-cell"
+    },
+    "actual-typed-sector-fit": {
+      "contract": "prover/four-color/M7-Sol.md#r7-typed-constructor-promotion",
+      "requires": ["actual-typed-split-cell"],
+      "theorem": "map-discharge-typed-sector-fit"
+    },
+    "actual-sector-raw-cell": {
+      "contract": "prover/four-color/M7-Sol.md#r6-existing-typed-constructor-updates",
+      "requires": ["actual-sector-minimum", "typed-sector-valid-fields"],
+      "theorem": "map-discharge-sector-raw-cell"
+    },
+    "actual-sector-minimum": {
+      "contract": "prover/four-color/M7-Sol.md#r7-typed-constructor-promotion",
+      "requires": [],
+      "theorem": "map-discharge-sector-minimum"
+    },
+    "typed-split-valid-part": {
+      "contract": "prover/four-color/M7-Sol.md#r6-existing-typed-constructor-updates",
+      "requires": ["typed-split-update", "typed-part-valid-rows"],
+      "theorem": "discharge-typed-split-valid-part"
+    },
+    "typed-part-valid-rows": {
+      "contract": "prover/four-color/M7-Sol.md#r6-existing-typed-constructor-updates",
+      "requires": ["typed-sector-valid-fields"],
+      "theorem": "discharge-part-valid-rows"
+    },
+    "typed-sector-valid-fields": {
+      "contract": "prover/four-color/M7-Sol.md#r6-existing-typed-constructor-updates",
+      "requires": [],
+      "theorem": "discharge-sector-valid-fields"
+    },
+    "M7.R7": {
+      "contract": "prover/four-color/M7-Sol.md#r7-typed-constructor-promotion",
+      "requires": ["M7.R6", "typed-part-shape", "actual-prefix-fit"],
+      "theorem": "map-discharge-typed-split-fit"
+    },
+    "actual-prefix-fit": {
+      "contract": "prover/four-color/M7-Sol.md#r7-typed-constructor-promotion",
+      "requires": ["fit-concat-split"],
+      "theorem": "map-degree-prefix-fit"
+    },
+    "typed-part-shape": {
+      "contract": "prover/four-color/M7-Sol.md#r7-typed-constructor-promotion",
+      "requires": ["typed-promoted-sector", "typed-split-valid-part"],
+      "theorem": "discharge-typed-split-part-shape"
+    },
+    "typed-promoted-sector": {
+      "contract": "prover/four-color/M7-Sol.md#r7-typed-constructor-promotion",
+      "requires": ["typed-split-valid-intervals", "typed-promotion-location"],
+      "theorem": "discharge-typed-promotion-sector"
+    },
+    "typed-promotion-location": {
+      "contract": "prover/four-color/M7-Sol.md#r7-typed-constructor-promotion",
+      "requires": ["cut-order", "typed-sector-valid-fields"],
+      "theorem": "discharge-typed-promotion-location"
+    },
+    "fit-concat-split": {
+      "contract": "prover/four-color/M7-Sol.md#r7-typed-constructor-promotion",
+      "requires": [],
+      "theorem": "part-fit-concat-split"
+    },
+    "M7.R8": {
+      "contract": "prover/four-color/M7-Sol.md#r8-asymmetric-split-and-fallback",
+      "requires": ["native-plain-step", "native-typed-step"]
+    },
+    "native-plain-step": {
+      "contract": "prover/four-color/M7-Sol.md#r8-asymmetric-split-and-fallback",
+      "requires": ["M7.R5", "existing-scope", "presentation-same-scope"],
+      "theorem": "presentation-step-plain-native"
+    },
+    "native-typed-step": {
+      "contract": "prover/four-color/M7-Sol.md#r8-asymmetric-split-and-fallback",
+      "requires": ["existing-scope", "presentation-typed-cover", "presentation-typed-force", "presentation-same-scope"],
+      "theorem": "presentation-step-typed-native"
+    },
+    "presentation-typed-fit": {
+      "contract": "prover/four-color/M7-Sol.md#r8-asymmetric-split-and-fallback",
+      "requires": ["M7.R7"],
+      "theorem": "presentation-typed-split-fit"
+    },
+    "presentation-typed-cover": {
+      "contract": "prover/four-color/M7-Sol.md#r8-asymmetric-split-and-fallback",
+      "requires": ["presentation-typed-fit", "presentation-typed-opposite"],
+      "theorem": "presentation-typed-split-cover"
+    },
+    "presentation-typed-force": {
+      "contract": "prover/four-color/M7-Sol.md#r8-asymmetric-split-and-fallback",
+      "requires": ["presentation-typed-fit", "existing-scope"],
+      "theorem": "presentation-typed-split-force"
+    },
+    "presentation-typed-opposite": {
+      "contract": "prover/four-color/M7-Sol.md#r8-asymmetric-split-and-fallback",
+      "requires": [],
+      "theorem": "discharge-typed-split-opposite"
+    },
+    "presentation-same-scope": {
+      "contract": "prover/four-color/M7-Sol.md#r8-asymmetric-split-and-fallback",
+      "requires": ["existing-scope"],
+      "theorem": "presentation-hypotheses-same"
+    },
+    "M7.R9": {
+      "contract": "prover/four-color/M7-Sol.md#r9-rotation-preserves-valid-hubs",
+      "requires": ["M7.R0", "valid-same-face", "fit-checked-rotation"],
+      "theorem": "presentation-checked-rotation-fit"
+    },
+    "valid-same-face": {
+      "contract": "prover/four-color/M7-Sol.md#r9-rotation-preserves-valid-hubs",
+      "requires": ["face-charge"],
+      "theorem": "presentation-valid-same-face"
+    },
+    "face-charge": {
+      "contract": "prover/four-color/M7-Sol.md#r9-rotation-preserves-valid-hubs",
+      "requires": [],
+      "theorem": "map-discharge-charge-same-face"
+    },
+    "fit-checked-rotation": {
+      "contract": "prover/four-color/M7-Sol.md#r9-rotation-preserves-valid-hubs",
+      "requires": ["rotation-row-check"],
+      "theorem": "part-fit-checked-rotation"
+    },
+    "rotation-row-check": {
+      "contract": "prover/four-color/M7-Sol.md#r9-rotation-preserves-valid-hubs",
+      "requires": [],
+      "theorem": "part-fit-rotation-check"
+    },
+    "M7.R10": {
+      "contract": "prover/four-color/M7-Sol.md#r10-mirror-fitting-of-typed-parts",
+      "requires": ["M7.R9", "M7.R7", "typed-mirror-valid", "native-mirror-rays", "native-mirror-fan"],
+      "theorem": "map-discharge-mirror-fit"
+    },
+    "typed-mirror-rows": {
+      "contract": "prover/four-color/M7-Sol.md#r10-mirror-fitting-of-typed-parts",
+      "requires": [],
+      "theorem": "discharge-mirror-rows"
+    },
+    "native-mirror-rays": {
+      "contract": "prover/four-color/M7-Sol.md#r10-mirror-fitting-of-typed-parts",
+      "requires": [],
+      "theorem": "map-discharge-mirror-rays"
+    },
+    "native-mirror-cycle": {
+      "contract": "prover/four-color/M7-Sol.md#r10-mirror-fitting-of-typed-parts",
+      "requires": [],
+      "theorem": "map-discharge-mirror-cycle"
+    },
+    "native-mirror-fan": {
+      "contract": "prover/four-color/M7-Sol.md#r10-mirror-fitting-of-typed-parts",
+      "requires": ["native-mirror-cycle"],
+      "theorem": "map-discharge-mirror-fan"
+    },
+    "typed-mirror-indices": {
+      "contract": "prover/four-color/M7-Sol.md#r10-mirror-fitting-of-typed-parts",
+      "requires": [],
+      "theorem": "discharge-mirror-indices"
+    },
+    "typed-mirror-fields": {
+      "contract": "prover/four-color/M7-Sol.md#r10-mirror-fitting-of-typed-parts",
+      "requires": [],
+      "theorem": "discharge-mirror-fields"
+    },
+    "typed-mirror-row-valid": {
+      "contract": "prover/four-color/M7-Sol.md#r10-mirror-fitting-of-typed-parts",
+      "requires": ["typed-mirror-indices", "typed-mirror-fields"],
+      "theorem": "discharge-mirror-row-valid"
+    },
+    "typed-mirror-valid": {
+      "contract": "prover/four-color/M7-Sol.md#r10-mirror-fitting-of-typed-parts",
+      "requires": ["typed-mirror-rows", "typed-mirror-row-valid"],
+      "theorem": "discharge-mirror-valid"
+    },
+    "M7.R11": {
+      "contract": "prover/four-color/M7-Sol.md#r11-symmetrized-rule-contribution",
+      "requires": ["mirror-block-fit", "typed-comparison-map-fit", "native-fit-count-cons"],
+      "theorem": "map-discharge-mirror-block-count"
+    },
+    "typed-comparison-map-fit": {
+      "contract": "prover/four-color/M7-Sol.md#r11-symmetrized-rule-contribution",
+      "requires": [],
+      "theorem": "discharge-comparison-map-fit"
+    },
+    "reflected-part-fit": {
+      "contract": "prover/four-color/M7-Sol.md#r11-symmetrized-rule-contribution",
+      "requires": ["M7.R9"],
+      "theorem": "map-discharge-reflect-fit"
+    },
+    "mirror-block-sites": {
+      "contract": "prover/four-color/M7-Sol.md#r11-symmetrized-rule-contribution",
+      "requires": [],
+      "theorem": "map-discharge-mirror-block-sites"
+    },
+    "mirror-block-fit": {
+      "contract": "prover/four-color/M7-Sol.md#r11-symmetrized-rule-contribution",
+      "requires": ["M7.R10", "reflected-part-fit", "mirror-block-sites"],
+      "theorem": "map-discharge-mirror-block-fit"
+    },
+    "native-fit-count-cons": {
+      "contract": "prover/four-color/M7-Sol.md#r11-symmetrized-rule-contribution",
+      "requires": [],
+      "theorem": "discharge-fit-count-cons"
+    },
+    "native-fit-count-concat": {
+      "contract": "prover/four-color/M7-Sol.md#r12-mirror-preserves-charge",
+      "requires": [],
+      "theorem": "discharge-fit-count-concat"
+    },
+    "base-catalog-validity": {
+      "contract": "prover/four-color/M7-Sol.md#r12-mirror-preserves-charge",
+      "requires": [],
+      "theorem": "discharge-base-validity"
+    },
+    "mirror-prefix-count": {
+      "contract": "prover/four-color/M7-Sol.md#r12-mirror-preserves-charge",
+      "requires": ["M7.R11", "native-fit-count-concat"],
+      "theorem": "map-discharge-sym-prefix-count"
+    },
+    "mirror-outgoing": {
+      "contract": "prover/four-color/M7-Sol.md#r12-mirror-preserves-charge",
+      "requires": ["mirror-prefix-count", "base-catalog-validity"],
+      "theorem": "map-discharge-outgoing-mirror"
+    },
+    "mirror-score": {
+      "contract": "prover/four-color/M7-Sol.md#r12-mirror-preserves-charge",
+      "requires": ["mirror-outgoing"],
+      "theorem": "map-discharge-score-mirror"
+    },
+    "mirror-charge": {
+      "contract": "prover/four-color/M7-Sol.md#r12-mirror-preserves-charge",
+      "requires": ["mirror-score", "M7.R9"],
+      "theorem": "map-discharge-charge-mirror"
+    },
+    "M7.R12": {
+      "contract": "prover/four-color/M7-Sol.md#r12-mirror-preserves-charge",
+      "requires": ["mirror-charge"],
+      "theorem": "presentation-valid-mirror"
+    },
+    "M7.R13": {
+      "contract": "prover/four-color/M7-Sol.md#r13-local-and-closed-reuse",
+      "requires": ["M7.R12", "existing-scope"],
+      "theorem": "presentation-step-closed-mirror"
+    },
+    "M7.R14": {
+      "contract": "prover/four-color/M7-Sol.md#r14-hubcap-and-reducibility-terminals",
+      "requires": ["M7.R0", "existing-hubcap", "existing-occurrence"],
+      "theorem": "presentation-step-reducibility"
+    },
+    "M7.R15": {
+      "contract": "prover/four-color/M7-Sol.md#r15-exact-semantic-step",
+      "requires": ["M7.R8", "M7.R13", "M7.R14"],
+      "theorem": "presentation-step-native"
+    },
+    "M7.R16": {
+      "contract": "prover/four-color/M7-Sol.md#r16-remaining-native-adapter-imports",
+      "requires": ["M7.R4", "M7.R15"]
+    },
+    "M7.R17": {
+      "contract": "prover/four-color/M7-Sol.md#r17-final-bounded-integration",
+      "requires": ["M7.R16", "existing-initial-root"]
+    },
+    "M7.complete": {
+      "contract": "prover/four-color/M7-Sol.md#result-and-stopping-condition",
+      "requires": ["M7.R17"]
+    }
+  }
+}

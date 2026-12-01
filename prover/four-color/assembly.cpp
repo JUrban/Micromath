@@ -12,6 +12,36 @@ Symbol assembly_number(DefinitionState*s,unsigned n){
  while(n--)v=unary(succ,v);
  return v;
 }
+Theorem assembly_minimality_reduction(DefinitionState*s){
+ Symbol none=require_no_minimal_map(s),color=require_combinatorial_four_color(s);
+ Theorem law=four_color_finitary_fact(s,"minimal-counterexample-reduction",X,Y);
+ return proof_as_application(proof_equation(law),boolean.Impl,none,color);
+}
+AssemblyLaws assembly_finitary_laws(DefinitionState*s){
+ Symbol interval=require_excluded_degree_interval(s),outside=require_excluded_degree_outside(s);
+ Symbol excluded=four_color_presentation_root_require(s,PR_EXCLUDED_ARITY),succ=require_natural_successor(s);
+ Symbol all=require_all_degrees_excluded(s),positive=require_minimal_positive_charge(s);
+ Symbol none=require_no_minimal_map(s);
+ auto law=[&](const char* name,Symbol op,Symbol x,Symbol y){
+  Theorem fact=four_color_finitary_fact(s,name,X,Y);
+  return proof_as_application(proof_equation(fact),op,x,y);
+ };
+ AssemblyLaws laws{};
+ laws.empty=law("excluded-degree-interval-empty",interval,X,X);
+ Symbol inside=term(interval,X,Y);
+ laws.step=law("excluded-degree-interval-step",boolean.Impl,both(inside,unary(excluded,Y)),
+  term(interval,X,unary(succ,Y)));
+ laws.cover=law("excluded-degree-cover",boolean.Impl,both(term(outside,X,Y),inside),all);
+ laws.eliminate=law("excluded-degree-eliminate",boolean.Impl,both(positive,all),none);
+ return laws;
+}
+Theorem assembly_positive_charge(DefinitionState*s){
+ const DefinitionChallenge*c=four_color_finitary_challenge("minimal-positive-charge");
+ theory_require(four_color_finitary_proof_available(c),"required proof provider: minimal-positive-charge");
+ Theorem fact=proof_equation(require_four_color_finitary_theorem(s,c));
+ theory_require(get_thm(fact)->f==require_minimal_positive_charge(s),"minimal positive-charge endpoint");
+ return fact;
+}
 namespace {
 void exact(Theorem t,Symbol guard,Symbol claim){
  theory_require(t!=0,"missing four-color assembly fact");ThmBody h=*get_thm(t);

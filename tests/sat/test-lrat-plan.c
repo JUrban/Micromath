@@ -1,10 +1,10 @@
 #define _POSIX_C_SOURCE 200809L
-#include "sat/lrat.h"
+#include "prover/core/cache.h"
+#include "prover/core/recipes.h"
+#include "prover/core/record.h"
 #include "prover/core/setup.h"
 #include "prover/logic/meet.h"
-#include "prover/core/record.h"
-#include "prover/core/recipes.h"
-#include "prover/core/cache.h"
+#include "sat/lrat-internal.h"
 #include <assert.h>
 #include <stdlib.h>
 #include <string.h>
@@ -31,6 +31,10 @@ static void check(const char *text,bool seekable) {
   inputs();FILE *f=trace(text,seekable);
   assert(sat_lrat_plan(f,"planning test")==seekable);
   for (uint64_t i=1;i<=6;++i) assert(sat_lrat_needed(i)==(!seekable || i!=5));
+  /* Planning and activity validation retain headers, never proof payloads. */
+  for (Clause *c = lrat_state.all_clauses; c; c = c->next)
+    assert(!c->proof);
+  assert(!lrat_state.proof_payloads && !lrat_state.peak_proof_payloads);
   sat_lrat_end();assert(!fclose(f));
 }
 static void reject(const char *text,bool missing_proofs) {

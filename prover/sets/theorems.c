@@ -861,6 +861,14 @@ static Theorem transitive_successor_subset(void) {
   Theorem backward=set_subset_intro(sx,Y,logic_curry(logic_or_cases(cases,left,right)));
   return logic_equivalence(logic_curry(forward),logic_curry(backward));
 }
+static Theorem ordinal_successor_subset(void){
+  Symbol g=and(ordinal(X),ordinal(Y)),sy=successor(Y);
+  Theorem order=logic_apply(logic_from_truth(g,property("ordinal-subset-order",X,Y)),logic_assume(g));
+  Theorem next=logic_apply(logic_from_truth(g,property("ordinal-successor",Y,Y)),logic_and_right(logic_assume(g)));
+  Theorem end=logic_apply(logic_from_truth(g,property("transitive-successor-subset",X,sy)),logic_and_left(next));
+  Theorem middle=logic_from_truth(g,proof_equation(eq_introduce(proof_symm(successor_equation(Y,X)))));
+  return logic_eq_transitive(logic_eq_transitive(order,middle),logic_eq_symmetry(end));
+}
 static Theorem ordinal_subset_order(void) {
   Symbol guard=and(ordinal(X),ordinal(Y)),sub=set_subset(X,Y),mem=set_in(X,Y),eq=eq_value(X,Y),either=term(boolean.Or,mem,eq),local=and(guard,sub);
   Theorem cases=logic_apply(logic_from_truth(local,property("ordinal-comparison",X,Y)),logic_extract(local,guard));
@@ -895,6 +903,41 @@ static Theorem ordinal_zero_order(void) {
   Theorem rest=logic_or_cases(logic_extract(g2,tail),middle,last);
   Theorem backward=logic_curry(logic_or_cases(compare,logic_extract(g1,member),rest));
   return logic_equivalence(forward,backward);
+}
+
+/* Ordinal positivity agrees with removing its zero member, including X=0. */
+static Theorem ordinal_positive_tail(void) {
+  Symbol p=set_in(boolean.False,context.Bvar0),q=unary(boolean.Not,set_in(context.Bvar0,boolean.True));
+  Symbol all=all_in(X,eq_value(p,q)),w=fol_witness(all,false);
+  Symbol g=ordinal(X),h=and(g,set_in(w,X));
+  Theorem ow=logic_apply(logic_from_truth(h,property("ordinal-member",X,w)),logic_assume(h));
+  Theorem positive=logic_apply(logic_from_truth(h,property("ordinal-zero-order",w,w)),ow);
+  Theorem one=proof_trans(proof_congruence(sets.In,proof_refl(w),set_truth()),set_singleton_membership(w,boolean.False));
+  positive=logic_rewrite(positive,proof_congruence(equality_axioms.Eq,proof_refl(set_in(boolean.False,w)),
+    proof_diagonal_congruence(boolean.Not,proof_symm(one))));
+  Theorem every=fol_all_intro(all,logic_curry(positive));
+  return logic_apply(logic_from_truth(g,proof_equation(set_select_congruence(X,p,q))),every);
+}
+static Theorem ordinal_difference_separation(void) {
+  Symbol g=and(ordinal(X),ordinal(Y)),rest=set_difference(Y,X),p=unary(boolean.P0,context.Bvar0),q=unary(boolean.P1,context.Bvar0);
+  Symbol all=quant_all_implies(and(set_in(p,ctx_lift(X)),set_in(q,ctx_lift(rest))),set_in(p,q));
+  Symbol w=fol_witness(all,false),a=unary(boolean.P0,w),b=unary(boolean.P1,w);
+  Symbol h=and(g,and(set_in(a,X),set_in(b,rest)));
+  Theorem given=logic_assume(h),am=logic_and_left(logic_and_right(given));
+  Theorem bm=logic_rewrite(logic_and_right(logic_and_right(given)),set_difference_membership(b,Y,X));
+  Theorem oa=logic_apply(logic_from_truth(h,property("ordinal-member",X,a)),bool_implications_conjoin(logic_extract(h,ordinal(X)),am));
+  Theorem ob=logic_apply(logic_from_truth(h,property("ordinal-member",Y,b)),bool_implications_conjoin(logic_extract(h,ordinal(Y)),logic_and_left(bm)));
+  Theorem comparison=logic_apply(logic_from_truth(h,property("ordinal-comparison",a,b)),bool_implications_conjoin(oa,ob));
+  Symbol wanted=set_in(a,b),tail=term(boolean.Or,eq_value(a,b),set_in(b,a));
+  Symbol k=and(h,tail),eqCase=and(k,eq_value(a,b)),inCase=and(k,set_in(b,a));
+  Theorem eqMember=logic_eq_rewrite(logic_weaken(eqCase,am),logic_eq_argument(sets.In,logic_and_right(logic_assume(eqCase)),X,false));
+  Theorem noEq=logic_contradiction(eqMember,logic_weaken(eqCase,logic_and_right(bm)),wanted);
+  Theorem trans=logic_and_left(logic_extract(inCase,ordinal(X)));
+  Theorem inMember=set_theory_transitive_member(X,a,b,trans,logic_weaken(inCase,am),logic_and_right(logic_assume(inCase)));
+  Theorem noIn=logic_contradiction(inMember,logic_weaken(inCase,logic_and_right(bm)),wanted);
+  Theorem noTail=logic_or_cases(logic_and_right(logic_assume(k)),noEq,noIn);
+  Theorem conclusion=logic_or_cases(comparison,logic_and_right(logic_assume(and(h,wanted))),noTail);
+  return fol_all_intro(all,logic_curry(conclusion));
 }
 
 /* A nonzero ordinal is partitioned into zero and its positive members. */
@@ -1048,6 +1091,16 @@ static Theorem singleton_transitive(void) {
 #include "prover/sets/recursion.inc"
 
 typedef Theorem (*Derivation)(void);
+static Theorem graph_disjoint_union(void) {return normalize_truth(fun_disjoint_union_function(X,Y));}
+static Theorem graph_conjugate_round_trip(void) {return normalize_truth(fun_conjugate_round_trip(X,Y));}
+static Theorem graph_conjugate_image_round_trip(void) {return normalize_truth(fun_conjugate_image_round_trip(X,Y));}
+static Theorem graph_restriction_union(void) {return proof_equation(eq_introduce(fun_restrict_union(unary(boolean.P0,X),unary(boolean.P1,X),Y)));}
+static Theorem graph_restriction_full(void) {return proof_equation(eq_introduce(fun_restrict_full(X)));}
+static Theorem graph_restriction_singleton(void) {return fun_restrict_singleton(X,Y);}
+static Theorem graph_union_projections(void) {
+  return logic_close(bool_implications_conjoin(logic_from_truth(boolean.True,proof_equation(eq_introduce(fun_union_projection(X,Y,false)))),
+    logic_from_truth(boolean.True,proof_equation(eq_introduce(fun_union_projection(X,Y,true))))));
+}
 static Theorem graph_insertion(void) {
   return fun_insert_function(X,unary(boolean.P0,Y),unary(boolean.P1,Y));
 }
@@ -1059,8 +1112,17 @@ static Theorem graph_restriction(void) {
   return bool_implications_conjoin(fun_restrict_function(g,a),fun_restrict_domain(g,a,Y));
 }
 static Derivation derivation(const char *name) {
+  if (!strcmp(name,"graph-disjoint-union")) return graph_disjoint_union;
+  if (!strcmp(name,"graph-union-projections")) return graph_union_projections;
+  if (!strcmp(name,"graph-conjugate-round-trip")) return graph_conjugate_round_trip;
+  if (!strcmp(name,"graph-conjugate-image-round-trip")) return graph_conjugate_image_round_trip;
+  if (!strcmp(name,"graph-restriction-union")) return graph_restriction_union;
+  if (!strcmp(name,"graph-restriction-full")) return graph_restriction_full;
+  if (!strcmp(name,"graph-restriction-singleton")) return graph_restriction_singleton;
   if (!strcmp(name,"ordinal-zero-partition")) return ordinal_zero_partition;
   if (!strcmp(name,"ordinal-zero-order")) return ordinal_zero_order;
+  if (!strcmp(name,"ordinal-positive-tail")) return ordinal_positive_tail;
+  if (!strcmp(name,"ordinal-difference-separation")) return ordinal_difference_separation;
   if (!strcmp(name,"ordinal-successor-comparison")) return ordinal_successor_comparison;
   if (!strcmp(name,"nat-successor-union")) return nat_successor_union;
   if (!strcmp(name,"nat-predecessor")) return nat_predecessor;
@@ -1102,6 +1164,7 @@ static Derivation derivation(const char *name) {
   if (!strcmp(name,"nat-cases")) return nat_cases;
   if (!strcmp(name,"ordinal-comparison")) return ordinal_comparison;
   if (!strcmp(name,"ordinal-subset-order")) return ordinal_subset_order;
+  if (!strcmp(name,"ordinal-successor-subset")) return ordinal_successor_subset;
   if (!strcmp(name,"transitive-successor-subset")) return transitive_successor_subset;
   if (!strcmp(name,"ordinal-union")) return ordinal_union;
   if (!strcmp(name,"ordinal-successor")) return ordinal_successor;
@@ -1164,4 +1227,57 @@ Theorem require_set_theory_theorem(DefinitionState *s, const SetTheoryChallenge 
   char key[160]; int n=snprintf(key,sizeof(key),"theorem.set-theory.%s.v1",c->name);
   theory_require(n>0 && (size_t)n<sizeof(key),"theorem identifier");
   return lemma_require(key,(ThmBody){boolean.True,r.challenge,X,Y},build,&r);
+}
+static Theorem successor_equality_build(void*data){
+  DefinitionState*s=data;Symbol op=require_successor(s),a=eq_value(unary(op,X),unary(op,Y)),b=eq_value(X,Y);
+  const SetTheoryChallenge*c=set_theory_challenge("successor-injective");
+  Theorem forward=proof_equation(require_set_theory_theorem(s,c));
+  forward=proof_trans(forward,fol_equal(get_thm(forward)->f,term(boolean.Impl,a,b)));
+  forward=proof_as_application(forward,boolean.Impl,a,b);
+  FolOperator operator={op,0,1};FolFold fold;fol_operators_begin(&fold,1,&operator);
+  Theorem backward=fol_object_congruence(logic_assume(b),unary(op,context.Bvar0));
+  backward=fol_align_conclusion(backward,a);
+  Theorem result=bool_implies_antisymm(forward,backward);fol_operators_end(&fold,1);return result;
+}
+Theorem set_theory_successor_equality(DefinitionState*s,Symbol a,Symbol b){
+  Symbol op=require_successor(s);
+  Theorem t=lemma_require("lemma.set-theory.successor-equality.v1",
+    (ThmBody){eq_value(unary(op,X),unary(op,Y)),eq_value(X,Y),X,Y},successor_equality_build,s);
+  return proof_equation(proof_template_instantiate(t,a,b));
+}
+
+static Symbol rank_descent_condition(Symbol a,Symbol rank){
+ Symbol aa=ctx_lift(ctx_lift(a)),rr=ctx_lift(ctx_lift(rank));
+ Symbol lower=quant_exists_and(set_in(context.Bvar0,aa),set_in(fun_apply(rr,context.Bvar0),fun_apply(rr,ctx_bvar(1))));
+ return all_in(a,lower);
+}
+static Theorem rank_descent_build(void*data){
+ DefinitionState*s=data;const SetTheoryChallenge*c=set_theory_challenge("minimum-value");
+ Theorem minimum=require_set_theory_theorem(s,c);
+ minimum=proof_trans(proof_equation(minimum),set_theory_definition(require_set_theory_challenge(s,c),X,Y));
+ Symbol predicate=set_in(context.Bvar0,ctx_lift(X)),body=fun_apply(ctx_lift(Y),context.Bvar0),g=rank_descent_condition(X,Y),
+  z=set_subset_witness(X,boolean.False),h=and(g,set_in(z,X));
+ minimum=proof_template_instantiate(minimum,predicate,body);
+ Theorem exists=fol_exists_intro(quant_exists(predicate),z,logic_and_right(logic_assume(h)));
+ Theorem law=logic_from_truth(h,proof_equation(minimum));
+ ThmBody implication=app(get_thm(law)->y,boolean.Impl);
+ Theorem chosen=logic_apply(law,fol_align_conclusion(exists,implication.x));
+ Symbol x=fol_witness(get_thm(chosen)->y,true);chosen=fol_exists_eliminate(chosen);
+ Symbol minimal=all_in(X,unary(boolean.Not,set_in(fun_apply(ctx_lift(Y),context.Bvar0),ctx_lift(fun_apply(Y,x)))));
+ chosen=fol_align_conclusion(chosen,and(set_in(x,X),minimal));
+ Theorem lower=fol_apply_bounded(fol_all_eliminate(logic_and_left(logic_assume(h)),x),logic_and_left(chosen),NULL);
+ Symbol y=fol_witness(get_thm(lower)->y,true);lower=fol_exists_eliminate(lower);
+ lower=fol_align_conclusion(lower,and(set_in(y,X),set_in(fun_apply(Y,y),fun_apply(Y,x))));
+ Theorem denied=fol_apply_bounded(fol_all_eliminate(logic_and_right(chosen),y),logic_and_left(lower),NULL);
+ denied=fol_align_conclusion(denied,unary(boolean.Not,set_in(fun_apply(Y,y),fun_apply(Y,x))));
+ Theorem impossible=logic_contradiction(logic_and_right(lower),denied,set_in(z,boolean.False));
+ Theorem forward=set_subset_intro(X,boolean.False,logic_curry(impossible));
+ Theorem backward=logic_from_truth(g,proof_equation(set_empty_subset(X)));
+ Theorem result=fol_rewrite(bool_implications_conjoin(forward,backward),set_extensionality(X,boolean.False));
+ return proof_equation(result);
+}
+Theorem set_theory_rank_descent(DefinitionState*s,Symbol a,Symbol rank){
+ Symbol target=term(boolean.Impl,rank_descent_condition(X,Y),eq_value(X,boolean.False));
+ Theorem law=lemma_require("lemma.set-theory.rank-descent-empty.v1",(ThmBody){boolean.True,target,X,Y},rank_descent_build,s);
+ return proof_equation(proof_template_instantiate(law,a,rank));
 }

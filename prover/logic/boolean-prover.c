@@ -546,6 +546,7 @@ BooleanStatus boolean_equal(Symbol a,Symbol b,size_t count,const Symbol *atoms,s
 }
 Theorem boolean_equation(Symbol a,Symbol b,size_t count,const Symbol *atoms) {
   Theorem out;BooleanStatus status=boolean_equal(a,b,count,atoms,default_budget,&out);
+  if(status!=BOOLEAN_PROVED)theory_diagnose_terms("Boolean equality operands",a,b);
   theory_require(status!=BOOLEAN_BUDGET_EXCEEDED,"Boolean equality budget exceeded");
   theory_require(status!=BOOLEAN_UNSUPPORTED,"unsupported Boolean equality or missing atom");
   theory_require(status==BOOLEAN_PROVED,"abstract Boolean expressions are not equal");return out;

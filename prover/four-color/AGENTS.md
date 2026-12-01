@@ -29,15 +29,39 @@ Before extending a certificate generator:
 6. Resolve an unexpectedly large cost before multiplying it over the catalog.
    Legacy interpreter measurements are baselines, not intrinsic proof costs.
 
+Semantic composition is the default, including while replacing admissions.
+An efficient native equation can itself state a semantic decomposition; its
+symbol need not denote a program trace. A separate evaluator and inductive
+soundness layer require demonstrated kernel-step savings over that direct
+interface. "One global proof" or "no second concrete traversal" is not a
+justification by itself. M2's seed interface and M3's partner accumulator both
+exposed this issue; check the remaining interfaces before repeating it.
+
+The purpose is also to simplify mathematical proof development: prove the
+individual semantic inference rules, and let the C generator compose their
+kernel-checked applications. Do not first wrap those rules in a recursive
+program and then unwrap them with an induction proving that program correct.
+An induction genuinely needed for the mathematical rule is a different matter.
+
 Keep generic evaluation as an explicitly selected comparison/coverage tool.
 Do not silently reintroduce it into a direct path. Unsupported operations must
 fail clearly until an appropriate recipe exists. Cross-graph sharing must reuse
 actual proved theorems, not names or unchecked host identities.
 
-Computational structural closure is complete. Follow EndToEndPlan.md next:
-close presentation coverage and the complete computational assembly before
-proving difficult global mathematical interfaces. Preserve the native, efficient
-structural consumers; do not restart their redesign without a measured need.
+The active work is replacing fixed mathematical admissions. Follow Current.md,
+M7-Current.md and MathematicalStages.md. M1–M7 are complete; the next handoff is
+[M8-Sol.md](M8-Sol.md), with the local server-readiness gate in
+[m8-plan.json](m8-plan.json). Do not run the full catalog locally.
+The M5/M6 handoffs remain references for their existing interfaces.
+EndToEndPlan.md describes the computational pipeline, not the next mathematical
+task. Preserve the native, efficient structural consumers; do not restart their
+redesign without a measured need. M8 introduces no new admissions,
+including fixed ones. Proposed theorem names
+in a plan are not existing getters or evidence that an obligation is proved.
+Milestone verification uses check-solution and the alternative C checker built
+from implementations/check.c, not the educational Python checker. The ordinary
+proof-dev runner invokes only check-solution; claim both checkers only when the
+additional C check actually ran.
 Preserve the 5 GB workspace limit and remove large experimental artifacts after
 independent checks.
 

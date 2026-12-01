@@ -1,0 +1,549 @@
+{
+  "family": "four-color-finitary",
+  "target": "M6.complete",
+  "nodes": {
+    "prerequisite-map-laws": {
+      "contract": "prover/four-color/M4-Sol.md",
+      "requires": []
+    },
+    "prerequisite-minimality": {
+      "contract": "prover/four-color/M5-Sol.md",
+      "requires": [],
+      "theorem": "map-counterexample-exists-minimal"
+    },
+    "prerequisite-small-rings": {
+      "contract": "prover/four-color/M5-Sol.md#m54--small-separators-an-explicit-preparation-gate",
+      "requires": []
+    },
+    "prerequisite-embedding": {
+      "contract": "prover/four-color/M5-Sol.md#m55b--occurrence-to-an-actual-exterior",
+      "requires": [],
+      "theorem": "embedding-occurs-actual-patch"
+    },
+    "prerequisite-exterior": {
+      "contract": "prover/four-color/M5-Sol.md#m511b--close-the-exterior-consumer",
+      "requires": [],
+      "theorem": "encoding-occurs-good-contradiction"
+    },
+    "prerequisite-semantic-goodness": {
+      "contract": "prover/four-color/MathematicalStages.md",
+      "requires": []
+    },
+    "M6.1.1": {
+      "contract": "prover/four-color/M6-Sol.md#m611--inventory-exact-inputs-layouts-and-dependencies",
+      "requires": []
+    },
+    "M6.1.2": {
+      "contract": "prover/four-color/M6-Sol.md#m612--write-the-complete-conditional-integration-argument",
+      "requires": ["M6.1.1", "M6.1.2-witness"]
+    },
+    "M6.1.2-witness": {
+      "contract": "prover/four-color/M6-Sol.md#m612--write-the-complete-conditional-integration-argument",
+      "requires": [],
+      "theorem": "configuration-exclusion-witness"
+    },
+    "M6.2.1": {
+      "contract": "prover/four-color/M6-Sol.md#m621--two-walkupf-operations-and-the-surviving-carrier",
+      "requires": [
+        "M6.1.2",
+        "prerequisite-map-laws",
+        "M6.2.1-valid",
+        "M6.2.1-inherited"
+      ],
+      "theorem": "map-contract-edge-orbits"
+    },
+    "M6.2.1-valid": {
+      "contract": "prover/four-color/M6-Sol.md#m621--two-walkupf-operations-and-the-surviving-carrier",
+      "requires": ["prerequisite-map-laws"],
+      "theorem": "map-contract-edge-valid"
+    },
+    "M6.2.1-inherited": {
+      "contract": "prover/four-color/M6-Sol.md#m621--two-walkupf-operations-and-the-surviving-carrier",
+      "requires": [
+        "M6.2.1-valid"
+      ],
+      "theorem": "map-contract-edge-inherited"
+    },
+    "M6.2.2": {
+      "contract": "prover/four-color/M6-Sol.md#m622--exact-face-merging-and-geometric-properties",
+      "requires": ["M6.2.1", "M6.2.2-geometry", "M6.2.2-swap"],
+      "theorem": "map-contract-edge-face-relation"
+    },
+    "M6.2.2-geometry": {
+      "contract": "prover/four-color/M6-Sol.md#m622--exact-face-merging-and-geometric-properties",
+      "requires": ["M6.2.1"],
+      "theorem": "map-contract-edge-geometry"
+    },
+    "M6.2.2-swap": {
+      "contract": "prover/four-color/M6-Sol.md#m622--exact-face-merging-and-geometric-properties",
+      "requires": ["prerequisite-map-laws"],
+      "theorem": "permutation-swap-merge-relation"
+    },
+    "M6.2.3": {
+      "contract": "prover/four-color/M6-Sol.md#m623--lift-a-residual-contract-coloring-across-one-contraction",
+      "requires": ["M6.2.2", "M6.2.3-face-colors"],
+      "theorem": "map-contract-lift-coloring"
+    },
+    "M6.2.3-face-colors": {
+      "contract": "prover/four-color/M6-Sol.md#m623--lift-a-residual-contract-coloring-across-one-contraction",
+      "requires": ["prerequisite-map-laws"],
+      "theorem": "map-contract-coloring-face-orbit"
+    },
+    "M6.3.1": {
+      "contract": "prover/four-color/M6-Sol.md#m631--endpoint-list-laws-and-the-contract-ring-definition",
+      "requires": [
+        "M6.1.1",
+        "prerequisite-map-laws",
+        "M6.3.1-endpoint-word",
+        "M6.3.1-endpoint-range",
+        "M6.3.1-sparse-index",
+        "M6.3.1-sparse-separation"
+      ],
+      "theorem": "contract-endpoints-edge"
+    },
+    "M6.3.1-endpoint-word": {
+      "contract": "prover/four-color/M6-Sol.md#m631--endpoint-list-laws-and-the-contract-ring-definition",
+      "requires": [],
+      "theorem": "contract-endpoints-cons"
+    },
+    "M6.3.1-endpoint-range": {
+      "contract": "prover/four-color/M6-Sol.md#m631--endpoint-list-laws-and-the-contract-ring-definition",
+      "requires": ["M6.3.1-endpoint-word"],
+      "theorem": "contract-endpoints-range"
+    },
+    "M6.3.1-sparse-index": {
+      "contract": "prover/four-color/M6-Sol.md#m631--endpoint-list-laws-and-the-contract-ring-definition",
+      "requires": [],
+      "theorem": "map-sparse-index"
+    },
+    "M6.3.1-sparse-separation": {
+      "contract": "prover/four-color/M6-Sol.md#m631--endpoint-list-laws-and-the-contract-ring-definition",
+      "requires": ["M6.3.1-sparse-index", "prerequisite-map-laws"],
+      "theorem": "map-sparse-node-separated"
+    },
+    "M6.3.2": {
+      "contract": "prover/four-color/M6-Sol.md#m632--transport-the-source-endpoint-contract-into-the-ambient-map",
+      "requires": [
+        "M6.3.1",
+        "prerequisite-embedding",
+        "M6.3.2-endpoint-map",
+        "M6.3.2-node-relation",
+        "M6.3.2-sparse-map"
+      ],
+      "theorem": "embedding-occurs-contract-basic"
+    },
+    "M6.3.2-endpoint-map": {
+      "contract": "prover/four-color/M6-Sol.md#m632--transport-the-source-endpoint-contract-into-the-ambient-map",
+      "requires": ["M6.3.1-endpoint-word"],
+      "theorem": "contract-endpoints-map"
+    },
+    "M6.3.2-node-relation": {
+      "contract": "prover/four-color/M6-Sol.md#m632--transport-the-source-endpoint-contract-into-the-ambient-map",
+      "requires": ["prerequisite-embedding"],
+      "theorem": "embedding-occurs-contract-node-relation"
+    },
+    "M6.3.2-sparse-map": {
+      "contract": "prover/four-color/M6-Sol.md#m632--transport-the-source-endpoint-contract-into-the-ambient-map",
+      "requires": ["M6.3.1-sparse-index"],
+      "theorem": "map-sparse-map"
+    },
+    "M6.3.3": {
+      "contract": "prover/four-color/M6-Sol.md#m633--sparse-contract-rings-have-two-nonempty-sides",
+      "requires": [
+        "M6.3.1",
+        "prerequisite-minimality",
+        "prerequisite-small-rings",
+        "M6.3.3-rooted-interior"
+      ],
+      "theorem": "map-contract-ring-nontrivial"
+    },
+    "M6.3.3-rooted-interior": {
+      "contract": "prover/four-color/M6-Sol.md#m633--sparse-contract-rings-have-two-nonempty-sides",
+      "requires": ["M6.3.3-empty-child"],
+      "theorem": "map-contract-ring-rooted-interior"
+    },
+    "M6.3.3-empty-child": {
+      "contract": "prover/four-color/M6-Sol.md#m633--sparse-contract-rings-have-two-nonempty-sides",
+      "requires": ["M6.3.1-sparse-separation", "prerequisite-minimality", "prerequisite-small-rings"],
+      "theorem": "map-contract-ring-empty-child"
+    },
+    "M6.4.1": {
+      "contract": "prover/four-color/M6-Sol.md#m641--ring-length-bound-and-contracts-of-size-at-most-three",
+      "requires": [
+        "M6.3.3",
+        "M6.4.1-five",
+        "M6.4.1-length"
+      ],
+      "theorem": "map-short-contract-no-ring"
+    },
+    "M6.4.1-tail-injection": {
+      "contract": "prover/four-color/M6-Sol.md#m641--ring-length-bound-and-contracts-of-size-at-most-three",
+      "requires": ["M6.3.1", "prerequisite-small-rings"],
+      "theorem": "map-contract-ring-tail-injection"
+    },
+    "M6.4.1-length": {
+      "contract": "prover/four-color/M6-Sol.md#m641--ring-length-bound-and-contracts-of-size-at-most-three",
+      "requires": ["M6.4.1-tail-injection"],
+      "theorem": "map-contract-ring-length"
+    },
+    "M6.4.1-five": {
+      "contract": "prover/four-color/M6-Sol.md#m641--ring-length-bound-and-contracts-of-size-at-most-three",
+      "requires": ["M6.3.3", "M6.4.1-length", "prerequisite-small-rings"],
+      "theorem": "map-contract-ring-five"
+    },
+    "M6.4.2": {
+      "contract": "prover/four-color/M6-Sol.md#m642--the-exceptional-five-ring-geometry",
+      "requires": [
+        "M6.4.1",
+        "prerequisite-small-rings",
+        "M6.4.2-center"
+      ],
+      "theorem": "map-contract-ring-endpoint-band"
+    },
+    "M6.4.2-center": {
+      "contract": "prover/four-color/M6-Sol.md#m642--the-exceptional-five-ring-geometry",
+      "requires": ["prerequisite-small-rings"],
+      "theorem": "map-snip-pentagon-center-band"
+    },
+    "M6.4.3": {
+      "contract": "prover/four-color/M6-Sol.md#m643--triad-contradiction",
+      "requires": [
+        "M6.4.2",
+        "M6.4.3-incidence-bound"
+      ],
+      "theorem": "map-valid-contract-no-ring"
+    },
+    "M6.4.3-incidence-bound": {
+      "contract": "prover/four-color/M6-Sol.md#m643--triad-contradiction",
+      "requires": ["prerequisite-small-rings"],
+      "theorem": "map-contract-triad-band-impossible"
+    },
+    "M6.4.4": {
+      "contract": "prover/four-color/M6-Sol.md#m644--transport-the-triad-witness-not-just-its-label",
+      "requires": [
+        "M6.3.2",
+        "M6.4.4-triad"
+      ],
+      "theorem": "embedding-occurs-ambient-valid-contract"
+    },
+    "M6.4.4-triad": {
+      "contract": "prover/four-color/M6-Sol.md#m644--transport-the-triad-witness-not-just-its-label",
+      "requires": ["M6.4.4-face-reflection", "M6.3.2", "prerequisite-small-rings"],
+      "theorem": "embedding-occurs-contract-triad"
+    },
+    "M6.4.4-face-reflection": {
+      "contract": "prover/four-color/M6-Sol.md#m644--transport-the-triad-witness-not-just-its-label",
+      "requires": ["M6.3.2"],
+      "theorem": "embedding-occurs-contract-kernel-face"
+    },
+    "M6.5.1": {
+      "contract": "prover/four-color/M6-Sol.md#m651--no-contract-rings-implies-the-one-step-map-is-eligible",
+      "requires": [
+        "M6.2.2",
+        "M6.3.1"
+      ],
+      "theorem": "map-contract-edge-eligible"
+    },
+    "M6.5.2": {
+      "contract": "prover/four-color/M6-Sol.md#m652--preserve-nocontractring-for-the-residual-contract",
+      "requires": [
+        "M6.5.1",
+        "M6.5.2-endpoints",
+        "M6.5.2-links",
+        "M6.5.2-labels"
+      ],
+      "theorem": "map-contract-residual-no-ring"
+    },
+    "M6.5.2-word": {
+      "contract": "prover/four-color/M6-Sol.md#m652--preserve-nocontractring-for-the-residual-contract",
+      "requires": ["M6.2.1"],
+      "theorem": "map-contract-residual-word"
+    },
+    "M6.5.2-endpoints": {
+      "contract": "prover/four-color/M6-Sol.md#m652--preserve-nocontractring-for-the-residual-contract",
+      "requires": ["M6.5.2-word", "M6.3.1"],
+      "theorem": "map-contract-residual-endpoints"
+    },
+    "M6.5.2-links": {
+      "contract": "prover/four-color/M6-Sol.md#m652--preserve-nocontractring-for-the-residual-contract",
+      "requires": ["M6.2.2"],
+      "theorem": "map-contract-edge-rlink"
+    },
+    "M6.5.2-labels": {
+      "contract": "prover/four-color/M6-Sol.md#m652--preserve-nocontractring-for-the-residual-contract",
+      "requires": ["M6.2.2", "prerequisite-small-rings"],
+      "theorem": "map-contract-edge-ring-labels"
+    },
+    "M6.5.3": {
+      "contract": "prover/four-color/M6-Sol.md#m653--induct-with-the-root-minimality-bound-fixed",
+      "requires": [
+        "M6.5.2",
+        "M6.2.3",
+        "M6.4.3",
+        "prerequisite-minimality",
+        "M6.5.3-bounded"
+      ],
+      "theorem": "map-valid-contract-coloring"
+    },
+    "M6.5.3-bounded": {
+      "contract": "prover/four-color/M6-Sol.md#m653--induct-with-the-root-minimality-bound-fixed",
+      "requires": ["M6.5.1", "M6.5.2", "M6.2.3"],
+      "theorem": "map-contract-coloring-under-bound"
+    },
+    "M6.6.1": {
+      "contract": "prover/four-color/M6-Sol.md#m661--source-map-to-decoded-graph-coloring",
+      "requires": [
+        "M6.1.1",
+        "prerequisite-map-laws",
+        "M6.6.1-representative"
+      ],
+      "theorem": "encoding-contract-graph-coloring"
+    },
+    "M6.6.1-representative": {
+      "contract": "prover/four-color/M6-Sol.md#m661--source-map-to-decoded-graph-coloring",
+      "requires": ["M6.1.1"],
+      "theorem": "structure-diagram-face-representatives"
+    },
+    "M6.6.2": {
+      "contract": "prover/four-color/M6-Sol.md#m662--palette-normalize-an-arbitrary-finite-order",
+      "requires": [
+        "M6.1.1",
+        "prerequisite-semantic-goodness",
+        "M6.6.2-palette-normal"
+      ],
+      "theorem": "encoding-occurrence-normalize-candidate"
+    },
+    "M6.6.2-palette-normal": {
+      "contract": "prover/four-color/M6-Sol.md#m662--palette-normalize-an-arbitrary-finite-order",
+      "requires": ["M6.6.2-palette-permutation"],
+      "theorem": "palette-order-coloring-normal"
+    },
+    "M6.6.2-palette-permutation": {
+      "contract": "prover/four-color/M6-Sol.md#m662--palette-normalize-an-arbitrary-finite-order",
+      "requires": ["M6.6.2-rank-order"],
+      "theorem": "palette-first-permutation"
+    },
+    "M6.6.2-rank-order": {
+      "contract": "prover/four-color/M6-Sol.md#m662--palette-normalize-an-arbitrary-finite-order",
+      "requires": ["M6.6.2-key"],
+      "theorem": "palette-key-rank-order"
+    },
+    "M6.6.2-key": {
+      "contract": "prover/four-color/M6-Sol.md#m662--palette-normalize-an-arbitrary-finite-order",
+      "requires": [],
+      "theorem": "palette-first-key-facts"
+    },
+    "M6.6.3": {
+      "contract": "prover/four-color/M6-Sol.md#m663--exact-observational-boundary-equivalence",
+      "requires": [
+        "M6.1.1",
+        "prerequisite-semantic-goodness",
+        "M6.6.3-empty",
+        "M6.6.3-cons"
+      ],
+      "theorem": "boundary-color-transport"
+    },
+    "M6.6.3-empty": {
+      "contract": "prover/four-color/M6-Sol.md#m663--exact-observational-boundary-equivalence",
+      "requires": [],
+      "theorem": "boundary-agreement-empty"
+    },
+    "M6.6.3-cons": {
+      "contract": "prover/four-color/M6-Sol.md#m663--exact-observational-boundary-equivalence",
+      "requires": [],
+      "theorem": "boundary-agreement-cons"
+    },
+    "M6.7.1": {
+      "contract": "prover/four-color/M6-Sol.md#m671--pull-back-to-source-and-restrict-to-exterior",
+      "requires": [
+        "M6.4.4",
+        "M6.5.3",
+        "prerequisite-exterior",
+        "M6.7.1-remainder"
+      ],
+      "theorem": "embedding-occurs-contract-source-coloring"
+    },
+    "M6.7.1-remainder": {
+      "contract": "prover/four-color/M6-Sol.md#m671--pull-back-to-source-and-restrict-to-exterior",
+      "requires": ["M6.4.4", "prerequisite-exterior"],
+      "theorem": "embedding-occurs-contract-remainder-coloring"
+    },
+    "M6.7.2": {
+      "contract": "prover/four-color/M6-Sol.md#m672--exact-seam-trace-and-decoded-witness",
+      "requires": [
+        "M6.7.1",
+        "M6.6.1",
+        "M6.7.2-exterior-trace"
+      ],
+      "theorem": "encoding-occurrence-coloring-witness"
+    },
+    "M6.7.2-exterior-trace": {
+      "contract": "prover/four-color/M6-Sol.md#m672--exact-seam-trace-and-decoded-witness",
+      "requires": ["M6.7.1", "M6.7.2-patch-trace"],
+      "theorem": "embedding-occurs-contract-exterior-trace"
+    },
+    "M6.7.2-patch-trace": {
+      "contract": "prover/four-color/M6-Sol.md#m672--exact-seam-trace-and-decoded-witness",
+      "requires": ["M6.7.1"],
+      "theorem": "embedding-occurs-contract-patch-trace"
+    },
+    "M6.8.1": {
+      "contract": "prover/four-color/M6-Sol.md#m681--this-boundary-cannot-be-semantically-good",
+      "requires": [
+        "M6.7.2",
+        "M6.8.1-code",
+        "prerequisite-exterior",
+        "prerequisite-semantic-goodness"
+      ]
+    },
+    "M6.8.1-code": {
+      "contract": "prover/four-color/M6-Sol.md#m681--this-boundary-cannot-be-semantically-good",
+      "requires": ["M6.1.1"],
+      "theorem": "encoding-occurrence-code-valid"
+    },
+    "M6.8.2": {
+      "contract": "prover/four-color/M6-Sol.md#m682--exact-occurrence-to-candidate-theorem",
+      "requires": [
+        "M6.1.2",
+        "M6.8.1",
+        "M6.6.2"
+      ],
+      "theorem": "encoding-occurrence-transport"
+    },
+    "M6.9.1": {
+      "contract": "prover/four-color/M6-Sol.md#m691--encoding-queries-and-palette-clauses",
+      "requires": [
+        "M6.9.1-edge",
+        "M6.9.1-palette-split",
+        "M6.9.1-palette-rule"
+      ]
+    },
+    "M6.9.1-edge": {
+      "contract": "prover/four-color/M6-Sol.md#m691--encoding-queries-and-palette-clauses",
+      "requires": ["M6.1.1", "prerequisite-map-laws"],
+      "theorem": "encoding-color-edge-rule"
+    },
+    "M6.9.1-palette-split": {
+      "contract": "prover/four-color/M6-Sol.md#m691--encoding-queries-and-palette-clauses",
+      "requires": [],
+      "theorem": "palette-interval-split"
+    },
+    "M6.9.1-palette-rule": {
+      "contract": "prover/four-color/M6-Sol.md#m691--encoding-queries-and-palette-clauses",
+      "requires": [],
+      "theorem": "palette-interval-rule"
+    },
+    "M6.9.2": {
+      "contract": "prover/four-color/M6-Sol.md#m692--replace-the-remaining-live-adapters",
+      "requires": [
+        "M6.8.2",
+        "M6.6.3",
+        "M6.9.1",
+        "M6.9.2-sparse"
+      ]
+    },
+    "M6.9.2-sparse": {
+      "contract": "prover/four-color/M6-Sol.md#m692--replace-the-remaining-live-adapters",
+      "requires": ["prerequisite-map-laws"],
+      "theorem": "sparse-structure-soundness"
+    },
+    "M6.9.3": {
+      "contract": "prover/four-color/M6-Sol.md#m693--native-exclusion-and-bounded-coverage",
+      "requires": [
+        "M6.9.2",
+        "prerequisite-semantic-goodness"
+      ]
+    },
+    "M6.9.4": {
+      "contract": "prover/four-color/M6-Sol.md#m694--cost-and-admission-closure-gate",
+      "requires": [
+        "M6.9.3"
+      ]
+    },
+    "M6.1": {
+      "contract": "prover/four-color/M6-Sol.md#m61--pin-the-consumer-before-building-helpers",
+      "requires": [
+        "M6.1.1",
+        "M6.1.2"
+      ]
+    },
+    "M6.2": {
+      "contract": "prover/four-color/M6-Sol.md#m62--one-semantic-contraction",
+      "requires": [
+        "M6.2.1",
+        "M6.2.2",
+        "M6.2.3"
+      ]
+    },
+    "M6.3": {
+      "contract": "prover/four-color/M6-Sol.md#m63--endpoint-and-obstruction-infrastructure",
+      "requires": [
+        "M6.3.1",
+        "M6.3.2",
+        "M6.3.3"
+      ]
+    },
+    "M6.4": {
+      "contract": "prover/four-color/M6-Sol.md#m64--eliminate-contract-rings",
+      "requires": [
+        "M6.4.1",
+        "M6.4.2",
+        "M6.4.3",
+        "M6.4.4"
+      ]
+    },
+    "M6.5": {
+      "contract": "prover/four-color/M6-Sol.md#m65--contract-coloring-from-minimality",
+      "requires": [
+        "M6.5.1",
+        "M6.5.2",
+        "M6.5.3"
+      ]
+    },
+    "M6.6": {
+      "contract": "prover/four-color/M6-Sol.md#m66--decoded-graph-and-representation-lemmas",
+      "requires": [
+        "M6.6.1",
+        "M6.6.2",
+        "M6.6.3"
+      ]
+    },
+    "M6.7": {
+      "contract": "prover/four-color/M6-Sol.md#m67--a-single-boundary-witness-from-ambient-contract-coloring",
+      "requires": [
+        "M6.7.1",
+        "M6.7.2"
+      ]
+    },
+    "M6.8": {
+      "contract": "prover/four-color/M6-Sol.md#m68--the-native-candidate-and-exclusion",
+      "requires": [
+        "M6.8.1",
+        "M6.8.2"
+      ]
+    },
+    "M6.9": {
+      "contract": "prover/four-color/M6-Sol.md#m69--providers-direct-compilation-and-regressions",
+      "requires": [
+        "M6.9.1",
+        "M6.9.2",
+        "M6.9.3",
+        "M6.9.4"
+      ]
+    },
+    "M6.complete": {
+      "contract": "prover/four-color/M6-Sol.md#result-and-proof-architecture",
+      "requires": [
+        "M6.1",
+        "M6.2",
+        "M6.3",
+        "M6.4",
+        "M6.5",
+        "M6.6",
+        "M6.7",
+        "M6.8",
+        "M6.9"
+      ]
+    }
+  }
+}

@@ -1,5 +1,5 @@
-/* Isolated experiment: generated flip laws from TWO explicit generic
- * recursion interfaces. Not an ordinary-theory proof of those interfaces. */
+/* Compiler check from ordinary finitary axioms: both generic program
+ * interfaces are proved inside the exported certificate. No extra assumptions. */
 #include "prover/four-color/flips.h"
 #include "prover/core/state.h"
 #include "prover/core/definition-state.h"
@@ -40,9 +40,6 @@ int main(int argc,char **argv) {
   /* Exercise fourteen-port masks without enumerating all 2^14 programs. */
   const unsigned large[]={0x2000,0x1555,0x2aaa,0x3fff};
   if(width)for(unsigned j=0;j<4;++j)four_color_flip(flips,2,108,large[j]);
-  Symbol lhs[3],rhs[3];four_color_flip_interfaces(flips,lhs,rhs);Theorem interfaces[3]={0};
-  for(unsigned j=1;j<3;++j){interfaces[j]=theory_reserve(1);
-    theory_require(_set_thm(lhs[j],rhs[j],X,Y,interfaces[j]),"EXPERIMENTAL generic recursion interface");}
   size_t count=four_color_flip_size(flips),entries=5*count;
   Entry *v=calloc(entries,sizeof(*v));theory_require(v!=NULL,"schema entries");
   for(unsigned i=0;i<count;++i)for(unsigned c=0;c<5;++c){
@@ -66,7 +63,7 @@ int main(int argc,char **argv) {
   theory_require(proof&&record_proof_begin(proof),"scan recording");
   clock_t start=clock();lemma_store_begin(&metadata,false);proof_cache_begin(4096);proof_cache_identities(32768);proof_recipes_begin_standard(256,true);
   axioms_prove_metadata();FourColorScanProofs *colors=four_color_scan_proofs_begin(s,defs);
-  FourColorFlipProofs *p=four_color_flip_proofs_begin(s,flips,defs,colors,interfaces);
+  FourColorFlipProofs *p=four_color_flip_proofs_begin(s,flips,defs,colors);
   uint64_t prep=record_proof_input_steps(),laws=0;
   for(size_t i=0;i<entries;++i){ScratchMark m=theory_scratch_mark();
     uint64_t before=record_proof_input_steps();

@@ -13,19 +13,24 @@ extern "C" {
 #include "definitions/lists.h"
 #include "definitions/four-color/masks.h"
 #include "definitions/four-color/matching-code.h"
-#include "definitions/four-color/witnesses.h"
 #include "prover/core/definition-state.h"
 #include "prover/core/record.h"
 #include "prover/core/recipes.h"
 #include "prover/core/cache.h"
 #include "prover/logic/fol.h"
+#include "prover/four-color/mask-laws.h"
+#include "prover/four-color/mask-program.h"
+#include "prover/four-color/predecessor-laws.h"
+#include "prover/four-color/counted-trace.h"
+#include "prover/four-color/matching-folds.h"
+#include "prover/four-color/sufficient-laws.h"
 }
 namespace fourcolor {
 namespace {
 Symbol rhs(Theorem t){return get_thm(t)->f;}
 Theorem retain(Theorem t){return theory_retain(t);}
 void need(bool b,const char* s){theory_require(b,s);}
-struct Schema {std::vector<Symbol> vars;Theorem theorem=0;Symbol lhs=0;const char* label="derived";unsigned contextual=0;ThmBody target{};};
+struct Schema {std::vector<Symbol> vars;Theorem theorem=0;Symbol lhs=0;const char* label="derived";unsigned contextual=0;ThmBody target{},proofTarget{};int proved=-1;};
 static Symbol out(Theorem t){return get_thm(t)->out;}
 static Theorem sub2(Theorem d,Theorem a,Theorem b,Theorem v){Theorem t=theory_scratch_reserve(1);need(rule_substitute2(d,a,b,v,t),"compiler application substitution");return t;}
 static Theorem sub1(Theorem d,Theorem a,Theorem b,Theorem v){Theorem t=theory_scratch_reserve(1);need(rule_substitute1(d,a,b,v,t),"compiler template specialization");return t;}
@@ -47,13 +52,13 @@ struct RuleSharing {
 }
 struct SufficientFlips::Impl {
     DefinitionState *state;FourColorScans *scans;FourColorFlips *flips;CoverDefinitions *covers;
-    ExtensionInterface* interfaces;Symbol model=0,goodView=0,genericPred[3]{},genericWitness[3]{},buildingModel=0;bool freeze=false,buildingGeneric=false,openModel=false;
+    ExtensionInterface* interfaces;Symbol model=0,goodView=0,genericPred[3]{},buildingModel=0;bool freeze=false,buildingGeneric=false,openModel=false;
     DiagramAdmission admit;Symbol good,cons,append,tail,empty,run,norm;
-    Symbol headCode,tailCode,appendCode,ports,factor,partners,sum,cover,validMask;
-    Symbol count[3][4],build[3][6],pred[3],witness[3];unsigned palettes[6];Symbol palette[6];
+    Symbol headCode,tailCode,appendCode,ports,factor,partners,sum,cover,semanticCover,closedCover,validMask;
+    Symbol count[3][4],build[3][6],pred[3];unsigned palettes[6];Symbol palette[6];
     Schema globalPred[3][8],globalSound[3];
     Schema countLaw[3][4][4],buildLaw[3][6][3],predLaw[3][8],sound[3];
-    Schema normLaw[3],headLaw[2],tailLaw[2],appendLaw[2],portsLaw[2],factorLaw[2],partnerLaw[3],sumLaw[3],coverLaw;
+    Schema normLaw[3],headLaw[2],tailLaw[2],appendLaw[2],portsLaw[2],factorLaw[2],partnerLaw[3],sumLaw[3],coverLaw,coverReflection;
     Schema validMaskLaw[3];
     Schema bitPartners[2][2][2];
     std::map<Symbol,Reduced> memo;
@@ -61,7 +66,7 @@ struct SufficientFlips::Impl {
     std::map<std::array<unsigned,3>,Schema> specializedSound;
     std::map<std::array<unsigned,3>,Schema> genericSound;
     bool directSound=true;
-    uint64_t genericSoundPreparation=0;
+    uint64_t genericSoundPreparation=0,constructorPreparation=0;
     std::map<std::pair<Theorem,Symbol>,Schema> specializedFirst;
     std::map<Symbol,Theorem> coverageConcat;
     bool directCoverage=true;
@@ -104,19 +109,21 @@ struct SufficientFlips::Impl {
         cons=require_list_cons(s);norm=require_to_list(s);append=require_list_concat(s);tail=require_list_tail(s);
         empty=four_color_scan_empty(c);run=require_color_program_run(s);
         headCode=defined(require_color_code_head(s));tailCode=defined(require_list_tail(s));appendCode=defined(require_color_code_append(s));
-        ports=defined(require_color_mask_ports(s));factor=defined(require_color_matching_factor(s));partners=defined(require_color_matching_partners(s));
+        ports=defined(require_color_mask_ports(s));factor=defined(require_color_matching_factor(s));partners=defined(require_color_matching_choices(s));
         sum=defined(require_color_move_coverage(s));cover=defined(require_color_move_cover(s));
+        semanticCover=defined(require_color_semantic_move_cover(s));
+        closedCover=defined(require_color_closed_move_cover(s));
         validMask=defined(require_color_mask_valid(s));
         unsigned p=0;for(unsigned a=1;a<4;++a)for(unsigned b=1;b<4;++b)if(a!=b)for(unsigned z=1;z<4;++z)if(z!=a&&z!=b){
             palettes[p]=(a<<2)|(b<<4)|(z<<6);
             palette[p]=four_color_flip_view(f,four_color_flip(f,1,palettes[p],0)).program;++p;
         }
-        for(unsigned d=0;d<3;++d){pred[d]=interfaces?defined(define_color_move_predecessors(s,d+1,interfaces->goodness_operation())):opaque("experiment.movePredecessors");witness[d]=interfaces?defined(require_diagram_matching_witness(s,d+1)):opaque("experiment.counterexampleMatching");
+        for(unsigned d=0;d<3;++d){pred[d]=interfaces?defined(define_color_move_predecessors(s,d+1,interfaces->goodness_operation())):opaque("experiment.movePredecessors");
             for(unsigned x=0;x<4;++x)count[d][x]=defined(require_color_parameterized_count(s,d+1,x));
             for(unsigned p=0;p<6;++p)build[d][p]=defined(require_color_mask_program(s,d+1,palettes[p]));}
         if(interfaces){model=interfaces->model();goodView=interfaces->goodness_operation();
-            for(unsigned d=0;d<3;++d){genericPred[d]=pred[d];genericWitness[d]=witness[d];
-                pred[d]=t(genericPred[d],pair(model,X),Y);witness[d]=t(genericWitness[d],pair(model,X),Y);}}
+            for(unsigned d=0;d<3;++d){genericPred[d]=pred[d];
+                pred[d]=t(genericPred[d],pair(model,X),Y);}}
         declare();
         if(interfaces)for(unsigned d=0;d<3;++d){
             globalSound[d]=sound[d];globalSound[d].vars.resize(sound[d].vars.size()+1);
@@ -125,7 +132,7 @@ struct SufficientFlips::Impl {
     }
     Symbol t(Symbol f,Symbol x,Symbol y){
         if(buildingGeneric){if(f==good)return term(goodView,buildingModel,pair(x,y));
-            for(unsigned d=0;d<3;++d){if(f==pred[d])return term(genericPred[d],pair(buildingModel,x),y);if(f==witness[d])return term(genericWitness[d],pair(buildingModel,x),y);}}
+            for(unsigned d=0;d<3;++d){if(f==pred[d])return term(genericPred[d],pair(buildingModel,x),y);}}
         return term(f,x,y);
     }
     Symbol u(Symbol f,Symbol x){return t(f,x,x);}
@@ -137,8 +144,8 @@ struct SufficientFlips::Impl {
     Symbol defined(Symbol v){vocabulary.push_back(v);return v;}
     unsigned opaqueIndex=0;
     Symbol opaque(const char*n){Symbol v=shared_interfaces.opaque("sufficient",opaqueIndex++,n);vocabulary.push_back(v);return v;}
-    Schema schema(unsigned n,const char* name,const std::function<std::pair<Symbol,Symbol>(const std::vector<Symbol>&)>& fn,bool direct=false){
-        Schema r;r.label=name;Symbol v=X;for(unsigned i=2;i<n;++i){r.vars.push_back(p0(v));v=p1(v);}r.vars.push_back(v);if(n>1)r.vars.push_back(Y);
+    Schema schema(unsigned n,const char* name,const std::function<std::pair<Symbol,Symbol>(const std::vector<Symbol>&)>& fn,bool direct=false,int proved=-1){
+        Schema r;r.proved=proved;r.label=name;Symbol v=X;for(unsigned i=2;i<n;++i){r.vars.push_back(p0(v));v=p1(v);}r.vars.push_back(v);if(n>1)r.vars.push_back(Y);
         auto [l,h]=fn(r.vars);r.lhs=l;Symbol side=direct?h:l;
         Theorem def=theory_node(side).definition;ThmBody body=def?*get_thm(def):ThmBody{side,side,X,Y};
         r.target={direct?l:h,body.f,body.x,body.y};
@@ -147,7 +154,9 @@ struct SufficientFlips::Impl {
             buildingModel=vv.front();buildingGeneric=true;vv.erase(vv.begin());auto generic=fn(vv);buildingModel=0;buildingGeneric=false;
             l=generic.first;h=generic.second;side=direct?h:l;def=theory_node(side).definition;body=def?*get_thm(def):ThmBody{side,side,X,Y};r.contextual=n;
         }
-        r.theorem=admit(direct?l:h,body.f,body.x,body.y,name);return r;
+        r.proofTarget={direct?l:h,body.f,body.x,body.y};
+        if(proved<0)r.theorem=admit(direct?l:h,body.f,body.x,body.y,name);
+        return r;
     }
     Symbol pack(const std::vector<Symbol>& a){need(!a.empty(),"schema arguments");Symbol v=a.back();for(size_t i=a.size()-1;i-->0;)v=pair(a[i],v);return v;}
     Theorem apply(Symbol,Symbol,Symbol,ApplicationFrame&);
@@ -273,7 +282,7 @@ struct SufficientFlips::Impl {
     Theorem equality(Symbol n,Reduced r){return r.proof?r.proof:proof_refl(n);}
     bool shareable(Symbol source){
         auto d=theory_node(source).definition;if(!d)return false;Symbol f=get_thm(d)->f;
-        if(f==headCode||f==tailCode||f==appendCode||f==ports||f==factor||f==partners||f==sum||f==cover||f==validMask)return true;
+        if(f==headCode||f==tailCode||f==appendCode||f==ports||f==factor||f==partners||f==sum||f==cover||f==semanticCover||f==validMask)return true;
         for(unsigned d=0;d<3;++d){for(unsigned x=0;x<4;++x)if(f==count[d][x])return true;
             for(unsigned p=0;p<6;++p)if(f==build[d][p])return true;}
         return false;
@@ -337,41 +346,48 @@ struct SufficientFlips::Impl {
 void SufficientFlips::Impl::declare(){
     // Soundness applies to binary masks. Do not rely on the C constructor's
     // choice of 0/1 cells as evidence of this hypothesis.
-    validMaskLaw[0]=schema(1,"binary mask empty (global)",[&](auto){return std::make_pair(u(validMask,zero()),one());});
-    for(unsigned bit=0;bit<2;++bit)validMaskLaw[bit+1]=schema(1,"binary mask cons (global)",[&,bit](auto a){return std::make_pair(u(validMask,cell(bit?one():zero(),a[0])),u(validMask,a[0]));});
-    normLaw[0]=schema(1,"list normalization empty (global)",[&](auto){return std::make_pair(u(norm,zero()),zero());});
-    normLaw[1]=schema(2,"list normalization cons (global)",[&](auto a){Symbol v=cell(a[0],a[1]);return std::make_pair(u(norm,v),v);});
-    normLaw[2]=schema(2,"list normalization concatenation (global)",[&](auto a){Symbol v=t(append,a[0],a[1]);return std::make_pair(u(norm,v),v);});
-    headLaw[0]=schema(1,"code head empty (global)",[&](auto){return std::make_pair(u(headCode,zero()),zero());});
-    headLaw[1]=schema(2,"code head cons (global)",[&](auto a){return std::make_pair(u(headCode,cell(a[0],a[1])),a[0]);});
-    tailLaw[0]=schema(1,"code tail empty (global)",[&](auto){return std::make_pair(u(tailCode,zero()),zero());});
-    tailLaw[1]=schema(2,"code tail cons (global)",[&](auto a){return std::make_pair(u(tailCode,cell(a[0],a[1])),u(norm,a[1]));});
-    appendLaw[0]=schema(1,"code append empty (global)",[&](auto a){return std::make_pair(t(appendCode,zero(),a[0]),a[0]);});
-    appendLaw[1]=schema(3,"code append cons (global)",[&](auto a){return std::make_pair(t(appendCode,cell(a[0],a[1]),a[2]),cell(a[0],t(appendCode,a[1],a[2])));});
-    portsLaw[0]=schema(1,"mask ports empty (global)",[&](auto a){return std::make_pair(t(ports,zero(),a[0]),zero());});
+    validMaskLaw[0]=schema(1,"binary mask empty (global)",[&](auto){return std::make_pair(u(validMask,zero()),one());},false,FC_MASK_EMPTY);
+    // Freeze unary templates at the formal X in the definition convention.
+    // Later graphs already know the unary laws learned by the first graph.
+    for(unsigned bit=0;bit<2;++bit)validMaskLaw[bit+1]=schema(1,"binary mask cons (global)",[&,bit](auto a){
+        return std::make_pair(u(validMask,cell(bit?one():zero(),a[0])),definition_unary(state,validMask,a[0]));
+    },false,FC_MASK_ZERO+bit);
+    normLaw[0]=schema(1,"list normalization empty (global)",[&](auto){return std::make_pair(u(norm,zero()),zero());},false,FC_MASK_NORMAL_EMPTY);
+    normLaw[1]=schema(2,"list normalization cons (global)",[&](auto a){Symbol v=cell(a[0],a[1]);return std::make_pair(u(norm,v),v);},false,FC_MASK_NORMAL_CONS);
+    normLaw[2]=schema(2,"list normalization concatenation (global)",[&](auto a){Symbol v=t(append,a[0],a[1]);return std::make_pair(u(norm,v),v);},false,FC_MASK_NORMAL_CONCAT);
+    headLaw[0]=schema(1,"code head empty (global)",[&](auto){return std::make_pair(u(headCode,zero()),zero());},false,FC_MASK_HEAD_EMPTY);
+    headLaw[1]=schema(2,"code head cons (global)",[&](auto a){return std::make_pair(u(headCode,cell(a[0],a[1])),a[0]);},false,FC_MASK_HEAD_CONS);
+    tailLaw[0]=schema(1,"code tail empty (global)",[&](auto){return std::make_pair(u(tailCode,zero()),zero());},false,FC_MASK_TAIL_EMPTY);
+    tailLaw[1]=schema(2,"code tail cons (global)",[&](auto a){return std::make_pair(u(tailCode,cell(a[0],a[1])),u(norm,a[1]));},false,FC_MASK_TAIL_CONS);
+    appendLaw[0]=schema(1,"code append empty (global)",[&](auto a){return std::make_pair(t(appendCode,zero(),a[0]),a[0]);},false,FC_MASK_APPEND_EMPTY);
+    appendLaw[1]=schema(3,"code append cons (global)",[&](auto a){return std::make_pair(t(appendCode,cell(a[0],a[1]),a[2]),cell(a[0],t(appendCode,a[1],a[2])));},false,FC_MASK_APPEND_CONS);
+    portsLaw[0]=schema(1,"mask ports empty (global)",[&](auto a){return std::make_pair(t(ports,zero(),a[0]),zero());},false,FC_MASK_PORTS_EMPTY);
     portsLaw[1]=schema(3,"mask ports successor (global)",[&](auto a){
         Symbol entry=pair(u(headCode,a[1]),p0(a[2]));Symbol rest=t(ports,a[0],pair(u(tailCode,a[1]),p1(a[2])));
-        return std::make_pair(t(ports,tick(a[0]),pair(a[1],a[2])),cell(entry,rest));});
-    factorLaw[0]=schema(1,"matching factor empty (global)",[&](auto){return std::make_pair(u(factor,zero()),one());});
-    factorLaw[1]=schema(2,"matching factor first port (global)",[&](auto a){return std::make_pair(u(factor,cell(a[0],a[1])),t(partners,a[0],pair(a[1],zero())));});
-    partnerLaw[0]=schema(2,"matching partners exhausted (global)",[&](auto a){return std::make_pair(t(partners,a[0],pair(zero(),a[1])),zero());});
+        return std::make_pair(t(ports,tick(a[0]),pair(a[1],a[2])),cell(entry,rest));},false,FC_MASK_PORTS_CONS);
+    factorLaw[0]=schema(1,"matching factor empty (global)",[&](auto){return std::make_pair(u(factor,zero()),one());},false,FC_MATCHING_FACTOR_EMPTY);
+    factorLaw[1]=schema(2,"matching factor first port (global)",[&](auto a){return std::make_pair(u(factor,cell(a[0],a[1])),t(partners,a[0],pair(a[1],zero())));},false,FC_MATCHING_FACTOR_CONS);
+    partnerLaw[0]=schema(2,"matching partners exhausted (global)",[&](auto a){return std::make_pair(t(partners,a[0],pair(zero(),a[1])),zero());},false,FC_MATCHING_PARTNERS_EMPTY);
     auto branch=[&](Symbol v,Symbol w,Symbol rest,Symbol inside){
         Symbol b=p0(v),c=p0(w);Symbol same=Or(And(b,c),And(u(boolean.Not,b),u(boolean.Not,c)));
         return And(same,And(p0(p1(v)),And(u(factor,inside),u(factor,rest))));};
-    partnerLaw[1]=schema(3,"matching last partner (global)",[&](auto a){return std::make_pair(t(partners,a[0],pair(cell(a[1],zero()),a[2])),branch(a[0],a[1],zero(),a[2]));});
+    partnerLaw[1]=schema(3,"matching last partner (global)",[&](auto a){return std::make_pair(t(partners,a[0],pair(cell(a[1],zero()),a[2])),branch(a[0],a[1],zero(),a[2]));},false,FC_MATCHING_PARTNER_LAST);
     partnerLaw[2]=schema(5,"matching next odd partner (global)",[&](auto a){
         Symbol rest=cell(a[2],a[3]),inside=t(appendCode,a[4],cell(a[1],cell(a[2],zero())));
         Symbol next=t(partners,pair(p0(a[0]),p1(p1(p1(a[0])))),pair(a[3],inside));
-        return std::make_pair(t(partners,a[0],pair(cell(a[1],rest),a[4])),Or(branch(a[0],a[1],rest,a[4]),next));});
-    sumLaw[0]=schema(2,"move coverage empty (global)",[&](auto a){return std::make_pair(t(sum,a[0],pair(zero(),a[1])),zero());});
+        return std::make_pair(t(partners,a[0],pair(cell(a[1],rest),a[4])),Or(branch(a[0],a[1],rest,a[4]),next));},false,FC_MATCHING_PARTNER_NEXT);
+    sumLaw[0]=schema(2,"move coverage empty (global)",[&](auto a){return std::make_pair(t(sum,a[0],pair(zero(),a[1])),zero());},false,FC_COVERAGE_EMPTY);
     sumLaw[1]=schema(4,"move coverage cons (global)",[&](auto a){
         Symbol f=u(factor,t(ports,a[0],pair(p0(a[1]),a[3])));
-        return std::make_pair(t(sum,a[0],pair(cell(a[1],a[2]),a[3])),Or(f,t(sum,a[0],pair(a[2],a[3]))));});
-    sumLaw[2]=schema(4,"move coverage concatenation (global)",[&](auto a){return std::make_pair(t(sum,a[0],pair(t(append,a[1],a[2]),a[3])),Or(t(sum,a[0],pair(a[1],a[3])),t(sum,a[0],pair(a[2],a[3]))));});
+        return std::make_pair(t(sum,a[0],pair(cell(a[1],a[2]),a[3])),Or(f,t(sum,a[0],pair(a[2],a[3]))));},false,FC_COVERAGE_CONS);
+    sumLaw[2]=schema(4,"move coverage concatenation (global)",[&](auto a){return std::make_pair(t(sum,a[0],pair(t(append,a[1],a[2]),a[3])),Or(t(sum,a[0],pair(a[1],a[3])),t(sum,a[0],pair(a[2],a[3]))));},false,FC_COVERAGE_CONCAT);
     coverLaw=schema(3,"pointwise matching coverage interpretation (global)",[&](auto a){
         Symbol full=u(factor,t(ports,a[0],pair(zero(),a[2])));
         Symbol selected=t(sum,a[0],pair(a[1],a[2]));
-        return std::make_pair(t(cover,a[0],pair(a[1],a[2])),t(boolean.Impl,full,selected));});
+        return std::make_pair(t(cover,a[0],pair(a[1],a[2])),t(boolean.Impl,full,selected));},false,FC_COVERAGE_DEFINITION);
+    coverReflection=schema(2,"polynomial cover semantic soundness (global)",[&](auto a){
+        Symbol premise=t(closedCover,a[0],a[1]),result=t(semanticCover,a[0],a[1]);
+        return std::make_pair(t(boolean.Impl,premise,result),one());},false,FC_COVERAGE_REFLECTION);
     for(unsigned d=0;d<3;++d){
         for(unsigned x=0;x<4;++x)for(unsigned form=0;form<4;++form){
             countLaw[d][x][form]=schema(3,"parameterized count recurrence (global)",[&,d,x,form](auto a){
@@ -382,24 +398,25 @@ void SufficientFlips::Impl::declare(){
                     Symbol select=u(four_color_scan_selector(scans,c),a[0]);
                     value=value==zero()?And(select,child):Or(And(select,child),value);
                 }
-                return std::make_pair(t(count[d][x],a[0],pair(n,r)),value);});
+                return std::make_pair(t(count[d][x],a[0],pair(n,r)),value);},false,int(form));
         }
         for(unsigned p=0;p<6;++p){
-            buildLaw[d][p][0]=schema(1,"flip program empty mask (global)",[&,d,p](auto){return std::make_pair(u(build[d][p],zero()),palette[p]);});
+            buildLaw[d][p][0]=schema(1,"flip program empty mask (global)",[&,d,p](auto){return std::make_pair(u(build[d][p],zero()),palette[p]);},false,2);
             for(unsigned bit=0;bit<2;++bit)buildLaw[d][p][bit+1]=schema(1,"flip program mask bit (global)",[&,d,p,bit](auto a){
+                Symbol tail=definition_unary(state,build[d][p],a[0]);
                 Symbol rows[4];for(unsigned c=0;c<4;++c){bool active=c<3&&c!=d;unsigned e=c==3?0:(c+1)^(active&&bit?d+1:0);
                     unsigned color=c==3?3:((palettes[p]>>(2*e))&3)-1;
-                    rows[c]=pair(four_color_scan_color(scans,color),pair(active?zero():one(),active?u(build[d][p],a[0]):zero()));}
-                return std::make_pair(u(build[d][p],cell(bit?one():zero(),a[0])),pair(pair(rows[0],rows[1]),pair(rows[2],rows[3])));});
+                    rows[c]=pair(four_color_scan_color(scans,color),pair(active?zero():one(),active?tail:zero()));}
+                return std::make_pair(u(build[d][p],cell(bit?one():zero(),a[0])),pair(pair(rows[0],rows[1]),pair(rows[2],rows[3])));},false,bit);
         }
-        predLaw[d][0]=schema(1,"move predecessors empty (global)",[&,d](auto a){return std::make_pair(t(pred[d],a[0],zero()),one());});
-        predLaw[d][1]=schema(3,"move predecessors concatenation (global)",[&,d](auto a){return std::make_pair(t(pred[d],a[2],t(append,a[0],a[1])),And(t(pred[d],a[2],a[0]),t(pred[d],a[2],a[1])));});
+        predLaw[d][0]=schema(1,"move predecessors empty (global)",[&,d](auto a){return std::make_pair(t(pred[d],a[0],zero()),one());},false,interfaces?0:-1);
+        predLaw[d][1]=schema(3,"move predecessors concatenation (global)",[&,d](auto a){return std::make_pair(t(pred[d],a[2],t(append,a[0],a[1])),And(t(pred[d],a[2],a[0]),t(pred[d],a[2],a[1])));},false,interfaces?1:-1);
         for(unsigned p=0;p<6;++p)predLaw[d][p+2]=schema(3,"move predecessors palette (global)",[&,d,p](auto a){
             Symbol value=t(run,a[2],u(build[d][p],a[0]));
-            return std::make_pair(t(pred[d],a[2],cell(pair(a[0],palette[p]),a[1])),And(And(u(validMask,a[0]),u(good,value)),t(pred[d],a[2],a[1])));});
+            return std::make_pair(t(pred[d],a[2],cell(pair(a[0],palette[p]),a[1])),And(And(u(validMask,a[0]),u(good,value)),t(pred[d],a[2],a[1])));},false,interfaces?2:-1);
         sound[d]=schema(5,"sufficient flips (global direction schema)",[&,d](auto a){
-            Symbol q=And(t(cover,a[2],pair(a[3],t(witness[d],a[0],a[4]))),And(t(count[d][0],a[0],pair(a[1],a[2])),t(pred[d],a[0],a[3])));
-            return std::make_pair(q,And(t(good,a[0],a[4]),q));},true);
+            Symbol q=And(t(semanticCover,a[2],a[3]),And(t(count[d][0],a[0],pair(a[1],a[2])),t(pred[d],a[0],a[3])));
+            return std::make_pair(q,And(t(good,a[0],a[4]),q));},true,interfaces?0:-1);
     }
 }
 // A template evaluation is out = template(parameters). Child evaluations are
@@ -456,8 +473,8 @@ Theorem SufficientFlips::Impl::eval(Symbol op,Symbol a,Symbol b){
             modelGoodPreparationCalls+=interfaces->goodness_preparation_calls-preparation;
         }
         modelGoodCalls+=record_proof_input_steps()-before;before=record_proof_input_steps();
-        for(unsigned d=0;d<3;++d)if(op==genericPred[d]||op==genericWitness[d]){
-            need(binary(a,boolean.Pair,aa)&&aa.x==model,"generic model arguments");Symbol local=op==genericPred[d]?pred[d]:witness[d];Theorem def=theory_node(local).definition;ThmBody h=*get_thm(def);
+        for(unsigned d=0;d<3;++d)if(op==genericPred[d]){
+            need(binary(a,boolean.Pair,aa)&&aa.x==model,"generic model arguments");Symbol local=pred[d];Theorem def=theory_node(local).definition;ThmBody h=*get_thm(def);
             step=sub1(def,proof_template_substitute(h.x,aa.y,b),proof_app(h.y,aa.y,b),proof_app(local,aa.y,b));}
         modelPredCalls+=record_proof_input_steps()-before;before=record_proof_input_steps();
         if(!step)step=proof_app(op,a,b);
@@ -553,7 +570,13 @@ Theorem SufficientFlips::Impl::eval(Symbol op,Symbol a,Symbol b){
 
     if(!step)step=proof_app(op,a,b);
     ThmBody h=*get_thm(step);
-    if(h.f==op&&h.x==a&&h.y==a&&a!=b&&theory_node(op).unary){Theorem arg=proof_app(X,a,b);step=sub2(theory_node(op).unary,arg,arg,step);h=*get_thm(step);}
+    if(h.f==op&&h.x==a&&h.y==a&&a!=b){
+        Theorem unary_law=op==validMask?fol_prove_unary(op):theory_node(op).unary;
+        if(unary_law){
+            Theorem arg=proof_app(X,a,b);
+            step=sub2(unary_law,arg,arg,step);h=*get_thm(step);
+        }
+    }
     if(h.f!=op||h.x!=a||h.y!=b){fprintf(stderr,"expected application %s %llu %llu %llu\n",theory_node(op).name?theory_node(op).name:"?",(unsigned long long)op,(unsigned long long)a,(unsigned long long)b);theory_diagnose_theorem("actual compiler application",step);}need(h.f==op&&h.x==a&&h.y==b,"compiler application endpoints");
     bool wholeFactor=false;
     if(op==factor&&activeProofs){Symbol tail=a;unsigned length=0;ThmBody cell{};
@@ -596,6 +619,39 @@ SufficientFlips::~SufficientFlips(){
 Symbol SufficientFlips::moves(const std::vector<std::array<unsigned,2>>& a){need(!a.empty(),"nonempty sufficient move family");Symbol result=impl->move_tree(a,0,a.size());impl->moveRoots.push_back(result);return result;}
 void SufficientFlips::begin(FourColorScanProofs* scans){
     impl->scanProofs=scans;
+    // These equations are proved once after recording begins, never admitted
+    // into the prefix. Their application shapes and hot-path code are unchanged.
+    uint64_t constructorStart=record_proof_input_steps();
+    const std::pair<Schema*,unsigned> groups[]={{impl->validMaskLaw,3},{impl->normLaw,3},
+        {impl->headLaw,2},{impl->tailLaw,2},{impl->appendLaw,2},{impl->portsLaw,2}};
+    for(auto group:groups)
+        for(unsigned i=0;i<group.second;++i){auto& r=group.first[i];
+            need(r.proved>=0,"proved mask constructor interface");
+            r.theorem=four_color_mask_native(impl->state,r.proved,r.target);
+        }
+    for(auto* r:{&impl->factorLaw[0],&impl->factorLaw[1],&impl->partnerLaw[0],&impl->partnerLaw[1],&impl->partnerLaw[2],&impl->sumLaw[0],&impl->sumLaw[1],&impl->sumLaw[2],&impl->coverLaw,&impl->coverReflection})
+        r->theorem=four_color_coverage_native(impl->state,r->proved,r->target);
+    for(unsigned d=0;d<3;++d)for(unsigned p=0;p<6;++p)for(unsigned bit=0;bit<3;++bit){
+        auto& r=impl->buildLaw[d][p][bit];
+        r.theorem=four_color_mask_program_native(impl->state,d+1,impl->palettes[p],r.proved,r.target);
+    }
+    if(impl->interfaces)for(unsigned d=0;d<3;++d)for(unsigned row=0;row<8;++row){
+        auto& r=impl->predLaw[d][row];
+        r.theorem=four_color_predecessors_native(impl->state,d+1,impl->goodView,
+            r.proved,row<2?0:impl->palettes[row-2],r.proofTarget);
+        impl->globalPred[d][row].theorem=r.theorem;
+    }
+    if(impl->interfaces)for(unsigned d=0;d<3;++d){
+        auto& r=impl->sound[d];
+        r.theorem=four_color_sufficient_native(impl->state,d+1,impl->goodView,r.proofTarget);
+        impl->globalSound[d].theorem=r.theorem;
+    }
+    for(unsigned d=0;d<3;++d)for(unsigned x=0;x<4;++x)for(unsigned form=0;form<4;++form){
+        auto& r=impl->countLaw[d][x][form];
+        r.theorem=form<2?four_color_count_zero_native(impl->state,d+1,x,form,r.target)
+                        :four_color_count_positive_native(impl->state,d+1,x,form,r.target);
+    }
+    impl->constructorPreparation=record_proof_input_steps()-constructorStart;
     for(Symbol n:impl->moveRoots)impl->closed(n);
     for(Symbol op:{boolean.And,boolean.Or})for(unsigned side=0;side<2;++side)for(Symbol fixed:{boolean.False,boolean.True}){
         if(op==boolean.Or&&fixed==boolean.True)continue;
@@ -613,7 +669,7 @@ void SufficientFlips::begin(FourColorScanProofs* scans){
     for(unsigned c=0;c<4;++c){Symbol s=four_color_scan_selector(impl->scans,c);proof_recipes_add_constructor(s);impl->atoms.insert(s);}
     if(impl->interfaces){
         impl->atoms.insert(impl->goodView);proof_recipes_add_constructor(impl->goodView);
-        for(unsigned d=0;d<3;++d)for(Symbol s:{impl->genericPred[d],impl->genericWitness[d]}){impl->atoms.insert(s);proof_recipes_add_constructor(s);}
+        for(unsigned d=0;d<3;++d)for(Symbol s:{impl->genericPred[d]}){impl->atoms.insert(s);proof_recipes_add_constructor(s);}
         if(shared_interfaces.enabled)return;
         impl->freeze=true;
         auto specialize=[&](Schema& r){if(!r.contextual)return;ScratchMark mark=theory_scratch_mark();
@@ -672,7 +728,7 @@ Theorem SufficientFlips::prove(unsigned direction,unsigned length,unsigned pairs
         phase=record_proof_input_steps();
         // Consume the two compiled applications without reinterpreting their
         // bodies. Imp(F,F) is true; the primitive soundness step can now use
-        // this pointwise theorem at its chosen matching.
+        // this pointwise theorem at every matching assignment.
         Symbol a=ports;
         ThmBody h=*get_thm(p.coverLaw.theorem);
         Symbol packed=p.pack({a,moves});ApplicationFrame local;
@@ -681,6 +737,29 @@ Theorem SufficientFlips::prove(unsigned direction,unsigned length,unsigned pairs
         Theorem result=sub1(p.coverLaw.theorem,lhs,rhs,value);
         need(out(result)==boolean.True,"pointwise coverage is true");
         p.save(cov,proof_equation_symm(result));
+        coverage_steps+=record_proof_input_steps()-phase;
+    }
+    Symbol semantic=p.t(p.semanticCover,ports,moves);
+    if(!p.memo.count(semantic))if(Theorem t=shared_interfaces.find(semantic))p.save(semantic,t);
+    if(!p.memo.count(semantic)){
+        uint64_t phase=record_proof_input_steps();
+        Theorem pointwise=proof_symm(p.memo.at(cov).proof);
+        Theorem body=proof_equation(proof_instantiate(pointwise,context.Bvar0,context.Bvar0));
+        if(!proofs.all_true)proofs.all_true=retain(logic_close(fol_all_intro(
+            unary(quantifiers.All,boolean.True),logic_assume(boolean.True))));
+        Theorem universal=proof_trans(proof_equation(proofs.all_true),
+            proof_diagonal_congruence(quantifiers.All,body));
+        Symbol closed=p.t(p.closedCover,ports,moves);
+        FolFold fold;fol_fold_begin(&fold,p.cover);
+        Theorem conversion=fol_equal(get_thm(universal)->f,closed);
+        universal=proof_trans(universal,conversion);
+        fol_fold_end(&fold);
+        proof_recipes_add_constructor(p.closedCover);
+        proof_recipes_add_constructor(p.semanticCover);
+        Theorem reflection=proof_application_instantiate_facts(p.coverReflection.theorem,ports,moves,0,nullptr);
+        Theorem result=logic_close(logic_apply(logic_from_truth(boolean.True,proof_equation(reflection)),
+            logic_from_truth(boolean.True,universal)));
+        p.save(semantic,proof_symm(proof_equation(result)));
         coverage_steps+=record_proof_input_steps()-phase;
     }
     uint64_t phase=record_proof_input_steps();
@@ -727,6 +806,7 @@ std::string SufficientFlips::report() const {
       <<",\"direct_predecessor_calls\":"<<impl->predConcatCalls
       <<",\"direct_predecessor_instances\":"<<impl->predConcatInstances
       <<",\"direct_sound_preparation\":"<<impl->genericSoundPreparation
+      <<",\"constructor_preparation\":"<<impl->constructorPreparation
       <<",\"rule_sharing_limit\":"<<ruleSharingLimit
       <<",\"model_application_cache_limit\":"<<impl->modelApplicationLimit
       <<",\"model_application_cache_entries\":"<<impl->modelApplications.size()

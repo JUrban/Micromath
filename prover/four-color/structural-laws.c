@@ -1,31 +1,104 @@
 #include <string.h>
 #include "structural-laws.h"
+#include "natural-fold.h"
+#include "bounded-rows.h"
 #include "internal.h"
+#include "local-fit-count.h"
+#include "order-internal.h"
+#include "semantic-bounds.h"
+#include "semantic-charge.h"
+#include "presentation-logic.h"
+#include "part-fit.h"
+#include "degree-ranges.h"
+#include "definitions/functions.h"
 #include "prover/sets/theorems.h"
 #include "prover/sets/basic.h"
+#include "prover/sets/graphs.h"
 #include "prover/lists/theorems.h"
 #include "prover/arithmetic/theorems.h"
+#include "prover/arithmetic/linear.h"
+#include "prover/logic/ite-rewrite.h"
+#include "prover/logic/boolean-prover.h"
 #include "definitions/four-color/ordered-trees.h"
 #include "definitions/four-color/bulk-tables.h"
 #include "definitions/four-color/structure.h"
+#include "definitions/four-color/reflection.h"
+#include "definitions/four-color/quiz.h"
+#include "definitions/four-color/discharge-score.h"
+#include "definitions/four-color/semantic-bound.h"
+#include "definitions/four-color/scalar-count.h"
 #include "prover/core/lemma-store.h"
 
 static bool fold_step(const char *name) {
  size_t n=strlen(name);
  return n>5&&!strcmp(name+n-5,"-step")&&
    ((name[0]>='0'&&name[0]<='9')||!strncmp(name,"sparse-",7)||
-    !strncmp(name,"orbit-",6)||!strcmp(name,"sorted-view-step")||!strcmp(name,"bit-scan-step"));
+    !strncmp(name,"orbit-",6)||!strcmp(name,"sorted-view-step")||!strcmp(name,"bit-scan-step")||
+    !strcmp(name,"box-meet-prefix-step")||!strcmp(name,"box-mask-step")||
+    !strncmp(name,"semantic-fold-",14));
 }
 static bool fold_zero(const char *name) {
  size_t n=strlen(name);
  return n>5&&!strcmp(name+n-5,"-zero")&&
    ((name[0]>='0'&&name[0]<='9')||!strncmp(name,"sparse-",7)||
-    !strncmp(name,"orbit-",6)||!strcmp(name,"sorted-view-zero")||!strcmp(name,"bit-scan-zero"));
+    !strncmp(name,"orbit-",6)||!strcmp(name,"sorted-view-zero")||!strcmp(name,"bit-scan-zero")||
+    !strcmp(name,"box-meet-prefix-zero")||!strcmp(name,"box-mask-zero")||
+    !strncmp(name,"semantic-fold-",14));
 }
 static bool summary_empty(const char *name) {
  return !strcmp(name,"numeric-range-empty")||!strcmp(name,"summary-fold-empty");
 }
+static const char *native_color_theorem(const char *name) {
+ if(!strcmp(name,"encoding-color-transport"))return "encoding-color-edge-rule";
+ if(!strcmp(name,"palette-prefix-transport"))return "palette-interval-rule";
+ if(!strcmp(name,"palette-interval-transport"))return "palette-interval-split";
+ if(!strcmp(name,"sparse-structure-soundness"))return name;
+ if(!strcmp(name,"source-quiz-checked"))return "quiz-source-check-factors";
+ return NULL;
+}
+static bool native_alignment_name(const char *name);
+static bool native_table_name(const char *name);
+static bool native_append_name(const char *name);
+static bool native_catalog_empty_name(const char *name);
+static bool native_catalog_constructor_name(const char *name);
+static bool native_quiz_keys_name(const char *name);
+static bool native_splice_constructor_name(const char *name);
+static const char *native_reversed_scalar(const char *name);
+static bool native_scalar_table_name(const char *name);
+static bool native_decode_name(const char *name);
+static bool native_box_offset_name(const char *name);
+static bool native_box_prefix_name(const char *name);
+static bool native_offset_constructor_name(const char *name);
+static bool native_offset_append_name(const char *name);
+static bool native_box_within_name(const char *name);
+static bool native_presentation_step(const char *name){
+ return !strcmp(name,"presentation-step-native")||!strcmp(name,"presentation-step-plain-native")||!strcmp(name,"presentation-step-typed-native");
+}
 bool four_color_structural_law_available(const char *name) {
+ if(native_alignment_name(name)||native_table_name(name)||native_presentation_step(name))return true;
+ if(native_append_name(name)||native_catalog_empty_name(name)||!strcmp(name,"box-decode-length")||!strcmp(name,"box-subset-reflexive"))return true;
+ if(native_catalog_constructor_name(name))return true;
+ if(native_quiz_keys_name(name))return true;
+ if(native_splice_constructor_name(name))return true;
+ if(!strcmp(name,"orbit-count"))return true;
+ if(!strcmp(name,"euler-cardinality"))return true;
+ if(!strcmp(name,"index-count-normalized"))return true;
+ if(native_reversed_scalar(name)||native_scalar_table_name(name))return true;
+ if(four_color_native_scalar_available(name))return true;
+ if(four_color_native_count_close_available(name))return true;
+ if(four_color_native_miss_available(name))return true;
+ if(native_decode_name(name))return true;
+ if(native_box_offset_name(name))return true;
+ if(native_box_prefix_name(name))return true;
+ if(native_offset_constructor_name(name))return true;
+ if(native_offset_append_name(name))return true;
+ if(native_box_within_name(name))return true;
+ if(!strcmp(name,"box-subset-cons"))return true;
+ if(!strcmp(name,"presentation semantic root")||!strcmp(name,"hubcap-score-composition")||!strcmp(name,"hubcap-count-to-score")||!strcmp(name,"hubcap-weighted-aggregation")||!strcmp(name,"uniform-charge-range")||!strcmp(name,"uniform-source-coverage")||!strcmp(name,"presentation-degree-root"))return true;
+ if(!strcmp(name,"source-quiz-soundness"))return true;
+ if(four_color_semantic_bound_law_available(name))return true;
+ if(!strcmp(name,"structure-soundness")||!strcmp(name,"encoding-soundness")||
+    !strcmp(name,"reflection-soundness")||native_color_theorem(name))return true;
  return !strcmp(name,"bulk-readback")||!strcmp(name,"bulk-fold-fork")||!strcmp(name,"bulk-fold-leaf")||!strcmp(name,"sorted-view-count")||!strcmp(name,"sorted-view-inter-left")||!strcmp(name,"numeric-range-count-full")||!strcmp(name,"numeric-range-count-zero")||!strcmp(name,"bit-order-transitive")||!strcmp(name,"bit-less-cons")||!strcmp(name,"summary-query-inter-right")||!strcmp(name,"summary-query-inter-zero")||!strcmp(name,"summary-query-count-one")||!strcmp(name,"summary-query-count-zero")||!strcmp(name,"numeric-range-from-sorted")||!strcmp(name,"numeric-sorted-summary")||!strcmp(name,"summary-fold-endpoints")||!strcmp(name,"numeric-range-concat")||!strcmp(name,"summary-fold-concat")||!strcmp(name,"summary-fold-suffix")||!strcmp(name,"summary-fold-prefix")||!strcmp(name,"encoding-list-equality")||!strcmp(name,"encoding-eq-concat")||!strcmp(name,"projected-edge-count")||!strcmp(name,"projected-group-count")||!strcmp(name,"intersection-cons-left")||!strcmp(name,"intersection-concat-left")||four_color_intersection_law_available(name)||four_color_range_law_available(name)||!strcmp(name,"numeric-range-singleton")||!strcmp(name,"list-present-at")||!strcmp(name,"list-absent-concat-left")||!strcmp(name,"list-absent-concat-right")||!strcmp(name,"list-count-concat")||!strcmp(name,"list-present-head")||!strcmp(name,"list-count-cons")||!strcmp(name,"intersection-empty-right")||!strcmp(name,"encoding-eq-cons")||!strcmp(name,"at-concat")||!strcmp(name,"at-concat-right")||!strcmp(name,"at-tail")||!strcmp(name,"subtract-successors")||!strcmp(name,"subtract-from-zero")||!strcmp(name,"length-concat")||four_color_scalar_law_available(name)||!strcmp(name,"add-successor")||!strcmp(name,"subtract-zero")||!strcmp(name,"at-head")||!strcmp(name,"summary-fold-singleton")||!strcmp(name,"bit-less-empty")||!strcmp(name,"bit-less-right-empty")||!strcmp(name,"summary-join-associative")||!strcmp(name,"list-map-empty")||!strcmp(name,"list-map-cons")||!strcmp(name,"list-map-concat")||summary_empty(name)||!strcmp(name,"nat-normal-zero")||!strcmp(name,"nat-normal-successor")||
   !strcmp(name,"at-empty")||!strcmp(name,"lt-zero-zero")||!strcmp(name,"encoding-eq-pairs")||!strcmp(name,"list-count-empty")||!strcmp(name,"intersection-empty-left")||fold_zero(name)||fold_step(name)||!strcmp(name,"add-zero")||
   !strcmp(name,"length-empty")||!strcmp(name,"length-cons")||
@@ -65,10 +138,10 @@ static Theorem normalized_successor(DefinitionState *s) {
 }
 /* A bounded syntax rewrite for the one normalization needed by bit scans.
  * It never opens an operation's definition. Unchanged nodes cost no congruence. */
-static Theorem replace(Symbol v,Theorem rule) {
+Theorem four_color_replace_structural_term(Symbol v,Theorem rule) {
  ThmBody r=*get_thm(rule);if(v==r.out)return rule;
  Theorem d=theory_node(v).definition;if(v<=Y||!d||theory_node(v).constant)return proof_refl(v);
- ThmBody h=*get_thm(d);Theorem a=replace(h.x,rule),b=h.x==h.y?a:replace(h.y,rule);
+ ThmBody h=*get_thm(d);Theorem a=four_color_replace_structural_term(h.x,rule),b=h.x==h.y?a:four_color_replace_structural_term(h.y,rule);
  if(get_thm(a)->out==get_thm(a)->f&&get_thm(b)->out==get_thm(b)->f)return proof_refl(v);
  return proof_congruence(h.f,a,b);
 }
@@ -124,14 +197,22 @@ static Theorem recursion_step(DefinitionState *s,Symbol lhs,Symbol rhs,bool norm
   normal=proof_trans(normal,proof_symm(b));
  }
  FolOperator ops[32];size_t n=0;heads(rhs,call.f,ops,&n);
- FolFold folds[32];fol_operators_begin(folds,n,ops);
+ FolFold folds[33];fol_operators_begin(folds,n,ops);
+ if(normalize_index)fol_operators_begin(folds+n,1,&(FolOperator){succ,0,1});
  ThmBody evaluate=view(get_thm(rule)->f,context.Let);
  Theorem t=proof_trans(outer,rule);
  t=proof_trans(t,fol_value(evaluate.x,evaluate.y));
- if(normal)t=proof_trans(t,replace(get_thm(t)->f,normal));
+ if(normal)t=proof_trans(t,four_color_replace_structural_term(get_thm(t)->f,normal));
  t=proof_trans(t,fol_equal(get_thm(t)->f,rhs));
+ if(normalize_index)fol_fold_end(folds+n);
  fol_operators_end(folds,n);
  return t;
+}
+Theorem four_color_natural_fold_zero(DefinitionState *s,Symbol lhs) {
+ return recursion_zero(s,lhs);
+}
+Theorem four_color_natural_fold_step(DefinitionState *s,Symbol lhs,Symbol rhs) {
+ return recursion_step(s,lhs,rhs,false);
 }
 static Theorem empty_summary(DefinitionState *s,Symbol lhs) {
  ThmBody call=*get_thm(theory_node(lhs).definition);
@@ -207,7 +288,15 @@ static Theorem build_at_head(void *data) {
  Theorem identity=exact(use(list_truth(s,"to-list-identity",word,Y),list_truth(s,"list-cons-valid",X,Y)));
  Theorem head=list_equation(s,"list-cons-head",X,Y);
  Theorem bound=proof_congruence(sets.In,zero,length);
- bound=proof_trans(bound,four_color_zero_successor_member(s,size));
+ Theorem first=four_color_zero_successor_member(s,size);
+ if(get_thm(bound)->f!=get_thm(first)->out){
+  ThmBody read=view(get_thm(bound)->f,sets.In),next=view(get_thm(first)->out,sets.In);
+  FolFold successor;fol_unfold_begin(&successor,require_natural_successor(s));
+  Theorem size_eq=fol_equal(read.y,next.y);
+  fol_fold_end(&successor);
+  bound=proof_trans(bound,proof_congruence(sets.In,proof_refl(read.x),size_eq));
+ }
+ bound=proof_trans(bound,first);
  Theorem out=opened(at,word,boolean.False);ThmBody select=view(get_thm(out)->f,conditional.Ite),branches=view(select.y,boolean.Pair);
  out=proof_trans(out,proof_congruence(conditional.Ite,bound,proof_refl(select.y)));
  out=proof_trans(out,ite_true(branches.x,branches.y));
@@ -345,9 +434,130 @@ static Theorem intersection_empty_right(DefinitionState*s,Symbol lhs) {
  return proof_trans(outer,result);
 }
 
+#include "part-align-native.inc"
+#include "native-bound-adapters.inc"
+#include "native-decode-read.inc"
+#include "native-box-offset.inc"
+#include "native-box-prefix.inc"
+#include "native-offset-constructors.inc"
+#include "native-offset-append.inc"
+#include "native-box-within.inc"
+#include "native-box-cons.inc"
+#include "native-catalog-constructors.inc"
+#include "native-quiz-keys.inc"
+#include "native-box-splice.inc"
+#include "native-rotation-slices.inc"
+
 Theorem four_color_structural_law(DefinitionState *s,const char *name,Symbol lhs,Symbol rhs) {
  ScratchMark mark=theory_scratch_mark();Theorem t;
- if(!strcmp(name,"bulk-readback")){
+ const char *color=native_color_theorem(name);
+ if(!strcmp(name,"hubcap-score-composition")||!strcmp(name,"hubcap-count-to-score")||!strcmp(name,"hubcap-weighted-aggregation")||!strcmp(name,"uniform-charge-range")||!strcmp(name,"uniform-source-coverage")||!strcmp(name,"presentation-degree-root")){
+  const char *theorem=name;
+  if(!strcmp(name,"hubcap-score-composition"))theorem="hubcap-score-map";
+  if(!strcmp(name,"hubcap-count-to-score"))theorem="hubcap-count-score";
+  t=proof_equation(four_color_finitary_fact(s,theorem,X,Y));
+  if(get_thm(t)->f!=rhs)t=proof_trans(t,fol_equal(get_thm(t)->f,rhs));
+ }else if(!strcmp(name,"presentation semantic root"))t=four_color_presentation_root_law(s,lhs,rhs);
+ else if(native_presentation_step(name)){
+  t=exact(four_color_finitary_fact(s,name,X,Y));
+  t=proof_trans(fol_equal(lhs,get_thm(t)->out),t);
+  t=proof_trans(t,fol_equal(get_thm(t)->f,rhs));
+ }
+ else if(four_color_semantic_bound_law_available(name))t=four_color_semantic_bound_law(s,name,lhs,rhs);
+ else if(native_alignment_name(name)||native_table_name(name))t=native_alignment_law(s,name,lhs,rhs);
+ else if(native_append_name(name))t=native_catalog_append(s,name,lhs,rhs);
+ else if(native_catalog_empty_name(name))t=native_catalog_empty(s,lhs,rhs);
+ else if(native_catalog_constructor_name(name))t=native_catalog_constructor(s,name,lhs,rhs);
+ else if(native_quiz_keys_name(name))t=native_quiz_keys(s,name,lhs,rhs);
+ else if(native_splice_constructor_name(name))t=native_splice_constructor(s,name,lhs,rhs);
+ else if(!strcmp(name,"orbit-count"))t=four_color_orbit_count_law(s,lhs,rhs);
+ else if(!strcmp(name,"euler-cardinality"))t=four_color_euler_cardinality_law(s,lhs,rhs);
+ else if(!strcmp(name,"box-decode-length"))t=native_adapter_endpoints(exact(four_color_finitary_fact(s,"discharge-box-width",X,Y)),lhs,rhs);
+ else if(!strcmp(name,"box-subset-reflexive"))t=native_box_subset_reflexive(s,lhs);
+ else if(!strcmp(name,"index-count-normalized"))t=four_color_normalized_index_count(s,lhs,rhs);
+ else if(native_reversed_scalar(name)){
+  const char *base=native_reversed_scalar(name);
+  if(!strcmp(base,"nat-normal-successor"))t=native_adapter_endpoints(proof_symm(normalized_successor(s)),lhs,rhs);
+  else t=proof_symm(four_color_structural_law(s,base,rhs,lhs));
+ }
+ else if(native_scalar_table_name(name))t=native_scalar_table(s,name,lhs,rhs);
+ else if(four_color_native_scalar_available(name))t=four_color_native_scalar(s,name,lhs,rhs);
+ else if(four_color_native_count_close_available(name))t=four_color_native_count_close(s,name,lhs,rhs);
+ else if(four_color_native_miss_available(name))t=four_color_native_miss(s,name,lhs,rhs);
+ else if(native_decode_name(name))t=!strcmp(name,"box-decode-position")?native_decode_position(s,lhs,rhs):native_decode_outside(s,lhs,rhs);
+ else if(native_box_offset_name(name))t=!strcmp(name,"box-offset-empty")?native_box_offset_empty(s,lhs,rhs):native_box_subset_offset(s,lhs,rhs);
+ else if(native_box_prefix_name(name))t=native_box_prefix(s,name,lhs,rhs);
+ else if(native_offset_constructor_name(name))t=native_offset_constructor(s,name,lhs,rhs);
+ else if(native_offset_append_name(name))t=native_offset_append(s,name,lhs,rhs);
+ else if(native_box_within_name(name))t=native_box_within(s,name,lhs,rhs);
+ else if(!strcmp(name,"box-subset-cons"))t=native_box_subset_cons(s,lhs,rhs);
+ else if(!strcmp(name,"source-quiz-soundness")){
+  Theorem dense=four_color_finitary_fact(s,"indexed-structure-dense",X,Y);
+  ThmBody rule=view(rhs,boolean.Impl);
+  Theorem evidence=logic_assume(rule.x);
+  Symbol p0x=unary(boolean.P0,X),source=unary(boolean.P0,p0x);
+  Theorem factor=exact(four_color_finitary_fact(s,"quiz-source-check-factors",source,Y));
+  Theorem checked=fol_apply_bounded(logic_from_truth(rule.x,dense),logic_and_left(evidence),NULL);
+  Theorem local=bool_implications_conjoin(checked,logic_and_right(evidence));
+  t=fol_align_conclusion(fol_rewrite_reverse(local,factor),rule.y);
+ }
+ else if(color){
+  if(!strcmp(name,"palette-interval-transport")||!strcmp(name,"source-quiz-checked")){
+   t=exact(four_color_finitary_fact(s,color,X,Y));
+  }else{
+   const DefinitionChallenge *challenge=four_color_finitary_challenge(color);
+   t=require_four_color_finitary_theorem(s,challenge);
+   if(!strcmp(name,"sparse-structure-soundness"))
+    t=proof_trans(proof_equation(t),opened(definition_require(s,&challenge->recipe),X,Y));
+  }
+  t=proof_equation(t);
+  t=proof_trans(fol_equal(lhs,get_thm(t)->out),t);
+  t=proof_trans(t,fol_equal(get_thm(t)->f,rhs));
+ }
+ else if(!strcmp(name,"structure-soundness")){
+  ThmBody implication=view(rhs,boolean.Impl);
+  Symbol indexed=four_color_orbit_structure_require(s,OC_CHECK);
+  Symbol dense=four_color_structure_require(s,SC_CHECK),check=implication.x;
+  Theorem application=theory_node(implication.x).definition;
+  if(application && check!=indexed && check!=dense){
+   ThmBody raw=*get_thm(application);
+   if(raw.x==X && raw.y==X)check=raw.f;
+  }
+  bool use_indexed=check==indexed;
+  theory_require(lhs==boolean.True&&(use_indexed||check==dense),"structural soundness input format");
+  const DefinitionChallenge*c=four_color_finitary_challenge(use_indexed?"indexed-structure-soundness":"structure-soundness");
+  t=require_four_color_finitary_theorem(s,c);
+  t=proof_trans(proof_equation(t),opened(definition_require(s,&c->recipe),X,Y));
+  ThmBody derived=view(get_thm(t)->f,boolean.Impl);
+  Theorem premise;
+  if(derived.x==check && implication.x!=check){
+   /* Earlier registrations can retain the diagonal application even
+    * after an ordinary provider has proved the operation unary. */
+   (void)fol_prove_unary(check);
+   premise=proof_equation_symm(application);
+  }else premise=fol_equal(derived.x,implication.x);
+  Theorem conclusion=fol_equal(derived.y,implication.y);
+  t=proof_trans(t,proof_congruence(boolean.Impl,premise,conclusion));
+ }
+ else if(!strcmp(name,"reflection-soundness")){
+  ThmBody implication=view(rhs,boolean.Impl);
+  Symbol check=four_color_reflection_require(s,RF_CHECK),out=four_color_reflection_require(s,RF_CONCLUSION);
+  theory_require(lhs==boolean.True&&implication.x==unary(check,X)&&implication.y==unary(out,X),
+    "reflection soundness input format");
+  t=four_color_finitary_fact(s,name,X,Y);
+  t=proof_trans(t,fol_equal(get_thm(t)->f,rhs));
+ }
+ else if(!strcmp(name,"encoding-soundness")){
+  ThmBody implication=view(rhs,boolean.Impl),guard=view(implication.x,boolean.And);
+  Symbol indexed=four_color_orbit_structure_require(s,OC_CHECK);
+  bool use_indexed=guard.x==unary(indexed,unary(boolean.P0,X));
+  theory_require(lhs==boolean.True,"encoding soundness truth endpoint");
+  const DefinitionChallenge*c=four_color_finitary_challenge(use_indexed?"indexed-encoding-soundness":"encoding-soundness");
+  t=require_four_color_finitary_theorem(s,c);
+  t=proof_trans(proof_equation(t),opened(definition_require(s,&c->recipe),X,Y));
+  t=proof_trans(t,fol_equal(get_thm(t)->f,rhs));
+ }
+ else if(!strcmp(name,"bulk-readback")){
   t=four_color_bulk_readback(s);
   t=proof_trans(fol_equal(lhs,get_thm(t)->out),t);
   t=proof_trans(t,fol_equal(get_thm(t)->f,rhs));
@@ -403,7 +613,11 @@ Theorem four_color_structural_law(DefinitionState *s,const char *name,Symbol lhs
   t=proof_trans(t,fol_equal(get_thm(t)->f,rhs));
   fol_operators_end(folds,3);
  }
- else if(!strcmp(name,"nat-normal-successor"))t=normalized_successor(s);
+ else if(!strcmp(name,"nat-normal-successor")){
+  t=normalized_successor(s);
+  t=proof_trans(fol_equal(lhs,get_thm(t)->out),t);
+  t=proof_trans(t,fol_equal(get_thm(t)->f,rhs));
+ }
  else if(!strcmp(name,"encoding-list-equality"))t=four_color_list_equality(s,lhs,rhs);
  else if(!strcmp(name,"encoding-eq-concat")){
   Theorem rule=list_truth(s,"list-concat-equality",X,Y);

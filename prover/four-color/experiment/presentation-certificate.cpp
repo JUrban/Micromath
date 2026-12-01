@@ -19,9 +19,9 @@ extern "C" {
 #include "snapshot.h"
 }
 #include "presentation-proof.h"
-static bool trim_cache=true,scoped=false,closed_root=false;
+static bool trim_cache=true,scoped=false,closed_root=false,semantic_presentation=false;
 static void components(StructureProof*p,Symbol data){
- prove_presentation_components(p,data,scoped,closed_root,trim_cache);
+ prove_presentation_components(p,data,scoped,closed_root,trim_cache,semantic_presentation);
 }
 int main(int argc,char**argv){try{
  uint64_t call_limit=0;
@@ -46,9 +46,14 @@ int main(int argc,char**argv){try{
  if(scoped)family={"scoped-presentation","MM4CT-SCOPED-PRESENTATION-1",PS_OPS,PS_PREMISE,PS_CONCLUSION,four_color_presentation_scope_require,four_color_presentation_scope_name,four_color_presentation_scope_fold};
  if(closed_root)family={"presentation-root","MM4CT-SCOPED-PRESENTATION-1",PR_OPS,PR_PREMISE,PR_CONCLUSION,four_color_presentation_root_require,four_color_presentation_root_name,four_color_presentation_root_fold};
  std::vector<GroundCheckRule> rules(hubcap_component_rules,hubcap_component_rules+5);
- if(closed_root)rules.push_back({"scoped-presentation-induction",PS_PREMISE,PS_CONCLUSION});
+ semantic_presentation=direct&&!std::getenv("MM4CT_PRESENTATION_TABLE");
+ if(closed_root&&!semantic_presentation)rules.push_back({"scoped-presentation-induction",PS_PREMISE,PS_CONCLUSION});
  if(std::getenv("MM4CT_SEMANTIC_BOUNDS")){
+  if(scoped&&!semantic_presentation)throw std::runtime_error("signed bounds require native presentation steps");
   rules.erase(rules.begin(),rules.begin()+2);semantic_bound_configure(family);
+ }
+ if(scoped&&semantic_presentation){presentation_semantic_configure(family);
+  if(!closed_root)family.check=PS_CONCLUSION;
  }
  family.rules=rules.data();family.rule_count=rules.size();family.prepare_case=components;
  if(split_test)family={"typed-split-test","MM4CT-TYPED-SPLIT-1",TS_OPS,TS_TEST,TS_TEST,four_color_part_split_require,four_color_part_split_name,four_color_part_split_fold};

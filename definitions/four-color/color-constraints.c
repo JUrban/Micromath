@@ -36,6 +36,38 @@ static Symbol normal(DefinitionState *s) {
 }
 GET(require_palette_normal,"paletteNormal",2,normal)
 
+static Symbol first_key(DefinitionState *s) {
+  Operations o=operations(s);Symbol len=require_list_length(s),norm=require_to_list(s),at=require_graph_apply(s),
+    color=require_to_four_color(s),minimum=require_membership_minimum(s),add=require_integer_add(s);
+  const DefinitionExpr *n=U(len,V0),*word=U(norm,V0);
+  const DefinitionExpr *seen=EQ(U(color,A(at,L(V1),A(at,L(word),B))),L(R(Y)));
+  Symbol predicate=E(AND(IN(B,L(n)),seen));
+  return E(ITE(EX(R(predicate)),U(minimum,R(predicate)),A(add,n,R(Y))));
+}
+GET(require_palette_first_key,"paletteFirstKey",2,first_key)
+
+static Symbol key_rank(DefinitionState *s) {
+  Operations o=operations(s);Symbol select=require_select(s),four=require_four_colors(s),card=require_nat_cardinality(s),
+    key=require_palette_first_key(s);
+  return E(U(card,A(select,R(four),IN(A(key,L(R(X)),B),L(A(key,R(X),R(Y)))))));
+}
+GET(require_palette_key_rank,"paletteKeyRank",2,key_rank)
+
+static Symbol first_permutation(DefinitionState *s) {
+  Operations o=operations(s);Symbol graph=require_function_graph(s),four=require_four_colors(s),rank=require_palette_key_rank(s);
+  return E(A(graph,R(four),A(rank,L(R(X)),B)));
+}
+GET(require_palette_first_permutation,"paletteFirstPermutation",1,first_permutation)
+
+static Symbol order_coloring(DefinitionState *s) {
+  Operations o=operations(s);Symbol graph=require_function_graph(s),range=require_function_image(s),norm=require_to_list(s),
+    rename=require_palette_first_permutation(s),at=require_graph_apply(s),color=require_to_four_color(s),
+    join=definition_symbol(s,"set.Union2");
+  const DefinitionExpr *domain=A(join,V0,U(range,U(norm,V1))),*perm=U(rename,PAIR(V1,R(Y)));
+  return E(A(graph,domain,A(at,L(perm),U(color,A(at,L(R(Y)),B)))));
+}
+GET(require_palette_order_coloring,"paletteOrderColoring",2,order_coloring)
+
 static Symbol candidate(DefinitionState *s) {
   Operations o=operations(s);Symbol valid=require_diagram_code_valid(s),graph=require_diagram_code_graph(s),decode=require_diagram_decode(s),
     contract=require_graph_contract_coloring(s),palette=require_palette_normal(s),trace=require_diagram_trace(s),

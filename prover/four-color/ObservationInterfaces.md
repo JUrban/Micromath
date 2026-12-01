@@ -1,5 +1,9 @@
 # Global interfaces: no generated admissions on the default diagram path
 
+Current mathematical replacements: see [InterpreterLaws.md](InterpreterLaws.md).
+M1 and partial M2 reduce the core inventory below from 405 to 176. The tables
+and measurements in this document retain the historical computational baseline.
+
 The default integrated exporter now derives the remaining 24 graph-specific
 observation equations. Its **405 experimental admissions are fixed mathematical
 schemas**, independent of the diagram, seed witnesses, boundary length and
@@ -141,6 +145,13 @@ sufficient-flips preparation (`cover_steps`). The later palette interpretation
 cost, `diagram.observation_compile_calls`, is **11,931**, charged within native
 observation/SAT-input preparation (`final_steps`). These are subcategories,
 not additional top-level costs. Repeated observation requests take zero calls.
+
+Current counter convention (M3.11): `native_eval_calls` and `native_good_calls`
+exclude lazy `observation_compile_calls`, just as native schema preparation is
+excluded. The preparation is still counted in total generated calls and in its
+own counter. This makes comparisons of concrete observation applications
+independent of which earlier theorem prepared a shared prerequisite. The
+historical figures above predate this attribution change.
 
 The first implementation exported 6,877,052 steps / 100,224,309 bytes. Explicit
 model specialization, shared neighbor templates and false-guard short-circuiting

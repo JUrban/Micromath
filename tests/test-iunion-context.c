@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <string.h>
+#include "prover/core/lemma-store.h"
 #include "prover/core/setup.h"
 #include "prover/sets/context.h"
 #include "prover/core/recipes.h"
@@ -14,6 +15,16 @@ static void check(Symbol index, Symbol body, Symbol env) {
   theory_require(!memcmp(get_thm(result), &expected, sizeof(expected)), "indexed union propagation endpoints");
   ++checks;
   theory_scratch_reset(mark);
+}
+
+static Theorem check_bigunion(Symbol index, Symbol env) {
+  Theorem result=set_bigunion_context(index,env);
+  ThmBody expected={ctx_comp(unary(sets.Bigunion,index),env),
+                    unary(sets.Bigunion,ctx_comp(index,env)),X,Y};
+  theory_require(!memcmp(get_thm(result),&expected,sizeof(expected)),
+                 "stored bigunion context recipe preserves both folded endpoints");
+  ++checks;
+  return result;
 }
 
 int main(void) {
@@ -33,9 +44,20 @@ int main(void) {
     if (shared) proof_recipes_end();
   }
   theory_require(theory_scratch_mark() == 0, "indexed union scratch released");
-  Theorem result = set_iunion_context(index, body, env);
+  TheoremMetadata metadata={0};
+  lemma_store_begin(&metadata,false);
+  theory_require(proof_template_constructor(sets.Disjoint) &&
+                 proof_template_constructor(sets.Union2) &&
+                 proof_template_constructor(sets.IsTransitiveSet),
+                 "standard set constructors are available in a direct foundation");
+  ScratchMark mark=theory_scratch_mark();
+  check_bigunion(set_upair(X,boolean.True),Y);
+  theory_scratch_reset(mark);
+  Theorem result=check_bigunion(set_upair(index,body),env);
   ThmBody final = *get_thm(result);
   theory_require(record_proof_end(), "finish indexed union recording");
+  lemma_store_end();
+  free_theorem_metadata(&metadata);
   rewind(snapshot);
   rewind(trace);
   ThmBody replayed;
@@ -43,6 +65,6 @@ int main(void) {
                  !memcmp(&final, &replayed, sizeof(final)), "independent indexed union proof replay");
   fclose(snapshot);
   fclose(trace);
-  printf("Passed %u indexed-union context checks, with independent replay and no additional axioms.\n", checks);
+  printf("Passed %u indexed-union and stored bigunion context checks, with independent replay.\n", checks);
   return 0;
 }

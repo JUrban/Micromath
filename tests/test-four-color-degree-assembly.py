@@ -16,11 +16,17 @@ with tempfile.TemporaryDirectory(prefix='degree-assembly-test-',dir=BASE) as tem
     assert p.returncode==0,(p.stdout[-3000:],p.stderr[-3000:])
     report=json.loads((output/'summary.json').read_text());proof=report['shared']
     assert report['degree']==5 and report['configuration_sources']==['cf001','cf002','cf005']
-    assert proof['graphs']==3 and proof['admissions']==429
-    assert proof['assembly']['catalog_sources']==3 and proof['assembly']['fixed_assumptions']==429
+    assert proof['graphs']==3 and proof['admissions']==175
+    assert proof['assembly']['catalog_sources']==3 and proof['assembly']['fixed_assumptions']==176
+    inventory=(output/'presentation.assumptions').read_text()
+    assert 'scoped-presentation-induction' not in inventory
+    assert 'presentation semantic step' in inventory
     assert proof['exclusion_consumer']['queries']==3
     assert proof['exclusion_consumer']['closure_calls']<1000
-    assert proof['generated']<4000000 and proof['exported']<2300000,proof
+    # Includes the now-proved M2 library. Same current definitions with table
+    # induction: 4,341,613 generated / 2,587,996 exported; direct: 4,336,377 /
+    # 2,578,112. The old pre-M2 bounds excluded that mathematical preparation.
+    assert proof['generated']<4500000 and proof['exported']<2700000,proof
     for log in ['kernel-check.log','independent-check.log']:
         assert 'challenge proven' in (output/log).read_text()
     # Omit an actual required exclusion. A fully valid presentation and valid

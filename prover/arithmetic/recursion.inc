@@ -84,6 +84,56 @@ static Theorem recursion_split(void) {
   arithmetic_folds_end(&folds);return logic_close(result);
 }
 
+/* Head-first form of recursion. Unlike an arbitrary split, this needs no
+ * arithmetic normalization: the shifted index is simply ordSucc(index). */
+static Symbol head_body(Symbol body) {
+  Symbol b=context.Bvar0,input=term(boolean.Pair,un(require_successor(state),un(boolean.P0,b)),un(boolean.P1,b));
+  return ctx_let(input,ctx_comp(body,ctx_keep(context.Tail)));
+}
+static Symbol head_statement(Symbol seed,Symbol n,Symbol body) {
+  Symbol first=ctx_let(term(boolean.Pair,boolean.False,seed),body);
+  return eq_value(split_run(seed,un(require_successor(state),n),body),split_run(first,n,head_body(body)));
+}
+static Theorem head_last_step(Symbol seed,Symbol n,Symbol body,Theorem number) {
+  Symbol g=get_thm(number)->x;
+  Theorem law=set_law("nat-recursion-successor",term(boolean.Pair,seed,n),body);
+  Theorem fold=proof_symm(opened(require_natural_recursion(state),term(boolean.Pair,seed,n),body));
+  law=proof_trans(law,simplify(get_thm(law)->f,1,&fold));
+  Theorem t=interval_apply(logic_from_truth(g,law),number);
+  return split_chain(t,guarded_exact(g,fol_value(term(boolean.Pair,n,split_run(seed,n,body)),body)));
+}
+static Theorem head_induction_step(Symbol n,Theorem number,Theorem previous) {
+  Symbol seed=boolean.P0,g=get_thm(number)->x,sn=un(require_successor(state),n),
+    first=ctx_let(term(boolean.Pair,boolean.False,seed),Y),shift=head_body(Y);
+  previous=interval_match(previous,head_statement(seed,n,Y));
+  Theorem next=interval_apply(logic_from_truth(g,set_law("nat-successor",n,Y)),number);
+  Theorem left=head_last_step(seed,sn,Y,next);
+  Symbol body=ctx_let(term(boolean.Pair,ctx_lift(sn),context.Bvar0),ctx_comp(Y,ctx_keep(context.Tail)));
+  left=split_chain(left,fol_object_congruence(previous,body));
+  Theorem right=head_last_step(first,n,shift,number);
+  return split_chain(left,logic_eq_symmetry(right));
+}
+static Theorem recursion_head(void) {
+  prepare_arithmetic("to-nat-closed");prepare_set_theory("nat-zero");prepare_set_theory("nat-successor");
+  prepare_set_theory("nat-recursion-zero");prepare_set_theory("nat-recursion-successor");prepare_set_theory("nat-weak-induction");
+  Symbol seed=boolean.P0,z=boolean.False,first=ctx_let(term(boolean.Pair,z,seed),Y),shift=head_body(Y),rec=require_natural_recursion(state);
+  ArithmeticFolds folds;arithmetic_folds_begin(&folds,rec);
+  Theorem zero=head_last_step(seed,z,Y,logic_from_truth(boolean.True,set_law("nat-zero",X,Y)));
+  Theorem start=set_law("nat-recursion-zero",seed,Y);ThmBody a=app(get_thm(start)->f,equality_axioms.Eq);
+  start=eq_eliminate(proof_as_application(start,equality_axioms.Eq,a.x,a.y));
+  Theorem replace=proof_congruence(context.Let,proof_congruence(boolean.Pair,proof_refl(z),start),proof_refl(Y));
+  zero=split_chain(zero,guarded_exact(boolean.True,replace));
+  Theorem end=set_law("nat-recursion-zero",first,shift);ThmBody b=app(get_thm(end)->f,equality_axioms.Eq);
+  end=eq_eliminate(proof_as_application(end,equality_axioms.Eq,b.x,b.y));
+  zero=split_chain(zero,guarded_exact(boolean.True,proof_symm(end)));
+  Symbol lifted=ctx_comp(Y,ctx_keep(context.Tail)),predicate=head_statement(ctx_lift(seed),context.Bvar0,lifted);
+  Theorem all=natural_induction(predicate,logic_close(zero),head_induction_step,rec);
+  Symbol n=un(to_nat,boolean.P1);
+  Theorem result=fol_all_eliminate(logic_from_truth(boolean.True,all),n);
+  result=interval_apply(result,logic_from_truth(boolean.True,arith_law("to-nat-closed",boolean.P1,Y)));
+  arithmetic_folds_end(&folds);return logic_close(result);
+}
+
 /* A bounded step contract. Pair reconstruction is intentional: recursors
  * pass (index,value), and no pair-eta assertion is made for arbitrary data. */
 static Symbol recurrence_rows(Symbol n,Symbol f,Symbol g) {
@@ -145,4 +195,55 @@ static Theorem recursion_congruence(void) {
   Theorem at=fol_all_eliminate(logic_from_truth(boolean.True,all),n);
   at=interval_apply(at,logic_from_truth(boolean.True,arith_law("to-nat-closed",boolean.P1,Y)));
   arithmetic_folds_end(&folds);return logic_close(at);
+}
+
+/* No assumption on the seed. The step ignores both its index and accumulator. */
+static Theorem constant_recursion_step(Symbol n,Theorem number,Theorem hypothesis) {
+  (void)hypothesis;
+  Symbol body=ctx_lift(X),g=get_thm(number)->x;
+  Theorem step=split_step_at(X,n,body,number);
+  Symbol previous=split_run(X,n,body);
+  return split_chain(step,guarded_exact(g,fol_value(term(boolean.Pair,n,previous),body)));
+}
+static Theorem recursion_constant(void) {
+  prepare_arithmetic("to-nat-closed");prepare_arithmetic("to-nat-identity");
+  prepare_set_theory("nat-recursion-zero");prepare_set_theory("nat-recursion-successor");
+  prepare_set_theory("nat-weak-induction");
+  Symbol rec=require_natural_recursion(state),body=ctx_lift(X),n=un(to_nat,Y);
+  ArithmeticFolds folds;arithmetic_folds_begin(&folds,rec);
+  Theorem base=set_law("nat-recursion-zero",X,body);
+  Symbol lifted=ctx_lift(X),predicate=eq_value(split_run(lifted,context.Bvar0,ctx_lift(lifted)),lifted);
+  Theorem all=natural_induction(predicate,base,constant_recursion_step,rec);
+  Theorem result=fol_all_eliminate(logic_from_truth(boolean.True,all),n);
+  result=interval_apply(result,logic_from_truth(boolean.True,arith_law("to-nat-closed",Y,Y)));
+  arithmetic_folds_end(&folds);return logic_close(result);
+}
+static Symbol fixed_recursion_rows(Symbol seed,Symbol body) {
+  return quant_all(eq_value(ctx_let(term(boolean.Pair,context.Bvar0,ctx_lift(seed)),
+    ctx_comp(body,ctx_keep(context.Tail))),ctx_lift(seed)));
+}
+static Theorem fixed_recursion_step(Symbol n,Theorem number,Theorem hypothesis) {
+  Symbol seed=boolean.P0,body=Y,rows=fixed_recursion_rows(seed,body),g=and(get_thm(number)->x,rows);
+  number=logic_weaken(g,number);hypothesis=logic_weaken(g,hypothesis);
+  Theorem previous=interval_apply(hypothesis,logic_extract(g,rows));
+  Theorem t=split_step_at(seed,n,body,number);
+  Symbol action=ctx_let(term(boolean.Pair,ctx_lift(n),context.Bvar0),ctx_comp(body,ctx_keep(context.Tail)));
+  t=split_chain(t,fol_object_congruence(previous,action));
+  t=split_chain(t,fol_all_eliminate(logic_extract(g,rows),n));
+  return logic_curry(t);
+}
+static Theorem recursion_fixed_point(void) {
+  prepare_arithmetic("to-nat-closed");prepare_arithmetic("to-nat-identity");
+  prepare_set_theory("nat-recursion-zero");prepare_set_theory("nat-recursion-successor");
+  prepare_set_theory("nat-weak-induction");
+  Symbol rec=require_natural_recursion(state),seed=boolean.P0,rows=fixed_recursion_rows(seed,Y),
+    n=un(to_nat,boolean.P1),ls=ctx_lift(seed),body=ctx_comp(Y,ctx_keep(context.Tail));
+  ArithmeticFolds folds;arithmetic_folds_begin(&folds,rec);
+  Theorem zero=set_law("nat-recursion-zero",seed,Y);
+  Theorem base=proof_equation(logic_from_truth(rows,zero));
+  Symbol predicate=term(boolean.Impl,ctx_lift(rows),eq_value(split_run(ls,context.Bvar0,body),ls));
+  Theorem all=natural_induction(predicate,base,fixed_recursion_step,rec);
+  Theorem result=fol_all_eliminate(logic_from_truth(boolean.True,all),n);
+  result=interval_apply(result,logic_from_truth(boolean.True,arith_law("to-nat-closed",boolean.P1,Y)));
+  arithmetic_folds_end(&folds);return logic_close(result);
 }

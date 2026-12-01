@@ -1,6 +1,8 @@
 #include <string.h>
 #include "arithmetic.h"
 #include "auxiliary.h"
+#include "functions.h"
+#include "set-theory.h"
 /* Negative integers are singleton(n), n a positive natural. No infinity,
  * universe, literal, or arithmetic axioms are used. All operation inputs are
  * normalized; bodies of naturalRecursion receive (index,previous value). */
@@ -176,6 +178,14 @@ Symbol require_integer_add(DefinitionState *s) {
   static const DefinitionRecipe r={"definition.arithmetic.intAdd.v1","intAdd",2,0,build_Add,NULL};
   return definition_require(s,&r);
 }
+static Symbol build_natural_shift(DefinitionState *s) {
+  Operations o=operations(s);Symbol graph=require_function_graph(s),sToNat=require_to_nat(s),sAdd=require_integer_add(s);
+  return definition_expression(s,A(graph,ToNat(R(X)),Add(L(ToNat(R(Y))),B)));
+}
+Symbol require_natural_shift(DefinitionState *s) {
+  static const DefinitionRecipe r={"definition.arithmetic.naturalShift.v1","naturalShift",2,0,build_natural_shift,NULL};
+  return definition_require(s,&r);
+}
 static Symbol build_Sub(DefinitionState *s) {
   Symbol sToInt=require_to_int(s);
   Symbol sNeg=require_integer_neg(s);
@@ -281,6 +291,11 @@ static Symbol challenge_to_nat_default(DefinitionState *s) {
   Symbol sNat=require_natural(s);
   Symbol sToNat=require_to_nat(s);
   return definition_expression(s,IMP(NOT(Nat(R(X))),EQ(ToNat(R(X)),ZERO)));
+}
+static Symbol challenge_to_nat_member_natural(DefinitionState *s) {
+  Operations o=operations(s);
+  Symbol sNat=require_natural(s),sToNat=require_to_nat(s);
+  return definition_expression(s,IMP(IN(R(Y),ToNat(R(X))),Nat(R(X))));
 }
 static Symbol challenge_to_nat_idempotent(DefinitionState *s) {
   Operations o=operations(s);
@@ -474,6 +489,13 @@ static Symbol challenge_int_add_cancel_left(DefinitionState *s) {
   Operations o=operations(s);Symbol sAdd=require_integer_add(s),sToInt=require_to_int(s);
   return definition_expression(s,IMP(EQ(Add(R(Y),P0(R(X))),Add(R(Y),P1(R(X)))),EQ(ToInt(P0(R(X))),ToInt(P1(R(X))))));
 }
+static Symbol challenge_natural_shift_properties(DefinitionState *s) {
+  Operations o=operations(s);Symbol shift=require_natural_shift(s),inj=require_injective_function(s),dom=require_function_domain(s),im=require_function_image(s),at=require_graph_apply(s),sel=require_select(s),sToNat=require_to_nat(s),sAdd=require_integer_add(s);
+  const DefinitionExpr *f=A(shift,R(X),R(Y)),*n=ToNat(R(X)),*k=ToNat(R(Y)),*a=P0(B),*b=P1(B);
+  const DefinitionExpr *range=A(sel,Add(k,n),NOT(IN(B,L(k))));
+  Symbol order=definition_expression(s,A(definition_symbol(s,"quant.AllImpl"),AND(IN(a,L(n)),IN(b,L(n))),EQ(IN(a,b),IN(A(at,L(f),a),A(at,L(f),b)))));
+  return definition_expression(s,AND(U(inj,f),AND(EQ(U(dom,f),n),AND(EQ(U(im,f),range),R(order)))));
+}
 static Symbol challenge_natural_add_interval(DefinitionState *s) {
   Operations o=operations(s);Symbol sNat=require_natural(s),sAdd=require_integer_add(s);
   Symbol image=definition_symbol(s,"set.Image"),un=definition_symbol(s,"set.Union2"),disjoint=definition_symbol(s,"set.Disjoint");
@@ -530,6 +552,18 @@ static Symbol challenge_int_sub_closed(DefinitionState *s) {
 static Symbol challenge_int_nat_mul_closed(DefinitionState *s) {
   Symbol sInt=require_integer(s),sMulNat=require_integer_nat_mul(s);
   return definition_expression(s,Int(MulNat(R(X),R(Y))));
+}
+#include "arithmetic-finite-sum.inc"
+/* X=(block width, number of blocks), Y is a flattened index. */
+static Symbol challenge_natural_product_position(DefinitionState *s){
+  Operations o=operations(s);
+  Symbol sNat=require_natural(s),sMulNat=require_integer_nat_mul(s),sAdd=require_integer_add(s),
+    exists=definition_symbol(s,"quant.ExistsAnd");
+  const DefinitionExpr *width=P0(R(X)),*count=P1(R(X));
+  const DefinitionExpr *guard=AND(AND(Nat(width),Nat(count)),IN(R(Y),MulNat(width,count)));
+  const DefinitionExpr *where=AND(IN(P0(B),L(count)),IN(P1(B),L(width)));
+  const DefinitionExpr *flat=EQ(L(R(Y)),Add(MulNat(L(width),P0(B)),P1(B)));
+  return definition_expression(s,IMP(guard,A(exists,where,flat)));
 }
 static Symbol challenge_int_nat_mul_zero(DefinitionState *s) {
   Operations o=operations(s);
@@ -600,6 +634,18 @@ static Symbol challenge_nat_recursion_congruence(DefinitionState *s) {
     EQ(A(let,arg,A(comp,f,shift)),A(let,arg,A(comp,g,shift))));
   return definition_expression(s,IMP(rows,EQ(A(rec,PAIR(seed,n),f),A(rec,PAIR(seed,n),g))));
 }
+static Symbol challenge_nat_recursion_constant(DefinitionState *s) {
+  Operations o=operations(s);Symbol rec=require_natural_recursion(s),normal=require_to_nat(s);
+  return definition_expression(s,EQ(A(rec,PAIR(R(X),U(normal,R(Y))),L(R(X))),R(X)));
+}
+static Symbol challenge_nat_recursion_fixed_point(DefinitionState *s) {
+  Operations o=operations(s);Symbol rec=require_natural_recursion(s),normal=require_to_nat(s),
+    let=definition_symbol(s,"context.Let"),comp=definition_symbol(s,"context.Comp"),
+    tail=definition_symbol(s,"context.Tail"),keep=require_ctx_keep(s),all=definition_symbol(s,"quant.All");
+  const DefinitionExpr*seed=P0(R(X)),*body=A(comp,R(Y),U(keep,R(tail)));
+  return definition_expression(s,IMP(U(all,EQ(A(let,PAIR(B,L(seed)),body),L(seed))),
+    EQ(A(rec,PAIR(seed,U(normal,P1(R(X)))),R(Y)),seed)));
+}
 static Symbol challenge_nat_recursion_split(DefinitionState *s) {
   Operations o=operations(s);
   Symbol rec=require_natural_recursion(s),normal=require_to_nat(s),add=require_integer_add(s),
@@ -610,6 +656,15 @@ static Symbol challenge_nat_recursion_split(DefinitionState *s) {
   Symbol shifted=definition_expression(s,A(let,PAIR(A(add,L(m),P0(B)),P1(B)),body));
   return definition_expression(s,EQ(A(rec,PAIR(initial,A(add,m,n)),R(Y)),
     A(rec,PAIR(A(rec,PAIR(initial,m),R(Y)),n),R(shifted))));
+}
+static Symbol challenge_nat_recursion_head(DefinitionState *s) {
+  Operations o=operations(s);Symbol rec=require_natural_recursion(s),normal=require_to_nat(s),succ=require_successor(s),
+    let=definition_symbol(s,"context.Let"),comp=definition_symbol(s,"context.Comp"),
+    tail=definition_symbol(s,"context.Tail"),keep=require_ctx_keep(s);
+  const DefinitionExpr *seed=P0(R(X)),*n=U(normal,P1(R(X))),*body=A(comp,R(Y),U(keep,R(tail)));
+  Symbol shifted=definition_expression(s,A(let,PAIR(U(succ,P0(B)),P1(B)),body));
+  return definition_expression(s,EQ(A(rec,PAIR(seed,U(succ,n)),R(Y)),
+    A(rec,PAIR(A(let,PAIR(ZERO,seed),R(Y)),n),R(shifted))));
 }
 static Symbol challenge_nat_recursion_normalized_step(DefinitionState *s) {
   Operations o=operations(s);
@@ -892,6 +947,16 @@ static Symbol challenge_int_le_translate_left(DefinitionState *s) {
   Operations o=operations(s); Symbol sLess=require_integer_less(s),sAdd=require_integer_add(s);
   return definition_expression(s,IMP(NOT(Less(P1(R(X)),P0(R(X)))),NOT(Less(Add(R(Y),P1(R(X))),Add(R(Y),P0(R(X)))))));
 }
+/* Y=(known member, selected subset) and X is the finite ordinal bound. */
+static Symbol challenge_natural_bounded_greatest(DefinitionState *s) {
+  Operations o=operations(s);
+  Symbol all=definition_symbol(s,"quant.AllImpl"),exists=definition_symbol(s,"quant.ExistsAnd"),
+    subset=definition_symbol(s,"set.Subset"),natural=require_natural(s);
+  const DefinitionExpr *set=P1(R(Y)),*member=P0(R(Y));
+  const DefinitionExpr *at_most=OR(IN(B,L(B)),EQ(B,L(B)));
+  const DefinitionExpr *greatest=A(exists,IN(B,L(set)),A(all,IN(B,L(L(set))),at_most));
+  return definition_expression(s,IMP(AND(U(natural,R(X)),AND(A(subset,set,R(X)),IN(member,set))),greatest));
+}
 static const char *const ordered_ring_laws[]={
   "int-add-neg-left",
   "int-le-total",
@@ -985,6 +1050,7 @@ static const DefinitionChallenge challenges[]={
   {"int-add-cancel-left","Addition cancels on normalized arguments",{"challenge.arithmetic.int-add-cancel-left.v1",NULL,2,0,challenge_int_add_cancel_left,NULL}},
   {"natural-add-remainder","A natural endpoint outside a prefix has a bounded additive remainder",{"challenge.arithmetic.natural-add-remainder.v1",NULL,2,0,challenge_natural_add_remainder,NULL}},
   {"natural-add-membership","A common natural prefix preserves membership order",{"challenge.arithmetic.natural-add-membership.v1",NULL,2,0,challenge_natural_add_membership,NULL}},
+  {"natural-shift-properties","Natural translation is an order isomorphism onto an interval",{"challenge.arithmetic.natural-shift-properties.v1",NULL,2,0,challenge_natural_shift_properties,NULL}},
   {"natural-add-interval","A translated natural interval completes an initial segment",{"challenge.arithmetic.natural-add-interval.v1",NULL,2,0,challenge_natural_add_interval,NULL}},
   {"int-positive-part-mul","Positive part commutes with natural scaling",{"challenge.arithmetic.int-positive-part-mul.v1",NULL,2,0,challenge_positive_mul,NULL}},
   {"int-positive-part-add","Positive part distributes over a clipped summand",{"challenge.arithmetic.int-positive-part-add.v1",NULL,2,0,challenge_positive_add,NULL}},
@@ -1029,6 +1095,8 @@ static const DefinitionChallenge challenges[]={
   {"to-nat-closed","toNat always returns a natural",{"challenge.arithmetic.to-nat-closed.v1",NULL,1,0,challenge_to_nat_closed,NULL}},
   {"to-nat-identity","toNat is identity on naturals",{"challenge.arithmetic.to-nat-identity.v1",NULL,1,0,challenge_to_nat_identity,NULL}},
   {"to-nat-default","toNat is zero outside naturals",{"challenge.arithmetic.to-nat-default.v1",NULL,1,0,challenge_to_nat_default,NULL}},
+  {"to-nat-member-natural","A normalization with a member has a natural input",{"challenge.arithmetic.to-nat-member-natural.v1",NULL,2,0,challenge_to_nat_member_natural,NULL}},
+  {"natural-bounded-greatest","A nonempty subset of a finite ordinal has a greatest member",{"challenge.arithmetic.natural-bounded-greatest.v1",NULL,2,0,challenge_natural_bounded_greatest,NULL}},
   {"to-nat-idempotent","toNat is idempotent",{"challenge.arithmetic.to-nat-idempotent.v1",NULL,1,0,challenge_to_nat_idempotent,NULL}},
   {"int-zero","Zero is an integer",{"challenge.arithmetic.int-zero.v1",NULL,0,0,challenge_int_zero,NULL}},
   {"int-natural","Naturals embed into integers",{"challenge.arithmetic.int-natural.v1",NULL,1,0,challenge_int_natural,NULL}},
@@ -1071,6 +1139,22 @@ static const DefinitionChallenge challenges[]={
   {"int-add-assoc","Addition is associative",{"challenge.arithmetic.int-add-assoc.v1",NULL,2,0,challenge_int_add_assoc,NULL}},
   {"int-sub-closed","Subtraction returns an integer",{"challenge.arithmetic.int-sub-closed.v1",NULL,2,0,challenge_int_sub_closed,NULL}},
   {"int-nat-mul-closed","Repeated addition returns an integer",{"challenge.arithmetic.int-nat-mul-closed.v1",NULL,2,0,challenge_int_nat_mul_closed,NULL}},
+  {"integer-finite-sum-zero","The empty finite integer sum is zero",{"challenge.arithmetic.integer-finite-sum-zero.v1",NULL,2,2,challenge_integer_finite_sum_zero,NULL}},
+  {"integer-finite-sum-step","A successor adds the value at the last index",{"challenge.arithmetic.integer-finite-sum-step.v1",NULL,2,2,challenge_integer_finite_sum_step,NULL}},
+  {"integer-finite-sum-constant","A constant finite integer sum equals repeated addition",{"challenge.arithmetic.integer-finite-sum-constant.v1",NULL,2,0,challenge_integer_finite_sum_constant,NULL}},
+  {"integer-finite-sum-constant-zero","A sequence of zeros has zero sum",{"challenge.arithmetic.integer-finite-sum-constant-zero.v1",NULL,2,0,challenge_integer_finite_sum_constant_zero,NULL}},
+  {"integer-finite-sum-closed","A finite sum is an integer",{"challenge.arithmetic.integer-finite-sum-closed.v1",NULL,2,2,challenge_integer_finite_sum_closed,NULL}},
+  {"integer-finite-sum-add","Pointwise sums preserve addition",{"challenge.arithmetic.integer-finite-sum-add.v1",NULL,2,0,challenge_integer_finite_sum_add,NULL}},
+  {"integer-finite-sum-scale","A fixed integer factor commutes with a finite sum",{"challenge.arithmetic.integer-finite-sum-scale.v1",NULL,2,2,challenge_integer_finite_sum_scale,NULL}},
+  {"integer-finite-sum-congruence","Pointwise agreement preserves finite sums",{"challenge.arithmetic.integer-finite-sum-congruence.v1",NULL,2,0,challenge_integer_finite_sum_congruence,NULL}},
+  {"integer-finite-sum-delta","A single supported index contributes its signed value",{"challenge.arithmetic.integer-finite-sum-delta.v1",NULL,2,0,challenge_integer_finite_sum_delta,NULL}},
+  {"integer-finite-sum-interchange","Finite integer matrix sums interchange their two indices",{"challenge.arithmetic.integer-finite-sum-interchange.v1",NULL,2,2,challenge_integer_finite_sum_interchange,NULL}},
+  {"integer-finite-sum-reindex","A bijection between finite ordinal carriers preserves the signed sum",{"challenge.arithmetic.integer-finite-sum-reindex.v1",NULL,2,0,challenge_integer_finite_sum_reindex,NULL}},
+  {"integer-finite-sum-injection","Reindex a finite sum onto an injective image with zero outside it",{"challenge.arithmetic.integer-finite-sum-injection.v1",NULL,2,0,challenge_integer_finite_sum_injection,NULL}},
+  {"integer-finite-sum-groups","A finite sum equals the sum of its disjoint indexed group contributions",{"challenge.arithmetic.integer-finite-sum-groups.v1",NULL,2,0,challenge_integer_finite_sum_groups,NULL}},
+  {"integer-finite-sum-transfers","Transfers across any finite permutation have signed sum zero",{"challenge.arithmetic.integer-finite-sum-transfers.v1",NULL,2,2,challenge_integer_finite_sum_transfers,NULL}},
+  {"integer-finite-sum-monotone","Pointwise integer bounds preserve finite sums",{"challenge.arithmetic.integer-finite-sum-monotone.v1",NULL,2,0,challenge_integer_finite_sum_monotone,NULL}},
+  {"natural-product-position","A finite product index has a block and an offset",{"challenge.arithmetic.natural-product-position.v1",NULL,2,0,challenge_natural_product_position,NULL}},
   {"int-nat-mul-zero","Repeated addition starts at zero",{"challenge.arithmetic.int-nat-mul-zero.v1",NULL,1,0,challenge_int_nat_mul_zero,NULL}},
   {"int-nat-mul-step","Repeated addition equation",{"challenge.arithmetic.int-nat-mul-step.v1",NULL,2,0,challenge_int_nat_mul_step,NULL}},
   {"int-mul-closed","Multiplication returns an integer",{"challenge.arithmetic.int-mul-closed.v1",NULL,2,0,challenge_int_mul_closed,NULL}},
@@ -1084,7 +1168,10 @@ static const DefinitionChallenge challenges[]={
   {"int-mul-natural","A natural multiplier uses repeated addition",{"challenge.arithmetic.int-mul-natural.v1",NULL,2,0,challenge_int_mul_natural,NULL}},
   {"int-mul-negative","A negative multiplier negates repeated addition",{"challenge.arithmetic.int-mul-negative.v1",NULL,2,0,challenge_int_mul_negative,NULL}},
   {"nat-recursion-congruence","Step agreement below the count implies equal natural recursions; X=(seed,n), Y=(F,G)",{"challenge.arithmetic.nat-recursion-congruence.v1",NULL,2,0,challenge_nat_recursion_congruence,NULL}},
+  {"nat-recursion-constant","A recursion constantly returning its seed stays at that seed",{"challenge.arithmetic.nat-recursion-constant.v1",NULL,2,0,challenge_nat_recursion_constant,NULL}},
+  {"nat-recursion-fixed-point","A seed fixed by every step is fixed by natural recursion; X=(seed,n), Y=step",{"challenge.arithmetic.nat-recursion-fixed-point.v1",NULL,2,2,challenge_nat_recursion_fixed_point,NULL}},
   {"nat-recursion-split","Split a natural recursion at an intermediate index; X=(seed,(m,n)), Y=step",{"challenge.arithmetic.nat-recursion-split.v1",NULL,2,2,challenge_nat_recursion_split,NULL}},
+  {"nat-recursion-head","Perform the first transition then recurse with successor-shifted indices; X=(seed,n), Y=step",{"challenge.arithmetic.nat-recursion-head.v1",NULL,2,2,challenge_nat_recursion_head,NULL}},
   {"nat-recursion-normalized-step","Unconditional natural recursion at a normalized successor",{"challenge.arithmetic.nat-recursion-normalized-step.v1",NULL,2,2,challenge_nat_recursion_normalized_step,NULL}},
   {"int-mul-zero-left","Multiplication zero-left law",{"challenge.arithmetic.int-mul-zero-left.v1",NULL,1,0,challenge_int_mul_zero_left,NULL}},
   {"int-mul-succ-left","Multiplication succ-left law",{"challenge.arithmetic.int-mul-succ-left.v1",NULL,2,0,challenge_int_mul_succ_left,NULL}},

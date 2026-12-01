@@ -95,7 +95,7 @@ with tempfile.TemporaryDirectory(prefix='arithmetic-') as directory:
             assert statuses[name]=='statement only'
             assert b'not implemented yet' in run(PROVER,challenge,proof,ok=False).stderr
             assert not proof.exists()
-    assert len(implemented)==len(names)==132
+    assert len(implemented)==len(names)==136
     assert b'Unknown arithmetic challenge' in run(BUILDER,'not-a-challenge',base,'-',ok=False).stderr
     # Preparation and recursion lemmas must survive checkpoints and be fetched
     # by stable identifiers rather than regenerated for each arithmetic law.
@@ -106,7 +106,7 @@ with tempfile.TemporaryDirectory(prefix='arithmetic-') as directory:
                  'int-add-comm','int-add-assoc','int-add-neg','int-mul-one',
                  'int-neg-add','int-nat-mul-neg-left','int-nat-mul-add-left',
                  'int-mul-add-left','int-mul-neg-left','int-mul-one-left',
-                 'nat-recursion-congruence','nat-recursion-split','nat-recursion-normalized-step','int-mul-zero-left',
+                 'nat-recursion-congruence','nat-recursion-constant','nat-recursion-fixed-point','nat-recursion-split','nat-recursion-head','nat-recursion-normalized-step','int-mul-zero-left',
                  'int-mul-succ-left','int-mul-succ-right','int-mul-prev-left','int-mul-prev-right',
                  'int-mul-comm','int-distributive','int-mul-assoc',
                  'int-positive-part-normalize','int-positive-part-decomposition','int-positive-part-add','int-positive-part-mul',

@@ -55,7 +55,7 @@ with tempfile.TemporaryDirectory(prefix='structure-assembly-',dir=BASE) as temp:
             with prefix.with_suffix('.ump').open('rb') as proof:
                 assert b'challenge proven' in run([BASE/'independent-check'],stdin=proof,cwd=d).stdout
             report=json.loads(prefix.with_suffix('.json').read_text());report['bytes']=prefix.with_suffix('.ump').stat().st_size
-            assert report['global_admission_audit']==(409 if exclude else 408 if semantic else 405)
+            assert report['global_admission_audit']==0
             if not assembled:baseline=report;assert report['structural_calls']==0
             else:
                 structural=json.loads(Path(str(prefix)+'.structure.json').read_text())
@@ -64,12 +64,12 @@ with tempfile.TemporaryDirectory(prefix='structure-assembly-',dir=BASE) as temp:
                 assert report['combined_global_schemas']==report['global_admission_audit']+structural['schema_count']
                 assert semantic or report['assembly_calls']==1
                 assert report['combined_global_admissions']==report['global_admission_audit']+structural['admissions']
-                assert structural['proved_schemas']==(182 if semantic else 90) and structural['admissions']==(6 if semantic else 2), structural
+                assert structural['proved_schemas']==structural['schema_count'] and structural['admissions']==0, structural
                 row={'name':name,'semantic':semantic,'exclude':exclude,'baseline':{k:baseline[k] for k in ('generated','exported','bytes')},'combined':{k:report[k] for k in ('generated','exported','bytes')},'structural_calls':report['structural_calls']}
                 if semantic:
                     row['candidate']=json.loads(Path(str(prefix)+'.candidate.json').read_text())
                     row['admission_fingerprint']=report['global_admission_fingerprint']
-                    assert report['combined_global_admissions']==(415 if exclude else 414)
+                    assert report['combined_global_admissions']==0
                     assert bool(row['candidate']['occurrence'])==exclude
                 measured.append(row)
         original=bundle.read_text().splitlines()
@@ -97,7 +97,9 @@ with tempfile.TemporaryDirectory(prefix='structure-assembly-',dir=BASE) as temp:
         report=json.loads(prefix.with_suffix('.json').read_text())
         candidate=json.loads(Path(str(prefix)+'.candidate.json').read_text())
         consumer=json.loads(Path(str(prefix)+'.reflection.exclusions.json').read_text())
-        assert report['combined_global_admissions']==416 and candidate['reflection_admissions']==1
+        assert report['combined_global_admissions']==0 and candidate['reflection_admissions']==0
+        proof_laws=Path(str(prefix)+'.reflection.proved-laws.tsv').read_text().splitlines()
+        assert any(row.startswith('checker-soundness\t') for row in proof_laws)
         assert consumer['queries']==1 and consumer['closure_calls']>0
         inventory=consumer['admission_fingerprint']
         if reflection_inventory is None:reflection_inventory=inventory
@@ -135,7 +137,7 @@ with tempfile.TemporaryDirectory(prefix='structure-assembly-',dir=BASE) as temp:
             assert consumer['queries']==1 and consumer['closure_calls']>0,consumer
             report=json.loads(prefix.with_suffix('.json').read_text())
             candidate=json.loads(Path(str(prefix)+'.candidate.json').read_text())
-            assert report['combined_global_admissions']==415+candidate['bound_admissions']
+            assert report['combined_global_admissions']==candidate['bound_admissions']
             structure_report=json.loads(Path(str(prefix)+'.bound.json').read_text())
             (BASE/'catalog-bound-results.json').write_text(json.dumps({'proof':report,'candidate':candidate,'consumer':consumer,'bound':structure_report,'bytes':prefix.with_suffix('.ump').stat().st_size},indent=2)+'\n')
         else:

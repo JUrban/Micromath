@@ -16,4 +16,6 @@ Symbol require_map_discharge_outgoing(DefinitionState *); /* G,dart */
 Symbol require_map_discharge_score(DefinitionState *); /* G,dart */
 Symbol require_map_discharge_scores(DefinitionState *); /* G,(anchor,n) */
 Symbol require_map_discharge_charge(DefinitionState *); /* G,anchor */
+Symbol four_color_hubcap_score_map_body(DefinitionState *);
+Symbol four_color_hubcap_count_score_body(DefinitionState *);
 #endif

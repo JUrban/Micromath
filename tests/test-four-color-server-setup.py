@@ -69,6 +69,17 @@ with tempfile.TemporaryDirectory(prefix='four-color-server-setup-') as temporary
         for name in inputs:
             (entry / name).write_text('x')
     assert preflight.check(root, 'prove', reuse=old, cache=cache) == 633
+    folders = [cache / identity / 'cf001' / name for name in ('witness', 'diagram', 'lrat', 'structure')]
+    witness, diagram, _, structure = folders
+    witness.write_text('MMFLIP1 6 14\n')
+    diagram.write_text('MMDIAGRAM5 10 6 18 2 3 2\n')
+    structure.write_text('MM4CT-STRUCTURE-1\n')
+    assert preflight.native_layout(folders) == (6, 10, 18, 2)
+    witness.write_text('MMFLIP1 7 14\n')
+    rejected(lambda: preflight.native_layout(folders), 'incompatible')
+    witness.write_text('MMFLIP1 6 14\n')
+    structure.write_text('MM4CT-STRUCTURE-ORBITS-1\n')
+    rejected(lambda: preflight.native_layout(folders), 'unsupported native structural layout')
     (cache / identity / 'cf633/lrat').write_text('wrong')
     rejected(lambda: preflight.check(root, 'prove', reuse=old, cache=cache), 'wrong sizes', 'cf633/lrat')
     journal = base / 'relocated-checkpoint'
@@ -113,6 +124,7 @@ cli.main(main)
     # The actual server entry point also rejects a missing reuse directory
     # without creating output or invoking the expensive nested drivers.
     result = subprocess.run([sys.executable, HERE / 'server-run.py', 'prove',
+                             '--target', 'geometric',
                              '--reuse-inputs', root / 'absent-run',
                              '--output', root / 'unused-output', '--check-inputs'],
                             capture_output=True, text=True, env=env, timeout=10)

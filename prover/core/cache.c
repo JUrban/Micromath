@@ -143,9 +143,10 @@ void proof_cache_put(ProofCacheKey key, Theorem result, uint64_t started) {
   ++stats.stores;
 }
 
-typedef struct { ThmBody body; Theorem theorem; } Shared;
-static Shared *shared;
-static size_t shared_capacity,shared_count,shared_limit;
+/* The sharing scope owns immutable kernel theorems: exact keys can be read
+ * from their handles instead of copied into every cell. See Sharing.md. */
+static Theorem *shared;
+static size_t shared_capacity,shared_count,shared_limit,shared_peak_bytes;
 static bool sharing;
 typedef struct { ProofInstanceKey key; uint64_t epoch; Theorem theorem; } SharedInstance;
 static SharedInstance *instances;
@@ -196,7 +197,7 @@ static size_t shared_bucket(ThmBody h,size_t capacity) {
 }
 static size_t shared_find(ThmBody h) {
   size_t i=shared_bucket(h,shared_capacity);
-  while (shared[i].theorem && memcmp(&shared[i].body,&h,sizeof(h)))
+  while (shared[i] && memcmp(get_thm(shared[i]),&h,sizeof(h)))
     i=(i+1)&(shared_capacity-1);
   return i;
 }
@@ -208,8 +209,12 @@ void proof_share_begin_bounded(size_t limit) {
   sharing=true; shared_limit=limit;
 }
 bool proof_share_active(void) { return sharing; }
+ProofShareStats proof_share_stats(void) {
+  return (ProofShareStats){shared_count,shared_capacity,
+                          shared_capacity*sizeof(*shared),shared_peak_bytes};
+}
 Theorem proof_share_get(ThmBody h) {
-  return sharing && shared_count ? shared[shared_find(h)].theorem : 0;
+  return sharing && shared_count ? shared[shared_find(h)] : 0;
 }
 void proof_share_save(Theorem result) {
   if (!sharing || shared_count>=shared_limit || theory_is_reserved(result)) return;
@@ -219,20 +224,26 @@ void proof_share_save(Theorem result) {
   if (shared_count>=shared_capacity/2) {
     size_t next=shared_capacity ? shared_capacity*2 : 64;
     theory_require(next>shared_capacity && next<=SIZE_MAX/sizeof(*shared),"shared theorem capacity");
-    Shared *old=shared; size_t old_capacity=shared_capacity;
+    Theorem *old=shared; size_t old_capacity=shared_capacity;
+    size_t bytes=next*sizeof(*shared),old_bytes=old_capacity*sizeof(*shared);
+    theory_require(old_bytes<=SIZE_MAX-bytes,"shared theorem peak bytes");
     shared=calloc(next,sizeof(*shared));
     theory_require(shared!=NULL,"shared theorem allocation");
+    shared_peak_bytes=old_bytes+bytes;
     shared_capacity=next;
-    for (size_t i=0;i<old_capacity;++i) if (old[i].theorem)
-      shared[shared_find(old[i].body)]=old[i];
+    for (size_t i=0;i<old_capacity;++i) if (old[i]) {
+      ThmBody key=*get_thm(old[i]);
+      shared[shared_find(key)]=old[i];
+    }
     free(old);
   }
-  shared[shared_find(h)]=(Shared){h,result}; ++shared_count;
+  shared[shared_find(h)]=result; ++shared_count;
 }
 void proof_share_end(void) {
   theory_require(sharing,"theorem sharing scope end");
-  for (size_t i=0;i<shared_capacity;++i) if (shared[i].theorem)
-    theory_cache_release(shared[i].theorem);
+  for (size_t i=0;i<shared_capacity;++i) if (shared[i])
+    theory_cache_release(shared[i]);
   free(shared); shared=NULL; shared_capacity=shared_count=shared_limit=0; sharing=false;
+  shared_peak_bytes=0;
   free(instances);instances=NULL;instance_capacity=instance_count=0;
 }

@@ -62,12 +62,6 @@ static Symbol pattern_apart(DefinitionState*s){
    A(apart,A(at,P0(R(X)),R(Y)),A(at,P1(R(X)),R(Y))))));
 }
 GET(require_local_pattern_apart,"localPatternApart",2,pattern_apart)
-static Symbol guarded_pattern_witness(DefinitionState*s){
- Operations o=operations(s);Symbol count=require_local_pattern_count(s),up=require_pattern_count_upper(s);
- Symbol allows=require_local_state_allows(s);
- return E(CHOOSE(AND(A(allows,L(R(X)),B),NOT(A(up,A(count,L(P0(R(Y))),B),L(P1(R(Y))))))));
-}
-GET(require_local_guarded_pattern_witness,"localGuardedPatternWitness",2,guarded_pattern_witness)
 /* X=state, Y=(target,excluded index). Each index and containment is checked;
  * these are small witness predicates, not an implicit search over exclusions. */
 static Symbol pattern_excluded(DefinitionState*s){

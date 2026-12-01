@@ -42,6 +42,12 @@ void proof_share_begin(void);
 void proof_share_begin_bounded(size_t limit);
 void proof_share_end(void);
 bool proof_share_active(void);
+/* Read-only index accounting for the current scope; zero after end. Peak
+ * includes old+new arrays during rehash, not theorem/instance/allocator memory.
+ * Cells contain only handles; exact bodies are read from immutable owned
+ * kernel theorems without retaining pointers across allocating calls. */
+typedef struct { size_t entries,capacity,table_bytes,peak_table_bytes; } ProofShareStats;
+ProofShareStats proof_share_stats(void);
 Theorem proof_share_get(ThmBody equation);
 void proof_share_save(Theorem result);
 /* Skip an entire repeated instantiation. Key the source by its statement,

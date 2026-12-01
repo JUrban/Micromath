@@ -27,6 +27,7 @@ with tempfile.TemporaryDirectory(prefix='hubcap-test-',dir=BASE) as tmp:
         source.write(d/'input',cases);run([BASE/'hubcap-certificate',d/'input',prefix])
         r=json.loads(prefix.with_suffix('.json').read_text());assert r['schema_count']==34 and r['cases']==len(cases)
         inv=prefix.with_suffix('.assumptions').read_bytes()
+        assert b'checker-soundness' not in inv
         if inventory is None:inventory=inv
         assert inv==inventory
         assert b'challenge proven' in run([ROOT/'check-solution',prefix.with_suffix('.umd'),prefix.with_suffix('.ump')])

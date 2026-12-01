@@ -39,8 +39,9 @@ typedef struct { uint64_t applications, builds; } ProofRecipeStats;
  * available, otherwise use the original derivation. */
 /* With an attached lemma store, a missing in-memory entry first resolves its
  * persistent formal-template key. Imported facts are borrowed, never released
- * as cache slots. With no constructor scope, loaded axiom symbols form the
- * vocabulary for saved-template instantiation. Only explicitly marked library
+ * as cache slots. With no recipe scope, the standard constructors and
+ * syntax-registered foundation operators form the implicit vocabulary.
+ * Only explicitly marked library
  * recipes are retained in the lemma store and published in saved states.
  * Ordinary recipes occupy bounded temporary slots released at scope end;
  * proof export retains their derivation only when the final proof uses it. */
@@ -52,7 +53,9 @@ void proof_recipes_begin_boolean(size_t capacity);
 void proof_recipes_enable_mathematical(bool enabled);
 /* Keep a newly defined operator folded in subsequent template instances.
  * This changes substitution strategy only; every instance uses kernel rules. */
-/* Validates the symbol; a no-op when recipe sharing has no active scope. */
+bool proof_recipes_active(void);
+/* Register in the active recipe or explicit constructor scope. Without either
+ * scope this is a no-op. Constructor scopes also work with sharing disabled. */
 void proof_recipes_add_constructor(Symbol symbol);
 /* Temporary vocabulary additions, independent of theorem scratch lifetimes.
  * Pop in LIFO order. Existing registrations survive; newly added operators

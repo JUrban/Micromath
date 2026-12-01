@@ -61,7 +61,8 @@ with tempfile.TemporaryDirectory(prefix='hubcap-assembly-test-',dir=BASE) as tmp
         # Includes two proved recurrence equations for the exclusion fold.
         r=json.loads(prefix.with_suffix('.json').read_text());assert r['schema_count']==(174 if LEGACY else 188)
         inv=prefix.with_suffix('.assumptions').read_bytes()
-        assert b'local-bound-induction' in inv and b'hubcap-weighted-aggregation' in inv
+        assert b'local-bound-induction' in inv and b'hubcap-weighted-aggregation' not in inv
+        assert b'checker-soundness' not in inv and b'consumer-transport' not in inv
         if inventory is None:inventory=inv
         assert inv==inventory
         assert b'challenge proven' in run([ROOT/'check-solution',prefix.with_suffix('.umd'),prefix.with_suffix('.ump')])

@@ -1,5 +1,6 @@
 /* Standalone wrapper for the reusable experimental structural prover. */
 #include <iostream>
+#include <cstdlib>
 #include <stdexcept>
 #include <fstream>
 #include <map>
@@ -11,6 +12,7 @@ extern "C" {
 #include "prover/core/definition-state.h"
 #include "prover/core/record.h"
 #include "prover/core/cache.h"
+#include "prover/core/profile.h"
 #include "prover/core/recipes.h"
 #include "prover/logic/bool.h"
 #include "axiom-declarations.h"
@@ -77,6 +79,7 @@ int batch(DefinitionState*s,TheoremMetadata&metadata,const std::string&input,con
 }
 }
 int main(int argc,char**argv){try{
+ if(std::getenv("MM4CT_PROFILE"))proof_profile_begin();
  if(argc<3){std::cerr<<"Usage: structure-certificate INPUT PREFIX [--batch] [--proved-laws-only | --bulk-laws-only | --map-laws-only | --summary-laws-only | --query-laws-only | --reindex-laws-only] [--direct] [--sparse] [--indexed-orbits] [--linear-tables] [--with-encoding] [--encoding-file FILE] [--write-encoding FILE] [--lookup-benchmark MAX]\n";return 2;}
  unsigned law_suite=0;bool balanced=true,encoding=false,direct=false,sparse=false,indexed=false,batch_mode=false;unsigned lookup_benchmark=0,fold_benchmark=0;std::string input,output;
  for(int i=3;i<argc;++i){std::string a=argv[i];if(a=="--proved-laws-only")law_suite=1;else if(a=="--bulk-laws-only")law_suite=2;else if(a=="--map-laws-only")law_suite=3;else if(a=="--summary-laws-only")law_suite=4;else if(a=="--query-laws-only")law_suite=5;else if(a=="--reindex-laws-only")law_suite=6;else if(a=="--indexed-orbits"){indexed=true;sparse=true;direct=true;}else if(a=="--sparse"){sparse=true;direct=true;}else if(a=="--direct")direct=true;else if(a=="--linear-tables")balanced=false;else if(a=="--with-encoding")encoding=true;

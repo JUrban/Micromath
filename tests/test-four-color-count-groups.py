@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checked scalar counting core, relative to nine fixed mathematical laws.
+"""Checked scalar counting core with ordinary scalar laws.
 
 Includes a kernel equality rearranging the input-order sum into the groups.
 This does NOT include catalog-to-pattern import, root pruning, or a presentation
@@ -33,6 +33,7 @@ def verify(d,cubes,groups):
             for group in groups:f.write(str(len(group))+' '+' '.join(map(str,group))+'\n')
     write(pairs,groups)
     result=json.loads(c.run([ROOT/'build/four-color/count-groups-test',source,prefix]).stdout)
+    assert result['fixed_assumptions']==0
     dump=prefix.with_suffix('.umd');proof=prefix.with_suffix('.ump')
     assert b'challenge proven' in c.run([ROOT/'check-solution',dump,proof]).stdout
     shutil.copyfile(dump,d/'challenge.umd')

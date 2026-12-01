@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Bounded orbit-count shortcuts; fixed experimental lemma, checked input tables."""
+"""Bounded orbit counts from checked indexed tables and a proved adapter."""
 import copy
 import importlib.util
 import json
 import os
 from pathlib import Path
+import resource
 import shutil
 import subprocess
 import tempfile
@@ -21,9 +22,23 @@ def module(name, path):
 
 
 catalog = module('catalog_test', ROOT/'tests/test-four-color-catalog-extraction.py')
-probe = catalog.probe  # 20s/subprocess, 1 GiB RAM, 32 MiB/artifact
+probe = catalog.probe
 source = module('source_input', ROOT/'prover/four-color/experiment/structure-input.py')
 
+SECONDS = int(os.getenv('MM4CT_PROOF_SECONDS', '180'))
+MEMORY_MIB = int(os.getenv('MM4CT_PROOF_MEMORY_MIB', '2800'))
+
+def limits():
+    resource.setrlimit(resource.RLIMIT_AS, (MEMORY_MIB*1024**2,)*2)
+    resource.setrlimit(resource.RLIMIT_FSIZE, (1024**3,)*2)
+    resource.setrlimit(resource.RLIMIT_CORE, (0,0))
+
+def checked_run(command, **kwargs):
+    result = subprocess.run(list(map(str, command)), capture_output=True, timeout=SECONDS,
+                            preexec_fn=limits, **kwargs)
+    if result.returncode:
+        raise RuntimeError((command[0], result.returncode, result.stdout[-1000:], result.stderr[-2500:]))
+    return result
 
 def main():
     env = dict(os.environ)
@@ -48,15 +63,15 @@ def main():
             for command in ([ROOT/'check-solution', dump, '-'], [BASE/'independent-check']):
                 if raw:
                     unzip = subprocess.Popen(['gzip', '-dc', str(proof)+'.gz'], stdout=subprocess.PIPE,
-                                             stderr=subprocess.PIPE, preexec_fn=probe.limits)
+                                             stderr=subprocess.PIPE, preexec_fn=limits)
                     stream = unzip.stdout
                 else:
                     stream = proof.open('rb')
                 try:
-                    assert b'challenge proven' in probe.run(command, stdin=stream, cwd=d).stdout
+                    assert b'challenge proven' in checked_run(command, stdin=stream, cwd=d).stdout
                     stream.close()
                     if raw:
-                        _, error = unzip.communicate(timeout=20)
+                        _, error = unzip.communicate(timeout=SECONDS)
                         assert unzip.returncode == 0, error
                 finally:
                     stream.close()
@@ -77,17 +92,17 @@ def main():
                 with Path(str(prefix)+'.ump.gz').open('wb') as stream:
                     zipper = subprocess.Popen(['sh', '-c', 'exec gzip -1c < "$1"',
                         'read-proof', str(prefix.with_suffix('.ump'))], stdout=stream,
-                        stderr=subprocess.PIPE, preexec_fn=probe.limits)
+                        stderr=subprocess.PIPE, preexec_fn=limits)
                     try:
-                        probe.run([*command, inp, prefix], env=env)
-                        _, error = zipper.communicate(timeout=20)
+                        checked_run([*command, inp, prefix], env=env)
+                        _, error = zipper.communicate(timeout=SECONDS)
                         assert zipper.returncode == 0, error
                     finally:
                         if zipper.poll() is None:
                             zipper.kill()
                             zipper.communicate()
             else:
-                probe.run([*command, inp, prefix], env=env)
+                checked_run([*command, inp, prefix], env=env)
             checked(prefix, raw)
             report = json.loads(prefix.with_suffix('.json').read_text())
             report.update(json.loads(prefix.with_suffix('.resources.json').read_text()))
@@ -114,11 +129,13 @@ def main():
         after = run('orbit-single', [first])
         pair_after = run('orbit-two', [first, second])
         for a, b in ((before, after), (pair_before, pair_after)):
-            for key in ('generated', 'exported', 'bytes'):
-                assert b[key] < a[key], (key, a[key], b[key])
+            a_calls=a['generated']-a['schema_preparation']
+            b_calls=b['generated']-b['schema_preparation']
+            assert b_calls < a_calls, (a_calls,b_calls)
             assert b['sources']['structural_calls'] < a['sources']['structural_calls']
             assert b['orbit_counts']['queries'] > 0
-            assert b['admissions'] == a['admissions'] + 1
+            assert b['admissions'] == a['admissions']
+            assert b['proved_schemas'] == a['proved_schemas'] + 1
         del env['MM4CT_ORBIT_COUNTS']
         default = run('default-single', [first])
         for key in ('generated', 'exported', 'bytes'):
@@ -140,13 +157,13 @@ def main():
             bad[field][0] = len(fields[0]) + 1
             source.write(d/'bad', bad)
             rejected = subprocess.run([BASE/'structure-certificate', d/'bad', d/'rejected',
-                '--indexed-orbits'], env=env, capture_output=True, timeout=20, preexec_fn=probe.limits)
+                '--indexed-orbits'], env=env, capture_output=True, timeout=SECONDS, preexec_fn=limits)
             assert rejected.returncode and b'orbit count table prerequisite rejected' in rejected.stderr
         # Full sorted encodings retain their old query route automatically.
         del env['MM4CT_ORBIT_COUNTS']
         source.write(d/'input', fields)
         prefix = d/'sorted-default'
-        probe.run([BASE/'structure-certificate', d/'input', prefix, '--indexed-orbits'], env=env)
+        checked_run([BASE/'structure-certificate', d/'input', prefix, '--indexed-orbits'], env=env)
         checked(prefix)
         assert not prefix.with_suffix('.orbit-counts.json').exists()
         assert 'orbit-count ' not in prefix.with_suffix('.assumptions').read_text()

@@ -223,3 +223,64 @@ static Theorem natural_add_remainder(void) {
   Theorem result=fol_exists_intro(target,witness,bool_implications_conjoin(logic_and_left(picked),equality));
   arithmetic_folds_end(&folds);return result;
 }
+
+/* Translation as a reusable set-sized bijection. This is the common interval
+ * reindexing used by finite matchings and can also index translated lists. */
+static Theorem shift_member_natural(Symbol n,Symbol x,Theorem nn,Theorem member) {
+  Symbol h=get_thm(member)->x;
+  return interval_apply(logic_from_truth(h,proof_equation(set_law("nat-member",n,x))),
+    bool_implications_conjoin(logic_from_truth(h,logic_close(nn)),member));
+}
+static Theorem shift_integer_identity(Theorem nn,Symbol n) {
+  Symbol h=get_thm(nn)->x;
+  Theorem integer_fact=interval_apply(interval_law(h,"int-natural",n,n),nn);
+  return interval_apply(interval_law(h,"to-int-identity",n,n),integer_fact);
+}
+static Theorem natural_shift_properties(void) {
+  const char *deps[]={"to-nat-closed","int-natural","to-int-identity","int-add-cancel-left","natural-add-membership","natural-add-interval"};
+  for(size_t i=0;i<sizeof(deps)/sizeof(*deps);++i)prepare_arithmetic(deps[i]);
+  prepare_set_theory("nat-member");
+  Symbol n=un(to_nat,X),k=un(to_nat,Y),add=require_integer_add(state),body=term(add,ctx_lift(k),context.Bvar0);
+  Symbol f=fun_graph(state,n,body),graph=require_function_graph(state),at=require_graph_apply(state);
+  ArithmeticFolds scopes;arithmetic_folds_begin(&scopes,add);FolFold graph_fold,dj_fold;
+  fol_fold_binder_begin(&graph_fold,graph,2);fol_fold_begin(&dj_fold,sets.Disjoint);
+  Theorem nn=logic_from_truth(boolean.True,arith_law("to-nat-closed",X,X));
+  Theorem nk=logic_from_truth(boolean.True,arith_law("to-nat-closed",Y,Y));
+  nn=interval_match(nn,un(nat,n));nk=interval_match(nk,un(nat,k));
+  Symbol predicate=fun_graph_injectivity_predicate(n,body),pair=fol_witness(predicate,false),a=un(boolean.P0,pair),b=un(boolean.P1,pair);
+  Symbol members=and(set_in(a,n),set_in(b,n)),equal=eq_value(term(add,k,a),term(add,k,b)),h=and(members,equal);
+  Theorem na=shift_member_natural(n,a,nn,logic_extract(h,set_in(a,n)));
+  Theorem nb=shift_member_natural(n,b,nn,logic_extract(h,set_in(b,n)));
+  Theorem canceled=interval_apply(interval_law(h,"int-add-cancel-left",term(boolean.Pair,a,b),k),logic_extract(h,equal));
+  canceled=logic_eq_transitive(logic_eq_symmetry(shift_integer_identity(na,a)),canceled);
+  canceled=logic_eq_transitive(canceled,shift_integer_identity(nb,b));
+  Theorem injectivity=logic_close(fol_all_intro(predicate,logic_from_truth(boolean.True,proof_equation(logic_curry(canceled)))));
+  Theorem inj=bool_apply_implication(fun_graph_injective(state,n,body),injectivity);
+  Theorem domain=fun_graph_domain(state,n,body);
+  Symbol image=set_image(n,body),sum=term(add,k,n),range=set_difference(sum,k);
+  Theorem partition=interval_apply(interval_law(boolean.True,"natural-add-interval",k,n),bool_implications_conjoin(nk,nn));
+  Theorem joined=interval_union_equation(partition,k,n),disjoint=logic_and_right(logic_and_right(partition));
+  Theorem removed=interval_apply(logic_from_truth(boolean.True,proof_equation(set_disjoint_union_difference(k,image))),disjoint);
+  Theorem change=fol_object_congruence(joined,set_difference(context.Bvar0,ctx_lift(k)));
+  change=interval_match(change,eq_value(set_difference(set_union2(k,image),k),range));
+  Theorem image_range=logic_eq_transitive(logic_eq_symmetry(removed),change);
+  Theorem frange=logic_eq_transitive(logic_from_truth(boolean.True,fun_graph_range(state,n,body)),image_range);
+  Symbol lb=context.Bvar0,la=un(boolean.P0,lb),lc=un(boolean.P1,lb),lf=ctx_lift(f);
+  Symbol order=quant_all_implies(and(set_in(la,ctx_lift(n)),set_in(lc,ctx_lift(n))),
+    eq_value(set_in(la,lc),set_in(term(at,lf,la),term(at,lf,lc))));
+  pair=fol_witness(order,false);a=un(boolean.P0,pair);b=un(boolean.P1,pair);h=and(set_in(a,n),set_in(b,n));
+  Theorem am=logic_and_left(logic_assume(h)),bm=logic_and_right(logic_assume(h));
+  na=shift_member_natural(n,a,nn,am);nb=shift_member_natural(n,b,nn,bm);
+  Theorem comparison=interval_apply(interval_law(h,"natural-add-membership",term(boolean.Pair,a,b),k),
+    bool_implications_conjoin(bool_implications_conjoin(na,nb),logic_from_truth(h,logic_close(nk))));
+  Theorem av=bool_implication_transitive(am,fun_graph_value(state,n,body,a));
+  Theorem bv=bool_implication_transitive(bm,fun_graph_value(state,n,body,b));
+  av=interval_match(av,eq_value(term(at,f,a),term(add,k,a)));
+  bv=interval_match(bv,eq_value(term(at,f,b),term(add,k,b)));
+  comparison=logic_eq_transitive(logic_eq_symmetry(comparison),logic_eq_symmetry(logic_eq_congruence(sets.In,av,bv)));
+  Theorem ordered=fol_all_intro(order,logic_from_truth(boolean.True,proof_equation(comparison)));
+  Theorem result=bool_implications_conjoin(logic_from_truth(boolean.True,inj),
+    bool_implications_conjoin(logic_from_truth(boolean.True,domain),bool_implications_conjoin(frange,ordered)));
+  fol_fold_end(&dj_fold);fol_fold_end(&graph_fold);arithmetic_folds_end(&scopes);
+  return logic_close(result);
+}

@@ -97,6 +97,15 @@ theory. See [the lemma-store contract](prover/core/lemma-store.h).
 
 ## Build the proof at the right level
 
+- **Prefer semantic proof composition to recording a computation trace.**
+  Generated steps should apply mathematical lemmas whose conclusions already
+  express the intended semantic facts. Do not introduce an interpreter/state
+  trace and a separate inductive soundness proof merely because it can be
+  proved once globally. Separate computation from semantics only when doing
+  so demonstrably reduces kernel-step cost; document the comparison and the
+  semantic boundary. Generic folds with reusable mathematical laws are fine,
+  but do not hide a bespoke execution trace behind such a name. Audit existing
+  interfaces for this issue before investing in their soundness proofs.
 - Use established algebraic and structural laws before unfolding definitions.
   Prove characterizations, closure, validity, context propagation, and congruence
   laws once, then reuse them. Do not re-establish an operation's valid output

@@ -23,6 +23,15 @@ static Theorem map_length(void) {
   Theorem result=chain(length_def(mapped(X,Y)),proof_diagonal_congruence(require_function_domain(state),chain(normalized_map(X,Y),d)));
   return eq_introduce(chain(result,exact(fun_graph_domain(state,graph.x,graph.y))));
 }
+static Theorem map_normalized(void){
+  Symbol op=require_list_map(state),graph=require_function_graph(state),apply=require_graph_apply(state),b=context.Bvar0;
+  Theorem first=opened(op,norm(X),Y),second=opened(op,X,Y);
+  Theorem length=eq_law("list-length-normalized",X,Y),normal=eq_law("to-list-idempotent",X,Y);
+  Theorem value=proof_congruence(apply,proof_diagonal_congruence(context.Lift,normal),proof_refl(b));
+  Theorem body=proof_congruence(context.Let,value,proof_refl(ctx_comp(Y,ctx_keep(context.Tail))));
+  Theorem arguments=proof_congruence(graph,length,body);
+  return eq_introduce(chain(chain(first,arguments),proof_symm(second)));
+}
 static Theorem map_value(void) {
   Symbol a=boolean.P0,k=boolean.P1,g=set_in(k,len(a));
   Theorem d=opened(require_list_map(state),a,Y);
@@ -35,6 +44,46 @@ static Theorem map_value(void) {
 }
 static Theorem mapped_at(Symbol a,Symbol body,Symbol k,Theorem member) {
   return use("list-map-value",term(boolean.Pair,a,k),body,member);
+}
+static Theorem map_image(void) {
+  Symbol old=norm(X),new=mapped(X,Y),range=fun_image(new),source=fun_image(old);
+  Symbol image=set_image(source,Y),length=len(X);
+  Theorem oldValid=logic_from_truth(boolean.True,truth("to-list-valid",X,Y));
+  Theorem newValid=logic_from_truth(boolean.True,truth("list-map-valid",X,Y));
+  Theorem leftFunction=logic_and_left(list_parts(old,oldValid));
+  Theorem rightFunction=logic_and_left(list_parts(new,newValid));
+  Theorem oldDomain=under(boolean.True,proof_symm(length_def(X)));
+  Theorem newDomain=equal_chain(logic_eq_symmetry(valid_length_at(new,newValid)),
+    under(boolean.True,eq_law("list-map-length",X,Y)));
+
+  Symbol z=set_subset_witness(range,image),g=both(boolean.True,set_in(z,range)),i;
+  Theorem member=logic_and_right(logic_assume(g));
+  Theorem entry=list_range_origin(new,z,member,logic_weaken(g,rightFunction),&i);
+  Theorem index=fol_eq_rewrite_bounded(logic_and_left(entry),arg(sets.In,logic_weaken(g,newDomain),i,true),NULL);
+  Symbol x=at(old,i);
+  Theorem equality=equal_chain(logic_and_right(entry),mapped_at(X,Y,i,index));
+  equality=equal_chain(equality,under(g,fol_value(x,Y)));
+  Theorem bounded=fol_eq_rewrite_bounded(index,arg(sets.In,logic_eq_symmetry(logic_weaken(g,oldDomain)),i,true),NULL);
+  Theorem in=list_range_member(old,i,logic_weaken(g,leftFunction),bounded);
+  Theorem into=set_image_membership(z,source,Y);
+  Theorem found=fol_exists_intro(get_thm(into)->f,x,bool_implications_conjoin(in,equality));
+  Theorem forward=set_subset_intro(range,image,logic_curry(fol_rewrite_reverse(found,into)));
+
+  z=set_subset_witness(image,range);
+  g=both(boolean.True,set_in(z,image));
+  Theorem exists=fol_rewrite(logic_and_right(logic_assume(g)),set_image_membership(z,source,Y));
+  x=fol_witness(get_thm(exists)->y,true);
+  Theorem input=fol_exists_eliminate(exists);
+  entry=list_range_origin(old,x,logic_and_left(input),logic_weaken(g,leftFunction),&i);
+  index=fol_eq_rewrite_bounded(logic_and_left(entry),arg(sets.In,logic_weaken(g,oldDomain),i,true),NULL);
+  equality=equal_chain(logic_and_right(input),fol_object_congruence(logic_and_right(entry),Y));
+  Theorem value=equal_chain(mapped_at(X,Y,i,index),under(g,fol_value(at(old,i),Y)));
+  equality=equal_chain(equality,logic_eq_symmetry(value));
+  bounded=fol_eq_rewrite_bounded(index,arg(sets.In,logic_eq_symmetry(logic_weaken(g,newDomain)),i,true),NULL);
+  in=list_range_member(new,i,logic_weaken(g,rightFunction),bounded);
+  member=fol_eq_rewrite_bounded(in,arg(sets.In,logic_eq_symmetry(equality),range,false),NULL);
+  Theorem backward=set_subset_intro(image,range,logic_curry(member));
+  return logic_close(fol_rewrite(bool_implications_conjoin(forward,backward),set_extensionality(range,image)));
 }
 static Theorem map_singleton(void) {
   Symbol graphop=require_function_graph(state),result=ctx_let(X,Y);
@@ -108,16 +157,27 @@ static Theorem map_cons(void) {
   out=chain(out,proof_congruence(require_list_concat(state),eq_law("list-map-singleton",a,Y),proof_refl(mapped(b,Y))));
   return eq_introduce(chain(out,proof_symm(opened(cons,ctx_let(a,Y),mapped(b,Y)))));
 }
+static Theorem map_snoc(void) {
+  Symbol a=boolean.P0,b=boolean.P1,snoc=require_list_snoc(state),mapop=require_list_map(state);
+  Theorem out=proof_congruence(mapop,opened(snoc,a,b),proof_refl(Y));
+  out=chain(out,eq_law("list-map-concat",term(boolean.Pair,a,single(b)),Y));
+  out=chain(out,proof_congruence(require_list_concat(state),proof_refl(mapped(a,Y)),eq_law("list-map-singleton",b,Y)));
+  return eq_introduce(chain(out,proof_symm(opened(snoc,mapped(a,Y),ctx_let(b,Y)))));
+}
 static void map_dependencies(const char *name) {
   const char *deps[12]={0};
   if(!strcmp(name,"list-map-valid")){deps[0]="list-length-natural";(void)fun_graph_function(state,X,Y);(void)fun_graph_domain(state,X,Y);}
   if(!strcmp(name,"list-map-length")){deps[0]="list-map-valid";deps[1]="to-list-identity";}
+  if(!strcmp(name,"list-map-normalized")){deps[0]="list-length-normalized";deps[1]="to-list-idempotent";}
   if(!strcmp(name,"list-map-value"))(void)fun_graph_value(state,X,Y,X);
   if(!strcmp(name,"list-map-singleton")){deps[0]="list-singleton-valid";deps[1]="to-list-identity";deps[2]="list-singleton-length";deps[3]="list-singleton-value";(void)fun_graph_singleton(state,X,Y);}
   if(!strcmp(name,"list-map-concat")){
     const char *items[]={"list-map-valid","list-map-length","list-map-value","list-concat-valid","list-concat-length","list-concat-left-value","list-concat-right-value","to-list-identity"};
     memcpy(deps,items,sizeof(items));(void)fun_extensionality(X,Y);
   }
-  if(!strcmp(name,"list-map-cons")){deps[0]="list-map-concat";deps[1]="list-map-singleton";}
+  if(!strcmp(name,"list-map-cons")||!strcmp(name,"list-map-snoc")){deps[0]="list-map-concat";deps[1]="list-map-singleton";}
+  if(!strcmp(name,"list-map-prefix")){
+    deps[0]="list-map-valid";deps[1]="list-map-length";deps[2]="list-map-value";deps[3]="to-list-identity";
+  }
   for(unsigned i=0;deps[i];++i)require_list_theorem(state,list_challenge(deps[i]));
 }

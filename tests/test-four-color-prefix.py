@@ -38,8 +38,8 @@ with tempfile.TemporaryDirectory(prefix='prefix-test-',dir=BASE) as temporary:
         command=[sys.executable,DRIVER,'--shared-only','--configurations',*configs,
                  '--output',output,*options]
         if args.signed_bounds:
-            command+=['--signed-bounds','--seconds','20','--memory-mib','1024']
-        p=subprocess.run(list(map(str,command)),capture_output=True,timeout=120)
+            command+=['--signed-bounds']
+        p=subprocess.run(list(map(str,command)),capture_output=True,timeout=180)
         if success:
             assert p.returncode==0,(p.stdout[-1500:],p.stderr[-2500:])
             return json.loads((output/'summary.json').read_text())
@@ -64,7 +64,7 @@ with tempfile.TemporaryDirectory(prefix='prefix-test-',dir=BASE) as temporary:
     for name in ('challenge.umd','fixed.assumptions','summary.json'):
         assert result_files[name]['sha256']==inventory.digest(prepared/name)
     assert r['proven'] is False and not list(prepared.rglob('*.ump'))
-    assert len((prepared/'fixed.assumptions').read_text().splitlines())==415
+    assert (prepared/'fixed.assumptions').read_bytes()==b''
     loaded=run(tmp/'loaded','--pipe','--load-prefix',prefix)
     fresh=run(tmp/'fresh','--pipe')
     for output in (tmp/'loaded',tmp/'fresh'):

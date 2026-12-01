@@ -33,7 +33,7 @@ static Symbol state(DefinitionState *s) {
   return E(A(rec,PAIR(P1(R(X)),U(nat,R(Y))),
     A(next,P1(B),A(at,L(U(norm,P0(R(X)))),P0(B)))));
 }
-static GET(require_color_program_state,"colorProgramState",2,state)
+GET(require_color_program_state,"colorProgramState",2,state)
 static Symbol run(DefinitionState *s) {
   Operations o=operations(s);Symbol st=require_color_program_state(s),
     len=require_list_length(s),norm=require_to_list(s),at=require_graph_apply(s),
@@ -42,6 +42,13 @@ static Symbol run(DefinitionState *s) {
     A(st,L(PAIR(R(X),R(Y))),B),A(at,L(U(norm,R(X))),B))));
 }
 GET(require_color_program_run,"colorProgramRun",2,run)
+Symbol four_color_identity_program(DefinitionState*s) {
+  Operations o=operations(s);Symbol succ=require_successor(s),colors[4],rows[4];
+  colors[0]=o.one;colors[1]=definition_unary(s,succ,o.one);
+  colors[2]=definition_unary(s,succ,colors[1]);colors[3]=o.zero;
+  for(unsigned i=0;i<4;++i)rows[i]=E(PAIR(R(colors[i]),PAIR(ONE,ZERO)));
+  return E(PAIR(PAIR(R(rows[0]),R(rows[1])),PAIR(R(rows[2]),R(rows[3]))));
+}
 struct FourColorFlips {
   DefinitionState *s;FourColorScans *scans;
   FourColorFlip *states;size_t size,cap;

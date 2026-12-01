@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Compare separate and shared, independently checked diagram certificates.
 
-One kernel recording proves the conjunction of all diagram challenges. Global
-mathematical interfaces remain admitted; generated interfaces are proved.
+One kernel recording proves the conjunction of all diagram challenges.
+Optional discharging consumers report their fixed mathematical assumptions.
 Large inputs and certificates are temporary. No shared-state fact is imported
 as an additional assumption.
 """
@@ -33,7 +33,7 @@ def main():
     ap.add_argument('--wheel',action='store_true',help='two identical tiny fixtures for regression')
     ap.add_argument('--separate-only',action='store_true',help='check each graph once; omit the shared-recording comparison')
     ap.add_argument('--semantic',action='store_true',help='refute semantic coloring candidates using checked structures (catalog shapes, implies --separate-only)')
-    ap.add_argument('--exclude',action='store_true',help='prove configurationExcluded using fixed occurrence transport (implies --semantic)')
+    ap.add_argument('--exclude',action='store_true',help='prove configurationExcluded from the checked occurrence theorem (implies --semantic)')
     ap.add_argument('--bound',type=Path,help='also close this guarded-bound certificate using the proved source exclusions (implies --exclude)')
     ap.add_argument('--reflect',action='store_true',help='prove the reflected configuration exclusion from checked permutation correspondence (implies --exclude)')
     ap.add_argument('--shared-exclusions',action='store_true',help='compare separate exclusions with a single shared semantic catalog recording')
@@ -50,6 +50,8 @@ def main():
     ap.add_argument('--pipe',action='store_true',help='check the shared raw proof in both kernels without storing it (implies --shared-only --raw)')
     ap.add_argument('--prefix-only',action='store_true',help='prepare challenge.umd only; no computational facts are proved')
     ap.add_argument('--load-prefix',type=Path,help='restore this exact separately prepared experimental snapshot')
+    ap.add_argument('--target',choices=('combinatorial','geometric'))
+    ap.add_argument('--challenge',type=Path,help='clean challenge for --target combinatorial')
     ap.add_argument('--signed-bounds',action='store_true',help='use the explicit optimized signed-count profile for bound/presentation consumers')
     ap.add_argument('--proof-window-steps',type=int,help='prune bounded windows in raw/streamed export')
     ap.add_argument('--input-cache',type=Path,help='reuse hash-checked untrusted coloring inputs; never imports proofs')
@@ -57,6 +59,16 @@ def main():
     ap.add_argument('--checkpoint-dir',type=Path,help='durable compressed proof journal and stage checkpoints (requires --pipe)')
     ap.add_argument('--resume',action='store_true',help='resume generation from --checkpoint-dir; replay saved proof bytes in both checkers')
     args=ap.parse_args()
+    if args.four_color and not args.target:ap.error('select a four-color target profile')
+    finitary=args.target=='combinatorial'
+    if finitary!=bool(args.challenge):ap.error('--target combinatorial requires --challenge FILE')
+    if finitary:
+        if not args.four_color or args.load_prefix or not args.reuse_inputs:
+            ap.error('combinatorial replay requires seven degrees, a clean challenge, and cached inputs')
+        if not (args.prefix_only or ((args.pipe or args.raw) and args.proof_window_steps)):
+            ap.error('combinatorial replay requires a positive proof window')
+        args.signed_bounds=True
+        args.challenge=args.challenge.resolve()
     if args.resume and not args.checkpoint_dir:ap.error('--resume requires --checkpoint-dir')
     if args.checkpoint_dir:
         if not args.pipe or not args.proof_window_steps:ap.error('checkpoints require --pipe and --proof-window-steps')
@@ -66,7 +78,7 @@ def main():
         if not (args.pipe or args.raw or args.prefix_only):ap.error('proof windows require --pipe or --raw')
         os.environ['MICROMATH_PROOF_WINDOW_STEPS']=str(args.proof_window_steps)
     if args.signed_bounds:
-        selected=module('bound-options').signed_environment(integrated=True)
+        selected=module('bound-options').signed_environment(integrated=True,native_only=finitary)
         os.environ.clear();os.environ.update(selected)
     if args.memory_mib<=0 or args.seconds<=0:ap.error('memory and time limits must be positive')
     out=args.output.resolve();out.mkdir(parents=True,exist_ok=False)
@@ -118,8 +130,7 @@ def main():
     cache_key=cache.key(out/'run-inventory.json') if cache else None
     reused=cache.reuse_manifest(args.reuse_inputs,out/'run-inventory.json',args.configurations) if args.reuse_inputs else None
     prepared=[]
-    semantic_assumptions=413+int(os.environ.get('MM4CT_COLOR_SPARSE','1')!='0')
-    report={'scope':('Closed guarded bound from actual coloring exclusion; fixed mathematical interfaces only' if args.bound else 'Reflected configuration exclusion under fixed mathematical assumptions' if args.reflect else f'Configuration exclusion under {semantic_assumptions+1} fixed mathematical assumptions' if args.exclude else f'Semantic candidate exclusion under {semantic_assumptions} fixed mathematical assumptions' if args.semantic else 'Combined computational proof under 405 global mathematical schemas')+'; no generated admissions',
+    report={'scope':('Closed guarded bound from actual coloring exclusion; fixed mathematical interfaces only' if args.bound else 'Reflected configuration exclusion' if args.reflect else 'Configuration exclusion from finitary axioms' if args.exclude else 'Semantic candidate exclusion from finitary axioms' if args.semantic else 'Combined computational proof from finitary axioms')+'; no generated admissions',
             'raw':args.raw,'signed_bounds':args.signed_bounds,'proof_window_steps':args.proof_window_steps,
             'catalog_sha256':None if args.wheel else runner.digest(catalog_path),'binary_sha256':runner.digest(BASE/'flip-certificate'),'cases':[]}
     with tempfile.TemporaryDirectory(prefix='diagram-batch-',dir=BASE) as temp:
@@ -187,11 +198,16 @@ def main():
                 continue
             usage=runner.timed(command,logs/'export',args.memory_mib,args.seconds,
                                env=dict(os.environ,MICROMATH_DIAGRAM_SEMANTIC=str(int(args.semantic)),MICROMATH_DIAGRAM_EXCLUSION=str(int(args.exclude)),MICROMATH_DIAGRAM_BOUND=str(args.bound) if args.bound else '',MICROMATH_DIAGRAM_REFLECTION=str(reflection) if reflection else ''))
-            r=json.loads(prefix.with_suffix('.json').read_text());r['diagram']=json.loads(Path(str(prefix)+'.diagram.json').read_text());assert r['global_admission_audit']==(409 if args.exclude else 408 if args.semantic else 405)
+            r=json.loads(prefix.with_suffix('.json').read_text());r['diagram']=json.loads(Path(str(prefix)+'.diagram.json').read_text())
+            expected_admissions=0
+            if r['global_admission_audit']!=expected_admissions:
+                raise RuntimeError(f'global admission audit: expected {expected_admissions}, got {r["global_admission_audit"]}')
             r['retention']=json.loads(Path(str(prefix)+'.retention.json').read_text())
             if args.semantic:
                 r['candidate']=json.loads(Path(str(prefix)+'.candidate.json').read_text())
-                assert r['combined_global_admissions']==semantic_assumptions+int(args.exclude)+r['candidate']['bound_admissions']+r['candidate']['reflection_admissions']
+                expected_combined=r['candidate']['bound_admissions']+r['candidate']['reflection_admissions']
+                if r['combined_global_admissions']!=expected_combined:
+                    raise RuntimeError(f'combined admission audit: expected {expected_combined}, got {r["combined_global_admissions"]} (color {r["global_admission_audit"]})')
                 r['structure']=json.loads(Path(str(prefix)+'.structure.json').read_text())
                 if args.reflect:
                     r['reflection']=json.loads(Path(str(prefix)+'.reflection.json').read_text())
@@ -228,12 +244,15 @@ def main():
             command+=['--reflections',rf]
         if args.raw:command+=['--raw']
         if args.load_prefix:command+=['--load-prefix',args.load_prefix]
+        if args.target:command+=['--target',args.target]
+        if args.challenge:command+=['--challenge',args.challenge]
         prefix=tmp/'batch'
         if args.prefix_only:
             runner.timed(command+['--prefix-only'],out/'batch',args.memory_mib,args.seconds)
             shutil.copyfile(prefix.with_suffix('.umd'),out/'challenge.umd')
-            shutil.copyfile(Path(str(prefix)+'.fixed-assumptions'),out/'fixed.assumptions')
-            report.update(scope='Experimental challenge and fixed mathematical assumptions; no computational proof',
+            if not finitary:shutil.copyfile(Path(str(prefix)+'.fixed-assumptions'),out/'fixed.assumptions')
+            report.update(scope=('Definitions-only finitary combinatorial challenge' if finitary else
+                                 'Experimental challenge and fixed mathematical assumptions'),
                           proven=False,challenge_sha256=runner.digest(out/'challenge.umd'),
                           challenge_bytes=(out/'challenge.umd').stat().st_size)
             (out/'summary.json').write_text(json.dumps(report,indent=2)+'\n')
@@ -250,6 +269,10 @@ def main():
                               presentation=runner.digest(args.presentation) if args.presentation else None,
                               signed_bounds=args.signed_bounds,degree_cap=args.degree_cap,
                               window=args.proof_window_steps,facts=os.environ.get('MICROMATH_PROOF_WINDOW_FACTS','0'))
+                if finitary:
+                    identity.update(target='combinatorial',fragment='finitary',
+                                    challenge_sha256=runner.digest(args.challenge),
+                                    producer_sha256=runner.digest(BASE/'flip-certificate'))
             measured=module('stream-check').run(command,prefix,out,args.memory_mib,args.seconds,
                 checkpoint_dir=args.checkpoint_dir,resume=args.resume,identity=identity)
         else:
@@ -260,12 +283,29 @@ def main():
         r=json.loads(prefix.with_suffix('.json').read_text());r.update(measured)
         r['generated_this_run']=r['generated']-r.get('resumed_generated_calls',0)
         r['challenge_sha256']=runner.digest(prefix.with_suffix('.umd'))
+        if finitary and (r['admissions'] or r['challenge_sha256']!=runner.digest(args.challenge)):
+            raise RuntimeError('combinatorial exporter changed the base or registered an admission')
         r['loaded_prefix']=str(args.load_prefix) if args.load_prefix else None
+        if finitary and Path(str(prefix)+'.fixed-assumptions').stat().st_size:
+            raise RuntimeError('combinatorial exporter reported fixed assumptions')
         shutil.copyfile(Path(str(prefix)+'.fixed-assumptions'),out/'fixed.assumptions')
         r['per_graph']=[json.loads(Path(str(prefix)+f'-{i}.json').read_text()) for i in range(len(cases))]
+        def provider_calls(path):
+            return {name:int(calls) for name,calls in
+                    (line.split('\t') for line in path.read_text().splitlines()[1:])}
         for i,g in enumerate(r['per_graph']):
             g['diagram']=json.loads(Path(str(prefix)+f'-{i}.diagram.json').read_text())
             g['retention']=json.loads(Path(str(prefix)+f'-{i}.retention.json').read_text())
+            if args.shared_exclusions:
+                graph_prefix=Path(str(prefix)+f'-{i}')
+                for field in ('candidate','structure'):
+                    path=graph_prefix.with_suffix(f'.{field}.json')
+                    if path.is_file():g[field]=json.loads(path.read_text())
+                providers=graph_prefix.with_suffix('.structure.proved-laws.tsv')
+                if providers.is_file():
+                    g['proved_structural_schemas']=provider_calls(providers)
+                if finitary and (g['combined_global_admissions'] != 0 or g['assumptions'] or not providers.is_file()):
+                    raise RuntimeError(f'{cases[i]}: incomplete admission-free provider report')
         report['shared']=r
         if args.shared_exclusions:r['assembly']=json.loads(Path(str(prefix)+'.assembly.json').read_text())
         if reflections:
@@ -290,8 +330,23 @@ def main():
             for i in range(5,5+prefix_count):
                 (out/f'degree{i}.assumptions').write_bytes(Path(str(prefix)+f'.degree{i}.assumptions').read_bytes())
             report['scope']='Original four-color challenge from live computation, relative to the listed fixed mathematical assumptions'
+            if finitary:report['scope']='Combinatorial four-color challenge proved from ordinary finitary axioms'
+            if finitary:
+                consumers=['uniform',*(f'degree{i}' for i in range(5,12))]
+                if reflections:consumers.append('reflections')
+                r['proved_consumer_schemas']={}
+                for consumer in consumers:
+                    name=Path(str(prefix)+'.'+consumer)
+                    assumptions=Path(str(name)+'.assumptions')
+                    providers=Path(str(name)+'.proved-laws.tsv')
+                    if assumptions.stat().st_size or not providers.is_file():
+                        raise RuntimeError(f'{consumer}: incomplete admission-free provider report')
+                    r['proved_consumer_schemas'][consumer]=provider_calls(providers)
+                if (out/'final.assumptions').stat().st_size:
+                    raise RuntimeError('combinatorial assembly reported an admission')
             if prefix_count<7:report['scope']=f'Conditional four-color assembly: degrees {5+prefix_count}..11 remain explicit hypotheses, not proved facts'
             r['remaining_degrees']=list(range(5+prefix_count,12))
+            report['proven']=True
             shutil.copyfile(prefix.with_suffix('.umd'),out/'challenge.umd')
             r['challenge_sha256']=runner.digest(out/'challenge.umd')
         report['separate']=None if args.shared_only else {k:sum(c[k] for c in report['cases']) for k in ['generated','exported','certificate_bytes']}

@@ -29,6 +29,9 @@ bool logic_proposition_available(Symbol formula); /* Shape check; no proof or as
 Theorem logic_proposition(Symbol formula);             /* formula=round(formula) */
 Theorem logic_round_result(Theorem equality);          /* a=b, b proposition -> round(a)=b */
 Theorem logic_equivalence(Theorem forward, Theorem backward);
+/* Exact raw-Boolean upper-bound decomposition:
+ * eq((a||b)||p,p) = eq(a||p,p) && eq(b||p,p). */
+Theorem logic_or_bound_split(Symbol a,Symbol b,Symbol p);
 /* c -> (a -> b), c -> (b -> a) gives c -> eq(a,b).
  * Both endpoints must have provable roundedness. */
 /* guard->conjunct, where conjunct must occur in guard's conjunction tree.

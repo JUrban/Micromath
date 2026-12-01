@@ -5,6 +5,7 @@
 #include "prover/core/load-axioms.h"
 #include "prover/core/library.h"
 #include "prover/core/recipes.h"
+#include "prover/core/recipes-vocabulary.h"
 #include "prover/core/cache.h"
 #include "prover/logic/bool.h"
 #include "prover/core/profile.h"
@@ -32,6 +33,7 @@ void proof_constructors_end(ProofConstructorScope *s) {
   while(temporary_count>s->first){Symbol f=temporary_constructors[--temporary_count];atoms[f]=0;--atom_count;}
   constructor_scope=s->previous;
   if(!constructor_scope){free(temporary_constructors);temporary_constructors=NULL;temporary_capacity=0;}
+  if(!entries && !constructor_scope){free(atoms);atoms=NULL;atom_count=atom_capacity=0;}
 }
 void proof_recipes_observe_builds(ProofRecipeBuildObserver observer) { build_observer=observer; }
 static void observe_build(const ProofRecipe *recipe,bool entering) {
@@ -95,14 +97,13 @@ void proof_recipes_retain_boolean(void) {
   count=kept; free(allowed);
 }
 ProofRecipeStats proof_recipes_stats(void) { return stats; }
+bool proof_recipes_active(void) { return entries!=NULL; }
 void proof_recipes_add_constructor(Symbol symbol) {
   theory_require(symbol<theory_symbol_count(),"recipe constructor extension");
-  /* Library preparation also runs with --no-recipes. There is no shared
-   * instantiation vocabulary to extend when its scope is disabled. */
-  if(!entries)return;
+  if(!entries && !constructor_scope)return;
   if(symbol<atom_capacity && atoms[symbol])return;
   if(symbol>=atom_capacity) {
-    size_t next=atom_capacity;
+    size_t next=atom_capacity?atom_capacity:64;
     while(next<=symbol){theory_require(next<=SIZE_MAX/2,"recipe constructor capacity");next*=2;}
     unsigned char *more=realloc(atoms,next);
     theory_require(more!=NULL,"recipe constructor extension allocation");
@@ -222,24 +223,20 @@ static Theorem application(void *data, Symbol f, Symbol x, Symbol y) {
 /* Anonymous axiom subterms remain templates; only declared operators are
  * constructors when using the imported vocabulary outside a recipe scope. */
 static bool template_constructor(Symbol s, bool imported_vocabulary) {
-  if (s<2 || prover_library_constructor(s) || (s<atom_capacity && atoms[s]))
+  if (s<=Y || prover_library_constructor(s) || (s<atom_capacity && atoms[s]))
     return true;
-  if (s==boolean.Not || s==boolean.And || s==boolean.Or || s==boolean.Impl ||
-      s==boolean.Pair || s==boolean.P0 || s==boolean.P1)
-    return true;
-  /* A directly initialized foundation has no imported syntax metadata.
-   * Its named operators are still constructors, including bare All(X,X),
-   * which aliases All itself. Preserve them just as the standard scope does. */
-  if (imported_vocabulary && (s==conditional.Ite || s==conditional.RoundBool ||
-      s==equality_axioms.Eq || s==context.Comp || s==context.Let || s==context.Lift ||
-      s==quantifiers.All || s==quantifiers.Exists || s==quantifiers.Choice ||
-      s==quantifiers.AllImpl || s==quantifiers.ExistsAnd)) return true;
+#define MATCH_CONSTRUCTOR(symbol) s==symbol ||
+  if (BOOLEAN_RECIPE_CONSTRUCTORS(MATCH_CONSTRUCTOR) false) return true;
+  if (!imported_vocabulary) return false;
+  /* Direct setup lacks dump syntax metadata. Use the same declared
+   * operators as the standard scope; unavailable fragment IDs are zero. */
+  if (FINITARY_RECIPE_CONSTRUCTORS(MATCH_CONSTRUCTOR) false) return true;
+#undef MATCH_CONSTRUCTOR
   SymbolSyntax syntax;
-  return imported_vocabulary && prover_foundation_symbol(s) &&
-         prover_library_syntax(s,&syntax);
+  return prover_foundation_symbol(s) && prover_library_syntax(s,&syntax);
 }
 bool proof_template_constructor(Symbol s) {
-  return template_constructor(s,!atom_count);
+  return template_constructor(s,!entries);
 }
 
 static size_t fixed_slot(Symbol s,FixedNode **table,size_t capacity) {
@@ -262,7 +259,7 @@ static FixedNode *fixed_node(ProofFixedY *p,Symbol s) {
   n->symbol=s;n->next=p->nodes;p->nodes=n;++p->count;
   p->table[fixed_slot(s,p->table,p->capacity)]=n;
   TheoryNode node=theory_node(s);
-  if(template_constructor(s,!atom_count) || node.constant || !node.definition) {
+  if(template_constructor(s,!entries) || node.constant || !node.definition) {
     n->head=s;n->dependencies=s==Y?2:s==X?1:node.constant?0:node.unary?1:3;
   } else {
     ThmBody h=*get_thm(node.definition);n->head=h.f;
@@ -578,7 +575,7 @@ void proof_applications_instantiate_facts(size_t n,const Theorem *lemmas,Symbol 
   theory_require((!n||(lemmas&&results))&&(!fact_count||facts),"shared application templates");
   ScratchMark frame=theory_scratch_mark();
   Instance in={.x=x,.y=y,.facts=facts,.fact_count=fact_count,
-               .imported_vocabulary=!atom_count};
+               .imported_vocabulary=!entries};
   in.memo=in.local;in.capacity=sizeof(in.local)/sizeof(*in.local);
   for(size_t i=0;i<n;++i){
     results[i]=instantiate_shared_template(lemmas[i],&in,false);
@@ -597,7 +594,7 @@ Theorem proof_template_instantiate_facts(Theorem lemma,Symbol x,Symbol y,
   theory_require(!fact_count || facts,"template facts");
   if (x==X && y==Y && !fact_count) return lemma;
   ScratchMark frame=theory_scratch_mark();
-  Instance in={.x=x,.y=y,.facts=facts,.fact_count=fact_count,.imported_vocabulary=!atom_count};
+  Instance in={.x=x,.y=y,.facts=facts,.fact_count=fact_count,.imported_vocabulary=!entries};
   return theory_scratch_return(frame,instantiate_template(lemma,&in,true));
 }
 Theorem proof_template_instantiate(Theorem lemma,Symbol x,Symbol y) {
@@ -607,7 +604,7 @@ Theorem proof_application_instantiate_facts(Theorem lemma,Symbol x,Symbol y,
                                            size_t fact_count,const Theorem *facts) {
   theory_require(!fact_count || facts,"application template facts");
   ScratchMark frame=theory_scratch_mark();
-  Instance in={.x=x,.y=y,.facts=facts,.fact_count=fact_count,.imported_vocabulary=!atom_count};
+  Instance in={.x=x,.y=y,.facts=facts,.fact_count=fact_count,.imported_vocabulary=!entries};
   return theory_scratch_return(frame,instantiate_template(lemma,&in,false));
 }
 Theorem proof_application_fixed_y(ProofFixedY **scope,Theorem lemma,Symbol x,
@@ -626,7 +623,7 @@ Theorem proof_application_fixed_y(ProofFixedY **scope,Theorem lemma,Symbol x,
   }
   theory_require(++p->stamp!=0,"fixed-model invocation count");
   ScratchMark frame=theory_scratch_mark();
-  Instance in={.x=x,.y=Y,.facts=facts,.fact_count=fact_count,.imported_vocabulary=!atom_count,.fixed=p};
+  Instance in={.x=x,.y=Y,.facts=facts,.fact_count=fact_count,.imported_vocabulary=!entries,.fixed=p};
   in.heads_capacity=sizeof(in.heads_local)/sizeof(*in.heads_local);
   while(fact_count>=in.heads_capacity/2) {
     theory_require(in.heads_capacity<=SIZE_MAX/2/sizeof(Symbol),"instance fact-head capacity");
@@ -650,7 +647,7 @@ Theorem proof_application_fixed_y(ProofFixedY **scope,Theorem lemma,Symbol x,
 }
 Theorem proof_template_substitute(Symbol symbol,Symbol x,Symbol y) {
   ScratchMark frame=theory_scratch_mark();
-  Instance in={.x=x,.y=y,.imported_vocabulary=!atom_count};
+  Instance in={.x=x,.y=y,.imported_vocabulary=!entries};
   in.memo=in.local;in.capacity=sizeof(in.local)/sizeof(*in.local);
   Theorem result=substitute(&in,symbol);
   instance_end(&in);
@@ -742,7 +739,7 @@ static Theorem apply_recipe(const ProofRecipe *recipe,const Symbol *arguments,
   Instance in={.x=pack(arguments,left),
                .y=recipe->arity==1 ? Y : pack(arguments+left,recipe->arity-left),
                .fixed_operator=recipe->derive_for!=NULL,.operator=recipe->parameter,
-               .facts=facts,.fact_count=fact_count,.imported_vocabulary=loaded && !atom_count};
+               .facts=facts,.fact_count=fact_count,.imported_vocabulary=loaded && !entries};
   Theorem result=instantiate_template(lemma,&in,recipe->equation);
   proof_profile_leave(); proof_profile_leave();
   return theory_scratch_return(frame,result);

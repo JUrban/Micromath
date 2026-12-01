@@ -1,11 +1,11 @@
 #include "prover/four-color/bit-path.h"
-#include "prover/four-color/experiment/bit-path-laws.h"
 #include <chrono>
 #include <iostream>
 extern "C" {
 #include "definitions/four-color/interpreters.h"
 #include "prover/core/setup.h"
 #include "prover/core/library.h"
+#include "prover/core/lemma-store.h"
 #include "prover/core/definition-state.h"
 #include "prover/core/record.h"
 #include "prover/core/recipes.h"
@@ -13,19 +13,13 @@ extern "C" {
 #include "axiom-declarations.h"
 #include "snapshot.h"
 }
-static unsigned admissions;
-static bool recording;
-static Theorem admit(Symbol out,Symbol f,Symbol x,Symbol y,const char*){
- theory_require(!recording,"path admission before recording");
- Theorem t=theory_reserve(1);theory_require(_set_thm(out,f,x,y,t),"fixed path schema");++admissions;return t;
-}
 int main(int argc,char**argv){
  if(argc<3||argc>4){std::cerr<<"Usage: bit-path PREFIX COUNT [--wrong-path]\n";return 2;}
  theory_require(init(),"initialize kernel");axioms_init();TheoremMetadata metadata{};size_t n;
  const AxiomIdentifier*ids=axiom_identifiers(&n);
  for(size_t i=0;i<n;++i)if(!ids[i].theorem)theory_require(theorem_metadata_add_symbol_id(&metadata,ids[i].key,ids[i].value),"foundation metadata");
  prover_library_attach(&metadata);DefinitionState*s=prover_definitions_begin(&metadata);proof_recipes_begin_standard(256,false);
- auto laws=fourcolor::declare_bit_path_laws(s,admit); // no instance inspected yet
+ fourcolor::prepare_bit_path_definitions(s);fourcolor::BitPathLemmas laws{};
  size_t count=std::stoul(argv[2]);bool corrupt=argc==4;
  theory_require(count<=4096&&(!corrupt||std::string(argv[3])=="--wrong-path"),"path test options");
  auto paths=fourcolor::bit_tuple_paths(s,count);Symbol at=require_diagram_bit_at(s);
@@ -39,9 +33,13 @@ int main(int argc,char**argv){
  std::string prefix=argv[1];FILE*f=fopen((prefix+".umd").c_str(),"wb");theory_require(f,"open dump");
  bool ok=dump_theorem_snapshot_metadata(f,&metadata);int closed=fclose(f);theory_require(ok&&!closed,"write dump");
  f=fopen((prefix+".ump").c_str(),"wb");theory_require(f&&record_proof_begin(f),"start proof");
- recording=true;
+ if(!lemma_store_active())lemma_store_begin(&metadata,false);
+ auto start=std::chrono::steady_clock::now();
+ uint64_t before_library=record_proof_input_steps();
+ laws=fourcolor::require_bit_path_laws(s);
+ uint64_t library_steps=record_proof_input_steps()-before_library;
  ThmBody law_bodies[]={*get_thm(laws.empty),*get_thm(laws.left),*get_thm(laws.right)};
- auto start=std::chrono::steady_clock::now();auto compiler=std::make_unique<fourcolor::BitPathCompiler>(s,laws);Theorem result=proof_equation(eq_reflexive(X));
+ auto compiler=std::make_unique<fourcolor::BitPathCompiler>(s,laws);Theorem result=proof_equation(eq_reflexive(X));
  if(corrupt){theory_require(paths.size()>1,"nontrivial corrupt fixture");std::swap(paths[0],paths[1]);}
  uint64_t first_preparation=0;
  for(unsigned pass=0;pass<2;++pass){
@@ -63,8 +61,8 @@ int main(int argc,char**argv){
    rule_substitute1(result,final,final+1,final+2,final+3),"final path challenge");
  double seconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
  theory_require(record_proof_end(),"finish proof");long bytes=ftell(f);theory_require(!fclose(f),"close proof");
- std::cout<<"{\"leaves\":"<<count<<",\"paths\":"<<cost.paths<<",\"admissions\":"<<admissions
-  <<",\"preparation\":"<<cost.preparation<<",\"readback\":"<<cost.readback<<",\"instances\":"<<cost.instances
+ std::cout<<"{\"leaves\":"<<count<<",\"paths\":"<<cost.paths<<",\"admissions\":"<<0
+  <<",\"library\":"<<library_steps<<",\"preparation\":"<<cost.preparation<<",\"readback\":"<<cost.readback<<",\"instances\":"<<cost.instances
   <<",\"generated\":"<<record_proof_input_steps()<<",\"exported\":"<<record_proof_steps()<<",\"bytes\":"<<bytes
   <<",\"seconds\":"<<seconds<<"}\n";
 }

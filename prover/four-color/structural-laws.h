@@ -22,7 +22,12 @@ Theorem four_color_list_absent_concat(DefinitionState *,Symbol lhs,Symbol rhs,bo
 Theorem four_color_list_count_concat(DefinitionState *,Symbol lhs,Symbol rhs);
 Theorem four_color_projected_edge_count(DefinitionState *,Symbol lhs,Symbol rhs);
 Theorem four_color_projected_group_count(DefinitionState *,Symbol lhs,Symbol rhs);
+Theorem four_color_normalized_index_count(DefinitionState *,Symbol lhs,Symbol rhs);
 Theorem four_color_list_count_cons(DefinitionState *,Symbol lhs,Symbol rhs);
+/* The occurrence count of a totalized list is always natural. */
+Theorem four_color_list_count_natural(DefinitionState *,Symbol list,Symbol item);
+Theorem four_color_orbit_count_law(DefinitionState *,Symbol lhs,Symbol rhs);
+Theorem four_color_euler_cardinality_law(DefinitionState *,Symbol lhs,Symbol rhs);
 Theorem four_color_intersection_constructor(DefinitionState *,bool concat,Symbol lhs,Symbol rhs);
 Theorem four_color_at_concat(DefinitionState *,Symbol lhs,Symbol rhs);
 Theorem four_color_at_concat_right(DefinitionState *,Symbol lhs,Symbol rhs);
@@ -76,4 +81,6 @@ Theorem four_color_model_law(DefinitionState *,const char *,Symbol,Symbol,Theore
  * consumes a checked bit-transitivity premise; no other case uses a premise. */
 bool four_color_order_law_available(const char *);
 Theorem four_color_order_law(DefinitionState *,const char *,Symbol,Symbol,Theorem);
+/* Checked replacement of a subterm in an open first-order expression. */
+Theorem four_color_replace_structural_term(Symbol value,Theorem equation);
 #endif

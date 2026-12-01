@@ -4,6 +4,8 @@
 #include "structure.h"
 #include "contracts.h"
 #include "assembly.h"
+#include "part-map.h"
+#include "scalar-count.h"
 #define G(i) four_color_uniform_bound_require(s,i)
 static Symbol field(DefinitionState*s,Symbol v,unsigned i){Symbol p0=definition_symbol(s,"bool.P0"),p1=definition_symbol(s,"bool.P1");while(i--)v=definition_unary(s,p1,v);return definition_unary(s,p0,v);}
 #define COMMON Operations o=operations(s);Symbol at=four_color_structure_require(s,SC_AT),lt=four_color_structure_require(s,SC_LT),add=four_color_structure_require(s,SC_ADD),sub=four_color_structure_require(s,SC_SUB),len=require_list_length(s),nat=require_to_nat(s);(void)o;(void)at;(void)lt;(void)add;(void)sub;(void)len;(void)nat
@@ -42,3 +44,59 @@ static const DefinitionRecipe recipes[]={
 Symbol four_color_uniform_bound_require(DefinitionState*s,unsigned i){if(i<SB_OPS)return four_color_source_bound_require(s,i);definitions_require(i<UB_OPS,"uniform bound operation");if(i>=UB_INITIAL_ROW)return four_color_presentation_root_require(s,i==UB_INITIAL_ROW?PR_ROW:PR_ALL);return definition_require(s,&recipes[i-SB_OPS]);}
 const char*four_color_uniform_bound_name(unsigned i){if(i<SB_OPS)return four_color_source_bound_name(i);definitions_require(i<UB_OPS,"uniform bound name");if(i>=UB_INITIAL_ROW)return four_color_presentation_root_name(i==UB_INITIAL_ROW?PR_ROW:PR_ALL);return recipes[i-SB_OPS].name;}
 bool four_color_uniform_bound_fold(unsigned i,unsigned*row,unsigned*mode){if(i<SB_OPS)return four_color_source_bound_fold(i,row,mode);switch(i){case UB_SUPPORT_ALL:case UB_CASE_ALL:case UB_LOCAL_ALL:case UB_SAFE_ALL:case UB_INITIAL_ALL:*row=i-1;*mode=0;return true;default:return false;}}
+
+/* The outgoing cap ranges over all live darts, including every edge mate
+ * of every dart on the face. The score itself is the native signed score. */
+Symbol four_color_map_discharge_charge_cap_body(DefinitionState *s){
+ Operations o=operations(s);
+ Symbol darts=require_map_darts(s),orbit=require_map_face_orbit(s),card=require_nat_cardinality(s),
+  out=require_map_discharge_outgoing(s),charge=require_map_discharge_charge(s),
+  le=require_integer_le(s),minus=require_integer_sub(s),mul=require_integer_mul(s);
+ Symbol five=number(s,5),sixty=number(s,60);
+ const DefinitionExpr *n=U(card,A(orbit,R(X),R(Y))),*d=U(darts,R(X));
+ const DefinitionExpr *cap=AI(IN(B,L(d)),A(le,A(out,L(R(X)),B),L(R(five))));
+ return E(IMP(AND(IN(R(Y),d),cap),A(le,A(charge,R(X),R(Y)),A(minus,R(sixty),A(mul,R(five),n)))));
+}
+
+Symbol four_color_uniform_charge_range_body(DefinitionState *s){
+ Operations o=operations(s);Symbol input=G(UB_CAP_PREMISE),output=G(UB_CAP_CONCLUSION);
+ return E(IMP(U(input,R(X)),U(output,R(X))));
+}
+
+Symbol four_color_uniform_source_unsupported_body(DefinitionState *s){
+ COMMON;DATA(X);
+ Symbol minimal=require_map_minimal_counterexample(s),darts=require_map_darts(s),orbit=require_map_face_orbit(s),
+  card=require_nat_cardinality(s),out=require_map_discharge_outgoing(s),support=G(UB_SUPPORT);
+ const DefinitionExpr *map=P0(R(Y)),*dart=P1(R(Y)),*n=U(card,A(orbit,map,dart));
+ const DefinitionExpr *inside=AND(LE(NAT(R(lo)),n),LT(n,NAT(R(hi))));
+ return E(IMP(AND(AND(U(minimal,map),IN(dart,U(darts,map))),AND(U(support,R(X)),NOT(inside))),
+   EQ(A(out,map,dart),ZERO)));
+}
+
+Symbol four_color_map_discharge_source_at_anchor_body(DefinitionState *s){
+ Operations o=operations(s);
+ Symbol valid=require_is_finite_map(s),minimal=require_map_minimal_counterexample(s),
+  darts=require_map_darts(s),face=require_map_face(s),orbit=require_map_face_orbit(s),card=require_nat_cardinality(s),
+  inverse=require_inverse(s),at=require_graph_apply(s),out=require_map_discharge_outgoing(s),
+  source=G(DR_SOURCE),sym=G(DR_SYM),base=require_discharge_base_rules(s),table=G(LB_TABLE),
+  obs=require_map_degree_observations(s),count=require_local_pattern_count(s),two=number(s,2);
+ const DefinitionExpr *back=U(inverse,U(face,R(X))),*anchor=A(at,back,A(at,back,R(Y))),
+  *n=U(card,A(orbit,R(X),R(Y))),*size=U(card,A(orbit,R(X),anchor));
+ const DefinitionExpr *boxes=A(table,A(source,U(sym,R(base)),n),PAIR(n,R(two)));
+ const DefinitionExpr *guard=AND(U(valid,R(X)),AND(U(minimal,R(X)),IN(R(Y),U(darts,R(X)))));
+ return E(IMP(guard,AND(IN(anchor,U(darts,R(X))),AND(EQ(size,n),
+   EQ(A(out,R(X),R(Y)),A(count,boxes,A(obs,R(X),PAIR(anchor,n))))))));
+}
+
+Symbol four_color_uniform_source_case_index_body(DefinitionState *s){
+ COMMON;DATA(X);Symbol check=G(UB_CHECK),natural=require_natural(s);
+ const DefinitionExpr *lower=NAT(R(lo)),*upper=NAT(R(hi)),*index=A(sub,R(Y),lower);
+ const DefinitionExpr *inside=AND(LE(lower,R(Y)),LT(R(Y),upper));
+ const DefinitionExpr *guard=AND(U(check,R(X)),AND(U(natural,R(Y)),inside));
+ return E(IMP(guard,AND(IN(index,LEN(R(cases))),EQ(A(add,lower,index),R(Y)))));
+}
+
+Symbol four_color_uniform_source_coverage_body(DefinitionState *s){
+ Operations o=operations(s);Symbol input=G(UB_PREMISE),output=G(UB_CONCLUSION);
+ return E(IMP(U(input,R(X)),U(output,R(X))));
+}

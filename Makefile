@@ -271,6 +271,8 @@ build/four-color/check-flips: $(COMMON) $(DEFINITIONS) build/definitions/cardina
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
 
+build/four-color/check-flips: build/prover/four-color/program-laws.o
+
 check-four-color-flip-schemas: build/four-color/check-flips build/four-color/flip-certificate build/four-color/independent-check build-axioms check-solution
 	python3 tests/test-four-color-flip-schemas.py
 
@@ -316,21 +318,129 @@ check: check-four-color-scans check-four-color-flip-schemas
 
 # General finite graphs and plane embeddings: definitions only, no prover link.
 FOUR_COLOR_STRUCTURAL_PROOFS = build/prover/four-color/experiment/ground-table-rules.o build/prover/four-color/bulk-readback.o build/prover/four-color/bulk-recursion.o build/prover/four-color/reindex-proofs.o build/prover/four-color/range-query-proofs.o build/prover/four-color/summary-query-proofs.o build/prover/four-color/list-equality-laws.o build/prover/four-color/intersection-laws.o build/prover/four-color/range-laws.o build/prover/four-color/count-laws.o build/prover/four-color/index-laws.o build/prover/four-color/arithmetic-laws.o build/prover/four-color/scalar-laws.o build/prover/four-color/bit-order.o build/prover/four-color/order-laws.o build/prover/four-color/model-laws.o build/prover/four-color/query-laws.o build/prover/four-color/summary-laws.o build/prover/four-color/list-map-laws.o build/prover/four-color/bulk-laws.o build/prover/four-color/structural-laws.o build/prover/lists/theorems.o build/prover/sets/theorems.o build/prover/sets/cardinals.o build/prover/arithmetic/theorems.o build/definitions/numerals.o
-FOUR_COLOR_FINITARY_DEFINITIONS = build/definitions/four-color/encoding.o build/definitions/four-color/bulk-tables.o build/definitions/four-color/structure.o build/definitions/four-color/ordered-trees.o build/definitions/four-color/embedding.o build/definitions/four-color/contracts.o build/definitions/four-color/flips.o build/definitions/four-color/scans.o build/definitions/four-color/matching-code.o build/definitions/four-color/decoded.o build/definitions/four-color/witnesses.o build/definitions/four-color/masks.o build/definitions/four-color/interpreters.o build/definitions/four-color/maps.o build/definitions/four-color/words.o build/definitions/four-color/diagrams.o build/definitions/four-color/finitary-challenges.o
+FOUR_COLOR_FINITARY_DEFINITIONS = build/definitions/boolean-support.o build/definitions/four-color/encoding.o build/definitions/four-color/bulk-tables.o build/definitions/four-color/structure.o build/definitions/four-color/ordered-trees.o build/definitions/four-color/embedding.o build/definitions/four-color/contracts.o build/definitions/four-color/flips.o build/definitions/four-color/scans.o build/definitions/four-color/matching-code.o build/definitions/four-color/decoded.o build/definitions/four-color/witnesses.o build/definitions/four-color/masks.o build/definitions/four-color/interpreters.o build/definitions/four-color/maps.o build/definitions/four-color/words.o build/definitions/four-color/diagrams.o build/definitions/four-color/finitary-challenges.o
 FOUR_COLOR_FINITARY_BASE = build/definitions/pairs.o $(DEFINITION_CORE) build/definitions/functions.o build/definitions/set-theory.o build/definitions/cardinals.o build/definitions/arithmetic.o build/definitions/lists.o build/definitions/graphs.o
+FOUR_COLOR_FINITARY_DEFINITIONS += build/definitions/four-color/snip.o build/definitions/four-color/sew.o build/definitions/four-color/replacements.o
+FOUR_COLOR_FINITARY_DEFINITIONS += build/definitions/four-color/spoke.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/definitions/boolean-support.o build/prover/four-color/color-words.o build/prover/four-color/support-coloring.o build/prover/sets/boolean-support.o build/prover/four-color/trace-laws.o build/prover/four-color/program-laws.o build/prover/four-color/interpreter-laws.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/trace-simulation.o build/prover/four-color/path-trace.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/theorems.o build/prover/four-color/contracts.o build/prover/four-color/embedding.o build/prover/four-color/kempe.o build/prover/four-color/matchings.o build/prover/four-color/color-constraints.o build/prover/four-color/color-bits.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/scan-witness.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/orbits.o build/prover/four-color/map-foundation.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/map-transport.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/map-coloring.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/map-geometry.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/map-mirror.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/ring-indices.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/ring-mirror.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/rlink-reversal.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/ring-rotation.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/reflection-native.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/embedding-mirror.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/embedding-transport.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/embedding-occurrence.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/embedding-extension.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/embedding-patch.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/embedding-cotrace.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/embedding-diagram.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/occurrence-transport.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/contract-edge.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/contract-lift.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/contract-endpoints.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/walkup-face-surgery.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/embedding-perimeter.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/patch.o build/prover/four-color/replacements.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/patch-coloring.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/patch-restriction.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/patch-trace.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/permutation-skip.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/walkup.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/walkup-count.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/swap-orbits.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/walkup-components.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/walkup-component-count.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/walkup-euler.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/walkup-planarity.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/cyclic-planarity.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/paired-walkup.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/ring-reroot.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/orbit-three.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/perimeter-path.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/paired-perimeter.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/paired-coloring.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/paired-trace.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/walkup-path.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/three-dart-map.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/moebius-path.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/counterexample-sizes.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/map-restriction.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/map-suppress-two.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/trace-family.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/snip-region.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/spoke.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/rlink-path.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/rlink-simple.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/map-face-coloring.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/palette.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/palette-trace.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/palette-order.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/observation-word.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/observation-exclusion.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/mask-laws.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/mask-action.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/mask-program.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/mask-program-cons.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/mask-program-view.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/mask-program-rows.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/mask-program-advance.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/mask-program-emit.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/mask-program-action.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/predecessor-laws.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/matching-folds.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/matching-choices.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/matching-weights.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/matching-reflection.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/sufficient-laws.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/mask-trace.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/counted-trace.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/mask-index.o
 FOUR_COLOR_FINITARY_DEFINITIONS += build/definitions/four-color/color-constraints.o
 FOUR_COLOR_FINITARY_DEFINITIONS += build/definitions/four-color/color-bits.o
 FOUR_COLOR_FINITARY_DEFINITIONS += build/definitions/four-color/semantic-input.o
 FOUR_COLOR_FINITARY_DEFINITIONS += build/definitions/four-color/boundary-input.o
 FOUR_COLOR_FINITARY_DEFINITIONS += build/definitions/four-color/exclusion.o build/definitions/four-color/occurrence-input.o
-definitions/build-four-color-finitary-challenge: build/kernel.o build/theorem-dump.o build/snapshot.o $(FOUR_COLOR_FINITARY_BASE) $(FOUR_COLOR_FINITARY_DEFINITIONS) build/definitions/challenge-cli.o build/definitions/build-four-color-finitary-challenge.o
+FOUR_COLOR_FINITARY_DEFINITIONS += build/definitions/four-color/reflection.o
+FOUR_COLOR_FINITARY_DEFINITIONS += build/definitions/four-color/patch.o
+FOUR_COLOR_FINITARY_DEFINITIONS += build/definitions/four-color/walkup.o
+FOUR_COLOR_FINITARY_DEFINITIONS += build/definitions/four-color/parts.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/degree-ranges.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/semantic-bounds.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/part-fit.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/part-map.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/discharge-count.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/local-fit-count.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/semantic-pointwise.o build/prover/four-color/semantic-refinement.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/semantic-charge.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/semantic-exclusions.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/quiz-geometry.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/quiz-support.o
+FOUR_COLOR_FINITARY_DEFINITIONS += build/definitions/four-color/quiz-support.o
+FOUR_COLOR_FINITARY_DEFINITIONS += build/definitions/four-color/semantic-rules.o build/definitions/four-color/scalar-bound.o build/definitions/four-color/scalar-count.o
+FOUR_COLOR_FINITARY_DEFINITIONS += build/definitions/four-color/quiz-geometry.o
+FOUR_COLOR_FINITARY_DEFINITIONS += $(patsubst %,build/definitions/four-color/%.o,source-bound uniform-bound presentation-root assembly)
+FOUR_COLOR_FINITARY_DEFINITIONS += build/definitions/four-color/charge-total.o
+FOUR_COLOR_FINITARY_DEFINITIONS += $(patsubst %,build/definitions/four-color/%.o,presentation-logic presentation-scope presentation part-split hubcap hubcap-assembly discharge-score semantic-bound local-bound guarded-bound quiz quiz-match discharge discharge-catalog discharge-fit part-map)
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/presentation-logic.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/assembly-logic.o build/prover/four-color/euler-charge.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/charge-total.o
+definitions/build-four-color-finitary-challenge: build/kernel.o build/theorem-dump.o build/snapshot.o build/axioms.o build/axiom-declarations.o $(FOUR_COLOR_FINITARY_BASE) $(FOUR_COLOR_FINITARY_DEFINITIONS) build/definitions/numerals.o build/definitions/four-color/clean-challenge.o build/definitions/challenge-cli.o build/definitions/build-four-color-finitary-challenge.o
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
 prover/prove-four-color-finitary: $(FOUR_COLOR_STRUCTURAL_PROOFS) $(COMMON) $(FOUR_COLOR_FINITARY_BASE) $(FOUR_COLOR_FINITARY_DEFINITIONS) build/prover/four-color/theorems.o build/prover/four-color/contracts.o build/prover/four-color/embedding.o build/prover/four-color/kempe.o build/prover/four-color/matchings.o build/definitions/numerals.o build/prover/sets/theorems.o build/prover/sets/cardinals.o build/prover/arithmetic/theorems.o build/proof-stream.o build/proof-file.o build/prover/core/export.o build/prover/core/record.o build/prover/core/theory-cli.o build/prover/prove-four-color-finitary.o
-	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
 
 .PHONY: check-four-color-finitary
-check-four-color-finitary: definitions/build-cardinal-challenge prover/prove-cardinals definitions/build-four-color-finitary-challenge prover/prove-four-color-finitary build-axioms print-dump check-solution build/four-color/independent-check
+check-four-color-finitary: definitions/build-list-challenge prover/prove-lists definitions/build-cardinal-challenge prover/prove-cardinals definitions/build-four-color-finitary-challenge prover/prove-four-color-finitary build-axioms print-dump check-solution build/four-color/independent-check
 	python3 tests/test-four-color-finitary.py
 check: check-four-color-finitary
 
@@ -555,8 +665,10 @@ check-jordan-integration: definitions/build-jordan-challenge prover/prove-topolo
 check-jordan: definitions/build-jordan-challenge prover/prove-topology build-axioms check-solution
 	python3 tests/test-jordan-arcs.py --package jordan
 
-.PHONY: check-proof-dev
-check-proof-dev: check-build-flags check-proof-search check-proof-compare check-proof-budget check-proof-plan check-jordan-modules build/tests/test-proof-profile build/tests/test-functions build-axioms definitions/build-cardinal-challenge prover/prove-cardinals check-solution print-dump
+.PHONY: check-proof-inspect check-proof-dev
+check-proof-inspect:
+	python3 tests/test-proof-inspect.py
+check-proof-dev: check-proof-inspect check-build-flags check-proof-search check-proof-compare check-proof-budget check-proof-plan check-jordan-modules build/tests/test-proof-profile build/tests/test-functions build-axioms definitions/build-cardinal-challenge prover/prove-cardinals check-solution print-dump
 	./build/tests/test-proof-profile
 	python3 tests/test-proof-retention.py
 	python3 tests/test-proof-dev.py
@@ -777,6 +889,7 @@ check-four-color-source-bound: build/four-color/guarded-bound-certificate build/
 FOUR_COLOR_ASSEMBLY_DEFINITIONS = $(FOUR_COLOR_FINITARY_DEFINITIONS) $(patsubst %,build/definitions/four-color/%.o,assembly presentation-root presentation-scope part-split presentation hubcap hubcap-assembly discharge-score local-bound guarded-bound quiz quiz-match discharge discharge-catalog discharge-fit part-map parts)
 build/four-color/assembly-test: build/tests/four-color-assembly.o build/prover/four-color/assembly.o build/definitions/four-color/uniform-bound.o build/definitions/four-color/source-bound.o $(COMMON) $(FOUR_COLOR_FINITARY_BASE) $(FOUR_COLOR_ASSEMBLY_DEFINITIONS) $(CONTINUUM_DEFINITIONS) build/definitions/complex.o build/definitions/plane-topology.o build/definitions/four-color/four-color.o build/proof-stream.o build/proof-file.o build/prover/core/export.o build/prover/core/record.o
 	$(CXX) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
+build/four-color/assembly-test: $(FOUR_COLOR_STRUCTURAL_PROOFS) build/prover/four-color/theorems.o build/prover/four-color/contracts.o build/prover/four-color/embedding.o build/prover/four-color/kempe.o build/prover/four-color/matchings.o build/prover/four-color/color-constraints.o build/prover/four-color/color-bits.o build/definitions/numerals.o build/prover/sets/theorems.o build/prover/sets/cardinals.o build/prover/arithmetic/theorems.o
 
 .PHONY: check-four-color-proposal-archive check-four-color-final-assembly
 .PHONY: four-color-replay-tools
@@ -793,11 +906,14 @@ check-four-color-fold-stack: build/four-color/structure-certificate check-soluti
 	python3 tests/test-four-color-fold-stack.py
 
 # Includes host witness preparation, not just the proof exporter/checkers.
-four-color-replay-tools: build/four-color/bulk build/four-color/swap-cost build/four-color/family-blocks build/four-color/flip-certificate build/four-color/independent-check check-solution sat/cadical/build/cadical
+four-color-replay-tools: build/four-color/bulk build/four-color/swap-cost build/four-color/family-blocks build/four-color/flip-certificate build/four-color/independent-check check-solution definitions/build-four-color-finitary-challenge sat/cadical/build/cadical
 check-four-color-proposal-archive: four-color-replay-tools build/four-color/presentation-certificate
 	python3 tests/test-four-color-proposal-archive.py
 check-four-color-final-assembly: build/four-color/assembly-test build/four-color/independent-check check-solution
 	python3 tests/test-four-color-final-assembly.py
+.PHONY: check-four-color-clean-challenge
+check-four-color-clean-challenge: build-axioms print-dump definitions/build-four-color-finitary-challenge build/four-color/flip-certificate
+	python3 tests/test-four-color-clean-challenge.py
 .PHONY: check-four-color-final-input
 check-four-color-final-input: four-color-replay-tools
 	python3 tests/test-four-color-final-input.py
@@ -884,15 +1000,18 @@ prover/prove-four-color-finitary: build/prover/four-color/color-constraints.o bu
 prover/prove-four-color-finitary: build/prover/four-color/color-bits.o
 definitions/build-four-color-finitary-challenge: build/definitions/four-color/color-constraints.o
 build/four-color/flip-certificate: build/definitions/four-color/color-constraints.o
+build/four-color/flip-certificate: $(FOUR_COLOR_FINITARY_DEFINITIONS)
+build/four-color/flip-certificate: build/definitions/four-color/clean-challenge.o
 build/four-color/flip-certificate: build/prover/four-color/experiment/checkpoint.o build/proof-file.o
 build/four-color/flip-certificate: build/definitions/four-color/color-bits.o
 build/four-color/flip-certificate: build/definitions/four-color/semantic-input.o
-build/four-color/flip-certificate: build/prover/four-color/experiment/bit-path-laws.o
 build/four-color/flip-certificate: build/definitions/four-color/bit-path.o build/definitions/four-color/exclusion.o build/definitions/four-color/occurrence-input.o build/prover/four-color/occurrence-input.o
+build/four-color/flip-certificate: build/definitions/four-color/reflection.o
+build/four-color/flip-certificate: build/definitions/four-color/patch.o
+build/four-color/flip-certificate: build/definitions/four-color/walkup.o
 build/four-color/flip-certificate: build/prover/four-color/exclusion-catalog.o build/definitions/four-color/guarded-bound.o build/definitions/four-color/local-bound.o build/definitions/four-color/quiz-match.o build/definitions/four-color/quiz.o build/definitions/four-color/discharge.o build/definitions/four-color/discharge-catalog.o build/definitions/four-color/discharge-fit.o build/definitions/four-color/part-map.o build/definitions/four-color/parts.o
 build/four-color/flip-certificate: build/definitions/four-color/source-bound.o build/definitions/four-color/uniform-bound.o build/definitions/four-color/assembly.o
 build/four-color/flip-certificate: build/prover/four-color/assembly.o $(CONTINUUM_DEFINITIONS) build/definitions/complex.o build/definitions/plane-topology.o build/definitions/four-color/four-color.o
-build/four-color/flip-certificate: build/definitions/four-color/reflection.o
 build/four-color/flip-certificate: build/definitions/four-color/presentation-root.o build/definitions/four-color/presentation-scope.o build/definitions/four-color/part-split.o build/definitions/four-color/hubcap.o build/definitions/four-color/hubcap-assembly.o build/definitions/four-color/discharge-score.o build/definitions/four-color/presentation.o
 build/four-color/flip-certificate: build/prover/four-color/candidate-input.o build/prover/four-color/boundary-input.o \
     build/prover/four-color/bit-path.o build/prover/four-color/semantic-input.o build/prover/four-color/palette-compiler.o \
@@ -947,7 +1066,7 @@ check-four-color-semantic-edges: build/four-color/semantic-edges-test build/four
 .PHONY: check-four-color-semantic-edges
 check: check-four-color-semantic-edges
 
-build/four-color/semantic-input-test: build/tests/four-color-semantic-input.o build/definitions/four-color/diagram-input.o build/prover/four-color/semantic-input.o build/prover/four-color/palette-compiler.o build/prover/four-color/candidate-input.o build/prover/four-color/boundary-input.o build/prover/four-color/bit-path.o build/prover/four-color/bit-tuple.o build/prover/four-color/input-compiler.o build/prover/four-color/experiment/bit-path-laws.o build/prover/four-color/experiment/boundary-input-laws.o $(FOUR_COLOR_SEMANTIC_TEST_BASE)
+build/four-color/semantic-input-test: build/tests/four-color-semantic-input.o build/definitions/four-color/diagram-input.o build/prover/four-color/semantic-input.o build/prover/four-color/palette-compiler.o build/prover/four-color/candidate-input.o build/prover/four-color/boundary-input.o build/prover/four-color/bit-path.o build/prover/four-color/bit-tuple.o build/prover/four-color/input-compiler.o build/prover/four-color/experiment/boundary-input-laws.o $(FOUR_COLOR_SEMANTIC_TEST_BASE)
 	@mkdir -p $(@D)
 	$(CXX) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
 
@@ -956,7 +1075,7 @@ check-four-color-semantic-input: build/four-color/semantic-input-test build/four
 .PHONY: check-four-color-semantic-input
 check: check-four-color-semantic-input
 
-build/four-color/bit-path-test: build/tests/four-color-bit-path.o build/prover/four-color/bit-path.o build/prover/four-color/bit-tuple.o build/prover/four-color/experiment/bit-path-laws.o build/definitions/four-color/bit-tuple.o $(COMMON) $(FOUR_COLOR_FINITARY_BASE) $(FOUR_COLOR_FINITARY_DEFINITIONS) build/proof-stream.o build/prover/core/export.o build/prover/core/record.o
+build/four-color/bit-path-test: build/prover/sets/boolean-support.o build/prover/four-color/interpreter-laws.o build/prover/lists/theorems.o build/prover/sets/theorems.o build/prover/sets/cardinals.o build/prover/arithmetic/theorems.o build/definitions/numerals.o build/tests/four-color-bit-path.o build/prover/four-color/bit-path.o build/prover/four-color/bit-tuple.o build/definitions/four-color/bit-tuple.o $(COMMON) $(FOUR_COLOR_FINITARY_BASE) $(FOUR_COLOR_FINITARY_DEFINITIONS) build/proof-stream.o build/prover/core/export.o build/prover/core/record.o
 	@mkdir -p $(@D)
 	$(CXX) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
 
@@ -969,7 +1088,7 @@ check: check-four-color-bit-path
 build/four-color/count-cubes-test: build/tests/four-color-count-cubes.o build/prover/four-color/cube-facts.o $(COMMON) $(DEFINITIONS) build/proof-stream.o build/prover/core/export.o build/prover/core/record.o
 	$(CXX) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
 
-build/four-color/count-groups-test: build/tests/four-color-count-groups.o build/prover/four-color/cube-facts.o build/prover/four-color/experiment/scalar-count.o build/definitions/four-color/scalar-count.o build/definitions/four-color/structure.o $(COMMON) $(FOUR_COLOR_FINITARY_BASE) $(FOUR_COLOR_FINITARY_DEFINITIONS) build/proof-stream.o build/prover/core/export.o build/prover/core/record.o
+build/four-color/count-groups-test: build/tests/four-color-count-groups.o build/prover/four-color/cube-facts.o build/prover/four-color/experiment/scalar-count.o build/definitions/four-color/scalar-count.o build/definitions/four-color/structure.o build/definitions/four-color/encoding.o build/definitions/four-color/ordered-trees.o build/definitions/four-color/bulk-tables.o build/definitions/four-color/bit-tuple.o $(COMMON) $(FOUR_COLOR_FINITARY_BASE) $(FOUR_COLOR_FINITARY_DEFINITIONS) $(FOUR_COLOR_STRUCTURAL_PROOFS) build/proof-stream.o build/prover/core/export.o build/prover/core/record.o
 	$(CXX) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
 
 .PHONY: check-four-color-scalar-count
@@ -1044,6 +1163,9 @@ check-four-color-window: four-color-replay-tools
 .PHONY: check-four-color-checkpoint
 check-four-color-checkpoint: four-color-replay-tools
 	python3 tests/test-four-color-checkpoint.py
+.PHONY: check-four-color-finitary-export
+check-four-color-finitary-export: four-color-replay-tools
+	python3 tests/test-four-color-finitary-export.py
 .PHONY: check-four-color-lazy-preparation
 check-four-color-lazy-preparation: four-color-replay-tools
 	python3 tests/test-four-color-lazy-preparation.py

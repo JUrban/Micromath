@@ -9,6 +9,7 @@ void install_crash_diagnostics();
 struct CheckpointState {
  unsigned stage=0;
  uint64_t bytes=0,reflection_calls=0,uniform_calls=0,presentation_calls=0,preparation_calls=0;
+ uint64_t startup_calls=0,assembly_preparation_calls=0;
  Theorem cap=0;
  std::array<Theorem,7> degrees{};
  std::vector<Theorem> facts;

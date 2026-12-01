@@ -17,31 +17,35 @@ typedef struct {
   SignedPacking cache;
 } Node;
 
-typedef struct Clause {
+/* Optional proof data. Header-only records participate in complete LRAT
+ * validation/planning without allocating this payload; see Memory-layout.md. */
+typedef struct {
   struct FilterClause *filtered;
-  uint64_t id;
   Symbol symbol;
   Theorem absorption, truth, conversion;
-  Numbers literals;
   Node *nodes;
   size_t used, root;
-  /* Dependency pass: hints stay in the input file, not in a retained DAG. */
-  off_t hint_position;
-  size_t hint_line;
-  bool needed;
-  /* One bit per literal position; literals are reread for the proof replay. */
-  uint64_t *goal_bits;
-  size_t goal_words;
-  uint64_t last_proof_use, first_proof_use, proof_uses;
-  Numbers deferred; /* Validated RUP recipe, retained only until its sole use. */
+  Numbers deferred; /* Validated recipe, retained only until its sole use. */
   size_t pins;
   Theorem input_law;
   int64_t input_output;
-  bool small_counted; /* Eligible preparation counted by the goal plan. */
+} ClauseProof;
+
+typedef struct Clause {
+  uint64_t id;
+  Numbers literals;
+  off_t hint_position;
+  size_t hint_line;
+  uint64_t *goal_bits;
+  size_t goal_words;
+  uint64_t last_proof_use, first_proof_use, proof_uses;
+  ClauseProof *proof;
+  struct Clause *next;
+  bool needed;
+  bool small_counted;
   bool conflict_needed;
   bool active;
   bool native_input;
-  struct Clause *next;
 } Clause;
 
 typedef struct {
@@ -57,6 +61,7 @@ typedef struct {
   /* Stable clause records, logical activity, and proof-free plan results.
    * Only lrat.c mutates the clause index itself. */
   size_t table_used;
+  size_t proof_payloads, peak_proof_payloads;
   Clause *all_clauses;
   bool declared_inputs;
   bool plan_attempted;
@@ -125,6 +130,7 @@ static inline Symbol lrat_atom(int64_t lit) {
 void lrat_clause_insert(Clause *c);
 Clause *lrat_clause_find(uint64_t id);
 void lrat_clause_release(Clause *c);
+void lrat_clause_prepare(Clause *c);
 Clause *lrat_active_clause(Reader *r, int64_t id, bool deletion);
 
 /* lrat-plan.c */

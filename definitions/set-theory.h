@@ -15,6 +15,8 @@ Symbol require_membership_progressive(DefinitionState *);
 Symbol require_graph_apply(DefinitionState *);
 Symbol require_graph_injective_on(DefinitionState *); /* evaluator injective on Y; no graph typing */
 Symbol require_graph_restrict(DefinitionState *);
+/* X=f, Y=g: graph on image(f), with value f(g(inverse(f)(b))). */
+Symbol require_graph_conjugate(DefinitionState *);
 Symbol require_recursion_solution(DefinitionState *);
 Symbol require_descendant_recursion_solution(DefinitionState *);
 Symbol require_membership_recursion(DefinitionState *);

@@ -76,10 +76,17 @@ with tempfile.TemporaryDirectory(prefix='presentation-scope-test-',dir=BASE) as 
            ('long-fold',long_fold,False)]
     for name,c,raw in cases:
         p.write(d/'input',[c,c]);run([BINARY]+BACKEND+['--scoped']+(['--raw'] if raw else [])+[d/'input',prefix])
-        r=json.loads(prefix.with_suffix('.json').read_text());assert r['schema_count']==(190 if LEGACY else 236)
+        r=json.loads(prefix.with_suffix('.json').read_text());assert r['schema_count']==(190 if LEGACY else (239 if os.environ.get('MM4CT_PRESENTATION_TABLE') else 240)+(34 if os.environ.get('MM4CT_SEMANTIC_BOUNDS') else 0)), r['schema_count']
+        expected_schemas=r['schema_count']
         inv=prefix.with_suffix('.assumptions').read_bytes()
         if inventory is None:inventory=inv
         assert inv==inventory
+        if not LEGACY and not os.environ.get('MM4CT_PRESENTATION_TABLE'):
+            assert b'scoped-presentation-induction' not in inv
+            assert b'presentation semantic step' not in inv
+            assert b'presentation-step-native\t' in prefix.with_suffix('.proved-laws.tsv').read_bytes()
+            assert b'presentation semantic root' not in inv
+            assert b'checker-soundness' not in inv
         assert b'challenge proven' in run([ROOT/'check-solution',prefix.with_suffix('.umd'),prefix.with_suffix('.ump')])
         shutil.copyfile(prefix.with_suffix('.umd'),d/'challenge.umd')
         with prefix.with_suffix('.ump').open('rb') as proof:assert b'challenge proven' in run([BASE/'independent-check'],stdin=proof,cwd=d)
@@ -94,4 +101,4 @@ with tempfile.TemporaryDirectory(prefix='presentation-scope-test-',dir=BASE) as 
         p.write(d/'input',[reuse,mirror,c]);r=subprocess.run([BINARY]+BACKEND+['--scoped','--raw',d/'input',prefix],capture_output=True,timeout=30,preexec_fn=limits)
         assert r.returncode and b'rejected' in r.stderr,('batch',label,r.stderr[-2000:])
 print(json.dumps(results,indent=2))
-print(f'Scoped presentation: both split orders, direct matches, broad-base labels, rotation/mirror, both checkers; {len(bad)} bad scopes/transforms and two warmed-cache corrupt batches rejected; {190 if LEGACY else 236} schema templates')
+print(f'Scoped presentation: both split orders, direct matches, broad-base labels, rotation/mirror, both checkers; {len(bad)} bad scopes/transforms and two warmed-cache corrupt batches rejected; {expected_schemas} schema templates')

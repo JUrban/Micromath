@@ -59,20 +59,6 @@ static Theorem project(Symbol op,Theorem e){
   Theorem t=proof_diagonal_congruence(op,e);Symbol v=get_thm(e)->f;
   return chain(t,proof_equation(proof_app(op,v,v)));
 }
-/* The empty run is immediate from its graph definition. Keep this ordinary
- * theorem separate from the two induction interfaces still supplied by the
- * isolated experiment. */
-static Theorem empty_run(void *data) {
-  FourColorFlipProofs*p=data;Symbol graph=require_function_graph(p->s);
-  Theorem t=opened(p->run,boolean.False,Y);
-  ThmBody g=*get_thm(theory_node(get_thm(t)->f).definition);
-  theory_require(g.f==graph,"run is an indexed function graph");
-  t=chain(t,proof_congruence(graph,list_equation(p->s,"list-length-empty",X,Y),proof_refl(g.y)));
-  Theorem e=opened(graph,boolean.False,g.y);
-  ThmBody image=*get_thm(theory_node(get_thm(e)->f).definition);
-  theory_require(image.f==sets.Image,"function graph is an image");
-  return chain(chain(t,e),set_image_empty(image.y));
-}
 /* Prove a transition once with a symbolic table whose selected row has
  * the desired output and self flag. Specialization reconstructs the original
  * interned table node; it needs no semantic table equality. */
@@ -109,20 +95,27 @@ static Theorem pattern(FourColorFlipProofs*p,unsigned c,unsigned output,unsigned
   *saved=theory_retain(t);theory_scratch_reset(mark);return *saved;
 }
 FourColorFlipProofs *four_color_flip_proofs_begin(DefinitionState*s,FourColorFlips*defs,
-    FourColorScans*scans,FourColorScanProofs*colors,const Theorem interfaces[3]) {
+    FourColorScans*scans,FourColorScanProofs*colors) {
   FourColorFlipProofs*p=calloc(1,sizeof(*p));theory_require(p!=NULL,"flip compiler");
   p->s=s;p->defs=defs;p->scans=scans;p->run=require_color_program_run(s);
   p->entry=require_color_program_entry(s);p->emit=require_color_program_emit(s);
   p->advance=require_color_program_advance(s);p->cons=require_list_cons(s);p->norm=require_to_list(s);
   Symbol lhs[3],rhs[3];four_color_flip_interfaces(defs,lhs,rhs);
-  theory_require(!interfaces[0],"empty run must be proved, not supplied");
-  for(unsigned i=1;i<3;++i){ThmBody t=*get_thm(interfaces[i]);
-    theory_require(t.out==lhs[i]&&t.f==rhs[i]&&t.x==X&&t.y==Y,"exact transducer interface");p->interface[i]=interfaces[i];}
+  /* Ordinary cached induction theorems. Older definition imports may retain
+   * unary aliases; align them by kernel equalities, never symbol identification. */
+  for(unsigned i=1;i<3;++i){
+    Theorem law=i==1?four_color_program_cons(s):four_color_program_identity(s,2);
+    law=chain(fol_equal(lhs[i],get_thm(law)->out),law);
+    law=chain(law,fol_equal(get_thm(law)->f,rhs[i]));
+    ThmBody t=*get_thm(law);
+    theory_require(t.out==lhs[i]&&t.f==rhs[i]&&t.x==X&&t.y==Y,"exact transducer interface");
+    p->interface[i]=theory_retain(law);
+  }
   grow_states(p);
   Symbol ops[]={p->run,p->entry,p->emit,p->advance,p->cons,p->norm};
   for(unsigned i=0;i<sizeof(ops)/sizeof(*ops);++i)proof_recipes_add_constructor(ops[i]);
   require_list_theorem(s,list_challenge("list-cons-normalized"));
-  p->interface[0]=lemma_require("four-color.color-program-empty.v1",(ThmBody){lhs[0],rhs[0],X,Y},empty_run,p);
+  p->interface[0]=four_color_program_empty(s);
   ScratchMark mark=theory_scratch_mark();
   for(unsigned c=0;c<4;++c){p->color[c]=four_color_scan_color(scans,c);p->construct[c]=four_color_scan_cons(scans,c);constant(p->color[c]);}
   four_color_flip_prepare_programs(defs);
@@ -183,5 +176,6 @@ void four_color_flip_proofs_end(FourColorFlipProofs*p){if(!p)return;
   for(unsigned c=0;c<4;++c)for(unsigned o=0;o<4;++o)for(unsigned b=0;b<3;++b)if(p->patterns[c][o][b])theory_release(p->patterns[c][o][b]);
   for(size_t i=0;i<p->size;++i){if(p->base[i])theory_release(p->base[i]);for(unsigned c=0;c<4;++c)if(p->laws[4*i+c])theory_release(p->laws[4*i+c]);}
   theory_release(p->empty_rule);
+  theory_release(p->interface[1]);theory_release(p->interface[2]);
   free(p->base);free(p->laws);free(p);
 }

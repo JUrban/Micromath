@@ -133,7 +133,7 @@ static void fregister(Clause *c) {
   for (size_t i = 0; i < c->literals.n; ++i)
     empty &= c->literals.v[i] == 0;
   if (empty) {
-    Filter *tree = c->filtered->tree;
+    Filter *tree = c->proof->filtered->tree;
     Theorem e = filter_form_equation(tree, false);
     if (tree != filter_state.cnf) {
       theory_require(tree->left == filter_state.cnf, "empty clause CNF factor");
@@ -145,7 +145,7 @@ static void fregister(Clause *c) {
     }
     e = proof_trans(e, filter_form_equation(filter_state.cnf, true));
     theory_release(filter_state.contradiction);
-    filter_state.contradiction = theory_retain(proof_trans(c->filtered->zero, e));
+    filter_state.contradiction = theory_retain(proof_trans(c->proof->filtered->zero, e));
     return;
   }
   if (c->literals.n != 1 || lrat_constant_literal(c->literals.v[0]))
@@ -156,8 +156,8 @@ static void fregister(Clause *c) {
   if (!filter_state.globals[k] && !lrat_state.global[k ^ 1]) {
     filter_state.global_ids[k] = c->id;
     filter_state.globals[k] = alloc(1, sizeof(**filter_state.globals));
-    filter_state.globals[k]->tree = filter_hold(c->filtered->tree);
-    filter_state.globals[k]->zero = theory_retain(c->filtered->zero);
+    filter_state.globals[k]->tree = filter_hold(c->proof->filtered->tree);
+    filter_state.globals[k]->zero = theory_retain(c->proof->filtered->zero);
   }
   if (lrat_state.global[k] && (lrat_state.global[k ^ 1] || filter_state.globals[k])) {
     Theorem p = filter_global_signed(k & ~(size_t)1), n = filter_global_signed(k | 1);
@@ -285,7 +285,7 @@ static Theorem fprogram_close(FilterProgram *p, Theorem zero) {
 }
 
 static void fseal_clause(Clause *c) {
-  struct FilterClause *f = c->filtered;
+  struct FilterClause *f = c->proof->filtered;
   /* Preserve inputs, unit/global certificates and the conservative fallback.
    * Only learned clauses with exact output planning are sealed. */
   if (!lrat_state.options.lifetimes || !lrat_state.goals_planned ||
@@ -322,11 +322,11 @@ void filter_retire_clause(Clause *c, uint64_t round) {
   /* Native theory inputs have complete planned certificates and can retire
    * after their last use too. Keep ordinary source data, logical records, and
    * units (which can have implicit uses outside explicit hints). */
-  if (c->pins || (c->id <= lrat_state.initial_count && !c->native_input) || c->literals.n < 2 ||
-      c->last_proof_use > round || !c->filtered)
+  if (!c->proof || c->proof->pins || (c->id <= lrat_state.initial_count && !c->native_input) ||
+      c->literals.n < 2 || c->last_proof_use > round || !c->proof->filtered)
     return;
-  filter_clause_free(c->filtered);
-  c->filtered = NULL;
+  filter_clause_free(c->proof->filtered);
+  c->proof->filtered = NULL;
   ++filter_retired_clauses;
 }
 
@@ -440,7 +440,7 @@ static LazyFrame *flazy_enter(LazyFrame *parent, Clause *c, int64_t output) {
   LazyFrame *frame = alloc(1, sizeof(*frame));
   *frame = (LazyFrame){.parent = parent,
                        .clause = c,
-                       .hints = c->deferred,
+                       .hints = c->proof->deferred,
                        .undo = filter_state.undo_size,
                        .round = lrat_state.round_id,
                        .mask = filter_state.mask,
@@ -549,13 +549,13 @@ static Theorem flazy_exit(LazyFrame *frame) {
 }
 
 void filter_lazy_discard(Clause *c) {
-  Numbers hints = c->deferred;
-  c->deferred = (Numbers){0};
+  Numbers hints = c->proof->deferred;
+  c->proof->deferred = (Numbers){0};
   lazy_hint_count -= hints.n;
   for (size_t i = 0; i < hints.n; ++i) {
     Clause *used = lrat_clause_find(hints.v[i]);
-    theory_require(used && used->pins, "deferred dependency pin");
-    --used->pins;
+    theory_require(used && used->proof && used->proof->pins, "deferred dependency pin");
+    --used->proof->pins;
     if (!used->active)
       lrat_clause_release(used);
     /* A later hint in the same outer row may still need this dependency. */
@@ -586,11 +586,12 @@ bool filter_lazy_defer(Reader *r, Clause *c, Numbers *hints) {
     Clause *used = lrat_clause_find(hints->v[i]);
     if (!used || !used->active || used == c)
       fail(r, "unknown, deleted, or self-referencing hint");
-    ++used->pins;
+    theory_require(used->proof!=NULL, "deferred dependency has a proof payload");
+    ++used->proof->pins;
   }
-  c->deferred = *hints;
+  c->proof->deferred = *hints;
   *hints = (Numbers){0};
-  lazy_hint_count += c->deferred.n;
+  lazy_hint_count += c->proof->deferred.n;
   if (lazy_hint_count > lazy_peak_hints)
     lazy_peak_hints = lazy_hint_count;
   ++lazy_deferred;
@@ -655,7 +656,8 @@ static Theorem flazy_trace(Reader *r, Clause *c, Numbers hints, Theorem contradi
     }
     if (multiple)
       fail(r, "hint is neither unit nor conflicting");
-    if (!used->filtered && used->nodes) {
+    theory_require(used->proof!=NULL, "replay hint has a proof payload");
+    if (!used->proof->filtered && used->proof->nodes) {
       Theorem direct = filter_input_use(used, unit);
       if (direct) {
         if (unit) {
@@ -668,24 +670,25 @@ static Theorem flazy_trace(Reader *r, Clause *c, Numbers hints, Theorem contradi
         continue;
       }
     }
-    if (used->deferred.n) {
+    if (used->proof->deferred.n) {
       frame = flazy_enter(frame, used, unit);
       continue;
     }
-    theory_require(used->filtered && (used->filtered->zero || used->filtered->sealed),
+    theory_require(used->proof->filtered &&
+                       (used->proof->filtered->zero || used->proof->filtered->sealed),
                    "filter input certificate");
     if (!unit) {
-      theory_require(used->filtered->zero, "prepared filter conflict exists");
+      theory_require(used->proof->filtered->zero, "prepared filter conflict exists");
       uint64_t start=record_proof_input_steps(),materialized=filter_materialization_steps;
-      frame->contradiction = used->filtered->sealed
-                                 ? fprogram_close(used->filtered->program, used->filtered->zero)
-                                 : filter_close_zero(used->filtered->tree, used->filtered->zero);
+      frame->contradiction = used->proof->filtered->sealed
+                                 ? fprogram_close(used->proof->filtered->program, used->proof->filtered->zero)
+                                 : filter_close_zero(used->proof->filtered->tree, used->proof->filtered->zero);
       if(used->native_input && used->proof_uses==1){++native_once_conflicts;
         native_once_materialized+=filter_materialization_steps-materialized;
         native_once_conflict_steps+=record_proof_input_steps()-start-(filter_materialization_steps-materialized);}
       ++lrat_state.conflict_count;
     } else {
-      Orientation *o = filter_orientation(used->filtered, unit);
+      Orientation *o = filter_orientation(used->proof->filtered, unit);
       unsigned scope = proof_export_profile_scope(7);
       uint64_t start = record_proof_input_steps(), materialized = filter_materialization_steps;
       Theorem v = o->program ? fprogram_evaluate(o->program) : filter_evaluate(o->tree);
@@ -739,19 +742,19 @@ void filter_rup(Reader *r, Clause *c, Numbers hints) {
   uint64_t tree_begin = record_proof_input_steps();
   if (!filter_state.cnf)
     filter_state.cnf = filter_lift(lrat_state.cnf);
-  c->filtered = filter_candidate(c);
+  c->proof->filtered = filter_candidate(c);
   uint64_t tree_steps = record_proof_input_steps() - tree_begin;
-  filter_state.mask = c->filtered->tree->s;
+  filter_state.mask = c->proof->filtered->tree->s;
   filter_state.projection = proof_app(X, X, filter_state.mask);
   filter_state.base = 0;
   uint64_t as = record_proof_input_steps();
   uint64_t split_calls = filter_state.split_calls, split_bool = filter_state.split_boolean,
            split_finish = filter_state.split_finish;
   BooleanProverStats bs = boolean_prover_stats();
-  Filter *root_tree = c->filtered->tree;
+  Filter *root_tree = c->proof->filtered->tree;
   uint64_t root_steps = 0;
-  if (c->filtered->small) {
-    filter_state.base = filter_small_assumptions(c->filtered->small);
+  if (c->proof->filtered->small) {
+    filter_state.base = filter_small_assumptions(c->proof->filtered->small);
   } else if (root_tree->left) {
     /* The root's split laws already have exactly the current-mask shape.
      * Re-instantiating them through root idempotence produces the same facts. */
@@ -802,7 +805,7 @@ void filter_rup(Reader *r, Clause *c, Numbers hints) {
   contradiction = flazy_trace(r, c, hints, contradiction);
   if (!contradiction)
     fail(r, "RUP hints do not establish a contradiction");
-  c->filtered->zero = theory_retain(contradiction);
+  c->proof->filtered->zero = theory_retain(contradiction);
   fregister(c);
   if (!c->literals.n) {
     theory_release(filter_state.contradiction);
@@ -855,10 +858,10 @@ bool filter_has_contradiction(void) {
 
 void filter_release_clause(Clause *c) {
   filter_lazy_discard(c);
-  filter_clause_free(c->filtered);
-  c->filtered = NULL;
-  theory_release(c->input_law);
-  c->input_law = 0;
+  filter_clause_free(c->proof->filtered);
+  c->proof->filtered = NULL;
+  theory_release(c->proof->input_law);
+  c->proof->input_law = 0;
 }
 
 void filter_end(void) {

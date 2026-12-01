@@ -20,4 +20,6 @@ const char *four_color_local_bound_name(unsigned);
 bool four_color_local_bound_fold(unsigned,unsigned*,unsigned*);
 /* Whole-list wrapper, keeping the indexed recurrence for arbitrary prefixes. */
 Symbol four_color_local_index_count_require(DefinitionState *);
+Symbol four_color_part_fit_native_alignment_body(DefinitionState *);
+Symbol four_color_local_bound_site_list(DefinitionState *,Symbol local);
 #endif

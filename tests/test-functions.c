@@ -44,11 +44,14 @@ static void projection_intro(Symbol graph, Symbol x, Symbol e, bool second) {
 }
 static void lemmas(Symbol graph, Symbol a, Symbol b) {
   ScratchMark mark=theory_scratch_mark();
+  arrow(fun_product_bound(graph,a,b),and(fun_relation(graph),and(set_subset(fun_domain(graph),a),set_subset(fun_image(graph),b))),set_subset(graph,term(sets.CartProd,a,b)));
+  arrow(fun_product_projection_bounds(graph,a,b),set_subset(graph,term(sets.CartProd,a,b)),and(set_subset(fun_domain(graph),a),set_subset(fun_image(graph),b)));
   Symbol values=quant_all_implies(set_in(context.Bvar0,ctx_lift(fun_domain(graph))),set_in(fun_apply(ctx_lift(graph),context.Bvar0),ctx_lift(a)));
   arrow(fun_range_subset(graph,a),and(fun_function(graph),values),set_subset(fun_image(graph),a));
   arrow(fun_range_evaluation(graph),fun_function(graph),eq_value(fun_image(graph),set_image(fun_domain(graph),fun_apply(ctx_lift(graph),context.Bvar0))));
   arrow(fun_apply_range(graph,a),and(fun_function(graph),set_in(a,fun_domain(graph))),set_in(fun_apply(graph,a),fun_image(graph)));
   equation(fun_inverse_relation(graph),boolean.True,fun_relation(fun_inverse(graph)));
+  arrow(fun_inverse_value(graph,a),and(fun_injective(graph),set_in(a,fun_domain(graph))),eq_value(fun_apply(fun_inverse(graph),fun_apply(graph,a)),a));
   equation(fun_injective_criteria(graph),fun_injective(graph),fun_injective_conditions(graph));
   arrow(fun_inverse_subset(a,graph),set_subset(a,graph),set_subset(fun_inverse(a),fun_inverse(graph)));
   arrow(fun_subset_function(a,graph),and(set_subset(a,graph),fun_function(graph)),fun_function(a));
@@ -168,6 +171,7 @@ static void named_graph_checks(Symbol a,Symbol b) {
   TheoremMetadata metadata={0};
   theory_require(theorem_metadata_add_symbol_id(&metadata,"context.Bvar0",context.Bvar0) &&
     theorem_metadata_add_symbol_id(&metadata,"bool.Pair",boolean.Pair) &&
+    theorem_metadata_add_symbol_id(&metadata,"bool.P1",boolean.P1) &&
     theorem_metadata_add_symbol_id(&metadata,"set.Image",sets.Image),"graph definition foundation identifiers");
   DefinitionState *definitions=prover_definitions_begin(&metadata);
   Symbol op=require_function_graph(definitions);
@@ -179,6 +183,9 @@ static void named_graph_checks(Symbol a,Symbol b) {
   /* First use under a binder-fold scope used to depend on preparation order. */
   FolFold graphFold;fol_fold_binder_begin(&graphFold,op,2);
   Symbol named=fun_graph(definitions,a,context.Bvar0);
+  arrow(fun_graph_range_subset(definitions,a,context.Bvar0,b),
+        quant_all_implies(set_in(context.Bvar0,ctx_lift(a)),set_in(context.Bvar0,ctx_lift(b))),
+        set_subset(fun_image(named),b));
   arrow(fun_graph_injective(definitions,a,context.Bvar0),
         fun_graph_injectivity_predicate(a,context.Bvar0),fun_injective(named));
   arrow(fun_graph_value(definitions,a,context.Bvar0,b),set_in(b,a),
@@ -191,6 +198,14 @@ static void named_graph_checks(Symbol a,Symbol b) {
   size_t reserved=theory_reserved_count(),symbols=theory_symbol_count();
   named_graph(definitions,a,body,b);
   theory_require(theory_reserved_count()==reserved && theory_symbol_count()==symbols,"named graph laws share prepared terms and theorems");
+  /* Range recipes survive later registration and folding of the unary image
+   * alias. The public recipe still returns its raw image conclusion. */
+  (void)fun_apply_range(a,b);
+  Symbol image=require_function_image(definitions);
+  FolFold imageFold;fol_fold_begin(&imageFold,image);
+  arrow(fun_apply_range(a,b),and(fun_function(a),set_in(b,fun_domain(a))),set_in(fun_apply(a,b),fun_image(a)));
+  arrow(fun_apply_range(X,Y),and(fun_function(X),set_in(Y,fun_domain(X))),set_in(fun_apply(X,Y),fun_image(X)));
+  fol_fold_end(&imageFold);
   definitions_end(definitions);free_theorem_metadata(&metadata);
 }
 
@@ -222,6 +237,7 @@ int main(int argc, char **argv) {
       proof_profile_lemma_begin(key,43);key[0]='X'; /* profiler owns its key */
       proof_profile_step(3);
       proof_profile_lemma_prepare("recipe");proof_profile_step(4);
+      proof_profile_diagnose(stderr);
       proof_profile_lemma_end();
       proof_profile_lemma_begin("recipe",44);proof_profile_lemma_end();
       proof_profile_lemma_end();
@@ -289,7 +305,9 @@ int main(int argc, char **argv) {
   size_t reserved=theory_reserved_count(), symbols=theory_symbol_count();
   lemmas(graph,a,b);
   under_binder(graph,a);
-  theory_require(theory_reserved_count()==reserved && theory_symbol_count()==symbols,
+  /* Bounded caches may release old entries on reuse. Require no growth,
+   * rather than requiring them to keep dead entries alive. */
+  theory_require(theory_reserved_count()<=reserved && theory_symbol_count()==symbols,
                  "function proofs retain no intermediate theorems");
   theory_require(theory_scratch_mark()==outer,"function scratch released");
   product_lemmas(graph,a,b);product_lemmas(X,Y,boolean.False);

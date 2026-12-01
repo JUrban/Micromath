@@ -1,8 +1,13 @@
 #include "internal.h"
 #include "structural-laws.h"
+#include "local-fit-count.h"
+#include "natural-fold.h"
+#include "definitions/four-color/discharge-score.h"
 #include "definitions/four-color/structure.h"
 #include "definitions/four-color/ordered-trees.h"
 #include "definitions/four-color/encoding.h"
+#include "definitions/four-color/semantic-bound.h"
+#include "definitions/four-color/scalar-count.h"
 #include <stdio.h>
 #include "definitions/four-color/bulk-tables.h"
 #include "prover/arithmetic/theorems.h"
@@ -15,11 +20,11 @@
 /* Prefix counting stays a recurrence over indices. Constructor laws are proved
  * once, without exposing the graph of a list or enumerating concrete entries. */
 typedef struct {
- DefinitionState*s;Symbol count,row,at,cons,su,succ,norm,nat,len,absent;
- bool intersection;
+ DefinitionState*s;Symbol count,row,at,cons,su,succ,norm,nat,len,absent,fit;
+ bool intersection,map_fit;
  Theorem step,zero,head,tail;
 } CountProof;
-typedef struct {DefinitionState*s;bool intersection;} CountRequest;
+typedef struct {DefinitionState*s;bool intersection,fit,map_fit;} CountRequest;
 static CountProof *active;
 static Theorem chain(Theorem a,Theorem b) {
  ThmBody x=*get_thm(a),y=*get_thm(b);
@@ -60,24 +65,27 @@ static Theorem step_at(CountProof*p,Symbol n,Symbol data,Theorem number) {
 }
 /* Two conditional increments commute, for arbitrary guards and accumulator.
  * Three ite equations replace a four-way case split. */
-static Theorem increments_commute(CountProof*p,Symbol c,Symbol d,Symbol a) {
- Symbol sa=unary(p->su,a),ssa=unary(p->su,sa);
- Theorem inner=fol_ite_argument(p->su,c,sa,a,X,false);
- Theorem t=ite_rewrite(proof_refl(d),inner,proof_refl(update(p,c,a)));
+Theorem four_color_count_increments_commute(DefinitionState*s,Symbol c,Symbol d,Symbol a) {
+ Symbol next=require_natural_successor(s),sa=unary(next,a),ssa=unary(next,sa);
+ Theorem inner=fol_ite_argument(next,c,sa,a,X,false);
+ Theorem t=ite_rewrite(proof_refl(d),inner,proof_refl(ite(c,sa,a)));
  t=chain(t,ite_interchange(d,c,ssa,sa,sa,a));
- return chain(t,ite_rewrite(proof_refl(c),proof_symm(fol_ite_argument(p->su,d,sa,a,X,false)),proof_refl(update(p,d,a))));
+ return chain(t,ite_rewrite(proof_refl(c),proof_symm(fol_ite_argument(next,d,sa,a,X,false)),proof_refl(ite(d,sa,a))));
 }
 /* Only the observation changes: equality with a value, or presence in a
  * right-hand list. All prefix, shift, increment and concatenation reasoning
  * below is shared. These adapters prove the actual row equation. */
 static Symbol observation(CountProof*p,Symbol value,Symbol other){
+ if(p->fit)return term(p->fit,value,other);
  return p->intersection?unary(boolean.Not,term(p->absent,other,value)):eq_value(value,other);
 }
 static Theorem observation_exact(CountProof*p,Theorem value,Symbol other){
+ if(p->fit)return proof_congruence(p->fit,value,proof_refl(other));
  if(!p->intersection)return proof_congruence(equality_axioms.Eq,value,proof_refl(other));
  return proof_diagonal_congruence(boolean.Not,proof_congruence(p->absent,proof_refl(other),value));
 }
 static Theorem observation_guarded(CountProof*p,Theorem value,Symbol other){
+ if(p->fit)return fol_object_congruence(value,observation(p,context.Bvar0,ctx_lift(other)));
  if(!p->intersection)return logic_eq_argument(equality_axioms.Eq,value,other,false);
  return fol_object_congruence(value,observation(p,context.Bvar0,ctx_lift(other)));
 }
@@ -92,7 +100,42 @@ static Theorem row_view(CountProof*p,Symbol n,Symbol word,Symbol other){
  return t;
 }
 static Symbol full_count(CountProof*p){
+ if(p->map_fit)return require_map_discharge_part_list_count(p->s);
+ if(p->fit)return require_local_pattern_count(p->s);
  return p->intersection?four_color_ordered_require(p->s,OT_INTERSECTION):four_color_structure_require(p->s,SC_LIST_COUNT);
+}
+static void count_operation(CountProof *p,bool fit){
+ DefinitionState*s=p->s;
+ if(p->map_fit){
+  p->fit=require_discharge_map_exact_fit(s);
+  p->count=require_map_discharge_fit_count(s);
+  p->row=require_map_discharge_fit_row(s);
+ }else if(fit){
+  p->fit=four_color_parts_require(s,PT_FIT);
+  p->count=four_color_local_bound_require(s,LB_FIT_COUNT);
+  p->row=four_color_local_bound_require(s,LB_FIT_ROW);
+ }else{
+  p->count=four_color_structure_require(s,p->intersection?SC_INTER:SC_COUNT);
+  p->row=four_color_structure_require(s,p->intersection?SC_INTER_ROW:SC_COUNT_ROW);
+  if(p->intersection)p->absent=four_color_list_absent_require(s);
+ }
+}
+static const char *step_law(CountProof*p){return p->fit?"1-fit-step":p->intersection?"6-step":"4-step";}
+static const char *zero_law(CountProof*p){return p->fit?"1-fit-zero":p->intersection?"6-zero":"4-zero";}
+static void count_recursion(CountProof *p){
+ DefinitionState *s=p->s;
+ Symbol n=unary(p->norm,X),u=term(p->count,n,Y);
+ if(p->map_fit){
+  Symbol next=term(p->count,unary(p->su,X),Y),rhs=update(p,term(p->row,n,Y),u);
+  Symbol zero=term(p->count,boolean.False,Y);
+  FolFold expose;fol_unfold_begin(&expose,p->count);
+  p->step=four_color_natural_fold_step(s,next,rhs);
+  p->zero=four_color_natural_fold_zero(s,zero);
+  fol_fold_end(&expose);
+ }else{
+  p->step=four_color_structural_law(s,step_law(p),term(p->count,unary(p->su,X),Y),update(p,term(p->row,n,Y),u));
+  p->zero=four_color_structural_law(s,zero_law(p),term(p->count,boolean.False,Y),boolean.False);
+ }
 }
 static Theorem row_tail(CountProof*p,Symbol n,Theorem number) {
  Symbol g=get_thm(number)->x,a=boolean.P0,b=boolean.P1,word=term(p->cons,a,b),sn=unary(p->succ,n);
@@ -113,27 +156,24 @@ static Theorem cons_step(Symbol n,Theorem number,Theorem hypothesis) {
  Symbol accumulator=term(p->count,sn,data);
  t=logic_eq_transitive(t,fol_object_congruence(row,update(p,context.Bvar0,ctx_lift(accumulator))));
  t=logic_eq_transitive(t,fol_object_congruence(hypothesis,update(p,ctx_lift(d),context.Bvar0)));
- t=logic_eq_transitive(t,under(g,increments_commute(p,c,d,u)));
+ t=logic_eq_transitive(t,under(g,four_color_count_increments_commute(p->s,c,d,u)));
  Theorem right=step_at(p,n,suffix,number);
  right=fol_object_congruence(right,update(p,ctx_lift(c),context.Bvar0));
  return logic_eq_transitive(t,logic_eq_symmetry(right));
 }
 static Theorem build_cons(void*data) {
- CountRequest*r=data;DefinitionState*s=r->s;CountProof p={.s=s,.intersection=r->intersection};
- p.count=four_color_structure_require(s,p.intersection?SC_INTER:SC_COUNT);p.row=four_color_structure_require(s,p.intersection?SC_INTER_ROW:SC_COUNT_ROW);
- if(p.intersection)p.absent=four_color_list_absent_require(s);
+ CountRequest*r=data;DefinitionState*s=r->s;CountProof p={.s=s,.intersection=r->intersection,.map_fit=r->map_fit};
+ count_operation(&p,r->fit);
  p.at=four_color_structure_require(s,SC_AT);p.cons=require_list_cons(s);p.su=require_natural_successor(s);p.succ=require_successor(s);
  p.norm=require_to_nat(s);p.nat=require_natural(s);p.len=require_list_length(s);
- Symbol nx=unary(p.norm,X),u=term(p.count,nx,Y);
- p.step=four_color_structural_law(s,p.intersection?"6-step":"4-step",term(p.count,unary(p.su,X),Y),update(&p,term(p.row,nx,Y),u));
- p.zero=four_color_structural_law(s,p.intersection?"6-zero":"4-zero",term(p.count,boolean.False,Y),boolean.False);
+ count_recursion(&p);
  p.head=four_color_structural_law(s,"at-head",term(p.at,term(p.cons,X,Y),boolean.False),X);
  p.tail=four_color_structural_law(s,"at-tail",term(p.at,term(p.cons,boolean.P0,boolean.P1),unary(p.su,Y)),term(p.at,boolean.P1,unary(p.norm,Y)));
  (void)law(s,"nat-weak-induction",false,X,Y);(void)law(s,"nat-successor",false,X,Y);(void)law(s,"to-nat-identity",true,X,Y);
  Theorem zero_number=law(s,"nat-zero",false,X,Y);
  Theorem length=list_equation(s,"list-cons-length",boolean.P0,boolean.P1);
  Theorem length_number=list_truth(s,"list-length-natural",boolean.P1,Y);
- FolOperator ops[]={{p.count,0,2},{p.row,0,2},{p.at,0,2},{p.cons,0,2},{p.su,0,1},{p.succ,0,1},{p.norm,0,1},{p.nat,0,1},{p.len,0,1},{p.absent,0,2}};FolFold folds[10];size_t nf=p.intersection?10:9;fol_operators_begin(folds,nf,ops);
+ FolOperator ops[]={{p.count,0,2},{p.row,0,2},{p.at,0,2},{p.cons,0,2},{p.su,0,1},{p.succ,0,1},{p.norm,0,1},{p.nat,0,1},{p.len,0,1},{p.fit?p.fit:p.absent,0,2}};FolFold folds[10];size_t nf=p.intersection||p.fit?10:9;fol_operators_begin(folds,nf,ops);
  Symbol a=boolean.P0,b=boolean.P1,word=term(p.cons,a,b),prefix=term(boolean.Pair,word,Y),suffix=term(boolean.Pair,b,Y),c=observation(&p,a,Y);
  Theorem base=exact(logic_close(step_at(&p,boolean.False,prefix,logic_from_truth(boolean.True,zero_number))));
  Theorem rowzero=row_view(&p,boolean.False,word,Y);
@@ -162,7 +202,7 @@ static Theorem build_cons(void*data) {
  fol_operators_end(folds,nf);return result;
 }
 Theorem four_color_list_count_cons(DefinitionState*s,Symbol lhs,Symbol rhs) {
- CountRequest r={s,false};
+ CountRequest r={.s=s};
  return lemma_require("lemma.fourcolor.count.cons.v1",(ThmBody){lhs,rhs,X,Y},build_cons,&r);
 }
 
@@ -188,24 +228,21 @@ Theorem four_color_list_present_head(DefinitionState*s,Symbol lhs,Symbol rhs) {
 }
 
 /* Shared setup for prefix proofs, without the cons-specific prerequisites. */
-static CountProof count_setup_for(DefinitionState*s,bool intersection) {
- CountProof p={.s=s,.intersection=intersection};
- p.count=four_color_structure_require(s,intersection?SC_INTER:SC_COUNT);p.row=four_color_structure_require(s,intersection?SC_INTER_ROW:SC_COUNT_ROW);
- if(intersection)p.absent=four_color_list_absent_require(s);
+static CountProof count_setup_for(DefinitionState*s,bool intersection,bool fit,bool map_fit) {
+ CountProof p={.s=s,.intersection=intersection,.map_fit=map_fit};
+ count_operation(&p,fit);
  p.at=four_color_structure_require(s,SC_AT);p.su=require_natural_successor(s);p.succ=require_successor(s);
  p.norm=require_to_nat(s);p.nat=require_natural(s);p.len=require_list_length(s);
- Symbol n=unary(p.norm,X),u=term(p.count,n,Y);
- p.step=four_color_structural_law(s,p.intersection?"6-step":"4-step",term(p.count,unary(p.su,X),Y),update(&p,term(p.row,n,Y),u));
- p.zero=four_color_structural_law(s,p.intersection?"6-zero":"4-zero",term(p.count,boolean.False,Y),boolean.False);
+ count_recursion(&p);
  (void)law(s,"nat-weak-induction",false,X,Y);(void)law(s,"to-nat-identity",true,X,Y);
  (void)law(s,"nat-zero",false,X,Y);(void)law(s,"nat-successor",false,X,Y);
  return p;
 }
-static CountProof count_setup(DefinitionState*s){return count_setup_for(s,false);}
+static CountProof count_setup(DefinitionState*s){return count_setup_for(s,false,false,false);}
 static size_t count_folds(CountProof*p,FolFold*f) {
  FolOperator ops[]={{p->count,0,2},{p->row,0,2},{p->at,0,2},{p->su,0,1},
-  {p->succ,0,1},{p->norm,0,1},{p->nat,0,1},{p->len,0,1},{p->absent,0,2}};
- size_t n=p->intersection?9:8;fol_operators_begin(f,n,ops);return n;
+  {p->succ,0,1},{p->norm,0,1},{p->nat,0,1},{p->len,0,1},{p->fit?p->fit:p->absent,0,2}};
+ size_t n=p->intersection||p->fit?9:8;fol_operators_begin(f,n,ops);return n;
 }
 static Theorem at_natural(Theorem all,Symbol n,Theorem number) {
  Theorem at=fol_all_eliminate(logic_from_truth(get_thm(number)->x,all),n);
@@ -239,7 +276,9 @@ static Theorem build_closed(void*data) {
  fol_operators_end(folds,nf);return proof_equation(t);
 }
 static Theorem count_closed(CountProof*p) {
- return lemma_require(p->intersection?"lemma.fourcolor.intersection.normal-prefix.v1":"lemma.fourcolor.count.normal-prefix.v1",
+ const char *key=p->map_fit?"lemma.fourcolor.map-fit.normal-prefix.v1":p->fit?"lemma.fourcolor.fit.normal-prefix.v1":
+  p->intersection?"lemma.fourcolor.intersection.normal-prefix.v1":"lemma.fourcolor.count.normal-prefix.v1";
+ return lemma_require(key,
   (ThmBody){boolean.True,closed_formula(p),X,Y},build_closed,p);
 }
 static Theorem count_number(CountProof*p,Theorem closed,Symbol n,Symbol data,Theorem number) {
@@ -247,6 +286,21 @@ static Theorem count_number(CountProof*p,Theorem closed,Symbol n,Symbol data,The
  Theorem fixed=at_natural(rule,n,number);Symbol u=term(p->count,n,data);
  Theorem natural=logic_from_truth(get_thm(number)->x,law(p->s,"to-nat-closed",true,u,Y));
  return logic_eq_rewrite(natural,fol_object_congruence(fixed,unary(p->nat,context.Bvar0)));
+}
+
+Theorem four_color_list_count_natural(DefinitionState *s,Symbol word,Symbol item) {
+ CountProof p=count_setup(s);
+ Theorem closed=count_closed(&p);
+ Symbol full=four_color_structure_require(s,SC_LIST_COUNT);
+ Symbol n=unary(p.len,word),data=term(boolean.Pair,word,item);
+ Theorem size=logic_from_truth(boolean.True,list_truth(s,"list-length-natural",word,Y));
+ FolFold folds[9];
+ size_t nf=count_folds(&p,folds);
+ Theorem number=count_number(&p,closed,n,data,size);
+ Theorem folded=proof_diagonal_congruence(p.nat,proof_symm(opened(full,word,item)));
+ Theorem result=logic_close(fol_rewrite(fol_align_conclusion(number,get_thm(folded)->out),folded));
+ fol_operators_end(folds,nf);
+ return proof_equation(result);
 }
 
 /* Bounded induction equates the two scans up to the left-list length. */
@@ -372,7 +426,7 @@ static Theorem suffix_step(Symbol n,Theorem number,Theorem hypothesis) {
  return logic_eq_transitive(t,logic_eq_symmetry(end));
 }
 static Theorem build_concat(void*data) {
- CountRequest*r=data;DefinitionState*s=r->s;ConcatProof p={.c=count_setup_for(s,r->intersection)};CountProof*c=&p.c;
+ CountRequest*r=data;DefinitionState*s=r->s;ConcatProof p={.c=count_setup_for(s,r->intersection,r->fit,r->map_fit)};CountProof*c=&p.c;
  p.cat=require_list_concat(s);p.sum=require_integer_add(s);p.add=four_color_structure_require(s,SC_ADD);
  p.closed=count_closed(c);
  const char*ar[]={"natural-add-interval","int-natural","to-int-identity","int-add-zero-right","int-succ-natural","int-add-succ-right","to-nat-closed"};
@@ -415,14 +469,39 @@ static Theorem build_concat(void*data) {
  fol_operators_end(extra,5);fol_operators_end(folds,nf);return raw;
 }
 Theorem four_color_list_count_concat(DefinitionState*s,Symbol lhs,Symbol rhs) {
- CountRequest r={s,false};
+ CountRequest r={.s=s};
  return lemma_require("lemma.fourcolor.count.concat.v1",(ThmBody){lhs,rhs,X,Y},build_concat,&r);
 }
 
 Theorem four_color_intersection_constructor(DefinitionState*s,bool concat,Symbol lhs,Symbol rhs){
- CountRequest r={s,true};
+ CountRequest r={.s=s,.intersection=true};
  return lemma_require(concat?"lemma.fourcolor.intersection.concat.v1":"lemma.fourcolor.intersection.cons.v1",
   (ThmBody){lhs,rhs,X,Y},concat?build_concat:build_cons,&r);
+}
+
+static Theorem fit_count_constructor(DefinitionState*s,bool concat,bool map_fit,Symbol lhs,Symbol rhs) {
+ CountRequest r={.s=s,.fit=true,.map_fit=map_fit};
+ Symbol count=map_fit?require_map_discharge_part_list_count(s):require_local_pattern_count(s);
+ Symbol next=require_natural_successor(s),a=boolean.P0,b=boolean.P1;
+ Symbol fit=map_fit?require_discharge_map_exact_fit(s):four_color_parts_require(s,PT_FIT);
+ Symbol op=concat?require_list_concat(s):require_list_cons(s);
+ fol_prove_unary(next);
+ Symbol tail=term(count,b,Y),left=term(count,term(op,a,b),Y);
+ Symbol right=concat?term(four_color_structure_require(s,SC_ADD),term(count,a,Y),tail):
+  ite(term(fit,a,Y),unary(next,tail),tail);
+ const char *key=map_fit?(concat?"lemma.fourcolor.map-fit.concat.v1":"lemma.fourcolor.map-fit.cons.v1"):
+  (concat?"lemma.fourcolor.fit.concat.v1":"lemma.fourcolor.fit.cons.v1");
+ Theorem t=lemma_require(key,
+  (ThmBody){left,right,X,Y},concat?build_concat:build_cons,&r);
+ return chain(fol_equal(lhs,left),chain(t,fol_equal(right,rhs)));
+}
+
+Theorem four_color_fit_count_constructor(DefinitionState*s,bool concat,Symbol lhs,Symbol rhs){
+ return fit_count_constructor(s,concat,false,lhs,rhs);
+}
+
+Theorem four_color_map_fit_count_constructor(DefinitionState*s,bool concat,Symbol lhs,Symbol rhs){
+ return fit_count_constructor(s,concat,true,lhs,rhs);
 }
 
 /* The zero test of a structural sum. Prove the generic equation once; its
@@ -613,31 +692,35 @@ static Symbol key_projection(Symbol value,bool edge){
  return edge?term(boolean.Pair,a,unary(boolean.P1,value)):a;
 }
 static Theorem projected_value(CountProof*p,Symbol mapped,Symbol body,Symbol n,
- Theorem number,Theorem bound,Theorem length,Theorem fixed,bool edge){
+ Theorem number,Theorem bound,Theorem length,Theorem fixed,bool edge,bool normalized){
  DefinitionState*s=p->s;Symbol graph=require_graph_apply(s),tl=require_to_list(s),g=get_thm(bound)->x;
  Theorem mapped_bound=logic_rewrite_reverse(bound,proof_congruence(sets.In,proof_refl(n),length));
  Theorem value=bounded_value(p,mapped,n,number,mapped_bound);
  value=logic_eq_transitive(value,under(g,proof_congruence(graph,fixed,proof_refl(n))));
  value=logic_eq_transitive(value,use(list_truth(s,"list-map-value",term(boolean.Pair,X,n),body),bound));
- value=fol_align_conclusion(value,eq_value(term(p->at,mapped,n),key_projection(term(graph,unary(tl,X),n),edge)));
+ Symbol source=term(graph,unary(tl,X),n);
+ Symbol read=normalized?unary(p->norm,source):key_projection(source,edge);
+ value=fol_align_conclusion(value,eq_value(term(p->at,mapped,n),read));
  Theorem original=bounded_value(p,X,n,number,bound);
- return logic_eq_transitive(value,logic_eq_symmetry(fol_object_congruence(original,key_projection(context.Bvar0,edge))));
+ Symbol projection=normalized?body:key_projection(context.Bvar0,edge);
+ return logic_eq_transitive(value,logic_eq_symmetry(fol_object_congruence(original,projection)));
 }
 /* Counts of projected group keys are the same bounded scan. Share the index
  * and increment machinery with occurrence/intersection counts; only prove the
  * map's row equation, once, instead of unfolding it at each concrete lookup. */
-static Theorem build_group_count(void*data){
- DefinitionState*s=data;CountProof p=count_setup(s),q=p;
- q.count=four_color_encoding_require(s,AD_GROUP_MEMBER_COUNT);
- q.row=four_color_encoding_require(s,AD_GROUP_MEMBER_ROW);
+static Theorem build_mapped_key_count(DefinitionState*s,bool normalized){
+ CountProof p=count_setup(s),q=p;
+ q.count=normalized?four_color_local_bound_require(s,LB_ID_COUNT):four_color_encoding_require(s,AD_GROUP_MEMBER_COUNT);
+ q.row=normalized?four_color_local_bound_require(s,LB_ID_ROW):four_color_encoding_require(s,AD_GROUP_MEMBER_ROW);
  Symbol nx=unary(p.norm,X),u=term(q.count,nx,Y);
  char name[32];snprintf(name,sizeof(name),"%u-step",SC_OPS+AD_GROUP_MEMBER_COUNT);
  q.step=four_color_structural_law(s,name,term(q.count,unary(p.su,X),Y),update(&q,term(q.row,nx,Y),u));
  snprintf(name,sizeof(name),"%u-zero",SC_OPS+AD_GROUP_MEMBER_COUNT);
  q.zero=four_color_structural_law(s,name,term(q.count,boolean.False,Y),boolean.False);
- Symbol keys=four_color_ordered_require(s,OT_GROUP_KEYS),mapped=unary(keys,X),
-  map=require_list_map(s),body=unary(boolean.P0,context.Bvar0),tl=require_to_list(s),graph=require_graph_apply(s),
-  size=unary(p.len,X),left=term(boolean.Pair,Y,X),right=term(boolean.Pair,mapped,Y);
+ Symbol keys=normalized?four_color_natural_keys_require(s):four_color_ordered_require(s,OT_GROUP_KEYS);
+ Symbol mapped=unary(keys,X),map=require_list_map(s),body=unary(normalized?p.norm:boolean.P0,context.Bvar0),
+  tl=require_to_list(s),graph=require_graph_apply(s),size=unary(p.len,X),
+  key=normalized?unary(p.norm,Y):Y,left=term(boolean.Pair,normalized?X:Y,normalized?Y:X),right=term(boolean.Pair,mapped,key);
  (void)list_truth(s,"list-map-value",X,body);(void)list_truth(s,"list-map-valid",X,body);
  (void)list_equation(s,"list-map-length",X,body);(void)list_truth(s,"list-index-induction",X,Y);
  (void)list_truth(s,"to-list-identity",X,Y);(void)law(s,"nat-member",false,X,Y);
@@ -663,8 +746,8 @@ static Theorem build_group_count(void*data){
  Theorem bound=logic_extract(g,st.x),hyp=logic_extract(g,ih.x);
  Theorem number=use(law(s,"nat-member",false,size,n),bool_implications_conjoin(logic_from_truth(g,size_number),bound));
  number=fol_align_conclusion(number,unary(p.nat,n));
- Theorem value=projected_value(&p,mapped,body,n,number,bound,length,fixed,false);
- Theorem rows=logic_eq_argument(equality_axioms.Eq,value,Y,false);
+ Theorem value=projected_value(&p,mapped,body,n,number,bound,length,fixed,false,normalized);
+ Theorem rows=logic_eq_argument(equality_axioms.Eq,value,key,false);
  rows=logic_rewrite(rows,proof_congruence(equality_axioms.Eq,
   proof_symm(opened(p.row,n,right)),proof_symm(opened(q.row,n,left))));
  Theorem t=step_at(&q,n,left,number);Symbol acc=term(q.count,n,left),test=term(p.row,n,right);
@@ -677,14 +760,20 @@ static Theorem build_group_count(void*data){
  Theorem result=use(rule,bool_implications_conjoin(base,steps));
  result=logic_rewrite(result,chain(ite_round_definition(ctx_let(size,predicate)),fol_evaluate(size,predicate)));
  result=fol_align_conclusion(result,eq_value(term(q.count,size,left),term(p.count,size,right)));
- Theorem out=chain(opened(four_color_ordered_require(s,OT_GROUP_COUNT),X,Y),exact(logic_close(result)));
- Theorem target=opened(four_color_structure_require(s,SC_LIST_COUNT),mapped,Y);
+ Symbol full=normalized?four_color_local_index_count_require(s):four_color_ordered_require(s,OT_GROUP_COUNT);
+ Theorem out=chain(opened(full,X,Y),exact(logic_close(result)));
+ Theorem target=opened(four_color_structure_require(s,SC_LIST_COUNT),mapped,key);
  target=chain(target,proof_congruence(p.count,length,proof_refl(right)));
  out=chain(out,proof_symm(target));
  fol_operators_end(extra,5);fol_operators_end(folds,nf);return out;
 }
+static Theorem build_group_count(void*data){return build_mapped_key_count(data,false);}
+static Theorem build_normalized_count(void*data){return build_mapped_key_count(data,true);}
 Theorem four_color_projected_group_count(DefinitionState*s,Symbol lhs,Symbol rhs){
  return lemma_require("lemma.fourcolor.projected-group-count.v1",(ThmBody){lhs,rhs,X,Y},build_group_count,s);
+}
+Theorem four_color_normalized_index_count(DefinitionState*s,Symbol lhs,Symbol rhs){
+ return lemma_require("lemma.fourcolor.normalized-index-count.v1",(ThmBody){lhs,rhs,X,Y},build_normalized_count,s);
 }
 
 static Theorem select_no(Theorem no,Symbol c,Symbol a,Symbol b){
@@ -833,7 +922,7 @@ static Theorem build_edge_count(void*data){
  Theorem bound=logic_extract(g,st.x),hyp=logic_extract(g,ih.x);
  Theorem number=use(law(s,"nat-member",false,size,n),bool_implications_conjoin(logic_from_truth(g,size_number),bound));
  number=fol_align_conclusion(number,unary(p->nat,n));
- Theorem value=projected_value(p,mapped,body,n,number,bound,length,fixed,true);
+ Theorem value=projected_value(p,mapped,body,n,number,bound,length,fixed,true,false);
  Symbol entry=term(p->at,X,n),v=key_projection(entry,true),f=eq_value(v,qa),h=eq_value(v,qb),either=term(boolean.Or,f,h),
   a=term(p->count,n,da),b=term(p->count,n,db),acc=term(q.count,n,left);
  Theorem t=step_at(&q,n,left,number),row=edge_row(&q,n,entry,Y,pairs);
@@ -1039,7 +1128,7 @@ static Theorem right_concat_step(Symbol n,Theorem number,Theorem hypothesis){
  return logic_curry(logic_or_cases(alternatives,results[0],results[1]));
 }
 static Theorem build_right_concat(void*data){
- DefinitionState*s=data;RightConcat r={.p={.c=count_setup_for(s,true)}};ConcatProof*p=&r.p;CountProof*c=&p->c;
+ DefinitionState*s=data;RightConcat r={.p={.c=count_setup_for(s,true,false,false)}};ConcatProof*p=&r.p;CountProof*c=&p->c;
  p->cat=require_list_concat(s);p->sum=require_integer_add(s);p->add=four_color_structure_require(s,SC_ADD);p->closed=count_closed(c);r.full=four_color_ordered_require(s,OT_INTERSECTION);
  Symbol a=unary(boolean.P0,Y),b=unary(boolean.P1,Y),cat=term(p->cat,a,b),z=boolean.False,dis=right_disjoint(&r,Y),
   da=term(boolean.Pair,X,a),db=term(boolean.Pair,X,b),dc=term(boolean.Pair,X,cat);

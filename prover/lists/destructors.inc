@@ -76,6 +76,54 @@ static Theorem cons_normalized(void) {
   t=chain(t,proof_symm(opened(c,X,Y)));
   return proof_equation(eq_introduce(t));
 }
+static Theorem cons_concat(void) {
+  Symbol c=require_list_cons(state),catop=require_list_concat(state),a=boolean.P0,b=boolean.P1;
+  Theorem t=proof_congruence(catop,opened(c,a,b),proof_refl(Y));
+  t=chain(t,eq_law("list-concat-assoc",term(boolean.Pair,single(a),b),Y));
+  return eq_introduce(chain(t,proof_symm(opened(c,a,cat(b,Y)))));
+}
+/* Default-zero lookup is deliberately bounded: graphApply alone is arbitrary
+ * outside the domain. This law covers empty/malformed lists and short masks. */
+static Theorem bounded_false(Symbol guard,Theorem test,Symbol value) {
+  Theorem t=logic_eq_argument(conditional.Ite,test,term(boolean.Pair,value,boolean.False),false);
+  return equal_chain(t,under(guard,ite_false(value,boolean.False)));
+}
+static Theorem tail_bounded_value(void) {
+  Symbol tail=require_list_tail(state),succ=require_successor(state),rest=unary(tail,X),n=len(rest),si=unary(succ,Y),
+    g=nat(Y),empty=eq_value(len(X),boolean.False),a=at(norm(X),si),b=at(norm(rest),Y),
+    q=set_in(si,len(X)),p=set_in(Y,n);
+  FolOperator ops[]={{tail,0,1},{succ,0,1}};FolFold folds[2];fol_operators_begin(folds,2,ops);
+  Symbol h=both(g,empty);
+  Theorem zero=list_empty_from_length(state,X,logic_and_right(logic_assume(h)));
+  Theorem tz=equal_chain(under(h,proof_symm(eq_law("list-tail-normalized",X,Y))),map(tail,zero));
+  tz=equal_chain(tz,under(h,eq_law("list-tail-empty",X,Y)));
+  Theorem length=equal_chain(map(require_list_length(state),tz),under(h,eq_law("list-length-empty",X,Y)));
+  Theorem left=equal_chain(arg(sets.In,logic_and_right(logic_assume(h)),si,true),under(h,set_empty(si)));
+  Theorem right=equal_chain(arg(sets.In,length,Y,true),under(h,set_empty(Y)));
+  Theorem emptycase=equal_chain(bounded_false(h,left,a),logic_eq_symmetry(bounded_false(h,right,b)));
+  h=both(g,neg(empty));
+  Theorem parts=use("list-nonempty-decomposition",X,Y,logic_and_right(logic_assume(h)));
+  Theorem ni=logic_extract(h,g),nn=length_nat(rest,h);
+  Theorem oi=logic_and_left(fol_rewrite(ni,opened(require_natural(state),Y,Y)));
+  Theorem on=logic_and_left(fol_rewrite(nn,opened(require_natural(state),n,n)));
+  Theorem order=use_truth(set_law("ordinal-successor-comparison",Y,n),bool_implications_conjoin(oi,on));
+  Theorem test=equal_chain(arg(sets.In,logic_and_left(parts),si,true),order);
+  Theorem changed=logic_eq_argument(conditional.Ite,test,term(boolean.Pair,a,boolean.False),false);
+  Symbol yes=both(h,p),no=both(h,neg(p));
+  Theorem values=arg(require_graph_apply(state),logic_weaken(yes,logic_and_right(parts)),si,false);
+  Symbol head=at(norm(X),boolean.False);
+  values=equal_chain(values,use("list-cons-tail-value",term(boolean.Pair,head,rest),Y,logic_and_right(logic_assume(yes))));
+  Theorem pos=equal_chain(logic_weaken(yes,changed),bool_implication_transitive(logic_and_right(logic_assume(yes)),select_value(p,a,boolean.False,true)));
+  pos=equal_chain(pos,values);
+  pos=equal_chain(pos,logic_eq_symmetry(bool_implication_transitive(logic_and_right(logic_assume(yes)),select_value(p,b,boolean.False,true))));
+  Theorem negcase=equal_chain(logic_weaken(no,changed),bool_implication_transitive(logic_and_right(logic_assume(no)),select_value(p,a,boolean.False,false)));
+  negcase=equal_chain(negcase,logic_eq_symmetry(bool_implication_transitive(logic_and_right(logic_assume(no)),select_value(p,b,boolean.False,false))));
+  Theorem nonempty=logic_or_cases(logic_from_truth(h,proof_symm(bool_or_complement(p))),pos,negcase);
+  Symbol target=eq_value(ite(q,a,boolean.False),ite(p,b,boolean.False));
+  emptycase=match(emptycase,target);nonempty=match(nonempty,target);
+  Theorem result=logic_or_cases(logic_from_truth(g,proof_symm(bool_or_complement(empty))),emptycase,nonempty);
+  fol_operators_end(folds,2);return result;
+}
 
 /* A list is used as an indexed function, without exposing its graph data. */
 static Theorem cons_tail_value(void) {
@@ -256,4 +304,38 @@ static Theorem nonempty_decomposition(void){
   logic_from_truth(g,truth("list-cons-valid",d.head,d.tail)),sizes,decomposition_value,&d);
  Theorem shorter=equal_chain(logic_eq_symmetry(d.predecessor),map(succ,logic_eq_symmetry(d.tail_length)));
  Theorem result=bool_implications_conjoin(shorter,equality);fol_fold_end(&tailfold);return result;
+}
+static Theorem tail_length_shorter(void){
+ fol_prove_unary(require_list_length(state));fol_prove_unary(require_list_tail(state));
+ Symbol m=len(unary(require_list_tail(state),X)),n=len(X),g=neg(eq_value(n,boolean.False));
+ Theorem size=logic_and_left(use("list-nonempty-decomposition",X,Y,logic_assume(g)));
+ size=match(size,eq_value(n,unary(require_successor(state),m)));
+ Theorem member=chain(proof_congruence(sets.In,proof_refl(m),opened(require_successor(state),m,m)),set_insert_membership(m,m,m));
+ Symbol atom=set_in(m,m);
+ member=chain(member,proof_congruence(boolean.Or,proof_refl(atom),proof_equation_symm(eq_reflexive(m))));
+ member=chain(member,boolean_equation(term(boolean.Or,atom,boolean.True),boolean.True,1,&atom));
+ Theorem result=logic_from_truth(g,proof_symm(member));
+ return logic_eq_rewrite(result,arg(sets.In,logic_eq_symmetry(size),m,true));
+}
+static Theorem tail_length_bound(void){
+ fol_prove_unary(require_list_length(state));fol_prove_unary(require_list_tail(state));
+ Symbol tail=require_list_tail(state),m=len(unary(tail,X)),n=len(X),empty=eq_value(n,boolean.False),g=neg(empty);
+ Theorem normalized=list_empty_from_length(state,X,logic_assume(empty));
+ Theorem t=equal_chain(under(empty,proof_symm(eq_law("list-tail-normalized",X,Y))),map(tail,normalized));
+ t=equal_chain(t,under(empty,eq_law("list-tail-empty",X,Y)));
+ t=equal_chain(map(require_list_length(state),t),under(empty,eq_law("list-length-empty",X,Y)));
+ Theorem yes=logic_from_truth(empty,proof_equation(set_empty_subset(n)));
+ yes=match(yes,set_subset(boolean.False,n));
+ yes=logic_eq_rewrite(yes,arg(sets.Subset,logic_eq_symmetry(t),n,false));
+ Theorem size=logic_and_left(use("list-nonempty-decomposition",X,Y,logic_assume(g)));
+ size=match(size,eq_value(n,unary(require_successor(state),m)));
+ Symbol w=set_subset_witness(m,n),h=both(g,set_in(w,m));
+ Theorem inside=logic_or_intro(logic_and_right(logic_assume(h)),eq_value(w,m),false);
+ Theorem successor=chain(proof_congruence(sets.In,proof_refl(w),opened(require_successor(state),m,m)),set_insert_membership(w,m,m));
+ inside=logic_rewrite_reverse(inside,successor);
+ inside=logic_eq_rewrite(inside,arg(sets.In,logic_eq_symmetry(logic_weaken(h,size)),w,true));
+ Theorem no=set_subset_intro(m,n,logic_curry(inside));
+ yes=match(yes,set_subset(m,n));no=match(no,set_subset(m,n));
+ return logic_close(logic_or_cases(logic_from_truth(boolean.True,proof_symm(bool_or_complement(empty))),
+   logic_weaken(both(boolean.True,empty),yes),logic_weaken(both(boolean.True,g),no)));
 }

@@ -55,7 +55,7 @@ static Theorem fc_successor(Symbol n,Theorem natural){
  return fc_eq_chain(fc_under(get_thm(natural)->x,opened(require_natural_successor(state),n,n)),fol_object_congruence(normal,succ(context.Bvar0)));
 }
 static Theorem fc_induction_step(Symbol n,Theorem number,Theorem hypothesis){
- Symbol g=get_thm(number)->x,z=boolean.False,predicate=Y,old=set_select(n,predicate),next=set_select(succ(n),predicate),
+ Symbol g=get_thm(number)->x,z=boolean.False,predicate=Y,old=set_select(n,predicate),
   inserted=set_union2(old,set_singleton(n)),value=ctx_let(n,predicate),c=ite_round(value),r=fc_count(n,predicate),nr=fc_count(succ(n),predicate),
   ns=unary(require_natural_successor(state),r);
  hypothesis=matched(hypothesis,fc_claim(n,predicate));Theorem finite=logic_and_left(hypothesis),ih=logic_and_right(hypothesis);
@@ -93,7 +93,8 @@ static Theorem fc_induction_step(Symbol n,Theorem number,Theorem hypothesis){
  Theorem cases=logic_from_truth(g,proof_symm(boolean_equation(alternatives,boolean.True,1,&c)));
  return logic_or_cases(cases,result[1],result[0]);
 }
-static Theorem natural_filter_count(void){
+static Theorem natural_filter_data_build(void*unused){
+ (void)unused;
  FolOperator ops[]={{require_select(state),2,2},{require_cardinality(state),0,1},{require_natural_recursion(state),2,2},
   {require_natural_successor(state),0,1},{require_successor(state),0,1},{require_natural(state),0,1},{require_to_nat(state),0,1}};
  FolFold folds[7];fol_operators_begin(folds,7,ops);
@@ -109,8 +110,110 @@ static Theorem natural_filter_count(void){
  Symbol n=unary(require_to_nat(state),X);
  Theorem at=fol_all_eliminate(logic_from_truth(boolean.True,all),n);
  at=apply(at,logic_from_truth(boolean.True,fc_law("to-nat-closed",true,X,Y)));
- Theorem out=proof_equation(logic_close(logic_and_right(at)));
+ at=matched(at,fc_claim(n,Y));
+ Theorem out=proof_equation(logic_close(at));
  fol_operators_end(folds,7);return out;
+}
+static Theorem natural_filter_data(void){
+ Symbol n=unary(require_to_nat(state),X);
+ return lemma_require("cardinality.natural-filter-data.v1",(ThmBody){boolean.True,fc_claim(n,Y),X,Y},natural_filter_data_build,NULL);
+}
+static Theorem natural_filter_count(void){
+ return logic_close(logic_and_right(logic_from_truth(boolean.True,natural_filter_data())));
+}
+static Theorem natural_filter_valid(void){
+ return logic_close(logic_and_left(logic_from_truth(boolean.True,natural_filter_data())));
+}
+
+/* Removing the first test from a finite count. The proof commutes two
+ * conditional increments, rather than splitting on all predicate values. */
+static Symbol fc_shift(Symbol p){return ctx_let(succ(context.Bvar0),fc_rebase(p));}
+static Symbol fc_increment(Symbol c,Symbol value){
+ return ite(c,unary(require_natural_successor(state),value),value);
+}
+static Theorem fc_increment_commute(Symbol c,Symbol d,Symbol value){
+ Symbol op=require_natural_successor(state),next=unary(op,value),twice=unary(op,next);
+ Theorem left=ite_rewrite(proof_refl(c),fol_ite_argument(op,d,next,value,X,false),proof_refl(fc_increment(d,value)));
+ left=fc_chain(left,ite_interchange(c,d,twice,next,next,value));
+ Theorem right=ite_rewrite(proof_refl(d),fol_ite_argument(op,c,next,value,X,false),proof_refl(fc_increment(c,value)));
+ return fc_chain(left,proof_symm(right));
+}
+static Theorem fc_count_next(Symbol n,Symbol predicate,Theorem number){
+ Theorem t=fc_use(fc_law("nat-recursion-successor",false,fc_pair(boolean.False,n),fc_step(predicate)),number);
+ return fc_eq_chain(t,fc_under(get_thm(number)->x,fol_value(fc_pair(n,fc_count(n,predicate)),fc_step(predicate))));
+}
+static Symbol fc_shift_claim(Symbol n,Symbol p){
+ return eq_value(fc_count(succ(n),p),fc_increment(ctx_let(boolean.False,p),fc_count(n,fc_shift(p))));
+}
+static Theorem fc_shift_step(Symbol n,Theorem number,Theorem hypothesis){
+ Symbol g=get_thm(number)->x,p=Y,head=ctx_let(boolean.False,p),test=ctx_let(succ(n),p),
+  tail=fc_count(n,fc_shift(p)),op=require_natural_successor(state);
+ hypothesis=matched(hypothesis,fc_shift_claim(n,p));
+ Theorem sn=fc_use(fc_law("nat-successor",false,n,Y),number);
+ Theorem left=fc_count_next(succ(n),p,sn);
+ left=fc_eq_chain(left,fol_object_congruence(hypothesis,fc_increment(ctx_lift(test),context.Bvar0)));
+ left=fc_eq_chain(left,fc_under(g,fc_increment_commute(test,head,tail)));
+ Theorem right=fc_count_next(n,fc_shift(p),number);
+ right=fc_eq_chain(right,fc_under(g,ite_rewrite(fol_value(n,fc_shift(p)),proof_refl(unary(op,tail)),proof_refl(tail))));
+ right=fol_object_congruence(right,fc_increment(ctx_lift(head),context.Bvar0));
+ return fc_eq_chain(left,logic_eq_symmetry(right));
+}
+static Theorem fc_count_as_cardinal(Symbol n,Symbol p,Theorem number){
+ Symbol g=get_thm(number)->x;
+ Theorem normal=fc_use(fc_law("to-nat-identity",true,n,Y),number);
+ Theorem t=fc_under(g,fc_exact(fc_cardinal("natural-filter-count",n,p)));
+ Symbol body=cardinality(set_select(context.Bvar0,fc_rebase(p)));
+ t=fc_eq_chain(logic_eq_symmetry(fol_object_congruence(normal,body)),t);
+ return fc_eq_chain(t,fol_object_congruence(normal,fc_count(context.Bvar0,fc_rebase(p))));
+}
+static Theorem natural_filter_shift(void){
+ Symbol z=boolean.False,p=Y,op=require_natural_successor(state),rec=require_natural_recursion(state);
+ FolOperator ops[]={{require_select(state),2,2},{require_cardinality(state),0,1},
+  {rec,2,2},{op,0,1},{require_successor(state),0,1},{require_natural(state),0,1},{require_to_nat(state),0,1}};
+ FolFold folds[7],data;fol_operators_begin(folds,7,ops);fol_fold_function_data_begin(&data,rec);
+ Theorem number=logic_from_truth(boolean.True,fc_law("nat-zero",false,X,Y));
+ Theorem zero=fc_exact(fc_law("nat-recursion-zero",false,z,fc_step(p))),
+  shifted=fc_exact(fc_law("nat-recursion-zero",false,z,fc_step(fc_shift(p))));
+ Theorem base=fc_exact(logic_close(fc_count_next(z,p,number)));
+ base=fc_chain(base,ite_rewrite(proof_refl(ctx_let(z,p)),proof_diagonal_congruence(op,zero),zero));
+ Theorem rhs=ite_rewrite(proof_refl(ctx_let(z,p)),proof_diagonal_congruence(op,shifted),shifted);
+ base=fc_chain(base,proof_symm(rhs));
+ Theorem all=arithmetic_natural_induction(state,fc_shift_claim(context.Bvar0,fc_rebase(p)),
+   proof_equation(eq_introduce(base)),fc_shift_step,require_to_nat(state));
+ Symbol g=unary(require_natural(state),X);
+ Theorem natural=logic_assume(g),at=fol_all_eliminate(logic_from_truth(g,all),X);
+ at=fol_apply_bounded(at,natural,NULL);at=matched(at,fc_shift_claim(X,p));
+ Theorem next=fc_use(fc_law("nat-successor",false,X,Y),natural);
+ Theorem result=fc_eq_chain(fc_count_as_cardinal(succ(X),p,next),at);
+ Theorem tail=fc_count_as_cardinal(X,fc_shift(p),natural);
+ result=fc_eq_chain(result,fol_object_congruence(logic_eq_symmetry(tail),fc_increment(ctx_lift(ctx_let(z,p)),context.Bvar0)));
+ fol_fold_end(&data);fol_operators_end(folds,7);return result;
+}
+static Theorem natural_filter_successor(void){
+ Symbol g=unary(require_natural(state),X),p=Y,rec=require_natural_recursion(state);
+ FolOperator ops[]={{require_select(state),2,2},{require_cardinality(state),0,1},
+  {rec,2,2},{require_natural_successor(state),0,1},{require_successor(state),0,1},
+  {require_natural(state),0,1},{require_to_nat(state),0,1}};
+ FolFold folds[7],data;fol_operators_begin(folds,7,ops);fol_fold_function_data_begin(&data,rec);
+ Theorem number=logic_assume(g),next=fc_use(fc_law("nat-successor",false,X,Y),number);
+ Theorem result=fc_eq_chain(fc_count_as_cardinal(succ(X),p,next),fc_count_next(X,p,number));
+ Theorem old=fc_count_as_cardinal(X,p,number);
+ result=fc_eq_chain(result,fol_object_congruence(logic_eq_symmetry(old),fc_increment(ctx_lift(ctx_let(X,p)),context.Bvar0)));
+ fol_fold_end(&data);fol_operators_end(folds,7);return result;
+}
+static Theorem natural_filter_restrict(void){
+ Symbol n=unary(boolean.P0,Y),p=unary(boolean.P1,Y),g=and(unary(require_natural(state),n),set_subset(n,X)),
+   selected=set_select(n,p),nc=require_nat_cardinality(state);
+ FolOperator ops[]={{require_select(state),2,2},{require_cardinality(state),0,1},{nc,0,1},{require_natural(state),0,1},{require_to_nat(state),0,1}};
+ FolFold folds[5];fol_operators_begin(folds,5,ops);
+ Theorem normal=fc_use(fc_law("to-nat-identity",true,n,Y),logic_and_left(logic_assume(g)));
+ Theorem finite=logic_from_truth(g,fc_cardinal("natural-filter-valid",n,p));
+ finite=fc_rewrite(finite,fol_object_congruence(normal,is_finite(set_select(context.Bvar0,fc_rebase(p)))));
+ Theorem same=bool_implication_transitive(logic_and_right(logic_assume(g)),set_select_restrict(n,X,p));
+ Theorem result=fol_object_congruence(same,unary(nc,context.Bvar0));
+ result=fc_eq_chain(result,fc_under(g,opened(nc,selected,selected)));
+ result=fc_eq_chain(result,fc_use(fc_law("to-nat-identity",true,cardinality(selected),Y),finite));
+ fol_operators_end(folds,5);return result;
 }
 
 /* This is a finite-function fact, independent of sorting, counters, or graph

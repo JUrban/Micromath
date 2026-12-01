@@ -8,21 +8,42 @@ extern "C" {
 #include "prover/core/recipes.h"
 #include "prover/logic/ite.h"
 #include "prover/logic/bool.h"
+#include "prover/logic/fol.h"
 }
 namespace fourcolor {
 namespace {
 Symbol P(Symbol a,Symbol b){return term(boolean.Pair,a,b);}
 Symbol R(Symbol a){return unary(conditional.RoundBool,a);}
+Symbol B(Symbol a,Symbol b){return term(boolean.And,a,b);}
+}
+Theorem scalar_select(Theorem equation,Theorem condition){
+ Theorem definition=theory_node(get_thm(equation)->f).definition;
+ theory_require(definition,"scalar selection definition");
+ ThmBody select=*get_thm(definition);
+ Theorem pair=theory_node(select.y).definition;
+ theory_require(select.f==conditional.Ite&&pair,"scalar selection branches");
+ ThmBody branches=*get_thm(pair);
+ theory_require(branches.f==boolean.Pair,"scalar selection pair");
+ Theorem test=proof_equation(condition);
+ theory_require(get_thm(test)->out==boolean.True,"checked scalar condition");
+ test=proof_trans(test,fol_equal(get_thm(test)->f,select.x));
+ Theorem value=proof_congruence(conditional.Ite,proof_symm(test),proof_refl(select.y));
+ return proof_trans(proof_trans(equation,value),ite_true(branches.x,branches.y));
 }
 ScalarCountLaws declare_scalar_count_laws(DefinitionState*s,ScalarCountAdmission admit){
  ScalarCountLaws z{};z.add=four_color_structure_require(s,SC_ADD);z.upper=require_pattern_count_upper(s);
- z.succ=require_natural_successor(s);z.nat=require_to_nat(s);
+ z.succ=require_natural_successor(s);z.nat=require_to_nat(s);z.natural=require_natural(s);
  Symbol zero=boolean.False,one=unary(z.succ,zero);
+ auto N=[&](Symbol x){return unary(z.natural,x);};
+ auto when=[&](Symbol original,Symbol result,Symbol condition,const char*name){
+  return admit(original,conditional.Ite,condition,P(result,original),name);
+ };
  z.bit=admit(boolean.True,z.upper,R(X),one,"count indicator upper (global)");
  Symbol a=unary(boolean.P0,X),b=unary(boolean.P1,X),k=unary(boolean.P0,Y),l=unary(boolean.P1,Y);
  Symbol result=term(z.upper,term(z.add,a,b),term(z.add,k,l));
  Symbol premise=term(boolean.And,term(z.upper,a,k),term(z.upper,b,l));
- z.join=admit(result,boolean.Or,premise,result,"count sum upper (global)");
+ Symbol types=B(B(N(a),N(b)),B(N(k),N(l)));
+ z.join=when(result,boolean.True,B(types,premise),"count sum upper (global)");
  Symbol sum=term(z.add,R(X),R(Y)),value=R(term(boolean.Or,X,Y));
  Symbol chosen=term(conditional.Ite,term(boolean.And,X,Y),P(sum,value));
  z.exclusive=admit(chosen,z.add,R(X),R(Y),"count exclusive sum (global)");
@@ -30,15 +51,23 @@ ScalarCountLaws declare_scalar_count_laws(DefinitionState*s,ScalarCountAdmission
  Symbol sx=unary(z.succ,X);
  z.norm_succ=admit(sx,z.nat,sx,sx,"count natural successor (global)");
  z.add_zero=admit(unary(z.nat,Y),z.add,zero,Y,"count add zero (global)");
- z.add_succ=admit(unary(z.succ,term(z.add,X,Y)),z.add,sx,Y,"count add successor (global)");
- z.commute=admit(term(z.add,Y,X),z.add,X,Y,"count sum commutativity (global)");
+ z.add_succ=admit(unary(z.succ,term(z.add,unary(z.nat,X),Y)),z.add,sx,Y,"count add successor (global)");
+ z.commute=when(term(z.add,Y,X),term(z.add,X,Y),B(N(X),N(Y)),"count sum commutativity (global)");
  Symbol h=unary(boolean.P0,X),tail=unary(boolean.P1,X);
- z.associate=admit(term(z.add,h,term(z.add,tail,Y)),z.add,term(z.add,h,tail),Y,"count sum associativity (global)");
+ z.associate=when(term(z.add,h,term(z.add,tail,Y)),term(z.add,term(z.add,h,tail),Y),
+  B(B(N(h),N(tail)),N(Y)),"count sum associativity (global)");
+ Symbol normalized=unary(z.nat,X),round=R(X);
+ z.normalized_natural=admit(boolean.True,z.natural,normalized,normalized,"count normalized natural (global)");
+ z.rounded_natural=admit(boolean.True,z.natural,round,round,"count rounded natural (global)");
+ Symbol typed=B(N(X),N(Y)),sum_nat=N(term(z.add,X,Y));
+ z.sum_natural=admit(boolean.True,boolean.Impl,typed,sum_nat,"count addition natural (global)");
  return z;
 }
 struct ScalarCounts::Impl {
  ScalarCountLaws laws;CubeFacts&cubes;std::vector<ScalarCountNode>nodes;
  std::vector<Symbol>numbers{boolean.False};std::map<unsigned,Theorem>normal;
+ std::map<Symbol,unsigned>numeral_indices{{boolean.False,0}};
+ std::map<Symbol,Theorem>number_facts;
  std::map<std::pair<unsigned,unsigned>,Theorem>sums;
  std::map<int,Theorem>values,bounds;
  std::map<int,Theorem>loose_bounds;
@@ -46,23 +75,61 @@ struct ScalarCounts::Impl {
  struct Normal {std::vector<Symbol>leaves;Symbol sum;Theorem equation;};
  std::map<int,Normal>normals;
  std::map<std::pair<Symbol,Symbol>,Normal>merges;
- Theorem tt=0,ortrue=0;ProofConstructorScope scope{};bool started=false;
+ Theorem tt=0;ProofConstructorScope scope{};bool started=false;
  Impl(ScalarCountLaws l,CubeFacts&c):laws(l),cubes(c){}
- Symbol number(unsigned n){theory_require(n<=4096,"count numeral budget");while(numbers.size()<=n)numbers.push_back(unary(laws.succ,numbers.back()));return numbers[n];}
+ Symbol number(unsigned n){theory_require(n<=4096,"count numeral budget");while(numbers.size()<=n){
+  Symbol next=unary(laws.succ,numbers.back());numeral_indices.emplace(next,numbers.size());numbers.push_back(next);
+ }return numbers[n];}
  Symbol add(Symbol a,Symbol b){return term(laws.add,a,b);}
  void prepare(){if(started)return;started=true;proof_constructors_begin(&scope);
-  for(Symbol f:{laws.add,laws.upper,laws.succ,laws.nat,conditional.RoundBool,conditional.Ite,boolean.And,boolean.Or,boolean.Not,boolean.Pair})proof_recipes_add_constructor(f);
+  for(Symbol f:{laws.add,laws.upper,laws.succ,laws.nat,laws.natural,conditional.RoundBool,conditional.Ite,boolean.And,boolean.Or,boolean.Not,boolean.Pair})proof_recipes_add_constructor(f);
   tt=theory_retain(proof_as_application(proof_symm(bool_and_idempotent(boolean.True)),boolean.And,boolean.True,boolean.True));
-  Theorem comm=proof_equation(proof_application_instantiate_facts(proof_as_application(bool_or_commutative(boolean.True,X),boolean.Or,X,boolean.True),X,Y,0,nullptr));
-  ortrue=theory_retain(proof_as_application(proof_symm(proof_trans(comm,bool_or_true(X))),boolean.Or,boolean.True,X));
  }
  Theorem nat(unsigned n){auto hit=normal.find(n);if(hit!=normal.end())return hit->second;
   Theorem t=n?proof_application_instantiate_facts(laws.norm_succ,number(n-1),Y,0,nullptr):laws.norm_zero;
   return normal[n]=theory_retain(t);
  }
+ Theorem conjunct(Theorem left,Theorem right){
+  Theorem a=proof_equation(left),b=proof_equation(right);
+  return proof_trans(proof_equation(tt),proof_congruence(boolean.And,a,b));
+ }
+ Theorem natural(Symbol value){
+  auto cached=number_facts.find(value);if(cached!=number_facts.end())return cached->second;
+  ScratchMark mark=theory_scratch_mark();Theorem result;
+  auto numeral=numeral_indices.find(value);
+  if(numeral!=numeral_indices.end()){
+   Theorem normal=nat(numeral->second);
+   result=proof_application_instantiate_facts(laws.normalized_natural,value,Y,1,&normal);
+  }else{
+   Theorem definition=theory_node(value).definition;
+   theory_require(definition,"scalar natural constructor");
+   ThmBody call=*get_thm(definition);
+   if(call.f==conditional.RoundBool){
+    result=proof_application_instantiate_facts(laws.rounded_natural,call.x,Y,0,nullptr);
+   }else{
+    theory_require(call.f==laws.add,"scalar sum constructor");
+    Theorem left=natural(call.x),right=natural(call.y);
+    Theorem premise=conjunct(left,right);
+    Theorem rule=proof_application_instantiate_facts(laws.sum_natural,call.x,call.y,0,nullptr);
+    result=bool_apply_implication(rule,premise);
+   }
+  }
+  result=proof_equation(result);
+  result=proof_trans(result,fol_equal(get_thm(result)->f,unary(laws.natural,value)));
+  result=proof_as_application(result,laws.natural,value,value);
+  result=theory_retain(result);number_facts[value]=result;theory_scratch_reset(mark);return result;
+ }
+ Theorem sum_types(Symbol a,Symbol b,unsigned k,unsigned l){
+  ScratchMark mark=theory_scratch_mark();
+  Theorem left=natural(a),right=natural(b),k_nat=natural(number(k)),l_nat=natural(number(l));
+  return theory_scratch_return(mark,conjunct(conjunct(left,right),conjunct(k_nat,l_nat)));
+ }
  Theorem plus(unsigned a,unsigned b){auto key=std::make_pair(a,b);auto hit=sums.find(key);if(hit!=sums.end())return hit->second;
-  ScratchMark mark=theory_scratch_mark();Theorem fact=a?plus(a-1,b):nat(b);
-  Theorem t=proof_application_instantiate_facts(a?laws.add_succ:laws.add_zero,a?number(a-1):Symbol(X),number(b),1,&fact);
+  ScratchMark mark=theory_scratch_mark();
+  Theorem facts[2];
+  facts[0]=a?nat(a-1):nat(b);
+  if(a)facts[1]=plus(a-1,b);
+  Theorem t=proof_application_instantiate_facts(a?laws.add_succ:laws.add_zero,a?number(a-1):Symbol(X),number(b),a?2:1,facts);
   ThmBody h=*get_thm(t);theory_require(h.out==number(a+b)&&h.f==laws.add&&h.x==number(a)&&h.y==number(b),"count numeral addition");
   t=theory_retain(t);sums[key]=t;theory_scratch_reset(mark);return t;
  }
@@ -96,13 +163,12 @@ struct ScalarCounts::Impl {
  Theorem join(Theorem left,Theorem right,unsigned k,unsigned l){prepare();
   ThmBody a=*get_thm(left),b=*get_thm(right);
   theory_require(a.out==boolean.True&&b.out==boolean.True&&a.f==laws.upper&&b.f==laws.upper&&a.y==number(k)&&b.y==number(l),"count sum premise shape");
-  ScratchMark mark=theory_scratch_mark();Theorem arithmetic=plus(k,l);
-  Theorem facts[]={left,right,tt,arithmetic};
-  Theorem step=proof_application_instantiate_facts(laws.join,P(a.x,b.x),P(a.y,b.y),4,facts);
-  ThmBody h=*get_thm(step);theory_require(h.f==boolean.Or&&h.x==boolean.True&&h.y==h.out,"count sum conditional rule");
-  Theorem yes=proof_application_instantiate_facts(ortrue,h.out,Y,0,nullptr);
-  Theorem result=proof_trans(proof_equation(yes),proof_symm(proof_equation(step)));
-  result=proof_as_application(result,laws.upper,add(a.x,b.x),number(k+l));
+  ScratchMark mark=theory_scratch_mark();
+  Theorem typed=sum_types(a.x,b.x,k,l);
+  Theorem condition=conjunct(typed,conjunct(left,right));
+  Theorem step=proof_equation(proof_application_instantiate_facts(laws.join,P(a.x,b.x),P(a.y,b.y),0,nullptr));
+  Theorem result=proof_as_application(proof_symm(scalar_select(step,condition)),laws.upper,add(a.x,b.x),add(a.y,b.y));
+  result=proof_rewrite_arguments(result,proof_refl(add(a.x,b.x)),proof_equation_symm(plus(k,l)));
   return theory_scratch_return(mark,result);
  }
  Symbol spine(const std::vector<Symbol>&v,size_t start=0){
@@ -117,13 +183,15 @@ struct ScalarCounts::Impl {
   if(a.front()>b.front()){
    Normal reversed=merge(b,a);
    Theorem comm=proof_equation(proof_application_instantiate_facts(laws.commute,as,bs,0,nullptr));
-   eq=proof_trans(reversed.equation,comm);
+   eq=proof_trans(reversed.equation,scalar_select(comm,conjunct(natural(as),natural(bs))));
   }else if(a.size()==1)eq=proof_refl(add(as,bs));
   else{
    std::vector<Symbol>tail(a.begin()+1,a.end());Normal rest=merge(tail,b);
    Theorem lifted=proof_congruence(laws.add,proof_refl(a.front()),rest.equation);
-   Theorem assoc=proof_equation(proof_application_instantiate_facts(laws.associate,P(a.front(),spine(tail)),bs,0,nullptr));
-   eq=proof_trans(lifted,assoc);
+   Symbol head=a.front(),suffix=spine(tail);
+   Theorem assoc=proof_equation(proof_application_instantiate_facts(laws.associate,P(head,suffix),bs,0,nullptr));
+   Theorem condition=conjunct(conjunct(natural(head),natural(suffix)),natural(bs));
+   eq=proof_trans(lifted,scalar_select(assoc,condition));
   }
   Symbol result=spine(sorted);ThmBody h=*get_thm(eq);
   theory_require(h.out==result&&h.f==add(as,bs)&&h.x==X&&h.y==Y,"count merge exact endpoints");
@@ -145,11 +213,11 @@ struct ScalarCounts::Impl {
   return theory_scratch_return(mark,result);
  }
  ~Impl(){for(auto&kv:normal)theory_release(kv.second);for(auto&kv:sums)theory_release(kv.second);for(auto&kv:values)theory_release(kv.second);for(auto&kv:bounds)theory_release(kv.second);
+  for(auto&kv:number_facts)theory_release(kv.second);
   for(auto&kv:loose_bounds)theory_release(kv.second);
   for(auto&kv:normals)theory_release(kv.second.equation);
   for(auto&kv:merges)theory_release(kv.second.equation);
   if(tt)theory_release(tt);
-  if(ortrue)theory_release(ortrue);
   if(started)proof_constructors_end(&scope);}
 };
 ScalarCounts::ScalarCounts(ScalarCountLaws l,CubeFacts&c):p(new Impl(l,c)){} ScalarCounts::~ScalarCounts()=default;
@@ -164,6 +232,8 @@ void ScalarCounts::prepare(){p->prepare();}
 Theorem ScalarCounts::group(int i){return p->group(i);}
 Theorem ScalarCounts::loose(int i){return p->loose(i);}
 Theorem ScalarCounts::plus(unsigned a,unsigned b){p->prepare();return p->plus(a,b);}
+Theorem ScalarCounts::normalize_number(unsigned n){p->prepare();return p->nat(n);}
+Theorem ScalarCounts::sum_types(Symbol a,Symbol b,unsigned k,unsigned l){p->prepare();return p->sum_types(a,b,k,l);}
 Theorem ScalarCounts::add(Theorem a,Theorem b,unsigned k,unsigned l){return p->join(a,b,k,l);}
 Theorem ScalarCounts::rearrange(int a,int b){return p->rearrange(a,b);}
 }

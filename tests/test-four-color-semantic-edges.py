@@ -41,7 +41,7 @@ with tempfile.TemporaryDirectory(prefix='semantic-edges-', dir=BASE) as tmp:
         if inventory is None:
             inventory = declared
         assert declared == inventory, 'mathematical prefix must be graph independent'
-        assert r['admissions'] == 3, r  # two existing soundness laws + one fixed transport
+        assert r['admissions'] == 0, r
         assert r['edges'] == len(graph['edges']), (name, r)
         assert r['clauses'] == 4 * (len(graph['edges']) + len(graph['contract'])), (name, r)
         assert b'challenge proven' in run([ROOT / 'check-solution', prefix.with_suffix('.umd'), prefix.with_suffix('.ump')]).stdout
@@ -56,4 +56,4 @@ with tempfile.TemporaryDirectory(prefix='semantic-edges-', dir=BASE) as tmp:
     assert invalid.returncode and b'semantic edge query rejected' in invalid.stderr, invalid.stderr[-4000:]
 (BASE / 'semantic-edges-results.json').write_text(json.dumps(reports, indent=2) + '\n')
 print('Semantic edge compiler: cf001/cf004/cf219; all edge/contraction rows from '
-      'actual encoded graphs; both checkers; nonedge rejected; three fixed mathematical assumptions.')
+      'actual encoded graphs; both checkers; nonedge rejected; zero fixed mathematical assumptions.')

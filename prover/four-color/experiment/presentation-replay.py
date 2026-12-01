@@ -70,6 +70,7 @@ def check_cases_locked(cases,search,out,a,*,reference_subtree=None,proposal_seco
         r.update(pivot_strategy=getattr(a,'pivot','terminal'),proposal_seconds=proposal_seconds,typed_ranges=a.typed_ranges,direct=not a.legacy,reference_base=a.reference_base,scoped=a.scoped,raw_export=not a.optimized,reference_subtree=reference_subtree,search=search,resources=usage,certificate_bytes=measured['certificate_bytes'],snapshot_bytes=prefix.with_suffix('.umd').stat().st_size,certificate_sha256=measured['certificate_sha256'],snapshot_sha256=runner.digest(prefix.with_suffix('.umd')),input_sha256=runner.digest(d/'input'),binary_sha256=binary_hash,streamed=streamed)
         r['resource_limits']=dict(memory_mib=memory,seconds=seconds)
         r['signed_bounds']=getattr(a,'signed_bounds',False)
+        r['native_only']=bool(os.getenv('MM4CT_STRICT_NATIVE'))
         r['proof_window_steps']=getattr(a,'proof_window_steps',None)
         r['native_options']={name:bool(os.getenv(name)) for name in (
             'MM4CT_PROFILE_DIRECT','MM4CT_VERIFY_LIST_RECIPES','MM4CT_BALANCED_BOXES',
@@ -88,14 +89,22 @@ def check_cases_locked(cases,search,out,a,*,reference_subtree=None,proposal_seco
             r['kernel_check']=runner.timed([ROOT/'check-solution',prefix.with_suffix('.umd'),prefix.with_suffix('.ump')],out/'kernel-check',memory,seconds)
             shutil.copyfile(prefix.with_suffix('.umd'),d/'challenge.umd')
             with prefix.with_suffix('.ump').open('rb') as proof:r['independent_check']=runner.timed([BASE/'independent-check'],out/'independent-check',memory,seconds,cwd=d,stdin=proof)
+            if r['signed_bounds']:
+                r['native_imports']=module('certificate-imports').audit(prefix)
         for label in ['kernel-check','independent-check']:assert 'challenge proven' in (out/(label+'.log')).read_text()
-        with gzip.open(out/'assumptions.txt.gz','wb') as f:f.write(prefix.with_suffix('.assumptions').read_bytes())
+        assumptions=prefix.with_suffix('.assumptions').read_bytes()
+        with gzip.open(out/'assumptions.txt.gz','wb') as f:f.write(assumptions)
         shutil.copyfile(prefix.with_suffix('.costs.tsv'),out/'costs.tsv')
         for suffix in ('components.tsv','native-costs.tsv','consumers.tsv','cache-trim.tsv'):
             report=prefix.with_suffix('.'+suffix)
             if report.exists():shutil.copyfile(report,out/suffix)
-        r['scope']=('Complete presentation: configuration exclusions imply no positive-charge hub of this degree; initial-part adequacy remains fixed global mathematics.' if getattr(a,'whole_presentation',False) else 'Scoped subtree: source exclusions imply forced(rootBase,rootBox) implies successful(rootBase). The root forcing hypothesis is retained.' if a.scoped else 'Complete complementary subtree: nonpositive map charge under its root part and configuration exclusions.')+' Fixed generic mathematics remains admitted; configuration exclusions are not proved here.'
+        r['scope']=('Configuration exclusions imply no positive-charge hub of the checked degree.' if getattr(a,'whole_presentation',False) else 'The scoped subtree proves success under source exclusions and the root forcing hypothesis.' if a.scoped else 'The subtree proves nonpositive map charge under its root part and configuration exclusions.')
+        if r['admissions']:
+            r['scope']+=' See the native import audit and prefix inventory for the fixed assumptions.'
         (out/'summary.json').write_text(json.dumps(r,indent=2)+'\n')
+        if r['native_only'] and (r['admissions'] or assumptions.strip() or
+                any(r.get('native_imports',{}).values())):
+            raise RuntimeError('signed presentation has a fixed schema in its prefix or proof')
     return r
 
 def main():
@@ -124,7 +133,7 @@ def main():
         if a.proof_window_steps<=0 or a.optimized:p.error('positive window, without --optimized')
         os.environ['MICROMATH_PROOF_WINDOW_STEPS']=str(a.proof_window_steps)
     if a.signed_bounds:
-        selected=module('bound-options').signed_environment(integrated=True)
+        selected=module('bound-options').signed_environment(integrated=True,native_only=not a.legacy)
         os.environ.clear();os.environ.update(selected)
     a.binary=a.binary.resolve()
     if a.from_plan:a.whole_presentation=True

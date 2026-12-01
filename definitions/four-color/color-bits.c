@@ -15,6 +15,11 @@ static Symbol low(DefinitionState*s){return bit(s,false);}
 static Symbol high(DefinitionState*s){return bit(s,true);}
 GET(require_color_low,"colorLow",1,low)
 GET(require_color_high,"colorHigh",1,high)
+static Symbol from_bits(DefinitionState*s) {
+  Operations o=operations(s);Symbol two=four_color_digit(s,2),three=four_color_digit(s,3);
+  return E(ITE(R(Y),ITE(R(X),R(three),R(two)),ITE(R(X),ONE,ZERO)));
+}
+GET(require_color_from_bits,"colorFromBits",2,from_bits)
 Symbol four_color_atom(DefinitionState*s,Symbol value,unsigned c) {
   definitions_require(c<4,"four-color atom");
   Symbol low=require_color_low(s),high=require_color_high(s),round=definition_symbol(s,"ite.RoundBool");

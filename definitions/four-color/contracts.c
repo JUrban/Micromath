@@ -3,6 +3,9 @@
  * These are Micromath definitions, not imported propositions or proofs. */
 #include "internal.h"
 #include "contracts.h"
+#include "embedding.h"
+#include "snip.h"
+#include "walkup.h"
 #define GET2(fn,name,arity,body) \
 Symbol fn(DefinitionState *s) { \
   static const DefinitionRecipe r={"definition.fourcolor.finite." name ".v2",name,arity,0,body,NULL}; \
@@ -54,6 +57,76 @@ static Symbol endpoints(DefinitionState*s) {
     A(cat,P1(B),A(cons,x,A(cons,A(at,L(U(edge,R(X))),x),ZERO)))));
 }
 GET(require_map_contract_darts,"mapContractDarts",2,endpoints)
+static Symbol occurrence_contract(DefinitionState *s) {
+  Operations o=operations(s);
+  Symbol word=require_list_map(s),at=require_graph_apply(s),h=require_map_occurrence_disk_injection(s);
+  return E(A(word,R(Y),A(at,L(R(h)),B)));
+}
+GET(require_map_occurrence_contract,"mapOccurrenceContract",2,occurrence_contract)
+static Symbol occurrence_contract_source_coloring(DefinitionState *s) {
+  Operations o=operations(s);
+  Symbol darts=require_map_darts(s),edge=require_map_edge(s),node=require_map_node(s),
+    at=require_graph_apply(s),inj=require_map_occurrence_disk_injection(s),
+    range=require_function_image(s),norm=require_to_list(s),color=require_to_four_color(s),graph=require_function_graph(s);
+  const DefinitionExpr *m=P0(V0),*r=P1(V0),*rim=U(range,U(norm,r));
+  const DefinitionExpr *rep=ITE(IN(B,L(rim)),A(at,L(U(edge,m)),A(at,L(U(node,m)),B)),B);
+  return E(A(graph,U(darts,m),U(color,A(at,L(R(Y)),A(at,L(R(inj)),rep)))));
+}
+GET(require_map_occurrence_contract_source_coloring,"mapOccurrenceContractSourceColoring",2,occurrence_contract_source_coloring)
+static Symbol contract_ring(DefinitionState *s) {
+  Operations o=operations(s);
+  Symbol simple=require_map_simple_rlink_ring(s),proper=require_map_proper_ring(s),
+    ends=require_map_contract_darts(s),tail=require_list_tail(s),image=require_function_image(s);
+  return E(AND(A(simple,V0,R(Y)),AND(A(proper,V0,R(Y)),SUBSET(U(image,U(tail,R(Y))),U(image,A(ends,V0,V1))))));
+}
+GET(require_map_contract_ring,"mapContractRing",2,contract_ring)
+static Symbol no_contract_ring(DefinitionState *s) {
+  Operations o=operations(s);
+  Symbol ring=require_map_contract_ring(s);
+  return E(AI(ONE,NOT(A(ring,L(PAIR(R(X),R(Y))),B))));
+}
+GET(require_map_no_contract_ring,"mapNoContractRing",2,no_contract_ring)
+static Symbol contract_edge(DefinitionState *s) {
+  Operations o=operations(s);
+  Symbol walk=require_map_walkup_face(s),edge=require_map_edge(s),at=require_graph_apply(s);
+  return E(A(walk,A(walk,R(X),R(Y)),A(at,U(edge,R(X)),R(Y))));
+}
+GET(require_map_contract_edge,"mapContractEdge",2,contract_edge)
+static Symbol contract_residual(DefinitionState *s) {
+  Operations o=operations(s);
+  Symbol rec=require_natural_recursion(s),len=require_list_length(s),list=require_to_list(s),
+    at=require_graph_apply(s),snoc=require_list_snoc(s),darts=require_map_darts(s),
+    cut=require_map_contract_edge(s);
+  const DefinitionExpr *x=A(at,L(U(list,R(Y))),P0(B));
+  const DefinitionExpr *survivors=U(darts,A(cut,V0,V1));
+  return E(A(rec,PAIR(ZERO,U(len,R(Y))),ITE(IN(x,L(survivors)),A(snoc,P1(B),x),P1(B))));
+}
+GET(require_map_contract_residual,"mapContractResidual",2,contract_residual)
+static Symbol contract_face_class(DefinitionState *s) {
+  Operations o=operations(s);
+  Symbol face=require_map_face_orbit(s),edge=require_map_edge(s),at=require_graph_apply(s),
+    join=definition_symbol(s,"set.Union2");
+  const DefinitionExpr *m=V0,*x=V1,*z=A(at,U(edge,m),x);
+  const DefinitionExpr *a=A(face,m,x),*b=A(face,m,z),*own=A(face,m,R(Y));
+  return E(ITE(OR(EQ(own,a),EQ(own,b)),A(join,a,b),own));
+}
+GET(require_map_contract_face_class,"mapContractFaceClass",2,contract_face_class)
+static Symbol contract_class_color(DefinitionState *s) {
+  Operations o=operations(s);
+  Symbol color=require_to_four_color(s),at=require_graph_apply(s);
+  const DefinitionExpr *reps=AND(IN(B,L(V0)),IN(B,L(R(Y))));
+  return E(ITE(EX(reps),U(color,A(at,V1,CHOOSE(reps))),ZERO));
+}
+GET(require_map_contract_class_color,"mapContractClassColor",2,contract_class_color)
+static Symbol contract_lift(DefinitionState *s) {
+  Operations o=operations(s);
+  Symbol darts=require_map_darts(s),contract=require_map_contract_edge(s),cls=require_map_contract_face_class(s),
+    color=require_map_contract_class_color(s),graph=require_function_graph(s);
+  const DefinitionExpr *reduced=U(darts,A(contract,V0,V1));
+  const DefinitionExpr *value=A(color,L(PAIR(reduced,R(Y))),A(cls,L(R(X)),B));
+  return E(A(graph,U(darts,V0),value));
+}
+GET(require_map_contract_lift,"mapContractLift",2,contract_lift)
 static Symbol size(DefinitionState*s) {
   Operations o=operations(s);Symbol len=require_list_length(s),four=require_four_colors(s),succ=require_successor(s);
   const DefinitionExpr *n=U(len,R(X));

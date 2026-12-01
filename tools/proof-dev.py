@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import resource
+import shlex
 import subprocess
 import sys
 import time
@@ -72,6 +73,12 @@ def named_costs(log, generated):
 
 
 def main():
+    if len(sys.argv)>1 and sys.argv[1]=='inspect':
+        from proof_inspect import main as inspect_main
+        return inspect_main(sys.argv[2:], FAMILIES)
+    if len(sys.argv)>1 and sys.argv[1]=='retry':
+        from proof_retry import main as retry_main
+        return retry_main(sys.argv[2:])
     if len(sys.argv)>1 and sys.argv[1] in ('report', 'tokens'):
         from proof_report import main as report_main
         return report_main(sys.argv[2:], tokens=sys.argv[1]=='tokens')
@@ -84,7 +91,7 @@ def main():
     if len(sys.argv)>1 and sys.argv[1]=='compare':
         from proof_compare import main as compare_main
         return compare_main(sys.argv[2:])
-    p = argparse.ArgumentParser(description=__doc__, epilog='Retention: proof-dev.py prune [ROOT]; saved runs: proof-dev.py report DIR; proof-dev.py compare BEFORE AFTER [--json]; proof-dev.py tokens DIR --help')
+    p = argparse.ArgumentParser(description=__doc__, epilog='Inspect one theorem: proof-dev.py inspect FAMILY CHALLENGE; retention: proof-dev.py prune [ROOT]; saved runs: proof-dev.py report DIR; proof-dev.py compare BEFORE AFTER [--json]; proof-dev.py tokens DIR --help')
     p.add_argument('family', choices=FAMILIES)
     p.add_argument('challenges', nargs='+')
     p.add_argument('--state', type=Path, help='initial developed theory; each result extends it')
@@ -98,6 +105,10 @@ def main():
     p.add_argument('--debug', action='store_true', help='build selected proof family with -O0 -g3; core libraries remain optimized')
     p.add_argument('--no-build', action='store_true', help='use existing binaries; compiler flags then unknown')
     p.add_argument('--profile', action='store_true')
+    p.add_argument('--no-cache', action='store_true', help='disable temporary proof caches for the selected proofs')
+    p.add_argument('--no-recipes', action='store_true', help='disable proof recipes for the selected proofs')
+    p.add_argument('--prepare', action='append', default=[], metavar='FAMILY:CHALLENGE',
+                   help='prove and check a prerequisite first, with normal caches; repeat in dependency order')
     p.add_argument('--keep-artifacts', action='store_true', help='pin this run against automatic cleanup; otherwise retain two checkpoints per family in build/proof-dev')
     p.add_argument('--verbose', action='store_true', help='show each command and detailed named costs; default prints checked results only')
     a = p.parse_args()
@@ -109,6 +120,12 @@ def main():
         p.error('challenge identifiers must contain lowercase letters, digits and hyphens')
     if len(set(a.challenges)) != len(a.challenges):
         p.error('duplicate challenge identifiers')
+    preparations=[]
+    for item in a.prepare:
+        family, sep, name=item.partition(':')
+        if not sep or family not in FAMILIES or not re.fullmatch(r'[a-z0-9][a-z0-9-]*',name):
+            p.error('--prepare requires a known FAMILY:CHALLENGE')
+        preparations.append((family,name))
     for name in ('state','base'):
         value = getattr(a, name)
         if value:
@@ -129,9 +146,13 @@ def main():
         registration.__exit__(None, None, None)
         p.error(str(error))
     report = {'schema': 2, 'proof_options': {'profile': a.profile}, 'family': a.family, 'mode': a.mode, 'status': 'running',
+              'challenges': a.challenges,
               'commands': [], 'results': [], 'started_unix': time.time(),
               'build': 'existing binaries' if a.no_build else ('debug selected proof family' if a.debug else 'optimized incremental build')}
     report['artifacts'] = {'policy': 'all' if a.keep_artifacts else 'final-state', 'removed': []}
+    proof_flags=[flag for flag,on in [('--no-cache',a.no_cache),('--no-recipes',a.no_recipes)] if on]
+    report['proof_options']['flags']=proof_flags
+    report['preparations']=[]
     for key in ('MICROMATH_FOL_STEP_LIMIT', 'MICROMATH_FOL_UNFOLD_LIMIT'):
         if key in os.environ:
             report['proof_options'][key] = os.environ[key]
@@ -178,10 +199,15 @@ def main():
             record['cpu_seconds'] = after.ru_utime + after.ru_stime - before.ru_utime - before.ru_stime
             save()
         return log
-    def prove(label, source, proof, saved=None):
-        args = [str(ROOT / prover), source, proof]
+    def prove(label, source, proof, saved=None, *, executable=None, flags=None, family=None, challenge_name=None):
+        executable=executable or prover
+        flags=proof_flags if flags is None else flags
+        args = [str(ROOT / executable), source, proof, *flags]
         if saved: args += ['--save-state', saved]
         if a.profile: args += ['--profile']
+        report['retry']={'family':family or a.family,'challenge':challenge_name or label,
+                         'state':str(source),'input_sha256':digest(source),
+                         'base':report['base']['path'],'flags':flags,'profile':a.profile}
         log = run(label, args)
         timing = {k: report['commands'][-1][k] for k in ('wall_seconds', 'cpu_seconds')}
         contents = log.read_text(errors='replace')
@@ -210,6 +236,7 @@ def main():
             for row in sorted((r for r in rows if not r['target'] and r['own']),
                               key=lambda r: (-r['own'], r['key']))[:5]:
                 if a.verbose: print(f"    {row['own']} own / {row['inclusive']} inclusive: {row['key']}", flush=True)
+        report.pop('retry',None)
         return result
     if a.state:
         report['initial_state'] = {'path': str(a.state)}
@@ -227,7 +254,9 @@ def main():
             # Make tracks configuration changes; unchanged runs do not rebuild.
             run('build', ['make', f'-j{a.jobs}', 'CFLAGS=-O2 -g -Wall -Wextra',
                           'PROOF_DEBUG=' + (a.family if a.debug else ''),
-                          'build-axioms', builder, prover, 'check-solution'])
+                          'build-axioms', builder, prover, 'check-solution',
+                          *dict.fromkeys(target for f,_ in preparations for target in
+                            ('definitions/build-'+FAMILIES[f][0]+'-challenge','prover/prove-'+FAMILIES[f][1]))])
         if not a.no_build:
             # Also record flags on no-op builds, whose logs contain no compiler command.
             report['compile_configuration'] = {
@@ -246,18 +275,29 @@ def main():
         report['base'] = {'path': str(base), 'sha256': digest(base)}
         state = a.state or base
         report['initial_state'] = {'path': str(state), 'sha256': digest(state)}
+        for i,(family,name) in enumerate(preparations):
+            label=f'prepare-{i+1}-{family}-{name}'
+            challenge,proof,saved=[out/(label+s) for s in ['.umd','.ump','-theory.umd']]
+            pb,pp=FAMILIES[family]
+            run(label+'-build',[str(ROOT/'definitions'/('build-'+pb+'-challenge')),name,state,challenge])
+            result=prove(label,challenge,proof,saved,executable='prover/prove-'+pp,
+                         flags=[],family=family,challenge_name=name)
+            report['preparations'].append({'family':family,'challenge':name,'proof':result})
+            previous=state;state=saved;report['latest_checked_state']=str(state);save()
+            retire(challenge,proof)
+            if previous.parent==out and previous!=base:retire(previous)
         for n in a.challenges:
             challenge, proof, saved = [out/(n+s) for s in ['.umd','.ump','-theory.umd']]
             run(n+'-build', [str(ROOT/builder), n, state, challenge])
-            result = {'challenge': n, 'continuation': prove(n, challenge, proof, saved)}
+            result = {'challenge': n, 'continuation': prove(n, challenge, proof, saved,challenge_name=n)}
             report['results'].append(result); save()
             retire(challenge, proof)
             if a.mode == 'verify':
-                result['reuse'] = prove(n+'-reuse', saved, out/(n+'-reuse.ump'))
+                result['reuse'] = prove(n+'-reuse', saved, out/(n+'-reuse.ump'),challenge_name=n)
                 retire(out/(n+'-reuse.ump'))
                 fresh = out/(n+'-fresh.umd')
                 run(n+'-fresh-build', [str(ROOT/builder), n, base, fresh])
-                result['fresh'] = prove(n+'-fresh', fresh, out/(n+'-fresh.ump'))
+                result['fresh'] = prove(n+'-fresh', fresh, out/(n+'-fresh.ump'),challenge_name=n)
                 retire(fresh, out/(n+'-fresh.ump'))
             previous = state
             state = saved
@@ -271,6 +311,8 @@ def main():
         print(report['error'], file=sys.stderr)
         from proof_report import failure_excerpt
         print(failure_excerpt(out, report), file=sys.stderr)
+        if report.get('retry'):
+            print('Retry this proof: '+shlex.join(['python3','tools/proof-dev.py','retry',str(out)]),file=sys.stderr)
     finally:
         report['finished_unix'] = time.time(); save()
         lease.close()

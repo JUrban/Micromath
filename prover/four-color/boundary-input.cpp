@@ -13,12 +13,11 @@ extern "C" {
 namespace fourcolor {
 struct BoundaryInputCompiler::Impl {
  DefinitionState*s;BoundaryLemmas laws;BitPathCompiler reader;
- Symbol check,row,cons,at,apply,low,high;Theorem row_template=0,transport_template=0;
+ Symbol check,row,cons,at,apply,low,high;Theorem row_template=0;
  Impl(DefinitionState*state,BoundaryLemmas input):s(state),laws(input),reader(state,input.paths){
   check=require_boundary_color_check(s);row=require_boundary_color_row(s);cons=require_list_cons(s);at=require_diagram_bit_at(s);
   apply=require_graph_apply(s);low=require_color_low(s);high=require_color_high(s);
  }
- ~Impl(){if(transport_template)theory_release(transport_template);}
  BoundaryInputProof compile(Symbol code,Symbol colors){
   ScratchMark scratch=theory_scratch_mark();ProofConstructorScope vocabulary;proof_constructors_begin(&vocabulary);
   BoundaryInputProof out{};auto before=record_proof_input_steps();
@@ -28,7 +27,6 @@ struct BoundaryInputCompiler::Impl {
   // interns to row itself; an equation between those symbols would be a
   // reflexivity theorem and lose the expansion needed by the consumer.
   if(!row_template)row_template=theory_node(row).definition;
-  if(!transport_template)transport_template=theory_retain(proof_trans(laws.transport,opened(require_boundary_color_transport(s),X,Y)));
   out.preparation=record_proof_input_steps()-before;
   ThmBody whole=view(code,boolean.Pair),right=view(whole.y,boolean.Pair);Symbol groups=right.x;
   std::vector<Symbol> cells,heads,descriptors,paths,bits;
@@ -55,10 +53,13 @@ struct BoundaryInputCompiler::Impl {
    result=proof_application_instantiate_facts(laws.cons,args,runtime,3,facts);
   }
   out.agreement=result;
-  Theorem transport=proof_template_instantiate_facts(transport_template,code,runtime,1,&result);
+  Symbol transport_op=require_boundary_color_transport(s);
+  Theorem transport=proof_equation(proof_template_instantiate(laws.transport,code,runtime));
+  transport=proof_trans(transport,opened(transport_op,code,runtime));
   ThmBody imp=view(get_thm(transport)->f,boolean.Impl);
-  theory_require(imp.x==boolean.True,"checked boundary agreement");
-  transport=bool_apply_implication(proof_as_application(transport,boolean.Impl,imp.x,imp.y),proof_refl(boolean.True));
+  Theorem guard=proof_equation(result);
+  guard=proof_trans(guard,fol_equal(get_thm(guard)->f,imp.x));
+  transport=bool_apply_implication(proof_as_application(transport,boolean.Impl,imp.x,imp.y),guard);
   ThmBody equal=view(get_thm(proof_equation(transport))->f,equality_axioms.Eq);
   out.bad=eq_eliminate(proof_as_application(transport,equality_axioms.Eq,equal.x,equal.y));
   out.assembly=record_proof_input_steps()-before;

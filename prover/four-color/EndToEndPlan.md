@@ -1,5 +1,11 @@
 # End-to-end computational four-color proof
 
+2026-11-26: the user reports the full computational run and extracted certificate
+checked against the experimental prefix. The active next phase is
+[mathematical completion](MathematicalPlan.md); [MathematicalDebt.md](MathematicalDebt.md)
+records the scope and 613 fixed equations. Pending-run statements below are
+historical. The prefix's mathematical assumptions still need proofs.
+
 Status: implementation in progress, 2026-11-23. This is the execution plan after
 [structural closure](Current.md). It supersedes the older documents' ordering,
 not their definitions or checked results. Checked milestones are recorded below.

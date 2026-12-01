@@ -6,4 +6,6 @@
 Symbol require_configuration_excluded(DefinitionState *);
 /* Shared definition callback for the original guarded-bound registry. */
 Symbol four_color_configuration_excluded_body(DefinitionState *);
+/* Bound variable is the actual pair of its ambient-map and embedding fields. */
+Symbol four_color_configuration_occurrence_exists_body(DefinitionState *);
 #endif

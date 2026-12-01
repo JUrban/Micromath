@@ -15,4 +15,7 @@ Symbol four_color_encoding_require(DefinitionState *,unsigned);
 const char *four_color_encoding_name(unsigned);
 /* mode: 0 conjunction, 1 count true rows, 2 sum natural rows. */
 bool four_color_encoding_fold(unsigned,unsigned *row,unsigned *mode);
+Symbol four_color_encoding_oriented_set(DefinitionState *);
+Symbol four_color_encoding_neighbor_set(DefinitionState *);
+Symbol four_color_encoding_neighbor_condition(DefinitionState *);
 #endif

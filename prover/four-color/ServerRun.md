@@ -1,4 +1,82 @@
-# Server test of the complete computational 4CT proof
+# Finitary combinatorial four-color replay
+
+The M8 target is `all M. mapEligible(M) => mapColorable(M)` for finite
+combinatorial maps. See [the implementation status](M8-Current.md) and
+[release gates](M8-Sol.md). The unconditional theorem requires a full server
+replay through both C checkers.
+
+## Finitary server command
+
+From the server checkout, copy the pinned reference directory and the seven
+degree archives. Keep the existing prepared-input cache and the previous run's
+`prepared-inputs.json` and `run-inventory.json`. Both manifest and cache paths
+may point to the old checkout. Build the tools and the clean challenge locally
+on the server.
+
+```sh
+make -j4 four-color-replay-tools build-axioms print-dump
+./build-axioms --fragment finitary build/four-color/finitary.umd
+definitions/build-four-color-finitary-challenge four-color-combinatorial \
+  build/four-color/finitary.umd build/four-color/combinatorial.umd
+definitions/build-four-color-finitary-challenge --audit-combinatorial \
+  build/four-color/combinatorial.umd
+./print-dump --math build/four-color/combinatorial.umd
+```
+
+In the next command, set the cache and input-run paths to the copied inputs.
+Run with `--check-inputs` first. The dry pass audits the challenge and hashes
+the pinned reference, all 633 cache entries and all seven proposal archives.
+It checks structural and coloring input headers before any proof generation.
+Remove `--check-inputs` to launch the production recording.
+
+```sh
+python3 prover/four-color/experiment/server-run.py prove --target combinatorial \
+  --challenge build/four-color/combinatorial.umd \
+  --reuse-inputs /path/to/old-run --input-cache /path/to/server-input-cache \
+  --checkpoints --memory-mib 32768 --workspace-mib 65536 \
+  --output build/four-color/m8-server --check-inputs
+```
+
+The recording starts from the supplied challenge bytes. All mathematical
+preparation and computational proofs are emitted from that base. The
+checkpoint boundaries are shared mathematics (stage 0), all exclusions (1),
+reflection (2), outside bound (3), and degrees 5 through 11 (4 through 10).
+Checkpoints contain compressed frames with ordered offsets, hashes and
+uncompressed lengths, plus the bound generation state. Keep the producer
+binary, profile, proof window and cache identity when resuming. After a rebuild,
+start a new journal with `--reuse-inputs`.
+
+```sh
+python3 prover/four-color/experiment/server-run.py prove --target combinatorial \
+  --challenge build/four-color/combinatorial.umd \
+  --resume-run build/four-color/m8-server --input-cache /path/to/server-input-cache \
+  --memory-mib 32768 --workspace-mib 65536 --output build/four-color/m8-resumed
+```
+
+Use the report directory of the successful run and its
+`checkpoint-location.json` to recover the certificate. Allow disk space
+for an additional copy of the uncompressed stream if extracting it.
+Both C checkers must report `challenge proven` on the same challenge.
+
+```sh
+python3 prover/four-color/experiment/extract-proof.py build/four-color/m8-server/checkpoints \
+  --output build/four-color/combinatorial.ump
+./check-solution build/four-color/combinatorial.umd build/four-color/combinatorial.ump
+verify_dir=$(mktemp -d)
+ln -s "$PWD/build/four-color/combinatorial.umd" "$verify_dir/challenge.umd"
+proof="$PWD/build/four-color/combinatorial.ump"
+checker="$PWD/build/four-color/independent-check"
+(cd "$verify_dir" && "$checker" < "$proof")
+```
+
+The report records generated calls, exported steps, uncompressed stream bytes,
+compressed proof bytes, peak memory and theorem slots. Use the actual result
+to size future runs. The following sections preserve the experimental drawing
+profile's history and relocation details.
+
+---
+
+# Historical geometric experiment
 
 The generator covers the reference's computational command families. A host
 preflight has traversed **all 34,060 local bounds / 541,270 local DAG nodes** in
@@ -62,7 +140,7 @@ make -j4 four-color-replay-tools
 Check the layout **without starting search or proof generation**:
 
 ```sh
-python3 prover/four-color/experiment/server-run.py prove \
+python3 prover/four-color/experiment/server-run.py prove --target geometric \
   --reuse-inputs "$old_repo/build/four-color/server-witness-fixed" \
   --input-cache "$old_repo/build/four-color/server-input-cache" \
   --checkpoints --workspace-mib 65536 \
@@ -86,7 +164,7 @@ cache/checkpoint directories kept outside it.
 To resume a moved checkpoint, add an explicit location:
 
 ```sh
-python3 prover/four-color/experiment/server-run.py prove \
+python3 prover/four-color/experiment/server-run.py prove --target geometric \
   --resume-run /copied/old-run \
   --checkpoint-dir /copied/checkpoints \
   --input-cache /copied/server-input-cache \
@@ -166,16 +244,16 @@ and subprocess diagnostics; it never silently substitutes the legacy backend.
 For a single pass:
 
 ```sh
-python3 prover/four-color/experiment/server-run.py prove \
+python3 prover/four-color/experiment/server-run.py prove --target geometric \
   --output build/four-color/server-full
 ```
 
 Or prepare and inspect the challenge and fixed assumption inventory first:
 
 ```sh
-python3 prover/four-color/experiment/server-run.py prefix \
+python3 prover/four-color/experiment/server-run.py prefix --target geometric \
   --output build/four-color/server-prefix
-python3 prover/four-color/experiment/server-run.py prove \
+python3 prover/four-color/experiment/server-run.py prove --target geometric \
   --load-prefix build/four-color/server-prefix/challenge.umd \
   --output build/four-color/server-full
 ```
@@ -190,7 +268,7 @@ remain available for explicit reuse. To skip search and SAT solving after a
 fix, keep both the old run directory and `server-input-cache`, and use:
 
 ```sh
-python3 prover/four-color/experiment/server-run.py prove \
+python3 prover/four-color/experiment/server-run.py prove --target geometric \
   --reuse-inputs build/four-color/server-full-3 \
   --output build/four-color/server-full-4
 ```
@@ -247,7 +325,7 @@ After updating sources and rebuilding, reuse the existing inputs, for example:
 
 ```sh
 make build/four-color/flip-certificate
-python3 prover/four-color/experiment/server-run.py prove \
+python3 prover/four-color/experiment/server-run.py prove --target geometric \
   --reuse-inputs build/four-color/server-full-3 \
   --output build/four-color/server-full-5 \
   --memory-mib 32768
@@ -279,7 +357,7 @@ tar -xzf witness-retention-update.tar.gz
 make -j2 build/four-color/flip-certificate \
   build/four-color/guarded-bound-certificate
 python3 tests/test-four-color-witness-retention.py
-python3 prover/four-color/experiment/server-run.py prove \
+python3 prover/four-color/experiment/server-run.py prove --target geometric \
   --reuse-inputs build/four-color/server-full-3 \
   --output build/four-color/server-witness-fixed \
   --memory-mib 32768
@@ -392,7 +470,7 @@ then checks the full stream in both kernels (fact caches 0/4096/262144).
 Enable durable checkpoints on a new server run:
 
 ```sh
-python3 prover/four-color/experiment/server-run.py prove \
+python3 prover/four-color/experiment/server-run.py prove --target geometric \
   --reuse-inputs build/four-color/server-witness-fixed \
   --checkpoints --workspace-mib 65536 \
   --output build/four-color/server-checkpointed
@@ -402,7 +480,7 @@ After a failure, rebuild the producer if fixing a bug, then use a fresh report
 directory and resume the last committed boundary:
 
 ```sh
-python3 prover/four-color/experiment/server-run.py prove \
+python3 prover/four-color/experiment/server-run.py prove --target geometric \
   --resume-run build/four-color/server-checkpointed \
   --workspace-mib 65536 \
   --output build/four-color/server-resumed

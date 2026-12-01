@@ -160,19 +160,30 @@ void proof_profile_step(unsigned operation) {
   if (conditional_depth) ++conditional_steps;
   if (steps==sample_step) { sample_depth=depth; sample_operation=operation; }
 }
-static void diagnostic_frame(FILE *out,size_t i) {
-  const char *name=rows[stack[i].row].name;
-  fprintf(out,"  %zu: ",i);unsigned k=0;
+static void diagnostic_name(FILE *out,const char *name) {
+  unsigned k=0;
   for(;name[k] && k<80;++k){
     unsigned char c=(unsigned char)name[k];
     if(c<' ' || c>=127 || c=='\\')fprintf(out,"\\x%02x",c);
     else fputc(c,out);
   }
   if(name[k])fputs("...",out);
+}
+static void diagnostic_frame(FILE *out,size_t i) {
+  fprintf(out,"  %zu: ",i);diagnostic_name(out,rows[stack[i].row].name);
   fprintf(out," [%llu steps so far]\n",(unsigned long long)(steps-stack[i].started));
 }
 void proof_profile_diagnose(FILE *out) {
-  if(!enabled || !depth)return;
+  if(!enabled)return;
+  if(lemma_depth){
+    fputs("Active named builders (inclusive kernel calls so far):\n",out);
+    for(size_t i=0;i<lemma_depth;++i){
+      if(lemma_depth>12 && i==6){fprintf(out,"  ... %zu builders omitted ...\n",lemma_depth-12);i=lemma_depth-6;}
+      LemmaFrame *f=&lemma_stack[i];fprintf(out,"  %zu: ",i);diagnostic_name(out,lemmas[f->row].key);
+      fprintf(out," [%llu calls]\n",(unsigned long long)(steps-f->start));
+    }
+  }
+  if(!depth)return;
   fputs("Active proof scopes (inclusive kernel calls so far):\n",out);
   for(size_t i=0;i<depth;++i){
     if(depth>16 && i==8){fprintf(out,"  ... %zu scopes omitted ...\n",depth-16);i=depth-8;}

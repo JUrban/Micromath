@@ -7,6 +7,7 @@
 #include "definitions/auxiliary.h"
 #include "prover/sets/theorems.h"
 #include "prover/sets/algebra.h"
+#include "prover/sets/graphs.h"
 #include "prover/logic/boolean-prover.h"
 #include "prover/core/setup.h"
 #include "prover/core/lemma-store.h"
@@ -117,6 +118,24 @@ static Theorem normalize_case(Symbol op,Symbol p,Symbol x,bool yes) {
   Symbol c=un(p,x),guard=yes?c:neg(c);
   Theorem t=selected(guard,c,x,boolean.False,yes);
   return logic_rewrite(t,proof_congruence(equality_axioms.Eq,proof_symm(opened(op,x,x)),proof_refl(yes?x:boolean.False)));
+}
+static Theorem to_nat_member_natural(void) {
+  FolOperator ops[]={{nat,0,1},{to_nat,0,1}};
+  FolFold scopes[2];fol_operators_begin(scopes,2,ops);
+  Symbol number=un(nat,X),member=set_in(Y,un(to_nat,X)),absent=neg(number);
+  Symbol h=and(member,absent);
+  Theorem default_value=logic_from_truth(h,arith_law("to-nat-default",X,Y));
+  default_value=fol_align_conclusion(default_value,term(boolean.Impl,absent,eq_value(un(to_nat,X),boolean.False)));
+  Theorem empty=logic_apply(default_value,logic_and_right(logic_assume(h)));
+  Theorem impossible=fol_eq_rewrite_bounded(logic_and_left(logic_assume(h)),
+    logic_eq_argument(sets.In,empty,Y,true),NULL);
+  impossible=fol_rewrite(impossible,set_empty(Y));
+  Theorem explosion=boolean_tautology(term(boolean.Impl,boolean.False,number),1,&number);
+  Theorem no=logic_apply(logic_from_truth(h,explosion),impossible);
+  Theorem yes=logic_and_right(logic_assume(and(member,number)));
+  Theorem cases=logic_from_truth(member,proof_symm(bool_or_complement(number)));
+  Theorem result=logic_or_cases(cases,yes,no);
+  fol_operators_end(scopes,2);return result;
 }
 static Theorem nat_zero(void) { return align(set_law("nat-zero",X,Y),un(nat,boolean.False)); }
 static Theorem int_natural_at(Symbol x) {
@@ -369,6 +388,10 @@ static Theorem recursion_step(Symbol op,Symbol step_op) {
   Theorem at=unary_step?unary_step_evaluate(step_op,n,old):binary_step_evaluate(step_op,n,old,un(to_int,X));
   Theorem result=proof_trans(proof_trans(outer,formula),at);
   Theorem original=opened(op,X,Y);
+  /* The successor specialization can expose toInt inside the step body,
+   * whereas the cached original keeps that constructor folded. Close that
+   * body view before replacing the old recursive value by the named call. */
+  original=align(original,old);
   Theorem back=proof_symm(original);
   result=proof_trans(result,simplify(get_thm(result)->f,1,&back));
   if (!unary_step) result=proof_trans(result,normalized_argument(step_op,term(op,X,Y),X,true));
@@ -523,7 +546,18 @@ static Theorem expression_closed(Symbol expression) {
     Theorem result=arith_law(laws[i].name,h.x,h.y);
     Theorem folded=proof_symm(opened(h.f,h.x,h.y));
     result=proof_trans(result,simplify(get_thm(result)->f,1,&folded));
-    return align(result,un(integer,expression));
+    Symbol target=un(integer,expression);
+    Theorem same=fol_match(get_thm(result)->f,target);
+    if(same)return proof_trans(result,same);
+    /* Fold the operation before substituting a compound operand. An expanded
+     * closure instance can already contain a different view of that operand. */
+    result=arith_law(laws[i].name,X,Y);
+    bool diagonal=arithmetic_challenge(laws[i].name)->recipe.arity==1;
+    folded=proof_symm(opened(h.f,X,diagonal?X:Y));
+    result=proof_trans(result,simplify(get_thm(result)->f,1,&folded));
+    Symbol formal=term(h.f,X,diagonal?X:Y);
+    result=align(result,un(integer,formal));
+    return align(proof_template_instantiate(result,h.x,h.y),target);
   }
   theory_require(false,"integer expression closure theorem"); return 0;
 }
@@ -975,6 +1009,10 @@ Theorem arithmetic_natural_induction(DefinitionState *s,Symbol predicate,Theorem
   arithmetic_prepare(s);return natural_induction(predicate,base,step,fold_operation);
 }
 #include "prover/arithmetic/intervals.inc"
+#include "prover/arithmetic/natural-greatest.inc"
+#include "prover/arithmetic/finite-blocks.inc"
+#include "linear.h"
+#include "prover/arithmetic/finite-sum.inc"
 
 static Theorem natural_add_zero_step(Symbol n,Theorem number,Theorem hypothesis) {
   Symbol op=require_integer_nat_add(state),succ=require_successor(state),next=require_integer_successor(state);
@@ -1114,6 +1152,11 @@ Theorem arithmetic_successor_zero(DefinitionState *definitions) {
   bool second=false;Symbol succ=require_successor(state);
   return lemma_require("lemma.numeral.successor-zero.v1",(ThmBody){un(succ,boolean.False),boolean.True,X,Y},numeral_successor_base,&second);
 }
+Theorem arithmetic_successor_one(DefinitionState *definitions) {
+  arithmetic_prepare(definitions);
+  bool second=true;Symbol succ=require_successor(state);
+  return lemma_require("lemma.numeral.successor-one.v1",(ThmBody){un(succ,boolean.True),sets.Two,X,Y},numeral_successor_base,&second);
+}
 Theorem arithmetic_product_exchange(DefinitionState *definitions,Symbol a,Symbol b,Symbol c) {
   arithmetic_prepare(definitions);
   return product_exchange(a,b,c);
@@ -1192,6 +1235,7 @@ static Theorem ordered_ring(void) {
   return ordered_ring_part(names,count);
 }
 static Theorem derive(const char *name) {
+  if (!strncmp(name,"integer-finite-sum-",19))return integer_finite_sum_proof(name);
   if (!strcmp(name,"nat-parity-zero")) return parity_zero();
   if (!strcmp(name,"nat-parity-normalize")) return parity_normalize();
   if (!strcmp(name,"nat-parity-step")) return parity_step();
@@ -1201,6 +1245,7 @@ static Theorem derive(const char *name) {
   if (!strcmp(name,"int-add-cancel-left")) return addition_cancel_left();
   if (!strcmp(name,"natural-add-remainder")) return natural_add_remainder();
   if (!strcmp(name,"natural-add-membership")) return natural_add_membership();
+  if (!strcmp(name,"natural-shift-properties")) return natural_shift_properties();
   if (!strcmp(name,"natural-add-interval")) return natural_add_interval();
   if (!strcmp(name,"int-mul-comm")) return multiplication_commutative();
   if (!strcmp(name,"int-mul-assoc")) return multiplication_associative();
@@ -1211,7 +1256,10 @@ static Theorem derive(const char *name) {
   if (!strcmp(name,"int-mul-prev-left")) return multiplication_predecessor(false);
   if (!strcmp(name,"int-mul-prev-right")) return multiplication_predecessor(true);
   if (!strcmp(name,"nat-recursion-congruence")) return recursion_congruence();
+  if (!strcmp(name,"nat-recursion-constant")) return recursion_constant();
+  if (!strcmp(name,"nat-recursion-fixed-point")) return recursion_fixed_point();
   if (!strcmp(name,"nat-recursion-split")) return recursion_split();
+  if (!strcmp(name,"nat-recursion-head")) return recursion_head();
   if (!strcmp(name,"nat-recursion-normalized-step")) return eq_introduce(normalized_recursion(boolean.P0,boolean.P1,Y));
   if (!strcmp(name,"int-mul-one-left")) return multiplication_one_left();
   if (!strcmp(name,"int-nat-mul-one-left")) return natural_mul_one();
@@ -1308,6 +1356,7 @@ static Theorem derive(const char *name) {
   if (!strcmp(name,"int-nat-add-step")) return recursion_step(require_integer_nat_add(state),require_integer_successor(state));
   if (!strcmp(name,"int-neg-zero")) return neg_zero();
   if (!strcmp(name,"int-nat-add-zero")) return recursion_zero(require_integer_nat_add(state),X);
+  if (!strcmp(name,"natural-product-position"))return natural_product_position();
   if (!strcmp(name,"int-nat-mul-zero")) return recursion_zero(require_integer_nat_mul(state),X);
   if (!strcmp(name,"int-pow-zero")) return recursion_zero(require_integer_pow(state),X);
   if (!strcmp(name,"int-min-idempotent")) return minimum_idempotent();
@@ -1316,6 +1365,8 @@ static Theorem derive(const char *name) {
   if (!strcmp(name,"int-zero")) return int_zero();
   if (!strcmp(name,"to-nat-identity")) return normalize_case(to_nat,nat,X,true);
   if (!strcmp(name,"to-nat-default")) return normalize_case(to_nat,nat,X,false);
+  if (!strcmp(name,"to-nat-member-natural")) return to_nat_member_natural();
+  if (!strcmp(name,"natural-bounded-greatest")) return natural_bounded_greatest();
   if (!strcmp(name,"to-nat-closed")) return closed(to_nat,nat,nat_zero());
   if (!strcmp(name,"to-nat-idempotent")) return idempotent(to_nat,nat,"to-nat-closed");
   if (!strcmp(name,"to-int-identity")) return normalize_case(to_int,integer,X,true);
@@ -1331,6 +1382,7 @@ bool arithmetic_proof_available(const DefinitionChallenge *c) {
     "natural-add-remainder",
     "natural-add-membership",
     "natural-add-interval",
+    "natural-shift-properties",
     "int-positive-part-mul",
     "int-positive-part-add",
     "int-positive-part-normalize",
@@ -1389,6 +1441,8 @@ bool arithmetic_proof_available(const DefinitionChallenge *c) {
     "to-nat-closed",
     "to-nat-identity",
     "to-nat-default",
+    "to-nat-member-natural",
+    "natural-bounded-greatest",
     "to-nat-idempotent",
     "int-zero",
     "int-natural",
@@ -1433,6 +1487,22 @@ bool arithmetic_proof_available(const DefinitionChallenge *c) {
     "int-nat-add-step",
     "int-add-zero-right",
     "int-add-zero-left",
+    "integer-finite-sum-zero",
+    "integer-finite-sum-step",
+    "integer-finite-sum-constant",
+    "integer-finite-sum-constant-zero",
+    "integer-finite-sum-closed",
+    "integer-finite-sum-add",
+    "integer-finite-sum-scale",
+    "integer-finite-sum-congruence",
+    "integer-finite-sum-delta",
+    "integer-finite-sum-interchange",
+    "integer-finite-sum-reindex",
+    "integer-finite-sum-injection",
+    "integer-finite-sum-groups",
+    "integer-finite-sum-transfers",
+    "integer-finite-sum-monotone",
+    "natural-product-position",
     "int-nat-mul-zero",
     "int-nat-mul-step",
     "int-pow-step",
@@ -1448,7 +1518,10 @@ bool arithmetic_proof_available(const DefinitionChallenge *c) {
     "int-mul-natural",
     "int-mul-negative",
     "nat-recursion-congruence",
+    "nat-recursion-constant",
+    "nat-recursion-fixed-point",
     "nat-recursion-split",
+    "nat-recursion-head",
     "nat-recursion-normalized-step",
     "int-pow-zero",
     "int-min-closed",
@@ -1466,7 +1539,7 @@ static Theorem build(void *data) {
   Request *r=data;arithmetic_prepare(r->state);
   proof_profile_enter(r->challenge->name);
   Theorem proof=proof_equation(derive(r->challenge->name));
-  bool interval=!strcmp(r->challenge->name,"natural-add-remainder")||!strcmp(r->challenge->name,"natural-add-interval")||!strcmp(r->challenge->name,"natural-add-membership");
+  bool interval=!strcmp(r->challenge->name,"natural-shift-properties")||!strcmp(r->challenge->name,"natural-add-remainder")||!strcmp(r->challenge->name,"natural-add-interval")||!strcmp(r->challenge->name,"natural-add-membership");
   ArithmeticFolds interval_scopes;FolFold interval_disjoint;
   if(interval){arithmetic_folds_begin(&interval_scopes,require_integer_add(state));fol_fold_begin(&interval_disjoint,sets.Disjoint);}
   Theorem statement=opened(r->symbol,X,Y);

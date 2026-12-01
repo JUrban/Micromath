@@ -27,12 +27,15 @@ GET(require_local_exclusions_cover,"localExclusionsCover",2,exclusions_cover)
 /* Read a padded slice directly onto a list tail. Padding is the unconstrained
  * degree interval (0,0). This is ordinary list construction, not a checker. */
 static Symbol box_splice(DefinitionState*s){
- Operations o=operations(s);Symbol rec=require_natural_recursion(s),cons=require_list_cons(s),normal=require_to_list(s);
- Symbol at=four_color_parts_require(s,PT_AT),add=four_color_structure_require(s,SC_ADD),sub=four_color_structure_require(s,SC_SUB),succ=require_natural_successor(s);
- const DefinitionExpr *index=A(add,L(P0(P1(R(Y)))),A(sub,L(R(X)),U(succ,P0(B))));
- return E(A(rec,PAIR(U(normal,P1(P1(R(Y)))),R(X)),A(cons,A(at,L(P0(R(Y))),index),P1(B))));
+ Operations o=operations(s);Symbol graph=require_function_graph(s),cat=require_list_concat(s),norm=require_to_nat(s);
+ Symbol at=four_color_parts_require(s,PT_AT),add=require_integer_add(s);
+ const DefinitionExpr *index=A(add,L(U(norm,P0(P1(R(Y))))),B);
+ return E(A(cat,A(graph,U(norm,R(X)),A(at,L(P0(R(Y))),index)),P1(P1(R(Y)))));
 }
-GET(require_local_box_splice,"localBoxSplice",2,box_splice)
+Symbol require_local_box_splice(DefinitionState*s){
+ static const DefinitionRecipe recipe={"definition.fourcolor.finite.localBoxSplice.v2","localBoxSplice",2,0,box_splice,NULL};
+ return definition_require(s,&recipe);
+}
 /* Mapping with an explicit tail lets a constructor proof fuse concatenations
  * without indexing each row or subsequently reassociating the result. */
 static Symbol table_onto(DefinitionState*s){
@@ -58,18 +61,26 @@ static Symbol table_within(DefinitionState*s){
 }
 GET(require_local_table_within,"localTableWithin",2,table_within)
 static Symbol subset_offset(DefinitionState*s){
- Operations o=operations(s);Symbol rec=require_natural_recursion(s),len=require_list_length(s);
+ Operations o=operations(s);Symbol fold=require_natural_and_fold(s),len=require_list_length(s),norm=require_to_nat(s);
  Symbol at=four_color_structure_require(s,SC_AT),read=four_color_parts_require(s,PT_AT);
  Symbol add=four_color_structure_require(s,SC_ADD),sub=four_color_parts_require(s,PT_SUBSET);
- const DefinitionExpr*test=A(sub,A(read,L(P0(R(X))),A(add,L(P1(R(X))),P0(B))),A(at,L(R(Y)),P0(B)));
- return E(A(rec,PAIR(ONE,U(len,R(Y))),AND(P1(B),test)));
+ const DefinitionExpr*test=A(sub,A(read,L(P0(R(X))),A(add,L(U(norm,P1(R(X)))),B)),A(at,L(R(Y)),B));
+ return E(A(fold,U(len,R(Y)),test));
 }
-GET(require_local_subset_offset,"localSubsetOffset",2,subset_offset)
+Symbol require_local_subset_offset(DefinitionState *s){
+ static const DefinitionRecipe recipe={"definition.fourcolor.finite.localSubsetOffset.v2",
+  "localSubsetOffset",2,0,subset_offset,NULL};
+ return definition_require(s,&recipe);
+}
 static Symbol universal_prefix(DefinitionState*s){
- Operations o=operations(s);Symbol rec=require_natural_recursion(s),cons=require_list_cons(s),normal=require_to_list(s);
- return E(A(rec,PAIR(U(normal,R(Y)),R(X)),A(cons,PAIR(ZERO,ZERO),P1(B))));
+ Operations o=operations(s);Symbol graph=require_function_graph(s),cat=require_list_concat(s),norm=require_to_nat(s);
+ return E(A(cat,A(graph,U(norm,R(X)),PAIR(ZERO,ZERO)),R(Y)));
 }
-GET(require_local_universal_prefix,"localUniversalPrefix",2,universal_prefix)
+Symbol require_local_universal_prefix(DefinitionState *s){
+ static const DefinitionRecipe recipe={"definition.fourcolor.finite.localUniversalPrefix.v2",
+  "localUniversalPrefix",2,0,universal_prefix,NULL};
+ return definition_require(s,&recipe);
+}
 static Symbol charge_instance(DefinitionState*s){
  Operations o=operations(s);
  Symbol len=require_list_length(s),nat=require_to_nat(s);
@@ -97,7 +108,7 @@ static Symbol data_bound(DefinitionState*s){
 }
 GET(require_local_data_bound,"localDataBound",2,data_bound)
 
-static Symbol count_bound(DefinitionState*s,bool upper){
+static Symbol count_bound(DefinitionState*s,bool upper,bool witness){
  Operations o=operations(s);Symbol allows=require_local_state_allows(s);
  Symbol len=require_list_length(s),nat=require_to_nat(s);
  Symbol count=four_color_local_bound_require(s,LB_FIT_COUNT);
@@ -105,12 +116,19 @@ static Symbol count_bound(DefinitionState*s,bool upper){
  const DefinitionExpr *boxes=L(P0(R(Y))),*n=L(U(nat,P1(R(Y))));
  const DefinitionExpr *value=A(count,U(len,boxes),PAIR(boxes,B));
  const DefinitionExpr *bad=upper?A(lt,n,value):A(lt,value,n);
- return E(AI(A(allows,L(R(X)),B),NOT(bad)));
+ const DefinitionExpr *allowed=A(allows,L(R(X)),B),*bound=NOT(bad);
+ return witness?E(CHOOSE(AND(allowed,NOT(bound)))):E(AI(allowed,bound));
 }
-static Symbol count_upper(DefinitionState*s){return count_bound(s,true);}
-static Symbol count_lower(DefinitionState*s){return count_bound(s,false);}
+static Symbol count_upper(DefinitionState*s){return count_bound(s,true,false);}
+static Symbol count_lower(DefinitionState*s){return count_bound(s,false,false);}
 GET(require_local_count_upper,"localCountUpper",2,count_upper)
 GET(require_local_count_lower,"localCountLower",2,count_lower)
+static Symbol guarded_pattern_witness(DefinitionState *s){return count_bound(s,true,true);}
+Symbol require_local_guarded_pattern_witness(DefinitionState *s){
+  static const DefinitionRecipe recipe={"definition.fourcolor.finite.localGuardedPatternWitness.v2",
+    "localGuardedPatternWitness",2,0,guarded_pattern_witness,NULL};
+  return definition_require(s,&recipe);
+}
 static Symbol count_equivalent(DefinitionState*s){
  Operations o=operations(s);Symbol allows=require_local_state_allows(s),len=require_list_length(s);
  Symbol count=four_color_local_bound_require(s,LB_FIT_COUNT);

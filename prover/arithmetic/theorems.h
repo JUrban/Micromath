@@ -26,8 +26,11 @@ Theorem arithmetic_translation_cancel(DefinitionState *,Symbol n,Symbol k);
 Theorem arithmetic_difference_restore(DefinitionState *,Symbol n,Symbol k);
 /* Connect the set-theoretic one to successor arithmetic. */
 Theorem arithmetic_successor_zero(DefinitionState *);
+Theorem arithmetic_successor_one(DefinitionState *); /* ordSucc(True) = two */
 /* Under natural(n), ordSucc(n) = intAdd(n,1). */
 Theorem arithmetic_natural_successor_add(DefinitionState *,Theorem natural_fact);
+/* natural(n) -> eq(ordSucc(ordSucc(n)),intAdd(2,n)), under the input guard. */
+Theorem arithmetic_natural_add_two(DefinitionState *,Theorem natural_fact);
 /* General integer-product identities also used by rational cross products. */
 Theorem arithmetic_product_exchange(DefinitionState *,Symbol a,Symbol b,Symbol c);
 /* (a*b)*(c*d) = (a*c)*(b*d), and (a+b)*c = a*c+b*c. */

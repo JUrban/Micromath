@@ -47,6 +47,36 @@ static void allocator_stress(Symbol a) {
     if (model[i] == 2) theory_require(theory_is_reserved(i), "stress reservations survive reset");
 }
 
+/* Keep adjacent slots across link-page boundaries, then grow metadata with
+ * live free-run heads. Reserved bodies must survive coalescing and reuse. */
+static void free_link_page_boundaries(Symbol a, Symbol b) {
+  ScratchMark mark = theory_scratch_mark();
+  Theorem first = theory_scratch_reserve(512);
+  Theorem boundary = first + (128 - first % 128);
+  const Theorem kept[] = {boundary - 1, boundary, boundary + 127, boundary + 128};
+  theory_require(kept[0] / 128 != kept[1] / 128 && kept[2] / 128 != kept[3] / 128,
+                 "reservations straddle absolute link-page boundaries");
+  for (size_t i = 0; i < 4; ++i) {
+    Theorem t = kept[i];
+    theory_require(rule_refl(a, t), "page-boundary reservation body");
+    theory_keep(t);
+  }
+  theory_scratch_reset(mark);
+  size_t capacity = theory_slot_capacity();
+  /* A request as large as the old capacity cannot fit while reserved slots
+   * remain. It forces metadata/index growth regardless of the prelude. */
+  Theorem block = theory_scratch_reserve(capacity);
+  theory_require(theory_slot_capacity() > capacity, "metadata grew with live free-run heads");
+  for (size_t i = 0; i < capacity; ++i) {
+    for (size_t j = 0; j < 4; ++j)
+      theory_require(block + i != kept[j], "page-boundary slot protected");
+    theory_require(rule_refl(b, block + i), "page-boundary scratch body");
+  }
+  theory_scratch_reset(mark);
+  for (size_t i = 0; i < 4; ++i)
+    theory_require(get_thm(kept[i])->out == a, "page-boundary body preserved");
+}
+
 static void returned_ownership(Symbol a,Symbol b) {
   ScratchMark outer=theory_scratch_mark();
   theory_scratch_reserve(3);
@@ -205,6 +235,51 @@ static void collected_pages(Symbol f,Symbol a) {
     theory_require(theory_symbol_count()>last,"collection preserves symbol numbering");
   }
 }
+
+static void packed_pages_checkpoint(Symbol f, Symbol a) {
+  /* Two sparse pages, with live records on both sides of a bitmap boundary. */
+  while (theory_symbol_count()%128) theory_opaque(NULL);
+  Symbol name=theory_opaque("sparse page");
+  Symbol child=get_thm(theory_define(f,a,name))->out;
+  Symbol dead=get_thm(theory_define(f,name,a))->out;
+  while (theory_symbol_count()%128!=65) theory_opaque(NULL);
+  Symbol parent=get_thm(theory_define(f,a,child))->out;
+  while (theory_symbol_count()%128) theory_opaque(NULL);
+  Symbol root=get_thm(theory_define(f,a,parent))->out;
+  while (theory_symbol_count()%128) theory_opaque(NULL);
+  theory_opaque(NULL);
+  TheoryRoots *roots=theory_roots(&root,1);
+
+  ScratchMark mark=theory_scratch_mark();
+  Theorem witness=theory_scratch_reserve(1);
+  theory_require(rule_refl(a,witness),"checkpoint scratch witness");
+  FILE *state=tmpfile();
+  theory_require(state && theory_checkpoint_write(state),"write allocator checkpoint");
+
+  theory_collect_definitions(true);
+  theory_collect_definitions(true);
+  theory_require(theory_node(name).name && theory_node(child).definition &&
+                 theory_node(parent).definition && !theory_node(dead).definition,
+                 "packed pages preserve names and backward dependencies");
+  theory_require(get_thm(theory_define(f,a,child))->out==parent,
+                 "packed definitions remain interned");
+  rewind(state);
+  theory_require(theory_checkpoint_read(state),"restore allocator checkpoint");
+  fclose(state);
+  theory_require(theory_node(name).name && theory_node(dead).definition &&
+                 get_thm(theory_define(f,name,a))->out==dead,"restore slots missing from packed pages");
+  theory_require(get_thm(witness)->out==a,"restore scratch theorem");
+  theory_scratch_reset(mark);
+  Theorem after=theory_scratch_reserve(1);
+  theory_require(rule_refl(name,after),"allocate theorem after resetting restored scratch");
+  theory_scratch_reset(mark);
+  theory_roots_end(roots);
+  theory_collect_definitions(true);
+  theory_require(!theory_node(root).definition && !theory_node(parent).definition &&
+                 !theory_node(child).definition && theory_node(name).name,
+                 "discard unrooted packed definitions and retain names");
+}
+
 int main(void) {
   theory_require(init(), "kernel initialization");
   Symbol f = theory_opaque("f"), g = theory_opaque("g"), a = theory_opaque("a"), b = theory_opaque("b");
@@ -247,10 +322,12 @@ int main(void) {
   theory_scratch_reset(mark);
   returned_ownership(a,b);
   multiple_results(a,b);
+  free_link_page_boundaries(a, b);
   allocator_stress(a);
   disposable_ownership(f,a,b);
   collected_pages(f,a);
   collected_arity(f);
+  packed_pages_checkpoint(f,a);
   theory_require(theory_scratch_mark() == 0, "theory scratch released");
   printf("Passed definition-index checks for %u terms and 4096 allocator operations against a slot-ownership model.\n", 3 * count);
   return 0;

@@ -14,7 +14,8 @@ static Theorem negated_sum(Symbol a,Symbol b) {
     Theorem opened_sum=opened(add,a,b);
     law=proof_trans(proof_congruence(minus,opened_sum,opened_sum),law);
   }
-  theory_require(get_thm(law)->f==term(add,un(minus,a),un(minus,b)),"negated sum endpoint");
+  Symbol expected=term(add,un(minus,a),un(minus,b));
+  if (get_thm(law)->f!=expected) law=proof_trans(law,fol_equal(get_thm(law)->f,expected));
   return law;
 }
 static Theorem sum_associate(Symbol a,Symbol b,Symbol c) {
@@ -79,16 +80,24 @@ static Theorem named_binary_ite(Symbol op,Symbol c,Symbol a,Symbol b,Symbol d,Sy
   return proof_recipe_apply(&r,c,term(boolean.Pair,a,b),term(boolean.Pair,d,e));
 }
 
-static Theorem sum_one(Symbol x) {
+static Theorem group_chain(Theorem a,Theorem b);
+static Theorem sum_one_derive(Symbol x,Symbol unused,Symbol unused2) {
+  (void)unused;(void)unused2;
   Symbol next=require_integer_successor(state),add=require_integer_add(state);
   Theorem one=natural_unary_branch(next,logic_from_truth(boolean.True,nat_zero()));
   one=logic_close(one);
   one=eq_eliminate(proof_as_application(one,equality_axioms.Eq,un(next,boolean.False),un(require_successor(state),boolean.False)));
   Theorem result=proof_congruence(add,proof_refl(x),proof_symm(one));
-  result=proof_trans(result,addition_translation("int-add-succ-right",x,boolean.False));
+  result=group_chain(result,addition_translation("int-add-succ-right",x,boolean.False));
   Theorem zero=exact_arithmetic("int-add-zero-right",x,x);
-  result=proof_trans(result,proof_congruence(next,zero,zero));
-  return proof_trans(result,normalized_unary(next,x));
+  result=group_chain(result,proof_congruence(next,zero,zero));
+  return group_chain(result,normalized_unary(next,x));
+}
+
+static Theorem sum_one(Symbol x) {
+  static const ProofRecipe recipe={.library=true,.name="integer addition successor.v1",
+    .arity=1,.equation=true,.derive=sum_one_derive};
+  return proof_recipe_apply(&recipe,x,Y,Y);
 }
 
 /* The successor bridge is schematic: no numeral is evaluated here. */
@@ -98,7 +107,17 @@ static Theorem natural_successor_add_derive(Symbol n,Symbol unused,Symbol unused
   Theorem one=arithmetic_successor_zero(state);
   Theorem t=proof_congruence(require_integer_add(state),proof_refl(n),proof_symm(one));
   t=proof_trans(t,sum_one(n));
-  return logic_eq_transitive(logic_eq_symmetry(natural_unary_branch(require_integer_successor(state),number)),
+  Symbol next=require_integer_successor(state);
+  Theorem natural=natural_unary_branch(next,number);
+  Symbol output=app(get_thm(natural)->y,equality_axioms.Eq).x;
+  if(get_thm(t)->f!=output){
+    /* A cold arithmetic setup can retain the body of integer successor
+     * on one side and its diagonal application on the other. */
+    FolFold raw;fol_unfold_begin(&raw,next);
+    t=proof_trans(t,fol_equal(get_thm(t)->f,output));
+    fol_fold_end(&raw);
+  }
+  return logic_eq_transitive(logic_eq_symmetry(natural),
     guarded_exact(get_thm(number)->x,proof_symm(t)));
 }
 static Theorem natural_successor_add_build(void *unused) {
@@ -126,12 +145,68 @@ Theorem arithmetic_natural_successor_add(DefinitionState *definitions,Theorem nu
   formula=term(boolean.Impl,un(nat,n),rhs);
   if(get_thm(law)->f!=formula) {
     ArithmeticFolds folds;arithmetic_folds_begin(&folds,add);
-    FolFold raw;fol_unfold_begin(&raw,next);
+    FolFold raw,rawNatural;
+    fol_unfold_begin(&raw,next);
+    fol_unfold_begin(&rawNatural,nat);
     law=proof_trans(law,fol_equal(get_thm(law)->f,formula));
+    fol_fold_end(&rawNatural);
     fol_fold_end(&raw);
     arithmetic_folds_end(&folds);
   }
   return bool_implication_transitive(number,proof_as_application(law,boolean.Impl,un(nat,n),rhs));
+}
+
+static Theorem natural_add_two_build(void *unused){
+  (void)unused;
+  Symbol one=boolean.True,z=boolean.False,succ=require_successor(state),add=require_integer_add(state);
+  Symbol g=un(nat,X);
+  Theorem natural=logic_assume(g);
+  Theorem step=logic_from_truth(g,set_law("nat-successor",X,Y));
+  Theorem next=logic_apply(step,fol_align_conclusion(natural,app(get_thm(step)->y,boolean.Impl).x));
+  next=fol_align_conclusion(next,un(nat,un(succ,X)));
+  Theorem first=arithmetic_natural_successor_add(state,natural);
+  Theorem second=arithmetic_natural_successor_add(state,next);
+  FolFold folded;fol_fold_begin(&folded,add);
+  Theorem pair=fol_object_congruence(first,term(add,context.Bvar0,ctx_lift(one)));
+  Theorem result=logic_eq_transitive(second,pair);
+  result=logic_eq_transitive(result,guarded_exact(g,sum_associate(X,one,one)));
+
+  Theorem zero=logic_from_truth(g,nat_zero()),zeroStep=logic_from_truth(g,set_law("nat-successor",z,Y));
+  Theorem oneNatural=logic_apply(zeroStep,fol_align_conclusion(zero,app(get_thm(zeroStep)->y,boolean.Impl).x));
+  Theorem numeral=arithmetic_successor_zero(state);
+  Theorem normalized=proof_diagonal_congruence(nat,numeral);
+  oneNatural=fol_rewrite(fol_align_conclusion(oneNatural,get_thm(normalized)->out),normalized);
+  Theorem doubleOne=arithmetic_natural_successor_add(state,oneNatural);
+  Theorem two=logic_eq_transitive(logic_eq_symmetry(doubleOne),guarded_exact(g,arithmetic_successor_one(state)));
+  result=logic_eq_transitive(result,fol_object_congruence(two,term(add,ctx_lift(X),context.Bvar0)));
+  result=logic_eq_transitive(result,guarded_exact(g,sum_commute(X,sets.Two)));
+  fol_fold_end(&folded);
+  return result;
+}
+
+Theorem arithmetic_natural_add_two(DefinitionState *definitions,Theorem number){
+  arithmetic_prepare(definitions);
+  ScratchMark mark=theory_scratch_mark();
+  Symbol n=app(get_thm(number)->y,nat).x,g=get_thm(number)->x;
+  Symbol add=require_integer_add(state),s=require_successor(state);
+  fol_prove_unary(s);
+  Symbol equality=eq_value(un(s,un(s,X)),term(add,sets.Two,X));
+  const char *key="lemma.natural.two-successors-add.v1";
+  Theorem law=lemma_find(key,NULL);
+  if(!law)law=lemma_require(key,(ThmBody){boolean.True,boolean.Impl,un(nat,X),equality},natural_add_two_build,NULL);
+  law=proof_equation(law);
+  Symbol formula=term(boolean.Impl,un(nat,X),equality);
+  if(get_thm(law)->f!=formula){
+    ArithmeticFolds folds;arithmetic_folds_begin(&folds,add);
+    FolFold raw;fol_unfold_begin(&raw,s);
+    law=proof_trans(law,fol_equal(get_thm(law)->f,formula));
+    fol_fold_end(&raw);
+    arithmetic_folds_end(&folds);
+  }
+  law=proof_equation(proof_template_instantiate(law,n,Y));
+  Symbol antecedent=app(get_thm(law)->f,boolean.Impl).x;
+  Theorem result=logic_apply(logic_from_truth(g,law),fol_align_conclusion(number,antecedent));
+  return theory_scratch_return(mark,result);
 }
 
 

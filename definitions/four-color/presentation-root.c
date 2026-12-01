@@ -1,6 +1,8 @@
 #include "internal.h"
 #include "structure.h"
 #include "presentation-root.h"
+#include "part-map.h"
+#include "contracts.h"
 #define G(i) four_color_presentation_root_require(s,i)
 static Symbol field(DefinitionState*s,Symbol v,unsigned i){
  Symbol p0=definition_symbol(s,"bool.P0"),p1=definition_symbol(s,"bool.P1");
@@ -12,12 +14,15 @@ static Symbol five(DefinitionState*s){
  for(unsigned i=0;i<5;++i)n=definition_unary(s,succ,n);
  return n;
 }
+Symbol four_color_presentation_initial_sector(DefinitionState *s){
+ Operations o=operations(s);Symbol cons=require_list_cons(s),n=five(s);
+ const DefinitionExpr *range=PAIR(R(n),ZERO);
+ return E(PAIR(ZERO,A(cons,range,A(cons,range,A(cons,range,A(cons,range,A(cons,range,ZERO)))))));
+}
 /* Compare typed sectors using their established normalized-field interface. */
 static Symbol row(DefinitionState*s){
- Operations o=operations(s);Symbol at=four_color_structure_require(s,SC_AT),
- cons=require_list_cons(s),same=G(DR_SECTOR_SAME),n=five(s);
- const DefinitionExpr*r=PAIR(R(n),ZERO);
- Symbol standard=E(PAIR(ZERO,A(cons,r,A(cons,r,A(cons,r,A(cons,r,A(cons,r,ZERO)))))));
+ Symbol at=four_color_structure_require(s,SC_AT),same=G(DR_SECTOR_SAME);
+ Symbol standard=four_color_presentation_initial_sector(s);
  return E(A(same,A(at,R(Y),R(X)),R(standard)));
 }
 static Symbol all(DefinitionState*s){
@@ -63,4 +68,31 @@ bool four_color_presentation_root_fold(unsigned i,unsigned*row,unsigned*mode){
  if(i<PS_OPS)return four_color_presentation_scope_fold(i,row,mode);
  if(i!=PR_ALL)return false;
  *row=PR_ROW;*mode=0;return true;
+}
+
+
+/* X=(map,dart), Y is the sector cell index in the native five-cell word. */
+Symbol four_color_map_initial_sector_fits_body(DefinitionState *s){
+ Operations o=operations(s);Symbol n=five(s),initial=four_color_presentation_initial_sector(s),
+  darts=require_map_darts(s),minimal=require_map_minimal_counterexample(s),box=require_discharge_box_sector(s),
+  sector=require_map_degree_sector(s),read=four_color_structure_require(s,SC_AT),has=G(PT_CONTAINS);
+ const DefinitionExpr *live=IN(V1,U(darts,V0)),*degree=A(read,A(sector,V0,V1),R(Y));
+ const DefinitionExpr *guard=AND(U(minimal,V0),AND(live,IN(R(Y),R(n))));
+ return E(IMP(guard,A(has,A(read,U(box,R(initial)),R(Y)),degree)));
+}
+
+/* The source and presentation roots share this actual-map fit of the initial
+ * raw part. Length and all initial rows come from their existing checks. */
+Symbol four_color_map_initial_part_fits_body(DefinitionState *s){
+ Operations o=operations(s);Symbol initial=G(PR_ALL),decode=G(DR_BOX),fits=require_part_map_exact_fit(s),
+  darts=require_map_darts(s),minimal=require_map_minimal_counterexample(s),orbit=require_map_face_orbit(s),
+  card=require_nat_cardinality(s),len=require_list_length(s);
+ const DefinitionExpr *map=P0(R(Y)),*anchor=P1(R(Y)),*n=U(card,A(orbit,map,anchor)),*size=U(len,R(X));
+ const DefinitionExpr *guard=AND(U(minimal,map),AND(IN(anchor,U(darts,map)),AND(EQ(size,n),A(initial,size,R(X)))));
+ return E(IMP(guard,A(fits,U(decode,R(X)),PAIR(map,PAIR(anchor,n)))));
+}
+
+Symbol four_color_presentation_degree_root_body(DefinitionState *s){
+ Operations o=operations(s);Symbol input=G(PR_PREMISE),output=G(PR_CONCLUSION);
+ return E(IMP(U(input,R(X)),U(output,R(X))));
 }

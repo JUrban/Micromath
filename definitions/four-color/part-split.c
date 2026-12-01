@@ -39,6 +39,13 @@ static Symbol row(DefinitionState*s){COMMON;Symbol split=G(TS_SECTOR_SPLIT);
 }
 static Symbol all(DefinitionState*s){Operations o=operations(s);Symbol rec=require_natural_recursion(s),row=G(TS_ROW),cons=require_list_cons(s);return E(A(rec,PAIR(ZERO,R(X)),A(cons,A(row,P0(B),L(R(Y))),P1(B))));}
 static Symbol split(DefinitionState*s){COMMON;Symbol norm=require_to_discharge_part(s),ok=G(TS_GOOD),scan=G(TS_ALL);Symbol part=E(U(norm,R(X)));return E(ITE(A(ok,R(part),R(Y)),A(scan,LEN(R(part)),PAIR(R(part),R(Y))),R(part)));}
+static Symbol opposite(DefinitionState *s){
+ Operations o=operations(s);
+ Symbol nat=require_to_nat(s),i=field(s,X,0),loc=field(s,X,1),cut=field(s,X,2),high=field(s,X,3),one=number(s,1);
+ const DefinitionExpr *branch=ITE(EQ(U(nat,R(high)),ZERO),R(one),ZERO);
+ return E(PAIR(R(i),PAIR(R(loc),PAIR(R(cut),PAIR(branch,ZERO)))));
+}
+GET(require_typed_split_opposite,"typedSplitOpposite",1,opposite)
 /* Ground definition tests: input=(part,spec,expected,goodFlag). */
 static Symbol test(DefinitionState*s){COMMON;Symbol part=field(s,X,0),spec=field(s,X,1),want=field(s,X,2),flag=field(s,X,3),ok=G(TS_GOOD),sp=G(TS_SPLIT),same=G(DR_SAME),valid=G(DR_VALID);
  return E(AND(EQ(A(ok,R(part),R(spec)),NOT(EQ(NAT(R(flag)),ZERO))),AND(U(valid,R(want)),A(same,A(sp,R(part),R(spec)),R(want)))));

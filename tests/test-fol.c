@@ -50,6 +50,21 @@ static void equation(Theorem t, Symbol first, Symbol second) {
   ++checks;
 }
 
+static void indexed_union_binding(Symbol a,Symbol b) {
+  ScratchMark mark=theory_scratch_mark();
+  Symbol body=set_upair(ctx_lift(context.Bvar0),context.Bvar0);
+  Symbol input=set_iunion(ctx_lift(b),body);
+  Symbol output=set_iunion(b,set_upair(ctx_lift(a),context.Bvar0));
+  Theorem evaluated=fol_value(a,input);
+  equation(proof_trans(evaluated,fol_equal(get_thm(evaluated)->f,output)),ctx_let(a,input),output);
+  /* A body is observed on pair contexts only. keep(Id) is not Id on
+   * arbitrary objects, but indexed union must respect binder equality. */
+  Symbol rebased=ctx_comp(Y,ctx_keep(context.Id));
+  Symbol left=set_iunion(b,Y),right=set_iunion(b,rebased);
+  equation(fol_equal(left,right),left,right);
+  theory_scratch_reset(mark);
+}
+
 static void binder_equalities(Symbol value) {
   ScratchMark mark=theory_scratch_mark();
   Symbol body=set_in(context.Bvar0,ctx_lift(context.Bvar0));
@@ -172,6 +187,18 @@ static void lazy_comparison(Symbol f, Symbol a, Symbol b) {
   Symbol choice_body=term(binder,ctx_lift(a),weakened);
   fol_fold_function_data_begin(&scope,binder);
   equation(fol_value(b,choice_body),ctx_let(b,choice_body),term(binder,a,f));
+  Symbol condition=eq_value(X,Y);
+  equation(fol_ite_argument(binder,condition,a,b,f,false),
+           term(binder,ite(condition,a,b),f),
+           ite(condition,term(binder,a,f),term(binder,b,f)));
+  fol_fold_end(&scope);
+  /* The symmetric value argument works with a fixed binder in position 0,
+   * too; public endpoints retain the original, unrebased predicate. */
+  Symbol left_binder=term(boolean.Pair,quant_choice(X),Y);
+  fol_fold_binder_begin(&scope,left_binder,1);
+  equation(fol_ite_argument(left_binder,condition,a,b,f,true),
+           term(left_binder,f,ite(condition,a,b)),
+           ite(condition,term(left_binder,f,a),term(left_binder,f,b)));
   fol_fold_end(&scope);
   /* Ordinary binder folding retains its documented rebased normal form. */
   fol_fold_binder_begin(&scope,function,2);
@@ -352,6 +379,32 @@ static void operator_interfaces(Symbol a,Symbol b) {
   theory_scratch_reset(mark);
 }
 
+/* Disabling theorem sharing must not erase the explicit syntax vocabulary.
+ * Nested groups own only their additions, and do not hide foundation syntax. */
+static void uncached_operator_scopes(Symbol a,Symbol b) {
+  ScratchMark mark=theory_scratch_mark();
+  Symbol outer=term(boolean.Pair,unary(boolean.Not,X),Y);
+  Symbol inner=term(boolean.Pair,X,unary(boolean.Not,Y));
+  FolOperator op={outer,0,2},ip={inner,0,2};FolFold os,is;
+  theory_require(!proof_recipes_active() && !proof_template_constructor(outer),"uncached syntax initially absent");
+  fol_operators_begin(&os,1,&op);
+  fol_operators_begin(&is,1,&ip);
+  theory_require(proof_template_constructor(outer) && proof_template_constructor(inner),"nested syntax present");
+  theory_require(proof_template_constructor(quantifiers.All),"foundation syntax remains available");
+  Theorem instance=proof_template_substitute(inner,a,b);
+  ThmBody h=*get_thm(instance);
+  theory_require(h.out==term(inner,a,b) && h.f==inner && h.x==a && h.y==b,"uncached substitution preserves operator");
+  fol_operators_end(&is,1);
+  theory_require(proof_template_constructor(outer) && !proof_template_constructor(inner),"inner syntax retired");
+  fol_operators_end(&os,1);
+  theory_require(!proof_template_constructor(outer),"outer syntax retired");
+  FolFold appended[2];
+  fol_operators_begin(appended,1,&op);fol_operators_begin(appended+1,1,&ip);
+  fol_operators_end(appended,2);
+  theory_require(!proof_template_constructor(outer) && !proof_template_constructor(inner),"appended groups retire in stack order");
+  theory_scratch_reset(mark);
+}
+
 int main(int argc, char **argv) {
   theory_require(init(), "kernel initialization");
   axioms_init();
@@ -411,6 +464,8 @@ int main(int argc, char **argv) {
     return 0;
   }
   operator_interfaces(a,b);
+  indexed_union_binding(a,b);
+  uncached_operator_scopes(a,b);
   bounded_alignment(a);
   guarded_alignment(a);
   /* A unary operation applied to the formal X is the operation's own node, so ctxLift(X) = ctxComp(X,ctxTail) and

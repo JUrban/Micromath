@@ -211,3 +211,80 @@ static void finite_function_dependencies(const char *name) {
   for (unsigned i = 0; i < 4 && deps[i]; ++i)
     require_cardinal_theorem(state, cardinal_challenge(deps[i]));
 }
+typedef struct {
+  Symbol a,x,y,predicate,smaller,body,original,image;
+  Theorem xIn,yIn,different,value;
+} FiniteImageCollision;
+
+static Theorem collision_selected(const FiniteImageCollision *c,Symbol w,Theorem member,Theorem apart){
+  return rewrite_back(bool_implications_conjoin(member,apart),select_equation(w,c->a,c->predicate));
+}
+
+static Theorem collision_image_put(const FiniteImageCollision *c,Symbol out,Symbol w,Theorem in,Theorem value){
+  Symbol g=get_thm(in)->x;
+  Theorem law=set_image_membership(out,c->smaller,c->body);
+  Theorem change=cf_chain(value,cf_under(g,proof_symm(fol_value(w,c->body))));
+  Theorem found=fol_exists_intro(get_thm(law)->f,w,bool_implications_conjoin(in,change));
+  return rewrite_back(found,law);
+}
+
+static Theorem collision_image_same(const FiniteImageCollision *c,Theorem smaller,Symbol g){
+  Theorem law=logic_from_truth(g,proof_equation(set_image_monotone(c->smaller,c->a,c->body)));
+  Theorem one=apply(law,smaller);
+  Symbol out=set_subset_witness(c->original,c->image),h=and(g,set_in(out,c->original));
+  Theorem seen=logic_rewrite(logic_and_right(logic_assume(h)),set_image_membership(out,c->a,c->body));
+  Symbol w=fol_witness(get_thm(seen)->y,true),atom=eq_value(w,c->y),no=not(atom);
+  Symbol present=and(h,atom),absent=and(h,no),options=term(boolean.Or,atom,no);
+  Theorem choices=logic_from_truth(h,proof_symm(boolean_equation(options,boolean.True,1,&atom)));
+  Theorem actual=fol_exists_eliminate(seen),wIn=logic_and_left(actual);
+  Theorem value=cf_chain(logic_and_right(actual),cf_under(h,fol_value(w,c->body)));
+  Theorem move=fol_object_congruence(logic_and_right(logic_assume(present)),c->body);
+  Theorem old=cf_chain(logic_weaken(present,value),move);
+  Theorem other=cf_chain(old,logic_eq_symmetry(logic_weaken(present,c->value)));
+  Theorem xin=collision_selected(c,c->x,logic_weaken(present,c->xIn),logic_weaken(present,c->different));
+  Theorem first=collision_image_put(c,out,c->x,xin,other);
+  Theorem win=collision_selected(c,w,logic_weaken(absent,wIn),logic_and_right(logic_assume(absent)));
+  Theorem second=collision_image_put(c,out,w,win,logic_weaken(absent,value));
+  Theorem two=set_subset_intro(c->original,c->image,logic_curry(logic_or_cases(choices,first,second)));
+  return logic_rewrite(bool_implications_conjoin(one,two),set_extensionality(c->image,c->original));
+}
+
+static Theorem collision_proper(const FiniteImageCollision *c,Symbol g){
+  Symbol equal=eq_value(c->smaller,c->a),h=and(g,equal),y=c->y;
+  Theorem moved=logic_eq_argument(sets.In,logic_eq_symmetry(logic_and_right(logic_assume(h))),y,true);
+  Theorem sub=logic_eq_rewrite(logic_weaken(h,c->yIn),moved);
+  Theorem impossible=logic_and_right(select_member(sub,c->a,c->predicate,y));
+  Symbol self=eq_value(y,y);
+  Theorem wrong=logic_contradiction(logic_from_truth(h,proof_equation(eq_reflexive(y))),matched(impossible,not(self)),boolean.False);
+  Theorem rule=boolean_equation(term(boolean.Impl,equal,boolean.False),not(equal),1,&equal);
+  return logic_rewrite(logic_curry(wrong),rule);
+}
+
+static Theorem finite_equal_image_cancel(void){
+  Symbol b=context.Bvar0,a=unary(boolean.P0,X),points=unary(boolean.P1,X);
+  Symbol x=unary(boolean.P0,points),y=unary(boolean.P1,points),card=require_cardinality(state);
+  Symbol ax=get_thm(fol_value(x,Y))->f,ay=get_thm(fol_value(y,Y))->f;
+  Symbol letX=term(context.Let,x,Y),letY=term(context.Let,y,Y);
+  Symbol original=set_image(a,Y),size=eq_value(unary(card,original),unary(card,a));
+  Symbol g=and(cf_finite(a),and(size,and(set_in(x,a),and(set_in(y,a),eq_value(letX,letY)))));
+  Symbol goal=eq_value(x,y),bad=not(goal),h=and(g,bad),predicate=not(eq_value(b,ctx_lift(y)));
+  Symbol small=set_select(a,predicate),image=set_image(small,Y);
+  Theorem input=logic_and_left(logic_assume(h)),sizes=logic_and_right(input),data=logic_and_right(sizes);
+  Theorem tail=logic_and_right(data);
+  FiniteImageCollision c={.a=a,.x=x,.y=y,.predicate=predicate,.smaller=small,.body=Y,.original=original,.image=image,
+    .xIn=logic_and_left(data),.yIn=logic_and_left(tail),.different=logic_and_right(logic_assume(h)),
+    .value=matched(logic_and_right(tail),eq_value(ax,ay))};
+  Theorem subset=logic_from_truth(h,proof_equation(set_select_subset(a,predicate))),finite=logic_and_left(input);
+  Theorem sb=cf_use("finite-subset",small,a,bool_implications_conjoin(finite,subset));
+  Theorem strict=cf_use("finite-proper-subset-cardinality",small,a,
+    bool_implications_conjoin(finite,bool_implications_conjoin(subset,collision_proper(&c,h))));
+  Theorem equal=cf_chain(fol_object_congruence(collision_image_same(&c,subset,h),unary(card,b)),logic_and_left(sizes));
+  Theorem bound=cf_use("finite-image-cardinality",small,Y,sb);
+  Theorem inclusion=fol_eq_rewrite_bounded(bound,fol_object_congruence(equal,set_subset(b,ctx_lift(unary(card,small)))),NULL);
+  Symbol own=set_in(unary(card,small),unary(card,small));
+  Theorem rule=logic_from_truth(h,proof_equation(set_subset_eliminate(unary(card,small),unary(card,a),unary(card,small))));
+  Theorem contradiction=apply(apply(rule,inclusion),strict);
+  Theorem no=logic_from_truth(h,set_fact("membership-irreflexive",unary(card,small),Y,not(own)));
+  Theorem wrong=logic_contradiction(contradiction,no,boolean.False);
+  return logic_rewrite(logic_curry(wrong),boolean_equation(term(boolean.Impl,bad,boolean.False),goal,1,&goal));
+}

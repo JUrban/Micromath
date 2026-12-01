@@ -26,7 +26,7 @@ with tempfile.TemporaryDirectory(prefix='bit-path-', dir=BASE) as tmp:
     for count in (0, 1, 2, 3, 7, 32, 200, 257, 4096):
         prefix = d / 'proof'
         r = json.loads(run([BASE / 'bit-path-test', prefix, count]).stdout)
-        assert r['admissions'] == 3, r
+        assert r['admissions'] == 0, r
         # Two assignments: at most three native calls per leaf per assignment.
         assert r['instances'] <= 6 * count + 4, r
         assert r['readback'] <= 16 * count + 8, r
@@ -41,4 +41,4 @@ with tempfile.TemporaryDirectory(prefix='bit-path-', dir=BASE) as tmp:
     assert invalid.returncode and b'diagram path matches tuple projection' in invalid.stderr, invalid.stderr
 (BASE / 'bit-path-results.json').write_text(json.dumps(reports, indent=2) + '\n')
 print('Bit path: 0..4096 arbitrary/repeated leaves, uneven trees, shared templates '
-      'for two assignments; both checkers; wrong descriptor rejected; three fixed path laws.')
+      'for two assignments; both checkers; wrong descriptor rejected; ordinary path proofs; no path admissions.')

@@ -16,6 +16,7 @@ static ThmBody application(Symbol s, Symbol f) {
   Theorem definition = theory_node(s).definition;
   theory_require(definition != 0, "expected a formula application");
   ThmBody h = *get_thm(definition);
+  if (h.f != f) theory_diagnose_terms("guarded formula connective",f,s);
   theory_require(h.f == f, "unexpected formula connective");
   return h;
 }
@@ -286,6 +287,9 @@ Theorem logic_equivalence(Theorem forward, Theorem backward) {
   ScratchMark mark=theory_scratch_mark();
   ThmBody f=guarded_body(forward),b=guarded_body(backward);
   ThmBody p=application(f.y,boolean.Impl),q=application(b.y,boolean.Impl);
+  if(f.x!=b.x)theory_diagnose_terms("equivalence guards",f.x,b.x);
+  if(p.x!=q.y)theory_diagnose_terms("equivalence left endpoints",p.x,q.y);
+  if(p.y!=q.x)theory_diagnose_terms("equivalence right endpoints",p.y,q.x);
   theory_require(f.x==b.x && p.x==q.y && p.y==q.x,"guarded equivalence directions");
   Symbol a=p.x,c=p.y;
   const Symbol args[]={a,c};
@@ -535,6 +539,28 @@ static Theorem equality_chain_schema(const Symbol *args) {
   result=bool_implies_meet(proof_as_application(result,boolean.Impl,premises,goal));
   result=proof_trans(proof_symm(result),proof_equation(proof_instantiate(boolean.commutative,premises,goal)));
   return result;
+}
+static Theorem or_bound_split_derive(Symbol a,Symbol b,Symbol p){
+  Symbol ab=term(boolean.Or,a,b),total=term(boolean.Or,ab,p);
+  Symbol whole=eq_value(total,p),parts=term(boolean.And,eq_value(term(boolean.Or,a,p),p),eq_value(term(boolean.Or,b,p),p));
+  Symbol atoms[]={a,b,p},items[]={a,b};Theorem children[2],given=logic_assume(whole);
+  for(unsigned i=0;i<2;++i){
+    Theorem expanded=logic_eq_argument(boolean.Or,logic_eq_symmetry(given),items[i],true);
+    Theorem absorb=boolean_equation(term(boolean.Or,items[i],total),total,3,atoms);
+    expanded=logic_eq_transitive(expanded,logic_from_truth(whole,proof_equation(eq_introduce(absorb))));
+    children[i]=logic_eq_transitive(expanded,given);
+  }
+  Theorem forward=bool_implications_conjoin(children[0],children[1]);
+  Theorem regroup=boolean_equation(total,term(boolean.Or,b,term(boolean.Or,a,p)),3,atoms);
+  Theorem backward=logic_from_truth(parts,proof_equation(eq_introduce(regroup)));
+  backward=logic_eq_transitive(backward,logic_eq_argument(boolean.Or,logic_and_left(logic_assume(parts)),b,true));
+  backward=logic_eq_transitive(backward,logic_and_right(logic_assume(parts)));
+  Theorem equality=logic_equivalence(logic_from_truth(boolean.True,proof_equation(forward)),logic_from_truth(boolean.True,proof_equation(backward)));
+  return eq_eliminate(proof_as_application(proof_equation(logic_close(equality)),equality_axioms.Eq,whole,parts));
+}
+Theorem logic_or_bound_split(Symbol a,Symbol b,Symbol p){
+  static const ProofRecipe recipe={.library=true,.name="Boolean join upper bound.v1",.arity=3,.equation=true,.derive=or_bound_split_derive};
+  return proof_recipe_apply(&recipe,a,b,p);
 }
 Theorem logic_eq_transitive(Theorem first, Theorem second) {
   ScratchMark mark=theory_scratch_mark();

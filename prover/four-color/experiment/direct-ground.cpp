@@ -12,6 +12,7 @@ extern "C" {
 #include "prover/logic/ite.h"
 #include "prover/logic/eq.h"
 #include "prover/logic/bool.h"
+#include "prover/logic/fol.h"
 }
 namespace {
 void need(bool b,const char*m){if(!b)throw std::runtime_error(m);}
@@ -1163,11 +1164,13 @@ struct DirectGround::Impl {
   }
  }
  bool truth(Symbol v){need(v==boolean.True||v==boolean.False,"direct Boolean required");return v==boolean.True;}
+ Theorem shift_chain(Theorem first,Theorem second){
+  Symbol left=get_thm(first)->f,right=get_thm(second)->out;
+  if(left!=right)first=proof_trans(first,fol_equal(left,right));
+  return proof_trans(first,second);
+ }
  Theorem shift_instantiate(Theorem law,Symbol x,Symbol y){
-  ThmBody h=*get_thm(law);
-  Theorem left=proof_equation(proof_instantiate(law,x,y));
-  Theorem right=proof_equation_symm(proof_substitute(h.f,x,y));
-  return proof_trans(left,right);
+  return proof_equation(proof_template_instantiate(law,x,y));
  }
  void prepare_shift(unsigned k){
   if(shifts.empty()){
@@ -1190,26 +1193,26 @@ struct DirectGround::Impl {
   if(f==c.add){
    Theorem lifted=shift_instantiate(previous,p,Y);
    Theorem normalized=proof_congruence(f,shift_normal[k-1],proof_refl(Y));
-   Theorem inner=proof_trans(normalized,previous);
-   ThmBody eq=*get_thm(inner);
-   Theorem left=proof_equation(proof_substitute(p,eq.out,eq.out));
-   Theorem right=proof_equation_symm(proof_substitute(p,eq.f,eq.f));
+   Theorem inner=shift_chain(normalized,previous);
    Theorem changed=proof_diagonal_congruence(p,inner);
-   Theorem composed=proof_trans(proof_trans(left,changed),right);
-   return shift_equations[key]=own(proof_trans(lifted,composed));
+   return shift_equations[key]=own(shift_chain(lifted,changed));
   }
-  Symbol q=out(proof_substitute(p,Y,Y));
+  Symbol q=out(proof_template_substitute(p,Y,Y));
   Theorem lifted=shift_instantiate(previous,p,q);
   Theorem ny=shift_instantiate(shift_normal[k-1],Y,Y);
   Theorem middle=proof_congruence(f,shift_normal[k-1],ny);
-  Theorem joined=proof_trans(lifted,middle);
-  return shift_equations[key]=own(proof_trans(joined,previous));
+  Theorem joined=shift_chain(lifted,middle);
+  return shift_equations[key]=own(shift_chain(joined,previous));
  }
  Theorem block_comparison(Symbol f,unsigned k,Symbol a,Symbol b){
   auto key=std::make_pair(f,k);auto hit=shift_applications.find(key);
   if(hit==shift_applications.end()){
    uint64_t begin=record_proof_input_steps();
+   ProofConstructorScope constructors;
+   proof_constructors_begin(&constructors);
+   for(Symbol operation:{f,c.succ,c.norm})proof_recipes_add_constructor(operation);
    Theorem equation=shift_equation(f,k);
+   proof_constructors_end(&constructors);
    ThmBody lhs=*get_thm(theory_node(get_thm(equation)->out).definition);
    need(lhs.f==f,"shift comparison head");
    Theorem native=own(proof_as_application(proof_symm(equation),f,lhs.x,lhs.y));

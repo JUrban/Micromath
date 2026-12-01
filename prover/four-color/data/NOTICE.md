@@ -19,6 +19,18 @@ Added `present5`, `present6`, `present8`–`present11`, `unavoidability`,
 byte. The fetcher now uses this revision and verifies every content hash.
 The presentation census is untrusted import diagnostics, not proof evidence.
 
+The M4.1 hypothesis audit (2026-11-27) adds `hypermap.v`, `walkup.v`,
+`jordan.v`, `geometry.v`, `patch.v`, `embed.v`, and `contract.v` from that same
+pinned revision. They support the map/surgery/occurrence contracts recorded in
+[MapAudit.md](../MapAudit.md). Their hashes are in `reference.sha256`; these
+are reference proofs to study, not imported Micromath theorems.
+
+The M5 planning audit (2026-11-28) adds `birkhoff.v`, `snip.v`, `sew.v` and
+`revsnip.v` from the same revision (92,329 bytes combined). These expose the
+small-ring argument's dependency on Kempe closure and the semantic cut/sew
+interfaces; see [M5-Sol.md](../M5-Sol.md). They do not add Micromath assumptions
+or import any reference theorem as proof evidence.
+
 * `cf001`, `cf002`, `cf003`, `cf004`, `cf005`, `cf006`, `cf024`, `cf025`, `cf028`, `cf119`, `cf328`, `cf110`, `cf111`, `cf472`,
   `cf473`: programs and zero-based contract indices
   from `configurations.v`. The symmetry flag is omitted: the pilot does **not**

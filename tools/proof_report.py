@@ -36,9 +36,31 @@ def failure_excerpt(directory, report, limit=4000):
     return f'Last command log: {path}\n' + '\n'.join(tail.splitlines()[-12:])
 
 
-def summarize(report, limit=10):
+def cost_detail(row, limit=5):
+    """Named builders own disjoint calls; never sum overlapping inclusive costs."""
+    costs = row.get('named_costs', {})
+    if 'lemmas' not in costs:
+        return '    Named cost details unavailable (not profiled or retired).'
+    builders = sorted((r for r in costs['lemmas'] if r['own']),
+                      key=lambda r: (-r['own'], r['key']))
+    lines = ['    Largest named builders (own generated calls; not exported costs):']
+    for r in builders[:limit]:
+        label = 'target' if r['target'] else 'prerequisite'
+        lines.append(f"      {r['own']:,} [{label}] {r['key']}")
+    if len(builders) > limit:
+        lines.append(f'      {len(builders)-limit} smaller builders omitted')
+    lines.append(f"    Generation: {row.get('wall_seconds', 0):.3f}s wall / "
+                 f"{row.get('cpu_seconds', 0):.3f}s CPU")
+    return '\n'.join(lines)
+
+
+def summarize(report, limit=10, costs=0):
     lines = [f"{report.get('family', '?')}: {report['status']}"]
     results = report.get('results', [])
+    prepared=[r['proof'] for r in report.get('preparations',[])]
+    if prepared:
+        lines.append(f'Explicit prerequisite proofs ({len(prepared)}, separate certificates): '+ ' / '.join(
+            f"{sum(r[k] for r in prepared):,} {k}" for k in ('exported','generated','bytes')))
     for result in results[:limit]:
         for mode in ('continuation', 'fresh', 'reuse'):
             if mode not in result:
@@ -48,16 +70,19 @@ def summarize(report, limit=10):
             lines.append(f"  {result['challenge']} [{mode}, {checked}]: "
                          f"{row['exported']:,} exported / {row['generated']:,} generated; {row['bytes']:,} bytes")
             if 'named_costs' in row:
-                costs = row['named_costs']
+                named = row['named_costs']
                 lines.append('    generated: ' + ' / '.join(
-                    f'{costs[key]:,} {label}' for key, label in (
+                    f'{named[key]:,} {label}' for key, label in (
                         ('preparation', 'prerequisite'), ('target', 'target'), ('outside', 'outside'))))
+            if costs:
+                lines.append(cost_detail(row, costs))
     if len(results) > limit:
         lines.append(f'  {len(results)-limit} more challenges; increase --limit to see them')
     # Fresh/reuse runs are checks, not additional mathematical development.
     rows = [r['continuation'] for r in results if 'continuation' in r]
-    lines.append('Continuation totals: ' + ' / '.join(
-        f"{sum(r[k] for r in rows):,} {k}" for k in ('exported', 'generated', 'bytes')))
+    if rows:
+        lines.append('Continuation totals: ' + ' / '.join(
+            f"{sum(r[k] for r in rows):,} {k}" for k in ('exported', 'generated', 'bytes')))
     if report.get('final_state'):
         path = Path(report['final_state'])
         lines.append('Final state: ' + str(path) + ('' if path.exists() else ' (retired or moved)'))
@@ -78,6 +103,8 @@ def main(argv=None, *, tokens=False):
         p.add_argument('--end', type=int, required=True, help='cumulative total after the milestone')
     else:
         p.add_argument('--limit', type=int, default=10, help='maximum challenges shown (default 10)')
+        p.add_argument('--costs', type=int, default=0, metavar='N',
+                       help='show N largest named builders by own generated calls')
     a = p.parse_args(argv)
     path = report_path(a.report)
     try:
@@ -97,11 +124,14 @@ def main(argv=None, *, tokens=False):
                 stream.write('\n')
             print(f'Recorded {record["used"]:,} externally measured tokens: {token_file}')
         else:
-            if a.limit < 1:
-                p.error('--limit must be positive')
-            print(summarize(report, a.limit))
+            if a.limit < 1 or a.costs < 0:
+                p.error('--limit must be positive and --costs nonnegative')
+            print(summarize(report, a.limit, a.costs))
             if report['status'] == 'failed':
                 print(failure_excerpt(path.parent, report))
+                if report.get('retry'):
+                    import shlex
+                    print('Retry this proof: '+shlex.join(['python3','tools/proof-dev.py','retry',str(path.parent)]))
             if token_file.exists():
                 usage = json.loads(token_file.read_text())
                 if usage['report_sha256'] != report_hash:

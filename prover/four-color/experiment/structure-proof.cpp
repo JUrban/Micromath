@@ -23,6 +23,10 @@
 #include "schema-fingerprint.h"
 extern "C" {
 #include "definitions/four-color/structure.h"
+#include "definitions/four-color/reflection.h"
+#include "definitions/four-color/hubcap-assembly.h"
+#include "definitions/four-color/uniform-bound.h"
+#include "definitions/four-color/presentation-root.h"
 #include "definitions/four-color/bulk-tables.h"
 #include "definitions/four-color/encoding.h"
 #include "definitions/four-color/semantic-input.h"
@@ -141,13 +145,38 @@ struct StructureProof {
  std::vector<uint64_t> children;std::map<Symbol,uint64_t> costs,counts;
  std::map<std::string,std::pair<uint64_t,uint64_t>> component_costs;
  void need(bool b,const char*m){if(!b)throw std::runtime_error(m);}
- Symbol app(Symbol f,Symbol x,Symbol y){return term(f,x,y);}
+ bool definitions_only=false;
+ Symbol app(Symbol f,Symbol x,Symbol y){return definitions_only?definition_term(s,f,x,y):term(f,x,y);}
  Symbol u(Symbol f,Symbol x){return app(f,x,x);}
  Symbol pair(Symbol x,Symbol y){return app(boolean.Pair,x,y);}
  Symbol eq(Symbol x,Symbol y){return app(equality_axioms.Eq,x,y);}
  Symbol and_(Symbol x,Symbol y){return app(boolean.And,x,y);}
  Symbol p0(Symbol x){return u(boolean.P0,x);} Symbol p1(Symbol x){return u(boolean.P1,x);}
- void admit(const std::string&name,Symbol lhs,Symbol rhs){
+ const char *proof_provider(const std::string& name){
+  if(name=="consumer-transport"&&family&&family->require==four_color_hubcap_assembly_require&&
+     family->intermediate==HA_SCORE_STAGE&&family->conclusion==HA_CONCLUSION)
+   return "hubcap-score-composition";
+  if(name=="checker-soundness"&&family&&family->require==four_color_hubcap_assembly_require&&
+     family->check==HA_PREMISE&&family->intermediate==HA_SCORE_STAGE)
+   return "hubcap-count-to-score";
+  if(name=="checker-soundness"&&family&&family->require==four_color_hubcap_require&&
+     family->check==HC_CHECK&&family->conclusion==HC_CONCLUSION&&!family->intermediate)
+   return "hubcap-weighted-aggregation";
+  if(name=="checker-soundness"&&family&&family->require==four_color_uniform_bound_require&&
+     family->check==UB_CAP_PREMISE&&family->conclusion==UB_CAP_CONCLUSION&&!family->intermediate)
+   return "uniform-charge-range";
+  if(name=="checker-soundness"&&family&&family->require==four_color_uniform_bound_require&&
+     family->check==UB_PREMISE&&family->conclusion==UB_CONCLUSION&&!family->intermediate)
+   return "uniform-source-coverage";
+  if(name=="checker-soundness"&&family&&family->require==four_color_presentation_root_require&&
+     family->check==PR_PREMISE&&family->conclusion==PR_CONCLUSION&&!family->intermediate)
+   return "presentation-degree-root";
+  if(name=="checker-soundness"&&family&&family->require==four_color_reflection_require&&
+     family->check==RF_CHECK&&family->conclusion==RF_CONCLUSION&&!family->intermediate)
+   return "reflection-soundness";
+  return name.c_str();
+ }
+ void admit(const std::string&name,Symbol lhs,Symbol rhs,bool must_prove=false){
   need(!recording,"late admission");Theorem t=0;
   if(reindex_laws_only&&name!="sorted-view-count"&&name!="sorted-view-inter-left"&&name!="sorted-view-inter-right")return;
   const char *reindex_parent=four_color_reindex_law_premise(name.c_str());
@@ -163,7 +192,7 @@ struct StructureProof {
   bool model_foundation=(name.rfind("summary-leaf-",0)==0||name=="summary-model-0-valid"||name=="summary-model-1-valid"||(name=="summary-model-2-valid"&&four_color_structural_law_available("bit-order-transitive")))&&!bulk_laws_only&&!map_laws_only&&!summary_laws_only;
   bool model_instance=four_color_model_law_available(name.c_str())&&(!laws_only||query_laws_only||model_foundation);
   bool order_instance=four_color_order_law_available(name.c_str())&&(!laws_only||query_laws_only||(!bulk_laws_only&&!map_laws_only&&!summary_laws_only&&(name!="summary-order-2-strict"||four_color_structural_law_available("bit-order-transitive"))));
-  bool foundation=(!query_laws_only||name=="bit-order-transitive"||name=="numeric-sorted-summary"||name=="summary-query-count-zero"||name=="summary-query-count-one"||name=="summary-query-inter-zero"||name=="summary-query-inter-right")&&four_color_structural_law_available(name.c_str())&&(!bulk_laws_only||name=="bulk-readback"||name=="bulk-fold-leaf"||name=="bulk-fold-fork")&&(!map_laws_only||name.rfind("list-map-",0)==0)&&(!summary_laws_only||name=="summary-fold-empty"||name=="summary-fold-singleton"||name=="summary-join-associative"||name=="summary-fold-prefix"||name=="summary-fold-suffix"||name=="summary-fold-endpoints"||name=="summary-fold-concat");
+  bool foundation=(!query_laws_only||name=="bit-order-transitive"||name=="numeric-sorted-summary"||name=="summary-query-count-zero"||name=="summary-query-count-one"||name=="summary-query-inter-zero"||name=="summary-query-inter-right")&&four_color_structural_law_available(proof_provider(name))&&(!bulk_laws_only||name=="bulk-readback"||name=="bulk-fold-leaf"||name=="bulk-fold-fork")&&(!map_laws_only||name.rfind("list-map-",0)==0)&&(!summary_laws_only||name=="summary-fold-empty"||name=="summary-fold-singleton"||name=="summary-join-associative"||name=="summary-fold-prefix"||name=="summary-fold-suffix"||name=="summary-fold-endpoints"||name=="summary-fold-concat");
   if(foundation||bulk_instance||map_instance||summary_instance||query_instance||model_instance||order_instance||reindex_instance||index_instance){
    // The evaluator may temporarily retain a pending schema as a cached
    // result. Keep our own reference until destruction, including after its
@@ -174,6 +203,10 @@ struct StructureProof {
    for(size_t i=0;i<metadata.symbol_id_count;++i)if(metadata.symbol_ids[i].value==definition.f){operation_key=metadata.symbol_ids[i].key;break;}
    need(!operation_key.empty(),"proved schema operation identifier");
    std::string key="lemma.fourcolor.structural."+operation_key+"."+name+".v1";
+   // The old admission name is shared by two different native antecedents.
+   // Keep their proved adapters separate when both formats use one state.
+   if(name=="structure-soundness")key+=indexed?".indexed":".dense";
+   if(name=="source-quiz-checked")key+=".factors";
    std::string premise;
    if(bulk_instance)premise=name.find("leaf")!=std::string::npos?"bulk-fold-leaf":"bulk-fold-fork";
    if(map_instance)premise=map_parent;
@@ -195,6 +228,10 @@ struct StructureProof {
    bool conditional=conditional_dependency(premise)||conditional_dependency(model);
    pending_laws.push_back({name,key,lhs,rhs,t,premise,conditional,model});law_shapes[t]={lhs,rhs,X,Y};return;
   }
+  if(must_prove)throw std::runtime_error("required structural proof provider is unavailable: "+name);
+  // The checked signed profile uses ordinary providers. Optional rules
+  // have no prefix slot, so a consumer requesting one needs a proof.
+  if(std::getenv("MM4CT_STRICT_NATIVE"))return;
   if(laws_only&&!((reindex_laws_only&&name=="sorted-view-count")||(bulk_laws_only&&(name=="bulk-fold-leaf"||name=="bulk-fold-fork"))||(summary_laws_only&&name=="summary-fold-concat")||(query_laws_only&&(name.rfind("summary-query-",0)==0||name=="bit-order-transitive"||name=="numeric-sorted-summary"))))return;
   if(shared_admission){
    t=shared_admission(lhs,rhs,X,Y,name.c_str());ThmBody h=*get_thm(t);
@@ -208,9 +245,16 @@ struct StructureProof {
    throw std::runtime_error("closed structural constant "+std::to_string(v)+" body "+std::to_string(h.f)+" "+std::to_string(h.x)+" "+std::to_string(h.y));}
   return t;}
  Symbol number(unsigned n){while(numerals.size()<=n){Symbol v=u(succ,numerals.back());numbers[v]=numerals.size();numerals.push_back(v);values.insert(v);}return numerals[n];}
+ bool input_body(Symbol v,ThmBody& body){
+  if(definitions_only)return definition_body(s,v,&body);
+  Theorem definition=theory_node(v).definition;
+  if(!definition)return false;
+  body=*get_thm(definition);
+  return true;
+ }
  bool interval_vector(const std::vector<Symbol>&a){
   if(a.empty())return false;
-  for(Symbol v:a){auto d=theory_node(v).definition;if(!d)return false;ThmBody h=*get_thm(d);
+  for(Symbol v:a){ThmBody h;if(!input_body(v,h))return false;
    if(h.f!=boolean.Pair||!numbers.count(h.x)||!numbers.count(h.y))return false;
   }
   return true;
@@ -238,6 +282,14 @@ struct StructureProof {
   return v;
  }
  Symbol tuple(const std::vector<Symbol>&a){Symbol v=boolean.False;for(size_t i=a.size();i-->0;){v=pair(a[i],v);values.insert(v);}return v;}
+ StructureProof(DefinitionState* state,TheoremMetadata& meta,const GroundCheckFamily* input_family=nullptr):
+    metadata(meta),s(state),family(input_family),balanced(true),encoding(false),definitions_only(true){
+  succ=require_natural_successor(s);cons=require_list_cons(s);concat=require_list_concat(s);
+  native_boxes=family&&family->box_subset&&!std::getenv("MM4CT_BALANCED_BOXES");
+  if(family&&family->interval_run)run_prefix=family->interval_run(s);
+  numerals.push_back(boolean.False);
+  numbers[boolean.False]=0;
+ }
  StructureProof(DefinitionState* state,TheoremMetadata& meta,const std::string& output,bool balance,bool encode,const GroundCheckFamily* fam=nullptr,bool sparse_mode=false,bool orbit_mode=false,bool native_mode=false,unsigned only_laws=0,bool color_mode=false,bool palette_mode=false,StructureAdmission shared=nullptr):metadata(meta),s(state),family(fam),prefix(output),balanced(balance),encoding(encode),shared_admission(shared) {
   // The standalone encoding already prepares sorted-count queries; on those
   // small inputs their application is cheaper than the orbit adapter. Enable
@@ -399,7 +451,7 @@ struct StructureProof {
    }
    // BOTH incidence inclusions, plus the unchanged map/orbit/ring checks,
    // imply the original all-pairs checker. Fixed before graph data is read.
-   if(!indexed&&!source_mode)admit("sparse-structure-soundness",t,app(boolean.Impl,u(sp[SS_CHECK],X),u(op[SC_CHECK],p0(X))));
+   if(!indexed&&!source_mode)admit("sparse-structure-soundness",t,app(boolean.Impl,u(sp[SS_CHECK],X),u(op[SC_CHECK],p0(X))),true);
   }
   if(indexed||source_mode){
    for(unsigned i=0;i<OC_OPS;++i)oc.push_back(four_color_orbit_structure_require(s,i));
@@ -435,7 +487,7 @@ struct StructureProof {
     admit("source-quiz-soundness",t,app(boolean.Impl,and_(u(oc[OC_CHECK],X),u(op[SC_OPS+family->source_local],quiz)),u(op[SC_OPS+family->source_check],quiz)));
     Symbol plain=pair(X,Y),checked=four_color_structure_require(s,SC_CHECK);
     Symbol result=u(op[SC_OPS+family->source_check],plain);
-    admit("source-quiz-checked",result,ite(and_(u(checked,X),u(op[SC_OPS+family->source_local],plain)),t,result));
+    admit("source-quiz-checked",result,and_(u(checked,X),u(op[SC_OPS+family->source_local],plain)));
    }else admit("structure-soundness",t,app(boolean.Impl,u(oc[OC_CHECK],X),u(op[SC_CONCLUSION],original)));
    if(encoding){
     Symbol q=p0(X),payload=p1(X),actual=pair(p0(p0(q)),payload);
@@ -728,17 +780,17 @@ struct StructureProof {
   if(color_queries){
    edge_query=require_encoding_edge_query(s);contract_query=require_encoding_contract_query(s);
    color_rule=require_encoding_color_edge_rule(s);
-   // A fixed theorem about relabelling, injectivity and finite-list ranges.
+   // The checked provider uses relabelling, names injectivity and list ranges.
    // Its premise contains both the checked encoding conclusion and a checked
    // adjacency query. It says nothing about a particular input graph.
-   admit("encoding-color-transport",boolean.True,color_rule);
+   admit("encoding-color-transport",boolean.True,color_rule,true);
   }
   if(palette_queries){
    // These formulas contain no graph data. Interval recursion is a finite
    // existential split; the transport uses an in-range list lookup and the
    // three defining clauses of palettePrefix. Concrete traversal is proved.
-   admit("palette-interval-transport",require_palette_interval(s),require_palette_interval_step(s));
-   admit("palette-prefix-transport",boolean.True,require_palette_interval_rule(s));
+   admit("palette-interval-transport",require_palette_interval(s),require_palette_interval_step(s),true);
+   admit("palette-prefix-transport",boolean.True,require_palette_interval_rule(s),true);
   }
   inventory.close();need(bool(inventory),"write inventory");
   numerals.push_back(z);numbers[z]=0;values.insert(z);values.insert(t);
@@ -980,7 +1032,9 @@ struct StructureProof {
  Theorem instance(const std::string&key,Symbol x= X,Symbol y=Y){
   if(x!=X&&x!=Y)constant(x);
   if(y!=X&&y!=Y)constant(y);
-  return proof_template_instantiate(laws.at(key),x,y);
+  auto found=laws.find(key);
+  if(found==laws.end())throw std::runtime_error("required structural proof provider is unavailable: "+key);
+  return proof_template_instantiate(found->second,x,y);
  }
  Theorem open(Symbol f,Symbol x,Symbol y) {
   ThmBody d=*get_thm(theory_node(f).definition);
@@ -1197,7 +1251,11 @@ struct StructureProof {
   auto l=lists.find(v);need(l!=lists.end(),"expected encoded list");out.push_back(l->second.first);flatten_into(l->second.second,out);
  }
  std::vector<Symbol> flatten(Symbol v){std::vector<Symbol> out;flatten_into(v,out);return out;}
- std::pair<Symbol,Symbol> unpack(Symbol v){auto n=theory_node(v);need(n.definition,"expected pair definition");ThmBody d=*get_thm(n.definition);need(d.f==boolean.Pair,"expected encoded pair");return {d.x,d.y};}
+ std::pair<Symbol,Symbol> unpack(Symbol v){
+  ThmBody d;
+  need(input_body(v,d),"expected pair definition");
+  need(d.f==boolean.Pair,"expected encoded pair");return {d.x,d.y};
+ }
  // Untrusted proposal from constructors. Missing witnesses are zero, then
  // the kernel-evaluated bounds/lookup equations decide whether they suffice.
  Symbol propose_incidence(Symbol d){
@@ -1275,8 +1333,14 @@ struct StructureProof {
   Symbol local=op[SC_OPS+family->source_local];Theorem local_fact=direct->apply(local,quiz,quiz);
   need(get_thm(local_fact)->out==boolean.True,(std::string(family->name)+" certificate rejected (quiz local)").c_str());
   quiz_local_calls+=record_proof_input_steps()-begin;begin=record_proof_input_steps();
-  if(plain){Theorem result=direct->equation("source-quiz-checked",q,parts.second);
-   source_transport_calls+=record_proof_input_steps()-begin;return result;}
+  if(plain){
+   Theorem factor=instance("source-quiz-checked",q,parts.second);
+   Theorem facts=proof_congruence(boolean.And,proof_symm(proof_equation(structural)),proof_symm(proof_equation(local_fact)));
+   Theorem joined=proof_trans(factor,facts);
+   Theorem both_true=proof_template_instantiate(boolean_left[0][1],boolean.True,Y);
+   Theorem result=proof_as_application(proof_symm(proof_trans(joined,both_true)),f,quiz,quiz);
+   source_transport_calls+=record_proof_input_steps()-begin;return result;
+  }
   Theorem a=proof_equation(structural),b=proof_equation(local_fact);
   Theorem conjunction=proof_congruence(boolean.And,a,b);
   Theorem tt=proof_template_instantiate(boolean_left[0][1],boolean.True,Y);
@@ -1330,6 +1394,19 @@ struct StructureProof {
   return value_pair(data,payload);
  }
  Symbol tree(size_t lo,size_t hi){if(hi-lo==1)return targets[lo];size_t m=(lo+hi)/2;Symbol a=tree(lo,m),b=tree(m,hi);return and_(a,b);}
+ std::vector<Symbol> read_structure(const std::string& input,Symbol& forwards,Symbol& backwards,Symbol& np,Symbol& fp){
+  std::ifstream in(input);
+  need(bool(in),"cannot open structural data");
+  std::string magic;
+  need(bool(in>>magic)&&magic==(indexed?"MM4CT-STRUCTURE-ORBITS-1":sparse&&!propose_color_incidence?"MM4CT-STRUCTURE-SPARSE-1":"MM4CT-STRUCTURE-1"),"structural input header");
+  std::vector<Symbol> fields;
+  for(unsigned i=0;i<SC_FIELDS;++i)fields.push_back(read(in));
+  if(sparse&&!propose_color_incidence){forwards=read(in);backwards=read(in);}
+  if(indexed){np=read(in);fp=read(in);}
+  std::string extra;
+  need(!(in>>extra)&&in.eof(),"trailing structural input");
+  return fields;
+ }
  void prepare(const std::string&input){
   if(family){
    std::ifstream in(input);std::string magic;unsigned count;
@@ -1340,9 +1417,8 @@ struct StructureProof {
    std::string extra;need(!(in>>extra)&&in.eof(),"trailing checker input");challenge=tree(0,targets.size());
    theorem_metadata_add_property(&metadata,"experiment.groundCheckGlobalSchemas",admissions.size()+pending_laws.size());return;
   }
-  std::ifstream in(input);need(bool(in),"cannot open structural data");std::string magic;need(bool(in>>magic)&&magic==(indexed?"MM4CT-STRUCTURE-ORBITS-1":sparse&&!propose_color_incidence?"MM4CT-STRUCTURE-SPARSE-1":"MM4CT-STRUCTURE-1"),"structural input header");
-  std::vector<Symbol>fields;for(unsigned i=0;i<SC_FIELDS;++i)fields.push_back(read(in));Symbol forwards=0,backwards=0,np=0,fp=0;if(sparse&&!propose_color_incidence){forwards=read(in);backwards=read(in);}if(indexed){np=read(in);fp=read(in);}
-  std::string extra;need(!(in>>extra)&&in.eof(),"trailing structural input");
+  Symbol forwards=0,backwards=0,np=0,fp=0;
+  std::vector<Symbol> fields=read_structure(input,forwards,backwards,np,fp);
   data=tuple(fields);
   if(propose_color_incidence){sparse_data=propose_incidence(data);auto witnesses=unpack(unpack(sparse_data).second);forwards=witnesses.first;backwards=witnesses.second;}
   else if(sparse){Symbol witnesses=value_pair(forwards,backwards);sparse_data=value_pair(data,witnesses);}
@@ -1398,7 +1474,13 @@ struct StructureProof {
   for(const auto& law:pending_laws){
    ScratchMark mark=theory_scratch_mark();uint64_t before=record_proof_input_steps();
    if(std::getenv("MM4CT_TRACE_SCHEMAS"))std::cerr<<"Proving schema "<<law.name<<std::endl;
-   struct Request {DefinitionState*s;const PendingLaw*law;Theorem premise,model;} request{s,&law,law.premise.empty()?0:laws.at(law.premise),law.model.empty()?0:laws.at(law.model)};
+   auto prerequisite=[&](const std::string& name){
+    if(name.empty())return Theorem(0);
+    auto found=laws.find(name);
+    if(found==laws.end())throw std::runtime_error("required structural proof provider is unavailable: "+name+" (for "+law.name+")");
+    return found->second;
+   };
+   struct Request {DefinitionState*s;const PendingLaw*law;Theorem premise,model;const char*provider;} request{s,&law,prerequisite(law.premise),prerequisite(law.model),proof_provider(law.name)};
    auto build=+[](void*data)->Theorem{
     auto*r=static_cast<Request*>(data);
     if(four_color_order_law_available(r->law->name.c_str()))return four_color_order_law(r->s,r->law->name.c_str(),r->law->lhs,r->law->rhs,r->premise);
@@ -1409,9 +1491,21 @@ struct StructureProof {
     if(four_color_map_law_premise(r->law->name.c_str()))return four_color_map_law(r->s,r->law->name.c_str(),r->law->lhs,r->law->rhs,r->premise);
     if(four_color_reindex_law_premise(r->law->name.c_str()))return four_color_reindex_law(r->s,r->law->name.c_str(),r->law->lhs,r->law->rhs,r->premise);
     if(r->premise)return four_color_bulk_law(r->s,r->law->name.c_str(),r->law->lhs,r->law->rhs,r->premise);
-    return four_color_structural_law(r->s,r->law->name.c_str(),r->law->lhs,r->law->rhs);
+    return four_color_structural_law(r->s,r->provider,r->law->lhs,r->law->rhs);
    };
-   Theorem t=lemma_require(law.key.c_str(),ThmBody{law.lhs,law.rhs,X,Y},build,&request);
+   ThmBody expected{law.lhs,law.rhs,X,Y};
+   Theorem t=lemma_find(law.key.c_str(),nullptr);
+   if(!t)t=lemma_require(law.key.c_str(),expected,build,&request);
+   else {
+    // Consumers can be prepared on opposite sides of a learned unary law.
+    // Transport the shared equation to the exact syntax in this evaluator.
+    ThmBody found=*get_thm(t);
+    need(found.x==X&&found.y==Y,"structural provider equation");
+    if(found.out!=expected.out)t=proof_trans(fol_equal(expected.out,found.out),t);
+    if(found.f!=expected.f)t=proof_trans(t,fol_equal(found.f,expected.f));
+   }
+   ThmBody actual=*get_thm(t);
+   need(actual.out==expected.out&&actual.f==expected.f&&actual.x==X&&actual.y==Y,"exact structural provider statement");
    axioms_copy_theorem(t,law.slot);
    proved<<law.name<<'\t'<<record_proof_input_steps()-before<<'\n';
    theory_scratch_reset(mark);
@@ -1769,6 +1863,28 @@ void structure_prepare_graph_data(StructureProof*p,const std::string&input,Symbo
  theory_roots_end(p->prepared_roots);p->prepared_roots=nullptr;p->pin_prepared();
 }
 Symbol structure_challenge(const StructureProof*p){return p->challenge;}
+Symbol structure_exclusion_challenge(DefinitionState*s,TheoremMetadata&m,const std::string&input){
+ StructureProof value(s,m);
+ Symbol forwards=0,backwards=0,np=0,fp=0;
+ Symbol data=value.tuple(value.read_structure(input,forwards,backwards,np,fp));
+ return definition_unary(s,require_configuration_excluded(s),data);
+}
+Symbol structure_closed_fixture_challenge(DefinitionState*s,TheoremMetadata&m,const std::string&input,
+                                         const GroundCheckFamily& family){
+ StructureProof value(s,m,&family);
+ std::ifstream in(input);
+ std::string magic,extra;
+ unsigned count;
+ value.need(bool(in>>magic>>count)&&magic==family.header&&count==1,"single closed fixture header");
+ Symbol data=value.read(in);
+ value.need(!(in>>extra)&&in.eof(),"trailing closed fixture input");
+ if(family.closed_result)return family.closed_result(s,&value,data);
+ ThmBody implication;
+ Symbol conclusion=family.require(s,family.conclusion);
+ value.need(definition_body(s,conclusion,&implication)&&implication.f==boolean.Impl,
+            "closed fixture conclusion definition");
+ return definition_unary(s,implication.y,data);
+}
 size_t structure_schema_count(const StructureProof*p){return p->admissions.size()+p->pending_laws.size();}
 size_t structure_admission_count(const StructureProof*p){return p->admissions.size();}
 Theorem structure_prove(StructureProof*p){return p->prove();}
@@ -1857,7 +1973,7 @@ Theorem ground_check_deferred_value(StructureProof*p,Symbol f,Symbol a,Symbol b)
  return theory_node(v).definition;
 }
 DefinitionState* ground_check_definitions(StructureProof*p){return p->s;}
-bool ground_check_semantic_enabled(StructureProof*p){return p->family&&p->family->equations;}
+bool ground_check_semantic_enabled(StructureProof*p){return p->family&&p->family->semantic_bounds;}
 void ground_check_note_cost(StructureProof*p,const char*name,uint64_t calls){auto&c=p->component_costs[name];++c.first;c.second+=calls;}
 void ground_check_release_semantic(StructureProof*p,const std::vector<Symbol>&v){
  p->need(p->recording&&p->direct,"semantic scope outside proof");std::set<Symbol>ops(v.begin(),v.end());

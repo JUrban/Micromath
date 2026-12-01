@@ -6,6 +6,22 @@ The independent checker remains the acceptance boundary.
 
 ## Keep an integration proof and explicit obligations
 
+For an existing project, start from its short continuation record, then run
+`proof-plan.py PLAN --focus OBLIGATION --contract --source-only`. This reads the
+local dependency closure and exact linked contract without a build. Use
+`proof-dev.py inspect FAMILY CHALLENGE` to find a theorem's source and recent
+attempts without remembering report directories. It includes the newest
+failure/retry and largest own-call costs; use `report DIR --costs 5` for another
+run. For one named helper use `inspect FAMILY CHALLENGE --report DIR --mode fresh
+--lemma KEY`: this reports its own calls and build/load/reuse counts rather than
+mistaking the whole prerequisite chain for the helper's cost. Avoid reading
+large report JSON files into the working context. Historical checks never certify changed source. Use
+`proof-search.py --card NAME --kind theorem --family FAMILY` for prerequisite
+interfaces; follow source links only as needed. After a failure, use
+`proof-dev.py retry DIR --show` to inspect the retained-input reproduction, then
+retry without `--show`. Keep old status narratives in a separate history file so
+resuming work does not require reconstructing the current task from them.
+
 Before a multi-lemma development, write the complete argument and the exact
 interfaces between its parts. Include how each hypothesis is obtained, witness
 and tuple layouts, degenerate cases, and the final consumer. An informal label
@@ -286,6 +302,8 @@ fully unfolding the definitions or increasing the search budget.
 Guarded application/rewrite, implication composition, and failed FOL matching print bounded diagnostic
 terms with raw IDs, escaped names, and a structural difference path such as
 `root.x.y`. FOL failures also show up to 16 active fold IDs and binder masks.
+The differing subterms are printed separately with bounded depth and size, so
+the significant difference is visible even when the outer terms are truncated.
 The path is the first difference in the bounded structural walk, not proof of
 inequality or necessarily the semantic cause. Output has fixed depth/node/name
 limits and does not traverse or print the entire developed theory.
@@ -295,6 +313,12 @@ this also prints at most 20 native stack frames; use `addr2line` with the binary
 and reported offsets when symbol names are absent. This diagnostic only runs on
 failure, changes no proof operations, and is useful when debugger attachment is
 unavailable. It does not diagnose calls that bypass the recorder wrappers.
+Named builders also appear in profile diagnostics (at most twelve outer/inner
+entries), even when no manual phase scope is active. Start there to locate the
+consumer before inspecting low-level substitutions. For a reproducible failure,
+use the runner's printed `proof-dev.py retry DIR` command; checked cross-family
+prerequisites can be supplied with `--prepare FAMILY:CHALLENGE`. See
+[preparation and retry commands](../tools/README.md#preparing-and-retrying-one-proof).
 With `--profile`, diagnostics also show up to 16 active proof scopes and their
 inclusive kernel-call counts so far. Deep stacks retain the outermost and
 innermost eight scopes; names are escaped and bounded. This is a read-only
@@ -377,12 +401,18 @@ reverse order. `fol_prove_unary` proves an arity law when required.
 For temporary template vocabulary (rather than context transport), use
 `ProofConstructorScope` with `proof_constructors_begin/end`. It restores only
 constructor registrations added in that scope and does not release theorems.
-Scopes nest in LIFO order inside a recipe-cache scope; preexisting registrations
+Scopes nest in LIFO order, with or without recipe sharing; preexisting registrations
 survive. Compilers that fold anonymous branch bodies must use this boundary:
 an anonymous body can coincide with a later recipe's formal tuple selector,
 so leaving it registered can change that recipe's substitution endpoints.
 The structural compiler and its semantic edge queries exercise this case;
 `test-proof-recipes` checks nested restoration and replay afterward.
+
+`fol_operators_begin/end` also preserves the declared template constructors when
+recipe sharing is disabled, using a temporary constructor scope. Thus raw tests
+can disable sharing without implicitly requesting full definition expansion.
+Arity laws still require proofs; prepare constant laws for fixed numeral data
+before specializing a theorem containing them.
 
 When a raw-representation recipe must be derived beneath its named interface,
 `fol_unfold_begin` temporarily permits expansion of that one operator. End it

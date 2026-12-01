@@ -26,7 +26,6 @@ inline AssemblyLaws declare_assembly_laws(DefinitionState*s,DiagramAdmission adm
  laws.cover=admit(boolean.True,boolean.Impl,premise,all,"inside/outside degree cover (global)");
  premise=term(boolean.And,positive,all);
  laws.eliminate=admit(boolean.True,boolean.Impl,premise,none,"positive-hub elimination (global, existence retained)");
- laws.minimal=admit(boolean.True,boolean.Impl,none,color,"finite minimal-counterexample reduction (global)");
  if(geometric){
   Symbol target=definition_require(s,&four_color_challenge("four-color")->recipe);
   laws.geometric=admit(boolean.True,boolean.Impl,color,target,"drawing to eligible map and color transport (global)");

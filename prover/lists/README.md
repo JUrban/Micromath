@@ -53,6 +53,15 @@ split positions. Its proof uses function extensionality and concatenation
 indexing, with addition cancellation for the suffix lengths, without induction.
 The 4CT equality shortcut specializes this theorem.
 
+`list-prefix-count-cons` and `list-prefix-rank-cons` provide the counting
+interface for scans that advance an auxiliary stream only on selected elements.
+For `natural(n)` and `n subset listLength(l)`, the rank below `succ(n)` in
+`cons(a,l)` is `ite(let(a,P), natSucc(r), r)`, where `r` is the rank below `n`
+in `l`. Here rank means `natCard(intersect(select(listLength(l), i. P(l[i])),n))`.
+The predicate body is arbitrary and is rebased with `ctxKeep`; malformed list
+arguments are normalized. Proofs live in `counts.inc`, using generic selected
+natural-prefix cardinality from `prover/sets/finite-count.inc`.
+
 ## Proved interface
 
 Use `require_list_theorem` to fetch or build a named challenge theorem.
@@ -60,6 +69,21 @@ Use `require_list_theorem` to fetch or build a named challenge theorem.
 kernel equation for an unconditional equality theorem. The API is in
 [`theorems.h`](theorems.h).
 
+- `list-cons-concat`: `concat(cons(a,b),c) = cons(a,concat(b,c))`.
+- `list-tail-bounded-value`: successor lookup in a list equals lookup in its
+  tail, with each out-of-domain lookup explicitly padded by zero. It covers
+  empty and malformed input without claiming an arbitrary graph value is zero.
+- `list-graph-shape`, `list-graph-cons`: a function graph on a natural domain
+  is a list of that length; the graph on `succ(n)` splits into its value at zero
+  and the graph of the successor-shifted body on `n`. The second argument binds
+  an index. General pointwise graph congruence is `fun_graph_congruence` in
+  `prover/sets/graphs.h`, with no natural-domain restriction.
+- `list_graph_snoc(s,n,body)` is a cached guarded equation:
+  `natural(n) -> functionGraph(succ(n),body) =
+  listSnoc(functionGraph(n,body),let(n,body))`.
+  It uses function/list extensionality rather than induction. This is useful
+  when identifying recursively appended lists with indexed function graphs;
+  the 4CT endpoint proof applies it twice per abstract induction step.
 - `list-map-empty`: mapping any body over zero gives zero.
 - `list-map-valid`, `list-map-length`: any body produces a valid list with
   unchanged normalized length.
@@ -256,3 +280,130 @@ Fresh, continuation and saved-result reuse were independently checked in
 `build/proof-dev/list-nonempty-decomposition-verify/report.json`; its own builder
 uses 8,478 calls. The 220,451-step standalone export includes its shared
 prerequisites. `make check-lists` now covers 56 results, including this one.
+
+### Raw Boolean conjunction folds
+
+`naturalAndFold(n,F)` conjoins `let(i,F)` for `i` in `toNat(n)` by natural
+recursion. `listAndFold(l,F)` applies that fold to the entries of `toList(l)`.
+Both second arguments bind one context variable. Neither operation rounds
+its individual inputs; `F` need not be proposition-valued.
+
+The shared interpretation laws are:
+
+```
+roundBool(naturalAndFold(n,F)) = all(i in toNat(n). F(i))
+roundBool(listAndFold(l,F)) = all(x in image(toList(l)). F(x))
+```
+
+The named results `natural-and-fold-zero`, `natural-and-fold-successor` give
+raw constructor equations. `natural-and-fold-round`, `list-and-fold-round`
+give the interpretations. `list-and-fold-empty` is also raw;
+`list-and-fold-cons` and `list-and-fold-concat` give rounded equations, with
+`X=(head,tail)` and `X=(left,right)` respectively and binder body `Y`.
+They do not assert an unrounded conjunction equals a quantified proposition.
+
+The raw interfaces `list-and-fold-raw-cons` and `list-and-fold-raw-concat`
+give the corresponding exact conjunction equations without rounding either
+side or assuming that the predicate is Boolean-valued. They use the same
+argument layouts as the rounded versions. `list-and-fold-normalized` removes
+an explicit `toList` on the word. These are the interfaces used by the compiled
+four-color predecessor accumulator.
+
+Their shared prefix tools are `natural-and-fold-head` (split off index zero,
+then shift the predicate) and `natural-and-fold-congruence` (agreement on the
+bounded index domain suffices). Head uses natural induction; raw list cons
+then uses bounded congruence and the standard cons lookup laws. Raw list
+concatenation uses structural induction, raw cons and Boolean associativity.
+Keep the predicate as function data under the fold's binder; only unfold the
+`listAndFold` wrapper at an alias boundary, not its recursive implementation.
+All five additions passed fresh/continuation/reuse and both checkers; the full
+list suite now contains 86 checked challenges.
+
+The prefix interpretation uses weak natural induction and the existing
+bounded-universal insertion equation. The list interpretation uses the
+function's image witness in one direction and indexed range membership in
+the other; it does not require injectivity. Constructor laws then reuse
+image equations. `set_all_union_equation` supplies the generic exact union
+quantifier law, independently of lists.
+
+M3.1 verification: `build/proof-dev/m3-and-fold-verified/report.json`.
+All seven results passed fresh, continuation and saved-result reuse, with
+independent checking and finitary axioms. The incremental chain exported
+262,021 steps / 3,003,146 bytes and generated 374,265 calls, including the
+recursion and existing list prerequisites. Own continuation builder costs:
+1,037 / 1,705 / 8,488 / 4,043 / 733 / 2,439 / 978 calls in the order above
+(with list empty before cons and concat). These are shared preparation,
+not per-entry or per-graph costs.
+
+The raw disjunction interfaces `list-or-fold-empty`, `list-or-fold-raw-cons`
+and `list-or-fold-raw-concat` are now also available. Their layouts match the
+AND versions, and they are proved by De Morgan duality, without a second
+induction or a roundedness premise. `list-or-fold-indexed` identifies the
+list fold with the natural OR fold over indexed values; combine it with
+`natural-or-fold-recursion` to recognize a literal OR accumulator. The four
+new results pass fresh/continuation/reuse and both checkers in
+`build/proof-dev/m3-raw-or-constructors3`. In particular, do not substitute
+rounded existential interpretation when the consumer needs raw equality.
+
+`naturalOrFold` and `listOrFold` are the De Morgan duals, keeping raw values:
+`not(andFold(input, not(F)))`. The raw zero and successor equations for
+`naturalOrFold` and both rounded existential interpretations are checked as
+`natural-or-fold-zero`, `natural-or-fold-successor`, `natural-or-fold-round`,
+and `list-or-fold-round`. The shared quantifier recipe
+`quant_bounded_duality(S,P)` proves `not(allImpl(S,not(P))) = existsAnd(S,P)`
+for arbitrary bodies. No second induction or predicate-roundedness premise
+is needed. Interpretation builder costs after the AND prerequisites are
+137 and 222 calls in `build/proof-dev/m3-or-fold2/report.json`; these exclude
+nested named preparation.
+
+`natural-or-fold-recursion` gives the raw equation with the direct recursion
+`rec((0,n), b. accumulator || F(index))` when `n` is natural. It is proved
+once by natural induction; no rounding is applied to the intermediate values.
+`finite-choice-or-fold-round` then interprets the fold of `P(choiceEnumeration(A,i))`
+below `natCard(A)` as `exists(x in A. P(x))`, assuming `finite(A)`.
+`finite-choice-or-fold-recursion-round` exposes that same result directly for
+the compiler's literal OR recursion. Both retain arbitrary predicate bodies.
+The image reindexing uses `set_exists_image(A,F,P)` from the set algebra,
+not another induction on the enumerator. Neither injectivity nor uniqueness
+is needed for that general image-transport lemma.
+
+`finiteOrFold(A,F)` names that choice-enumeration fold. It retains raw Boolean
+values; its set interpretation requires `finite(A)`. The common-upper-bound
+characterization is exact, not merely rounded:
+
+```
+(finiteOrFold(A,F) || p = p) = all x in A. (F(x) || p = p)
+```
+
+`finite-or-fold-upper-bound` proves this under `finite(A)`; its natural-prefix
+prerequisite is `natural-or-fold-upper-bound`. Both encode `Y=(p,F)`.
+Two opposing bounds then prove raw fold equalities. The checked consumers are:
+
+- `finite-or-fold-singleton`: `finiteOrFold({X},Y) = let(X,Y)`, with no
+  roundedness assumption. Uses the shared bounded-universal singleton equation.
+- `finite-or-fold-image`: arbitrary image reindexing, no injectivity required;
+  `X=A, Y=(mapping,predicate)`.
+- `finite-or-fold-union`: union becomes Boolean join, with `X=(A,B), Y=F`.
+- `finite-or-fold-product`: a join over Cartesian pairs becomes iterated
+  joins, with `X=(A,B), Y=P`. The product-membership proof supplies pair shape;
+  it does not assume pair eta for arbitrary objects.
+- `natural-or-fold-scale` / `finite-or-fold-scale`: distribute a common
+  arbitrary Boolean weight, with `X=carrier, Y=(weight,F)`. The natural law
+  assumes a natural carrier; the finite-fold law is unconditional because
+  `natCard` always returns a natural number.
+
+All are global library proofs. No enumeration is performed while applying
+reindexing or product laws. The seven-law finitary verification is
+`build/proof-dev/m3-raw-finite-algebra/report.json`; fresh, continued and saved
+reuse certificates pass both checkers. The continuation certificates total
+510,908 steps / 6,176,124 bytes, including shared recursion/cardinal preparation.
+These totals are not per-graph costs. General `set_all_image` and
+`quant_bounded_all_duality` live in the set/logic libraries.
+
+M3.2 native endpoint verification:
+`build/proof-dev/m3-native-choice-fold2/report.json`. Fresh, continuation and
+saved-result reuse passed both checkers. The standalone export contains
+406,255 steps / 4,043,729 bytes, including cardinality and recursion background;
+fresh generation uses 585,555 calls (2,493 owned by the endpoint builder),
+0.261 CPU seconds. The raw recursion bridge owns 5,742 calls and the
+enumeration-to-existential theorem owns 2,152, both shared preparation.

@@ -60,7 +60,7 @@ def main():
                     goodness_application=graph['sufficient']['model_goodness_application_calls']))
             report['assembly']=json.loads(Path(str(prefix)+'.assembly.json').read_text())
             report.update(checked);report['prefix_bytes']=prefix.with_suffix('.umd').stat().st_size
-            assert report['graphs']==6 and report['admissions']==436,report
+            assert report['graphs']==6 and report['admissions']==200,report
             assert report['assembly']['catalog_sources']==3
             assert report['assembly']['resident_coloring_compilers']==(6 if name=='eager' else 1)
             results[name]=report

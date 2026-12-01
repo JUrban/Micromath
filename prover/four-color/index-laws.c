@@ -62,8 +62,35 @@ Theorem four_color_at_tail(DefinitionState*s,Symbol lhs,Symbol rhs) {
  FolOperator ops[]={{at,0,2},{lt,0,2},{cons,0,2},{len,0,1},{norm,0,1},{toList,0,1},{su,0,1},{graph,0,2}};FolFold folds[8];
  fol_operators_begin(folds,8,ops);
  // Identify the two bounds, including normalization of the list length.
+ Symbol named_length=unary(len,word);
+ if(named_length!=get_thm(length)->out) {
+  FolFold cons_view;fol_unfold_begin(&cons_view,cons);
+  length=chain(fol_equal(named_length,get_thm(length)->out),length);
+  fol_fold_end(&cons_view);
+ }
+ if(get_thm(length)->f!=sl) {
+  FolFold successor_view;fol_unfold_begin(&successor_view,su);
+  length=chain(length,fol_equal(get_thm(length)->f,sl));
+  fol_fold_end(&successor_view);
+ }
  Theorem condition=proof_congruence(sets.In,index,length);
- Theorem left_order=chain(opened(lt,sy,sl),proof_congruence(sets.In,proof_refl(sy),size_next));
+ Theorem left_order=opened(lt,sy,sl);
+ ThmBody test=view(get_thm(left_order)->f,sets.In);
+ Symbol normal_next=get_thm(size_next)->out;
+ if(test.y!=normal_next) {
+  FolFold successor_view;fol_unfold_begin(&successor_view,su);
+  Theorem cast=fol_equal(test.y,normal_next);
+  fol_fold_end(&successor_view);
+  left_order=chain(left_order,proof_congruence(sets.In,proof_refl(test.x),cast));
+ }
+ left_order=chain(left_order,proof_congruence(sets.In,proof_refl(sy),size_next));
+ if(get_thm(condition)->f!=get_thm(left_order)->f) {
+  ThmBody from=view(get_thm(condition)->f,sets.In),into=view(get_thm(left_order)->f,sets.In);
+  FolFold successor_view;fol_unfold_begin(&successor_view,su);
+  Theorem first=fol_equal(from.x,into.x),second=fol_equal(from.y,into.y);
+  fol_fold_end(&successor_view);
+  condition=chain(condition,proof_congruence(sets.In,first,second));
+ }
  condition=chain(chain(condition,proof_symm(left_order)),order);
  condition=chain(condition,opened(lt,n,unary(norm,size)));
  Theorem twice=chain(exact(arithmetic(s,"to-nat-idempotent",size,Y)),size_normal);
@@ -110,8 +137,22 @@ static Theorem derive_concat_right(DefinitionState*s,Symbol lhs,Symbol rhs) {
  Theorem values=list_truth(s,"list-concat-right-value",X,n);
  FolOperator ops[]={{at,0,2},{add,0,2},{cat,0,2},{len,0,1},{norm,0,1},{toList,0,1},{sum,0,2},{graph,0,2}};FolFold folds[8];
  fol_operators_begin(folds,8,ops);
- Theorem condition=chain(proof_congruence(sets.In,normalized,length),bounds);
+ /* A saved length rule can retain the graph view of concatenation. Align
+  * that one constructor before substituting the length into the index test. */
+ Symbol named_length=unary(len,word);
+ if(named_length!=get_thm(length)->out) {
+  FolFold concat_view;fol_unfold_begin(&concat_view,cat);
+  length=chain(fol_equal(named_length,get_thm(length)->out),length);
+  fol_fold_end(&concat_view);
+ }
  Theorem output=opened(at,word,index);ThmBody select=view(get_thm(output)->f,conditional.Ite),branches=view(select.y,boolean.Pair);
+ ThmBody test=view(select.x,sets.In);
+ if(test.x!=get_thm(normalized)->out){
+  FolFold add_view;fol_unfold_begin(&add_view,add);
+  normalized=chain(fol_equal(test.x,get_thm(normalized)->out),normalized);
+  fol_fold_end(&add_view);
+ }
+ Theorem condition=chain(proof_congruence(sets.In,normalized,length),bounds);
  output=chain(output,ite_rewrite(condition,proof_refl(branches.x),proof_refl(boolean.False)));
  Theorem evaluated=proof_congruence(graph,list_normal,normalized);
  ThmBody implication=view(get_thm(values)->f,boolean.Impl),eq=view(implication.y,equality_axioms.Eq);
@@ -154,7 +195,15 @@ static Theorem at_inside(DefinitionState*s,Symbol word,Symbol n,Theorem normal,T
     proof_congruence(graph,proof_refl(unary(tl,word)),normal),proof_refl(boolean.False)));
  Theorem selected=chain(ite_same_then(c,v,boolean.False,v),ite_diagonal(c,v));
  Theorem rule=conditional_predicate_with_round(conditional_selection(c,ite(c,v,boolean.False),v,selected),logic_proposition(c));
- member=fol_align_conclusion(member,c);
+ if(get_thm(member)->y!=c){
+  Theorem named=fol_match(get_thm(member)->y,c);
+  if(named)member=logic_rewrite(member,named);
+  else{
+   FolFold concat_view;fol_unfold_begin(&concat_view,require_list_concat(s));
+   member=fol_align_conclusion(member,c);
+   fol_fold_end(&concat_view);
+  }
+ }
  return logic_eq_transitive(under_eq(g,d),bool_implication_transitive(member,rule));
 }
 Theorem four_color_at_concat(DefinitionState*s,Symbol lhs,Symbol rhs) {
@@ -181,7 +230,13 @@ Theorem four_color_at_concat(DefinitionState*s,Symbol lhs,Symbol rhs) {
  Theorem inside=logic_or_intro(logic_assume(c),set_in(n,un.y),false);
  inside=logic_rewrite_reverse(inside,set_union2_membership(n,l,un.y));
  inside=logic_eq_rewrite(inside,logic_eq_argument(sets.In,union_eq,n,true));
- inside=logic_rewrite_reverse(inside,proof_congruence(sets.In,proof_refl(n),length));
+ Symbol joined_length=view(get_thm(inside)->y,sets.In).y;
+ if(get_thm(length)->f!=joined_length){
+  FolFold add_body;fol_unfold_begin(&add_body,sum);
+  length=chain(length,fol_equal(get_thm(length)->f,joined_length));
+  fol_fold_end(&add_body);
+ }
+ inside=fol_rewrite_reverse(inside,proof_congruence(sets.In,proof_refl(n),length));
  Theorem yes=at_inside(s,word,n,normal,inside);
  yes=logic_eq_transitive(yes,under_eq(c,proof_congruence(graph,listnormal,proof_refl(n))));
  yes=logic_eq_transitive(yes,use_guarded(values,logic_assume(c)));

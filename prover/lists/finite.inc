@@ -52,6 +52,23 @@ static Theorem list_image_cardinality(void) {
           unary(require_cardinality(state), fun_image(norm(X))), true),
       NULL));
 }
+static Theorem list_injective_range_count(void){
+  Symbol w=norm(X),inj=require_injective_function(state),g=unary(inj,w),n=len(X),b=context.Bvar0;
+  Symbol domain=fun_domain(w),range=fun_image(w),card=require_cardinality(state);
+  Symbol operators[]={inj,require_function_domain(state),require_function_image(state),require_function(state),require_relation(state),require_inverse(state)};
+  FolFold raw[sizeof(operators)/sizeof(*operators)];
+  for(unsigned i=0;i<sizeof(operators)/sizeof(*operators);++i)fol_unfold_begin(&raw[i],operators[i]);
+  Theorem bijection=proof_equation(cardinal_bijection_cardinality(state,domain,range,w));
+  Theorem fixed=bool_implications_conjoin(under(g,proof_refl(domain)),under(g,proof_refl(range)));
+  Theorem equal=use_truth(bijection,bool_implications_conjoin(logic_assume(g),fixed));
+  Theorem finite=logic_from_truth(g,truth("list-image-finite",X,Y));
+  Theorem native=cardinal_use("finite-cardinality",range,Y,finite);
+  Theorem dom=fol_object_congruence(under(g,proof_symm(length_def(X))),unary(card,b));
+  Theorem length=bool_implication_transitive(length_nat(X,g),cardinal_natural_value(state,n));
+  Theorem result=equal_chain(equal_chain(equal_chain(native,logic_eq_symmetry(equal)),dom),length);
+  for(unsigned i=sizeof(operators)/sizeof(*operators);i-->0;)fol_fold_end(&raw[i]);
+  return result;
+}
 /* Keep witness evaluation compact without globally registering graph predicates
  * as recipe constructors: callers retain the ordinary function API. */
 static Theorem list_enumeration_witness(Theorem exists) {
@@ -134,6 +151,13 @@ static Theorem finite_list_image(void) {
       bool_implies_antisymm(match(forward, eq.y), match(fin, eq.x))));
 }
 static void finite_list_dependencies(const char *name) {
+  if(!strcmp(name,"list-injective-range-count")){
+    (void)require_list_theorem(state,list_challenge("list-image-finite"));
+    (void)require_list_theorem(state,list_challenge("list-length-natural"));
+    (void)require_cardinal_theorem(state,cardinal_challenge("finite-cardinality"));
+    (void)cardinal_bijection_cardinality(state,X,Y,X);
+    (void)cardinal_natural_value(state,X);
+  }
   if (!strcmp(name, "list-finite") || !strcmp(name, "list-image-finite") ||
       !strcmp(name, "list-image-cardinality")) {
     require_list_theorem(state, list_challenge("to-list-valid"));

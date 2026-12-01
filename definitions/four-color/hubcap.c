@@ -62,3 +62,24 @@ static const DefinitionRecipe recipes[]={
 Symbol four_color_hubcap_require(DefinitionState*s,unsigned i){definitions_require(i<HC_OPS,"hubcap operation index");return definition_require(s,&recipes[i]);}
 const char *four_color_hubcap_name(unsigned i){definitions_require(i<HC_OPS,"hubcap operation index");return recipes[i].name;}
 bool four_color_hubcap_fold(unsigned i,unsigned *row,unsigned *mode){if(i<HC_CHECK&&(i&1)){*row=i-1;*mode=(i==HC_COVER_ALL||i==HC_ENTRY_ALL)?0:2;return true;}return false;}
+
+static Symbol natural_sum_meaning(DefinitionState *s,unsigned operation,unsigned row){
+ Operations o=operations(s);Symbol raw=G(operation),item=G(row),sum=require_integer_finite_sum(s),
+  natural=require_natural(s),norm=require_to_nat(s);
+ const DefinitionExpr *body=U(norm,A(item,B,L(R(Y))));
+ const DefinitionExpr *value=A(raw,R(X),R(Y)),*semantic=A(sum,R(X),body);
+ return E(IMP(U(natural,R(X)),AND(U(natural,value),EQ(value,semantic))));
+}
+Symbol four_color_hubcap_weight_sum_body(DefinitionState *s){return natural_sum_meaning(s,HC_WEIGHT_SUM,HC_WEIGHT_ROW);}
+Symbol four_color_hubcap_positive_sum_body(DefinitionState *s){return natural_sum_meaning(s,HC_POS_SUM,HC_POS_ROW);}
+Symbol four_color_hubcap_negative_sum_body(DefinitionState *s){return natural_sum_meaning(s,HC_NEG_SUM,HC_NEG_ROW);}
+Symbol four_color_hubcap_total_sum_body(DefinitionState *s){
+ Operations o=operations(s);Symbol total=G(HC_TOTAL),sum=require_integer_finite_sum(s),normal=require_to_nat(s),
+  zi=require_to_int(s),at=four_color_structure_require(s,SC_AT);
+ return E(EQ(R(total),A(sum,U(normal,V0),U(zi,A(at,L(R(Y)),B)))));
+}
+
+Symbol four_color_hubcap_weighted_aggregation_body(DefinitionState *s){
+ Operations o=operations(s);Symbol hcheck=G(HC_CHECK),safe=G(HC_CONCLUSION);
+ return E(IMP(U(hcheck,R(X)),U(safe,R(X))));
+}

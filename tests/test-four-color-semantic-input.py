@@ -30,6 +30,14 @@ catalog = {name: (program, indices) for name, program, indices in
            source.source.module('bulk-input').read_catalog(BASE / 'reference/configurations.v')}
 with tempfile.TemporaryDirectory(prefix='semantic-input-', dir=BASE) as tmp:
     d = Path(tmp)
+    def checked(prefix):
+        assert b'challenge proven' in run([ROOT / 'check-solution', prefix.with_suffix('.umd'), prefix.with_suffix('.ump')]).stdout
+        link = d / 'challenge.umd'
+        link.unlink(missing_ok=True)
+        link.symlink_to(prefix.with_suffix('.umd'))
+        with prefix.with_suffix('.ump').open('rb') as proof:
+            assert b'challenge proven' in run([BASE / 'independent-check'], cwd=d, stdin=proof).stdout
+
     for name, mode in (('cf001', []), ('cf004', []), ('cf219', []), ('cf004', ['--both-data']),
                        ('cf001', ['--candidate']), ('cf004', ['--candidate']), ('cf219', ['--candidate']),
                        ('cf004', ['--candidate-both-data'])):
@@ -41,24 +49,21 @@ with tempfile.TemporaryDirectory(prefix='semantic-input-', dir=BASE) as tmp:
         r = json.loads(run([BASE / 'semantic-input-test', input_path, prefix, *mode]).stdout)
         declared = prefix.with_suffix('.assumptions').read_text()
         candidate = bool(mode and mode[0].startswith('--candidate'))
-        if candidate:
-            declared += prefix.with_suffix('.boundary-assumptions').read_text()
         if candidate not in inventory:
             inventory[candidate] = declared
         assert declared == inventory[candidate], 'prefix must be graph independent'
-        assert r['admissions'] == (12 if candidate else 6), r
+        assert r['admissions'] == 0, r
         assert r['clauses'] == 10 * r['vertices'] + 4 * (len(graph['edges']) + len(graph['contract'])), r
-        assert b'challenge proven' in run([ROOT / 'check-solution', prefix.with_suffix('.umd'), prefix.with_suffix('.ump')]).stdout
-        link = d / 'challenge.umd'
-        link.unlink(missing_ok=True)
-        link.symlink_to(prefix.with_suffix('.umd'))
-        with prefix.with_suffix('.ump').open('rb') as proof:
-            assert b'challenge proven' in run([BASE / 'independent-check'], cwd=d, stdin=proof).stdout
+        checked(prefix)
         r['name'] = name + ('-' + mode[0][2:] if mode else '')
         reports.append(r)
     invalid = subprocess.run([BASE / 'semantic-input-test', input_path, d / 'invalid', '--wrong-prefix'], capture_output=True, timeout=90, preexec_fn=limit)
     assert invalid.returncode and b'exact semantic input clause' in invalid.stderr, invalid.stderr[-4000:]
+    samples=d/'m6-samples'
+    run([BASE/'semantic-input-test',input_path,samples,'--m6-samples'])
+    checked(samples)
 (BASE / 'semantic-input-results.json').write_text(json.dumps(reports, indent=2) + '\n')
 print('Semantic input compiler: cf001/cf004/cf219; exact SAT clauses and semantic '
       'candidate witnesses; arbitrary X/Y color data; both checkers; changed prefix '
-      'rejected; fixed inventories (six base / twelve candidate assumptions).')
+      'rejected; zero fixed structural/encoding assumptions in both modes; '
+      'zero-containing and zero-free palettes on a repeated order; empty final contract.')

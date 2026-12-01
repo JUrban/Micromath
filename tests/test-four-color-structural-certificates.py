@@ -41,7 +41,8 @@ with tempfile.TemporaryDirectory(prefix='structure-replay-',dir=BASE) as tmp:
         if inventory is None:inventory=new
         assert new==inventory  # Declared before reading input, same fixed schemas, including whole-list count and constructive lookup equations.
         assert len(new.splitlines())==json.loads((d/'case.json').read_text())['admissions']
-        r=json.loads((d/'case.json').read_text());assert r['schema_count']==((62 if indexed else 63 if sparse else 60) + (90 if options else 0))
+        r=json.loads((d/'case.json').read_text())
+        assert r['schema_count']==((63 if sparse else 60) + (90 if options else 0)),r
         if options:
             recipe=json.loads((d/'case.direct.json').read_text());assert recipe['runtime_unfolds']==0 and recipe['preparation']>0 and recipe['invariant_uses']>0
         cases.append((name,fields))
@@ -56,16 +57,18 @@ with tempfile.TemporaryDirectory(prefix='structure-replay-',dir=BASE) as tmp:
             shutil.copyfile(d/'count-baseline.umd', d/'challenge.umd')
             assert b'challenge proven' in run([BASE/'independent-check'], input=(d/'count-baseline.ump').read_bytes(), cwd=d)
     # Bypass the untrusted proposer/audit. Rejection must occur during kernel replay.
-    small=cases[0][1];triad=cases[2][1]
+    small=cases[0][1];triad=cases[2][1];rejected=[]
     def reject(label,edit,base=small,extra=()):
         fields=copy.deepcopy(base);edit(fields);source.write(d/'bad',fields)
         p=subprocess.run([BINARY,d/'bad',d/'bad-result']+options+list(extra),capture_output=True,timeout=30)
         assert p.returncode!=0,(label,p.stdout.decode())
         assert b'structural certificate rejected' in p.stderr,(label,p.stderr.decode())
+        rejected.append(label)
     reject('edge permutation',lambda a:a[0].__setitem__(0,0))
     reject('wrong orbit orientation',lambda a:a[7][0].reverse())
     # Retain a valid local cycle, but disagree about its distinguished head.
-    reject('inconsistent orbit head',lambda a:a[6].__setitem__(0,a[6][0][1:]+a[6][0][:1]))
+    reject('inconsistent orbit head',lambda a:a[6].__setitem__(0,a[6][0][1:]+a[6][0][:1]),
+           extra=('--with-encoding',) if indexed else ())
     reject('cyclic connectivity witness',lambda a:a[8].__setitem__(1,1))
     reject('false root rank',lambda a:a[9].__setitem__(0,1))
     reject('repeated ring face',lambda a:a[3].__setitem__(0,a[3][1]))
@@ -78,6 +81,7 @@ with tempfile.TemporaryDirectory(prefix='structure-replay-',dir=BASE) as tmp:
     reject('endpoint multiplicity',lambda a:a[5].__setitem__(0,a[5][1]))
     reject('boundary center',lambda a:a.__setitem__(11,a[3][0]))
     reject('four-edge triad',lambda a:a.__setitem__(12,(a[3][0],a[5][0])),triad)
+    reject('missing four-edge triad',lambda a:a.__setitem__(12,(len(a[0]),0)),triad)
     if sparse:
         reject('short forward table',lambda a:a[18].pop())
         reject('short backward table',lambda a:a[19].pop())
@@ -164,4 +168,4 @@ if indexed:
     assert accepted>0
     print(f'Orbit interface finite-model regression: {examined} candidates, {accepted} accepted partitions')
 print(('Indexed orbits: ' if indexed else 'Sparse recipes: ' if sparse else 'Direct recipes: ' if options else '')+'Structural replay: six shapes, both checkers, fixed admission inventory; '
-      f'{34 if indexed else 24 if sparse else 15} malformed witnesses rejected without host audit; corrupted proof rejected')
+      f'{len(rejected)} malformed witnesses rejected without host audit; corrupted proof rejected')

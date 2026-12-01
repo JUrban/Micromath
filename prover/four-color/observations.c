@@ -2,9 +2,12 @@
 #include "prover/core/setup.h"
 #include "prover/logic/fol.h"
 #include <stdlib.h>
+enum { OBSERVER_MODES = 6, OBSERVER_PAGE_SIZE = 128 };
+typedef Theorem ObservationPage[OBSERVER_PAGE_SIZE][OBSERVER_MODES];
 struct FourColorObservationProofs {
-  FourColorScans *defs;FourColorScanProofs *scans;size_t limit;
-  Theorem *cache[6],diagonal[4],zero,unit;
+  FourColorScans *defs;FourColorScanProofs *scans;size_t limit,pageCount;
+  ObservationPage **pages;
+  Theorem diagonal[4],zero,unit;
 };
 static Symbol out(Theorem t){return get_thm(t)->out;}
 static Theorem sub1(Theorem d,Theorem a,Theorem b,Theorem v){Theorem t=theory_scratch_reserve(1);theory_require(rule_substitute1(d,a,b,v,t),"observer substitution1");return t;}
@@ -12,7 +15,10 @@ static Theorem sub2(Theorem d,Theorem a,Theorem b,Theorem v){Theorem t=theory_sc
 FourColorObservationProofs *four_color_observation_proofs_begin(FourColorScans*d,FourColorScanProofs*s){
   FourColorObservationProofs*p=calloc(1,sizeof(*p));theory_require(p!=NULL,"observer proof arena");
   p->defs=d;p->scans=s;p->limit=get_last_const()+1;
-  for(unsigned m=0;m<6;++m){p->cache[m]=calloc(p->limit,sizeof(Theorem));theory_require(p->cache[m]!=NULL,"observer proof cache");}
+  /* Most symbols in a shared theory do not belong to this observer. */
+  p->pageCount=(p->limit-1)/OBSERVER_PAGE_SIZE+1;
+  p->pages=calloc(p->pageCount,sizeof(*p->pages));
+  theory_require(p->pages!=NULL,"observer proof cache");
   for(unsigned c=0;c<4;++c)p->diagonal[c]=theory_retain(theory_define(four_color_scan_cons(d,c),X,X));
   ScratchMark mark=theory_scratch_mark();
   p->zero=theory_retain(proof_as_application(proof_trans(proof_symm(bool_and_false(Y)),
@@ -22,8 +28,14 @@ FourColorObservationProofs *four_color_observation_proofs_begin(FourColorScans*d
   theory_scratch_reset(mark);return p;
 }
 Theorem four_color_observation_law(FourColorObservationProofs*p,FourColorObservation v,unsigned mode){
-  theory_require(mode<6&&v.symbol<p->limit,"observer law index");
-  if(p->cache[mode][v.symbol])return p->cache[mode][v.symbol];
+  theory_require(mode<OBSERVER_MODES&&v.symbol<p->limit,"observer law index");
+  ObservationPage **page=&p->pages[v.symbol/OBSERVER_PAGE_SIZE];
+  if(!*page){
+    *page=calloc(1,sizeof(**page));
+    theory_require(*page!=NULL,"observer proof cache page");
+  }
+  Theorem *cached=&(**page)[v.symbol%OBSERVER_PAGE_SIZE][mode];
+  if(*cached)return *cached;
   ScratchMark mark=theory_scratch_mark();
   if(mode==5){
     Theorem t=four_color_scan_normalized_law(p->scans,v.predicate);
@@ -31,7 +43,7 @@ Theorem four_color_observation_law(FourColorObservationProofs*p,FourColorObserva
     t=sub2(four_color_scan_unary_law(p->scans,v.predicate),x,x,t);
     Theorem d=theory_node(v.symbol).definition;
     Theorem result=sub2(d,t,proof_app(Y,norm,Y),d);
-    p->cache[mode][v.symbol]=theory_retain(result);theory_scratch_reset(mark);return p->cache[mode][v.symbol];
+    *cached=theory_retain(result);theory_scratch_reset(mark);return *cached;
   }
   Theorem t=mode?four_color_scan_cons_law(p->scans,v.predicate,mode-1):four_color_scan_empty_law(p->scans,v.predicate);
   Symbol arg=mode?out(p->diagonal[mode-1]):boolean.False,r=out(t);
@@ -65,10 +77,18 @@ Theorem four_color_observation_law(FourColorObservationProofs*p,FourColorObserva
   Theorem d=theory_node(v.symbol).definition;
   ThmBody body=*get_thm(d);theory_require(body.f==boolean.And&&body.x==v.predicate&&body.y==Y,"observer definition");
   Theorem result=sub2(d,t,proof_app(Y,arg,Y),value);
-  p->cache[mode][v.symbol]=theory_retain(result);theory_scratch_reset(mark);return p->cache[mode][v.symbol];
+  *cached=theory_retain(result);theory_scratch_reset(mark);return *cached;
 }
 void four_color_observation_proofs_end(FourColorObservationProofs*p){if(p){
-  for(unsigned m=0;m<6;++m){for(size_t i=0;i<p->limit;++i)if(p->cache[m][i])theory_release(p->cache[m][i]);free(p->cache[m]);}
+  for(size_t i=0;i<p->pageCount;++i){
+    ObservationPage *page=p->pages[i];
+    if(!page)continue;
+    for(size_t j=0;j<OBSERVER_PAGE_SIZE;++j)
+      for(unsigned m=0;m<OBSERVER_MODES;++m)
+        if((*page)[j][m])theory_release((*page)[j][m]);
+    free(page);
+  }
+  free(p->pages);
   for(unsigned c=0;c<4;++c)theory_release(p->diagonal[c]);
   theory_release(p->zero);theory_release(p->unit);free(p);
 }}

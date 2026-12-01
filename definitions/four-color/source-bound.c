@@ -51,6 +51,15 @@ static Symbol instance(DefinitionState*s){COMMON;DATA(X);Symbol tbl=G(SB_TABLE),
 }
 static Symbol vector_instance(DefinitionState*s){COMMON;DATA(X);Symbol avoid=G(GB_AVOID_ALL),inst=G(SB_INSTANCE);return E(IMP(A(avoid,LEN(R(matches)),PAIR(R(Y),R(matches))),A(inst,R(X),R(Y))));}
 static Symbol vector_conclusion(DefinitionState*s){Operations o=operations(s);Symbol inst=G(SB_VECTOR_INSTANCE);return E(AI(ONE,A(inst,L(R(X)),B)));}
+static Symbol active_instance(DefinitionState*s){
+ COMMON;Symbol avoid=G(GB_AVOID_ALL),inst=G(SB_INSTANCE);
+ const DefinitionExpr *matches=P1(R(X));
+ return E(IMP(A(avoid,LEN(matches),PAIR(R(Y),matches)),A(inst,P0(R(X)),R(Y))));
+}
+static Symbol active_vector(DefinitionState*s){
+ Operations o=operations(s);Symbol inst=G(SB_ACTIVE_INSTANCE);
+ return E(AI(ONE,A(inst,L(PAIR(R(X),R(Y))),B)));
+}
 static Symbol intermediate(DefinitionState*s){Operations o=operations(s);Symbol check=G(SB_CHECK),vector=G(SB_VECTOR_CONCLUSION);return E(AND(U(check,R(X)),U(vector,R(X))));}
 static Symbol map_instance(DefinitionState*s){COMMON;DATA(X);Symbol minimal=require_map_minimal_counterexample(s),darts=require_map_darts(s),orbit=require_map_face_orbit(s),card=require_nat_cardinality(s),obs=require_map_degree_observations(s),inst=G(SB_INSTANCE);
  const DefinitionExpr*map=P0(R(Y)),*anchor=P1(R(Y)),*n=NAT(R(hub));
@@ -63,7 +72,8 @@ static Symbol fold(DefinitionState*s,unsigned row,unsigned mode){Operations o=op
 FOLD(e_valid_all,SB_E_VALID_ROW,0) FOLD(bad_count,SB_BAD_ROW,1) FOLD(poss_count,SB_POSS_ROW,1) FOLD(node_all,SB_NODE_ROW,0)
 static const DefinitionRecipe recipes[]={
 #define D(name,arity,body) {"definition.fourcolor.sourcebound." name ".v1",name,arity,0,body,NULL}
- D("sourceBoundTable",1,table),D("sourceBoundExcludedRow",2,e_valid_row),D("sourceBoundExcludedAll",2,e_valid_all),D("sourceBoundBadRow",2,bad_row),D("sourceBoundBadCount",2,bad_count),D("sourceBoundPossibleRow",2,poss_row),D("sourceBoundPossibleCount",2,poss_count),D("sourceBoundNodeRow",2,node_row),D("sourceBoundNodeAll",2,node_all),D("sourceBoundCheck",1,check),D("sourceBoundInstance",2,instance),D("sourceBoundVectorInstance",2,vector_instance),D("sourceBoundVectorConclusion",1,vector_conclusion),D("sourceBoundIntermediate",1,intermediate),D("sourceBoundMapInstance",2,map_instance),D("sourceBoundMapConclusion",1,map_conclusion)
+ D("sourceBoundTable",1,table),D("sourceBoundExcludedRow",2,e_valid_row),D("sourceBoundExcludedAll",2,e_valid_all),D("sourceBoundBadRow",2,bad_row),D("sourceBoundBadCount",2,bad_count),D("sourceBoundPossibleRow",2,poss_row),D("sourceBoundPossibleCount",2,poss_count),D("sourceBoundNodeRow",2,node_row),D("sourceBoundNodeAll",2,node_all),D("sourceBoundCheck",1,check),D("sourceBoundInstance",2,instance),D("sourceBoundVectorInstance",2,vector_instance),D("sourceBoundVectorConclusion",1,vector_conclusion),D("sourceBoundIntermediate",1,intermediate),D("sourceBoundMapInstance",2,map_instance),D("sourceBoundMapConclusion",1,map_conclusion),
+ D("sourceBoundActiveInstance",2,active_instance),D("sourceBoundActiveVector",2,active_vector)
 };
 Symbol four_color_source_bound_require(DefinitionState*s,unsigned i){if(i<GB_OPS)return four_color_guarded_bound_require(s,i);definitions_require(i<SB_OPS,"source bound operation");return definition_require(s,&recipes[i-GB_OPS]);}
 const char*four_color_source_bound_name(unsigned i){if(i<GB_OPS)return four_color_guarded_bound_name(i);definitions_require(i<SB_OPS,"source bound name");return recipes[i-GB_OPS].name;}

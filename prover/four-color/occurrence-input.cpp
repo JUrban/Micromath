@@ -21,6 +21,10 @@ void constructors(DefinitionState*s,ProofConstructorScope*scope){
   proof_recipes_add_constructor(op);
 }
 }
+Theorem require_occurrence_input_law(DefinitionState*s){
+ Theorem proof=four_color_finitary_fact(s,"encoding-occurrence-transport",X,Y);
+ return proof_as_application(proof,require_encoding_occurrence_transport(s),X,Y);
+}
 Theorem occurrence_candidate(DefinitionState*s,StructureProof*p,Theorem transport){
  ScratchMark mark=theory_scratch_mark();auto d=structure_occurrence_input(p);
  ProofConstructorScope scope;constructors(s,&scope);
@@ -75,8 +79,9 @@ Theorem occurrence_exclude(DefinitionState*s,Theorem occurrence,Theorem no_candi
  ThmBody set=view(imp.y,require_encoding_color_candidates(s));
  Theorem witness=candidate_witness(s,set.x,set.y,used);
  ThmBody call=view(get_thm(witness)->f,require_diagram_color_candidate(s));
- Theorem negative=proof_template_instantiate(no_candidate,X,call.y);
+ Theorem negative=proof_equation(proof_template_instantiate(no_candidate,X,call.y));
  Symbol neg=unary(boolean.Not,get_thm(witness)->f);
+ negative=proof_trans(negative,fol_equal(get_thm(negative)->f,neg));
  theory_require(get_thm(negative)->out==boolean.True&&get_thm(negative)->f==neg,"actual candidate witness refuted");
  Theorem not_exists=proof_trans(negative,proof_symm(proof_congruence(boolean.Not,witness,witness)));
  Theorem result=logic_refute(occurrence,logic_from_truth(imp.x,not_exists));

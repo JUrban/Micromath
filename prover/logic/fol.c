@@ -192,12 +192,22 @@ void fol_operators_begin(FolFold *storage,size_t count,const FolOperator *ops) {
     else if(ops[i].arity==1)fol_prove_unary(ops[i].operation);
   }
   for(size_t i=0;i<count;++i) {
-    proof_recipes_add_constructor(ops[i].operation);
+    if(proof_recipes_active())proof_recipes_add_constructor(ops[i].operation);
     fol_fold_binder_begin(storage+i,ops[i].operation,ops[i].binders);
+  }
+  if(count && !proof_recipes_active()) {
+    proof_constructors_begin(&storage[0].constructors);storage[0].owns_constructors=true;
+    for(size_t i=0;i<count;++i)proof_recipes_add_constructor(ops[i].operation);
   }
 }
 void fol_operators_end(FolFold *storage,size_t count) {
-  while(count)fol_fold_end(storage+--count);
+  /* Callers may append several operator groups to one storage array and
+   * close the combined range. Retire every owned vocabulary in stack order. */
+  while(count){
+    FolFold *scope=storage+--count;bool constructors=scope->owns_constructors;
+    fol_fold_end(scope);
+    if(constructors)proof_constructors_end(&scope->constructors);
+  }
 }
 /* While deriving a context law, process each named definition dependency
  * through its own law. Context maps have their own substitution rules. */
@@ -488,7 +498,7 @@ static Theorem evaluate_in_uncached(Symbol formula, Symbol env) {
   ThmBody h;
   if (formula == quantifiers.All || formula == quantifiers.Exists || formula == quantifiers.Choice || formula == quantifiers.AllImpl ||
       formula == quantifiers.ExistsAnd || (sets.Powerset && formula==sets.Powerset) || (sets.Subset && formula==sets.Subset) || (sets.Bigunion && formula==sets.Bigunion) ||
-      (sets.IsTransitiveSet && formula==sets.IsTransitiveSet) || (sets.Upair && formula==sets.Upair) || (sets.Singleton && formula==sets.Singleton) ||
+      (sets.IsTransitiveSet && formula==sets.IsTransitiveSet) || (sets.Upair && formula==sets.Upair) || (sets.Singleton && formula==sets.Singleton) || (sets.Iunion && formula==sets.Iunion) ||
       (sets.Union2 && formula==sets.Union2) || formula == conditional.RoundBool || connective(formula) || folded(formula))
     h = (ThmBody){formula, formula, X, theory_node(formula).unary ? X : Y};
   else {
@@ -584,13 +594,13 @@ static Theorem evaluate_in_uncached(Symbol formula, Symbol env) {
     Symbol a=get_thm(evaluate_in(h.x,env))->f, b=h.x==h.y ? a : get_thm(evaluate_in(h.y,env))->f;
     return theory_scratch_return(mark,proof_trans(result,proof_symm(set_definition(h.f,a,b))));
   }
-  if (sets.Image && h.f==sets.Image) {
+  if ((sets.Image && h.f==sets.Image) || (sets.Iunion && h.f==sets.Iunion)) {
     /* Images bind their second argument. Their unrestricted transport law
      * is derived from indexed union; no inverse of env is required. */
-    Theorem result = set_image_context(h.x,h.y,env);
+    Theorem result = h.f==sets.Iunion ? set_iunion_context(h.x,h.y,env) : set_image_context(h.x,h.y,env);
     Symbol shifted = term(boolean.Pair,context.Bvar0,ctx_lift(env));
     Theorem first = evaluate_in(h.x,env), second = evaluate_in(h.y,shifted);
-    return theory_scratch_return(mark,proof_trans(result,proof_congruence(sets.Image,first,second)));
+    return theory_scratch_return(mark,proof_trans(result,proof_congruence(h.f,first,second)));
   }
   if (prover_library_matches(h.f,LIB_SELECT)) {
     Theorem result=set_select_context(h.x,h.y,env);
@@ -1029,8 +1039,9 @@ static Theorem match_callback(Symbol a,Symbol b,void *data) {
 typedef struct { ThmBody first,second;Match *match; } SetBodyMatch;
 static Theorem match_image_membership(Symbol z,void *data) {
   SetBodyMatch *p=data;
-  Theorem left=set_image_membership(z,p->first.x,p->first.y);
-  Theorem right=set_image_membership(z,p->second.x,p->second.y);
+  bool indexed=p->first.f==sets.Iunion;
+  Theorem left=indexed?set_iunion_membership(z,p->first.x,p->first.y):set_image_membership(z,p->first.x,p->first.y);
+  Theorem right=indexed?set_iunion_membership(z,p->second.x,p->second.y):set_image_membership(z,p->second.x,p->second.y);
   Theorem same=match_lazy(get_thm(left)->f,get_thm(right)->f,p->match);
   return same?proof_trans(proof_trans(left,same),proof_symm(right)):0;
 }
@@ -1091,7 +1102,8 @@ static Theorem match_uncached(Symbol a, Symbol b, Match *m) {
   /* Image bodies, like quantifier bodies, are observed only after a
    * binding. Compare their membership existentials instead of requiring
    * equality on environments which are not pairs. */
-  if(ax && by && sets.Image && x.f==sets.Image && y.f==sets.Image && m->binders && m->fuel) {
+  if(ax && by && x.f==y.f && ((sets.Image && x.f==sets.Image) ||
+      (sets.Iunion && x.f==sets.Iunion)) && m->binders && m->fuel) {
     SetBodyMatch image={x,y,m};
     Theorem result=set_equal_membership(a,b,match_image_membership,&image);
     if(result)return theory_scratch_return(mark,result);
@@ -1654,11 +1666,24 @@ static Theorem folded_ite_argument(Symbol op,Symbol c,Symbol branches,Symbol fix
     t=proof_trans(t,ite_congruence(op,c,second?fixed:a,second?fixed:b,second?a:fixed,second?b:fixed));
     return theory_scratch_return(mark,t);
   }
-  FolFold scope;fol_fold_begin(&scope,op);Symbol free=ctx_lift(fixed);
+  unsigned mask=0;fol_fold_signature(op,&mask);
+  theory_require(!(mask&(second?10:5)),"ite propagation changes a value argument, not a binder");
+  /* Preserve the other argument's binder. Lifting a predicate as an ordinary
+   * value would discard its bound head when the enclosing let is evaluated. */
+  FolFold scope;fold_begin(&scope,op,mask);
+  scope.function_data=mask==2&&!second;
+  Symbol free=scope.function_data?ctx_comp(fixed,ctx_keep(context.Tail)):
+    mask?rebase_argument(fixed,context.Tail,mask,!second):ctx_lift(fixed);
   Symbol body=term(op,second?free:context.Bvar0,second?context.Bvar0:free);
   Theorem t=proof_symm(fol_value(ite(c,a,b),body));
   t=proof_trans(t,ctx_let_ite(c,a,b,body));
   t=proof_trans(t,ite_rewrite(proof_refl(c),fol_value(a,body),fol_value(b,body)));
+  /* General binder/model views need not use function-data normal forms.
+   * Close their rebasing at the public equation's original arguments. */
+  Symbol lhs=term(op,second?fixed:ite(c,a,b),second?ite(c,a,b):fixed);
+  Symbol rhs=ite(c,term(op,second?fixed:a,second?a:fixed),term(op,second?fixed:b,second?b:fixed));
+  if(lhs!=get_thm(t)->out)t=proof_trans(fol_equal(lhs,get_thm(t)->out),t);
+  if(rhs!=get_thm(t)->f)t=proof_trans(t,fol_equal(get_thm(t)->f,rhs));
   fol_fold_end(&scope);return theory_scratch_return(mark,t);
 }
 static Theorem folded_ite_first(Symbol op,Symbol c,Symbol branches,Symbol fixed) { return folded_ite_argument(op,c,branches,fixed,false); }

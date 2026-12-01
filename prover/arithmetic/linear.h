@@ -6,6 +6,8 @@ Theorem integer_equation(DefinitionState *,const char *,Symbol,Symbol);
 Theorem integer_open(DefinitionState *,Symbol,Symbol,Symbol);
 Theorem integer_normalized(DefinitionState *,Symbol);
 Theorem integer_add_cancel(DefinitionState *,Symbol a,Symbol b); /* (a-b)+b=toInt(a) */
+/* Exact equality of two expressions with the same additive normal form. */
+Theorem integer_additive_equation(DefinitionState *,Symbol a,Symbol b);
 /* All comparisons use normalized integer inputs. */
 Theorem integer_le_add(DefinitionState *,Symbol a,Symbol b,Symbol c,Symbol d);
 Theorem integer_le_scale(DefinitionState *,Symbol a,Symbol b,Symbol n);

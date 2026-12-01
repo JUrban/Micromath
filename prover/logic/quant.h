@@ -44,6 +44,11 @@ Theorem quant_exists_and_definition(Symbol first, Symbol second);
 /* existsAnd(first,second) = exists(and(first,second)) */
 Theorem quant_all_implies_definition(Symbol premise, Symbol conclusion);
 /* allImpl(premise,conclusion) = all(implies(premise,conclusion)) */
+Theorem quant_bounded_duality(Symbol selector,Symbol predicate);
+/* allImpl(S,P) = not(existsAnd(S,not(P))), with arbitrary raw bodies. */
+Theorem quant_bounded_all_duality(Symbol selector,Symbol predicate);
+/* not(allImpl(selector,not(predicate))) = existsAnd(selector,predicate).
+ * Neither body needs to be rounded. */
 Theorem quant_exists_witness(Symbol predicate);
 /* exists(predicate) = round(let(choice(predicate),predicate)) */
 Theorem quant_all_and(Symbol first, Symbol second);

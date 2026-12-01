@@ -1,5 +1,10 @@
 # Plan: finite four-color theorem in Micromath
 
+Current execution plan (2026-11-26): [mathematical completion](MathematicalPlan.md).
+The full computational replay has been reported checked relative to 613 fixed
+equations; see [the audit](MathematicalDebt.md). The dated roadmap below is
+historical and does not reinstate its completed computational obligations.
+
 Status, 2026-11-19: **challenge definitions checked; no four-color theorem proved**.
 This plan follows the researched recommendation in [Research.md](Research.md).
 The user explicitly selected finite graphs. There is no target date or credible
@@ -11,9 +16,13 @@ admission inventory, proposed combinatorial minimality/goodness definitions,
 cache boundaries and gates through per-configuration exclusion. Use it for
 that work; historical experimental alternatives below are not extra obligations.
 
-The earlier combined computational milestone joined structural, encoding and
-coloring certificates in one independently checked recording, then under 491
-fixed global schemas and no generated admissions. The structural subset now
+The combined computational milestone joins structural, encoding and coloring
+certificates in one independently checked recording. M1–M3 are complete.
+The semantic-interface redesign's 153 core assumptions now have ordinary
+finitary proofs; the small sparse catalog prefix retains 10 mathematical
+assumptions. Its combined full prefix has not been regenerated locally.
+No generated
+admissions are introduced. The structural subset now
 has ordinary proofs for every computational interface, leaving only its two
 global soundness assumptions; see [Current.md](Current.md) and
 [StructuralCompletion.md](StructuralCompletion.md) for the closure audit. See [StructuralAssembly.md](StructuralAssembly.md)

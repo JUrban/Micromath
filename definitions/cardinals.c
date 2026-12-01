@@ -277,6 +277,20 @@ static Symbol finite_cardinality(DefinitionState *s) {
   Operations o=operations(s);Symbol finite=require_finite(s),card=require_cardinality(s),nc=require_nat_cardinality(s);
   return E(IMP(U(finite,R(X)),EQ(U(nc,R(X)),U(card,R(X)))));
 }
+static Symbol finite_ordinal_cardinality(DefinitionState*s) {
+  Operations o=operations(s);Symbol finite=require_finite(s),ordinal=require_ordinal(s),card=require_cardinality(s);
+  return E(IMP(AND(U(finite,R(X)),U(ordinal,R(X))),EQ(U(card,R(X)),R(X))));
+}
+static Symbol finite_choice_length(DefinitionState*s) {
+  Operations o=operations(s);Symbol finite=require_finite(s),length=require_choice_length(s),card=require_cardinality(s);
+  return E(IMP(U(finite,R(X)),EQ(U(length,R(X)),U(card,R(X)))));
+}
+static Symbol finite_choice_enumeration(DefinitionState*s) {
+  Operations o=operations(s);Symbol finite=require_finite(s),graph=require_choice_enumeration_graph(s),card=require_nat_cardinality(s),
+    injective=require_injective_function(s),domain=require_function_domain(s),image=require_function_image(s);
+  const DefinitionExpr*n=U(card,R(X)),*g=A(graph,R(X),n);
+  return E(IMP(U(finite,R(X)),AND(U(injective,g),AND(EQ(U(domain,g),n),EQ(U(image,g),R(X))))));
+}
 static Symbol nat_cardinality_natural(DefinitionState *s) {
   Symbol nat=require_natural(s),nc=require_nat_cardinality(s);
   return E(U(nat,U(nc,R(X))));
@@ -377,9 +391,19 @@ static Symbol finite_subset(DefinitionState *s) {
   Operations o=operations(s);Symbol finite=require_finite(s);
   return E(IMP(AND(U(finite,R(Y)),A(o.subset,R(X),R(Y))),U(finite,R(X))));
 }
+static Symbol finite_powerset(DefinitionState*s){
+  Operations o=operations(s);Symbol finite=require_finite(s),power=definition_symbol(s,"set.Powerset");
+  return E(IMP(U(finite,R(X)),U(finite,U(power,R(X)))));
+}
 static Symbol finite_subset_cardinality(DefinitionState *s) {
   Operations o=operations(s);Symbol finite=require_finite(s),card=require_cardinality(s);
   return E(IMP(AND(U(finite,R(Y)),A(o.subset,R(X),R(Y))),A(o.subset,U(card,R(X)),U(card,R(Y)))));
+}
+static Symbol finite_subset_split(DefinitionState*s){
+ Operations o=operations(s);Symbol finite=require_finite(s),card=require_cardinality(s),add=require_integer_add(s),select=require_select(s);
+ const DefinitionExpr *rest=A(select,R(Y),NOT(IN(B,L(R(X)))));
+ return E(IMP(AND(U(finite,R(Y)),A(o.subset,R(X),R(Y))),
+   EQ(U(card,R(Y)),A(add,U(card,R(X)),U(card,rest)))));
 }
 static Symbol finite_upair(DefinitionState *s) {
   Symbol finite=require_finite(s),upair=definition_symbol(s,"set.Upair");
@@ -395,6 +419,31 @@ static Symbol finite_disjoint_union(DefinitionState *s) {
   const DefinitionExpr *joined=A(un,R(X),R(Y));
   return E(IMP(AND(U(finite,R(X)),AND(U(finite,R(Y)),A(disjoint,R(X),R(Y)))),
     AND(U(finite,joined),EQ(U(card,joined),A(add,U(card,R(X)),U(card,R(Y)))))));
+}
+static Symbol uniform_disjoint_family(DefinitionState *s) {
+  Operations o=operations(s);Symbol finite=require_finite(s),card=require_cardinality(s),disjoint=definition_symbol(s,"set.Disjoint");
+  const DefinitionExpr *family=L(R(X)),*a=U(o.p0,B),*b=U(o.p1,B);
+  const DefinitionExpr *size=AI(IN(B,family),AND(U(finite,B),EQ(U(card,B),L(R(Y)))));
+  const DefinitionExpr *pairs=AND(IN(a,family),AND(IN(b,family),NOT(EQ(a,b))));
+  return E(AND(size,AI(pairs,A(disjoint,a,b))));
+}
+Symbol require_uniform_disjoint_family(DefinitionState *s) {
+  static const DefinitionRecipe r={"definition.cardinals.uniform-disjoint-family.v1","uniformDisjointFamily",2,0,uniform_disjoint_family,NULL};
+  return definition_require(s,&r);
+}
+static Symbol finite_uniform_union(DefinitionState *s) {
+  Operations o=operations(s);Symbol finite=require_finite(s),card=require_cardinality(s),mul=require_integer_mul(s),
+    big=definition_symbol(s,"set.Bigunion"),uniform=require_uniform_disjoint_family(s);
+  const DefinitionExpr *family=R(X),*joined=U(big,family);
+  const DefinitionExpr *guard=AND(U(finite,family),A(uniform,family,R(Y)));
+  return E(IMP(guard,AND(U(finite,joined),EQ(U(card,joined),A(mul,U(card,family),R(Y))))));
+}
+static Symbol finite_union_intersection_count(DefinitionState *s){
+  Operations o=operations(s);Symbol finite=require_finite(s),card=require_nat_cardinality(s),add=require_integer_add(s),
+    join=definition_symbol(s,"set.Union2"),meet=require_intersection(s);
+  const DefinitionExpr *guard=AND(U(finite,R(X)),U(finite,R(Y)));
+  return E(IMP(guard,EQ(A(add,U(card,R(X)),U(card,R(Y))),
+    A(add,U(card,A(join,R(X),R(Y))),U(card,A(meet,R(X),R(Y)))))));
 }
 static Symbol finite_insert(DefinitionState *s) {
   Operations o=operations(s);Symbol finite=require_finite(s),card=require_cardinality(s),succ=require_successor(s);
@@ -498,6 +547,14 @@ static Symbol finite_image_cardinality(DefinitionState *s) {
   Operations o=operations(s);Symbol finite=require_finite(s),card=require_cardinality(s);
   return E(IMP(U(finite,R(X)),A(o.subset,U(card,A(o.image,R(X),R(Y))),U(card,R(X)))));
 }
+/* X is (A,(x,y)). The second argument is the image's binder body. */
+static Symbol finite_equal_image_cancel(DefinitionState *s) {
+  Operations o=operations(s);Symbol finite=require_finite(s),card=require_cardinality(s),let=definition_symbol(s,"context.Let");
+  const DefinitionExpr *a=U(o.p0,R(X)),*points=U(o.p1,R(X)),*x=U(o.p0,points),*y=U(o.p1,points);
+  const DefinitionExpr *size=EQ(U(card,A(o.image,a,R(Y))),U(card,a));
+  const DefinitionExpr *same=EQ(A(let,x,R(Y)),A(let,y,R(Y)));
+  return E(IMP(AND(U(finite,a),AND(size,AND(IN(x,a),AND(IN(y,a),same)))),EQ(x,y)));
+}
 static Symbol finite_function_image_cardinality(DefinitionState *s) {
   Operations o=operations(s);Symbol fn=require_function(s),dom=require_function_domain(s),finite=require_finite(s),im=require_function_image(s),card=require_cardinality(s);
   return E(IMP(AND(U(fn,R(X)),U(finite,U(dom,R(X)))),A(o.subset,U(card,U(im,R(X))),U(card,U(dom,R(X))))));
@@ -523,7 +580,68 @@ static Symbol natural_filter_count(DefinitionState *s) {
     *step=A(o.ite,A(let,U(o.p0,B),body),PAIR(U(next,value),value));
   return E(EQ(U(card,A(select,U(normal,R(X)),R(Y))),A(rec,PAIR(R(o.empty),U(normal,R(X))),step)));
 }
+/* Oriented incidence domains: row i has toNat(Y(i)) positions. Pair tags
+ * make rows disjoint without any assumptions about their contents. */
+static Symbol natural_fiber_cardinality(DefinitionState*s){
+ Operations o=operations(s);Symbol normal=require_to_nat(s),card=require_cardinality(s),finite=require_finite(s),rec=require_natural_recursion(s),add=require_integer_add(s),single=definition_symbol(s,"set.Singleton"),product=definition_symbol(s,"set.CartProd"),un=definition_symbol(s,"set.Iunion"),keep=require_ctx_keep(s),let=definition_symbol(s,"context.Let"),comp=definition_symbol(s,"context.Comp"),tail=definition_symbol(s,"context.Tail");
+ const DefinitionExpr*n=U(normal,R(X)),*rows=A(un,n,A(product,U(single,B),U(normal,R(Y)))),*body=A(comp,R(Y),U(keep,R(tail))),*step=A(add,U(o.p1,B),U(normal,A(let,U(o.p0,B),body)));
+ return E(AND(U(finite,rows),EQ(U(card,rows),A(rec,PAIR(R(o.empty),n),step))));
+}
+static Symbol natural_filter_shift(DefinitionState*s) {
+  Operations o=operations(s);Symbol select=require_select(s),card=require_cardinality(s),
+    nat=require_natural(s),succ=require_successor(s),next=require_natural_successor(s),keep=require_ctx_keep(s),
+    let=definition_symbol(s,"context.Let"),comp=definition_symbol(s,"context.Comp"),tail=definition_symbol(s,"context.Tail");
+  const DefinitionExpr *shift=A(let,U(succ,B),A(comp,R(Y),U(keep,R(tail)))),
+    *count=U(card,A(select,R(X),shift));
+  return E(IMP(U(nat,R(X)),EQ(U(card,A(select,U(succ,R(X)),R(Y))),
+    A(o.ite,A(let,R(o.empty),R(Y)),PAIR(U(next,count),count)))));
+}
+static Symbol natural_filter_successor(DefinitionState*s){
+  Operations o=operations(s);Symbol nat=require_natural(s),succ=require_successor(s),next=require_natural_successor(s),
+    select=require_select(s),card=require_cardinality(s),let=definition_symbol(s,"context.Let");
+  const DefinitionExpr *count=U(card,A(select,R(X),R(Y)));
+  return E(IMP(U(nat,R(X)),EQ(U(card,A(select,U(succ,R(X)),R(Y))),
+    A(o.ite,A(let,R(X),R(Y)),PAIR(U(next,count),count)))));
+}
+static Symbol natural_filter_valid(DefinitionState*s){
+  Symbol select=require_select(s),card=require_cardinality(s),nat=require_natural(s),normal=require_to_nat(s);
+  return E(U(nat,U(card,A(select,U(normal,R(X)),R(Y)))));
+}
+/* X=ambient set, Y=(natural prefix,predicate body). */
+static Symbol natural_filter_restrict(DefinitionState*s){
+  Operations o=operations(s);Symbol select=require_select(s),card=require_cardinality(s),
+    nc=require_nat_cardinality(s),nat=require_natural(s),meet=require_intersection(s);
+  const DefinitionExpr *n=U(o.p0,R(Y)),*p=U(o.p1,R(Y));
+  return E(IMP(AND(U(nat,n),A(o.subset,n,R(X))),
+    EQ(U(nc,A(meet,A(select,R(X),p),n)),U(card,A(select,n,p)))));
+}
+#include "cardinal-finite-sums.inc"
 static const DefinitionChallenge challenges[]={
+  {"integer-finite-set-sum-enumeration","Any injective enumeration computes the same signed finite-set sum",
+    {"challenge.cardinals.integer-finite-set-sum-enumeration.v1",NULL,2,0,finite_set_sum_enumeration,NULL}},
+  {"integer-finite-set-sum-permutation","Permuting a finite carrier preserves its signed sum",
+    {"challenge.cardinals.integer-finite-set-sum-permutation.v1",NULL,2,2,finite_set_sum_permutation,NULL}},
+  {"integer-finite-set-sum-restrict","The signed sum on a subset is the carrier sum with other entries set to zero",
+    {"challenge.cardinals.integer-finite-set-sum-restrict.v1",NULL,2,2,finite_set_sum_restrict,NULL}},
+  {"integer-finite-set-sum-partition","A finite disjoint partition adds the signed sums of its members",
+    {"challenge.cardinals.integer-finite-set-sum-partition.v1",NULL,2,2,finite_set_sum_partition,NULL}},
+  {"integer-finite-set-sum-congruence","Pointwise agreement of integer interpretations preserves a finite-set sum",
+    {"challenge.cardinals.integer-finite-set-sum-congruence.v1",NULL,2,0,finite_set_sum_congruence,NULL}},
+  {"integer-finite-set-sum-monotone","Pointwise integer bounds bound a finite-set sum",
+    {"challenge.cardinals.integer-finite-set-sum-monotone.v1",NULL,2,0,finite_set_sum_monotone,NULL}},
+  {"integer-finite-set-sum-add","Pointwise integer addition commutes with finite-set sums",
+    {"challenge.cardinals.integer-finite-set-sum-add.v1",NULL,2,0,finite_set_sum_add,NULL}},
+  {"integer-finite-set-sum-scale","Integer scaling commutes with a finite-set sum",
+    {"challenge.cardinals.integer-finite-set-sum-scale.v1",NULL,2,2,finite_set_sum_scale,NULL}},
+  {"integer-finite-set-sum-constant","A constant contributes its value times the finite cardinality",
+    {"challenge.cardinals.integer-finite-set-sum-constant.v1",NULL,2,0,finite_set_sum_constant,NULL}},
+  {"integer-finite-set-sum-transfers","Transfers across any permutation of a finite carrier have signed sum zero",
+    {"challenge.cardinals.integer-finite-set-sum-transfers.v1",NULL,2,2,finite_set_sum_transfers,NULL}},
+  {"natural-fiber-cardinality","The cardinality of a finite domain of indexed row positions is the sum of row lengths",{"challenge.cardinals.natural-fiber-cardinality.v1",NULL,2,2,natural_fiber_cardinality,NULL}},
+  {"natural-filter-shift","A selected successor prefix splits into its first test and shifted tail",{"challenge.cardinals.natural-filter-shift.v1",NULL,2,2,natural_filter_shift,NULL}},
+  {"natural-filter-successor","Appending one index increments its selected count exactly when the predicate holds",{"challenge.cardinals.natural-filter-successor.v1",NULL,2,2,natural_filter_successor,NULL}},
+  {"natural-filter-valid","Selecting a natural prefix has natural cardinality",{"challenge.cardinals.natural-filter-valid.v1",NULL,2,2,natural_filter_valid,NULL}},
+  CHALLENGE("natural-filter-restrict","Natural prefix rank is the cardinality of its restricted predicate",2,natural_filter_restrict),
   CHALLENGE("finite-injective-endomorphism","An injective function on a finite set into itself is onto",1,finite_injective_endomorphism),
   {"injective-filter-cardinality","An injection preserves the cardinality of predicate-selected indices and values",{"challenge.cardinals.injective-filter-cardinality.v1",NULL,2,2,injective_filter_cardinality,NULL}},
   {"natural-filter-count","Counting a predicate equals the cardinality of selected natural indices",{"challenge.cardinals.natural-filter-count.v1",NULL,2,2,natural_filter_count,NULL}},
@@ -532,6 +650,7 @@ static const DefinitionChallenge challenges[]={
   CHALLENGE("finite-function","A function on a finite domain has a finite graph",1,finite_function),
   CHALLENGE("finite-function-image","A function on a finite domain has a finite image",1,finite_function_image),
   {"finite-image-cardinality","Image cardinality is bounded by its finite source",{"challenge.cardinals.finite-image-cardinality.v1",NULL,2,2,finite_image_cardinality,NULL}},
+  {"finite-equal-image-cancel","A map from a finite set onto an equally large image is injective",{"challenge.cardinals.finite-equal-image-cancel.v1",NULL,2,2,finite_equal_image_cancel,NULL}},
   CHALLENGE("finite-function-image-cardinality","Finite function image cardinality is bounded by domain cardinality",1,finite_function_image_cardinality),
   CHALLENGE("ordinal-no-containing-set","No set contains every ordinal",1,no_ordinal_container),
   CHALLENGE("choice-enumeration-recursion","Choice enumeration obeys its recursion equation",2,enumeration_recursion),
@@ -558,12 +677,17 @@ static const DefinitionChallenge challenges[]={
   {"natural-cardinality","The cardinality of toNat(X) is toNat(X)",{"challenge.cardinals.natural-cardinality.v2",NULL,1,0,natural_cardinality,NULL}},
   CHALLENGE("cardinality-singleton","A singleton has cardinality one",1,cardinality_singleton),
   CHALLENGE("finite-characterization","Finiteness means equipotence to a natural number",1,finite_characterization),
+  CHALLENGE("finite-ordinal-cardinality","A finite ordinal equals its cardinality",1,finite_ordinal_cardinality),
+  CHALLENGE("finite-choice-length","A finite set is first exhausted at its cardinality",1,finite_choice_length),
+  CHALLENGE("finite-choice-enumeration","Choice enumeration below natCard is a bijection onto a finite set",1,finite_choice_enumeration),
   CHALLENGE("finite-invariant","Equipotence preserves finiteness",2,finite_invariant),
   CHALLENGE("finite-cardinality","Natural cardinality agrees with cardinality on finite sets",1,finite_cardinality),
   CHALLENGE("nat-cardinality-natural","Natural cardinality is always natural",1,nat_cardinality_natural),
   CHALLENGE("nat-cardinality-invariant","Equipotence preserves natural cardinality",2,nat_cardinality_invariant),
   CHALLENGE("finite-subset","Subsets of finite sets are finite",2,finite_subset),
+  CHALLENGE("finite-powerset","The powerset of a finite set is finite",1,finite_powerset),
   CHALLENGE("finite-subset-cardinality","Finite inclusion implies cardinal inclusion",2,finite_subset_cardinality),
+  CHALLENGE("finite-subset-split","A finite set splits into a subset and its complement",2,finite_subset_split),
   CHALLENGE("finite-empty","The empty set is finite",0,finite_empty),
   CHALLENGE("finite-singleton","Singletons are finite",1,finite_singleton),
   CHALLENGE("cycle-changes-parity","Closing a finite Boolean sequence makes its change parity even",2,cycle_changes_parity),
@@ -597,6 +721,8 @@ static const DefinitionChallenge challenges[]={
   CHALLENGE("finite-upair","Unordered pairs are finite",2,finite_upair),
   CHALLENGE("finite-union","A binary union of finite sets is finite",2,finite_union),
   CHALLENGE("finite-disjoint-union","Disjoint finite union adds cardinalities",2,finite_disjoint_union),
+  CHALLENGE("finite-uniform-union","A finite disjoint family of equal finite sizes has their product as union size",2,finite_uniform_union),
+  CHALLENGE("finite-union-intersection-count","The sum of two finite cardinalities is the union plus the intersection",2,finite_union_intersection_count),
   CHALLENGE("equipotence-product-row","A Cartesian row is equipotent to its second factor",2,product_row_equivalence),
   {"finite-image","The image of a finite set is finite",{"challenge.cardinals.finite-image.v1",NULL,2,2,finite_image,NULL}},
   {"finite-image-section","A finite subset of an image has a finite set of preimage witnesses",{"challenge.cardinals.finite-image-section.v1",NULL,2,2,finite_image_section,NULL}},

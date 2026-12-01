@@ -2,7 +2,10 @@
 #include "structural-laws.h"
 #include "internal.h"
 #include "definitions/four-color/structure.h"
+#include "definitions/four-color/replacements.h"
 #include "prover/arithmetic/theorems.h"
+#include "prover/logic/boolean-prover.h"
+#include "prover/sets/basic.h"
 #include "prover/sets/theorems.h"
 #include "prover/core/lemma-store.h"
 
@@ -46,6 +49,87 @@ static Theorem negative_value(Theorem negative) {
  Theorem t=proof_equation(proof_instantiate(boolean.involution,n.x,Y));
  t=chain(t,proof_diagonal_congruence(boolean.Not,proof_symm(negative)));
  return chain(t,bool_evaluate(unary(boolean.Not,boolean.True)));
+}
+
+static Theorem literal_successor(DefinitionState *s,unsigned i){
+ if(i==0)return arithmetic_successor_zero(s);
+ if(i==1)return arithmetic_successor_one(s);
+ return proof_refl(four_color_replacement_ordinal(s,i+1));
+}
+
+Theorem four_color_ordinal_member_case(DefinitionState *s,Symbol x,unsigned size){
+ ScratchMark mark=theory_scratch_mark();
+ theory_require(size>0,"nonempty literal ordinal");
+ Symbol n=four_color_replacement_ordinal(s,size-1);
+ Theorem definition=proof_congruence(sets.In,proof_refl(x),proof_symm(literal_successor(s,size-1)));
+ return theory_scratch_return(mark,chain(definition,exact(law(s,"successor-membership",false,n,x))));
+}
+
+Theorem four_color_ordinal_literal_natural(DefinitionState *s,unsigned n){
+ ScratchMark mark=theory_scratch_mark();
+ Theorem result=law(s,"nat-zero",false,X,Y);
+ for(unsigned i=0;i<n;++i){
+  Symbol value=four_color_replacement_ordinal(s,i);
+  Theorem next=apply(law(s,"nat-successor",false,value,Y),result);
+  result=chain(next,proof_diagonal_congruence(require_natural(s),literal_successor(s,i)));
+ }
+ return theory_scratch_return(mark,result);
+}
+
+Theorem four_color_ordinal_literal_next(DefinitionState *s,unsigned n){
+ ScratchMark mark=theory_scratch_mark();
+ Symbol i=four_color_replacement_ordinal(s,n);
+ Theorem normal=exact(apply(law(s,"to-nat-identity",true,i,Y),four_color_ordinal_literal_natural(s,n)));
+ Theorem next=opened(require_natural_successor(s),i,i);
+ Theorem exposed=chain(next,proof_diagonal_congruence(require_successor(s),normal));
+ return theory_scratch_return(mark,chain(exposed,literal_successor(s,n)));
+}
+
+Theorem four_color_ordinal_literal_member(DefinitionState *s,unsigned index,unsigned size){
+ ScratchMark mark=theory_scratch_mark();
+ theory_require(index<size,"literal index bound");
+ Symbol g=boolean.True,x=four_color_replacement_ordinal(s,index),n=four_color_replacement_ordinal(s,index);
+ Theorem same=logic_from_truth(g,proof_equation(eq_reflexive(x)));
+ Theorem row=logic_or_intro(same,set_in(x,n),true);
+ Theorem in=fol_rewrite_reverse(row,four_color_ordinal_member_case(s,x,index+1));
+ for(unsigned i=index+1;i<size;++i){
+  Symbol next=four_color_replacement_ordinal(s,i);
+  row=logic_or_intro(in,eq_value(x,next),false);
+  in=fol_rewrite_reverse(row,four_color_ordinal_member_case(s,x,i+1));
+ }
+ return theory_scratch_return(mark,logic_close(in));
+}
+
+Theorem four_color_ordinal_literal_equal(DefinitionState *s,unsigned i,unsigned j){
+ ScratchMark mark=theory_scratch_mark();
+ Symbol a=four_color_replacement_ordinal(s,i),b=four_color_replacement_ordinal(s,j);
+ if(i==j)return theory_scratch_return(mark,proof_symm(proof_equation(eq_reflexive(a))));
+ Symbol g=eq_value(a,b),large=i<j?b:a;
+ Theorem equal=logic_assume(g);
+ if(i>j)equal=logic_eq_symmetry(equal);
+ Theorem lower=four_color_ordinal_literal_member(s,i<j?i:j,i<j?j:i);
+ Theorem in=logic_eq_rewrite(logic_from_truth(g,proof_equation(lower)),logic_eq_argument(sets.In,equal,large,false));
+ Theorem no=logic_from_truth(g,law(s,"membership-irreflexive",false,large,Y));
+ Theorem out=logic_contradiction(in,no,boolean.False);
+ Theorem statement=boolean_equation(term(boolean.Impl,g,boolean.False),unary(boolean.Not,g),1,&g);
+ Theorem negative=logic_close(fol_rewrite(logic_curry(logic_weaken(both(boolean.True,g),out)),statement));
+ return theory_scratch_return(mark,negative_value(negative));
+}
+
+Theorem four_color_ordinal_cases(DefinitionState *s,Symbol x,unsigned size,Theorem member,Symbol goal,
+                                FourColorOrdinalCase leaf,void *data){
+ Symbol g=get_thm(member)->x;
+ if(size==0){
+  Theorem impossible=fol_rewrite(member,set_empty(x));
+  Theorem no=logic_from_truth(g,proof_symm(bool_evaluate(unary(boolean.Not,boolean.False))));
+  return logic_contradiction(impossible,no,goal);
+ }
+ Theorem alternatives=fol_rewrite(member,four_color_ordinal_member_case(s,x,size));
+ ThmBody row=view(get_thm(alternatives)->y,boolean.Or);
+ Symbol left=both(g,row.x),right=both(g,row.y);
+ Theorem first=four_color_ordinal_cases(s,x,size-1,logic_and_right(logic_assume(left)),goal,leaf,data);
+ Theorem second=fol_align_conclusion(leaf(size-1,logic_and_right(logic_assume(right)),data),goal);
+ return logic_or_cases(alternatives,first,second);
 }
 static Theorem normalized_successor_at(DefinitionState*s,Symbol x) {
  Symbol norm=require_to_nat(s),succ=require_natural_successor(s),v=unary(succ,X);

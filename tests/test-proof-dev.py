@@ -37,6 +37,7 @@ assert r'\x0a' in r.stderr and r'\x22' in r.stderr and r'\x5c' in r.stderr,r.std
 
 r=run('./build/tests/test-functions','diagnostic-named-profile')
 assert r.returncode==0,(r.stdout,r.stderr)
+assert 'Active named builders' in r.stderr and r'child\x0a|' in r.stderr,r.stderr
 costs=parse_named(r.stdout,6)
 assert (costs['preparation'],costs['target'],costs['outside'])==(2,2,2),costs
 rows={r['key']:r for r in costs['lemmas']}
@@ -143,4 +144,37 @@ with tempfile.TemporaryDirectory(prefix='proof-dev-') as temp:
     excerpt=failure_excerpt(failed,{'commands':[{'log':'huge.log'}]})
     assert len(excerpt)<4200 and excerpt.endswith('last diagnostic')
     assert run(sys.executable,'tools/proof-dev.py','cardinals','x','--state',Path(temp)/'absent').returncode!=0
+    # Cross-family preparation is checked separately; cache switches apply only
+    # to selected targets. A retry consumes a retained input, never a partial
+    # failed output, and verifies its hash before invoking the regular runner.
+    prepared=Path(temp)/'prepared'
+    r=run(sys.executable,'tools/proof-dev.py','cardinals','sequence-changes-membership',
+          '--prepare','cardinals:sequence-changes-zero','--no-build',
+          '--no-cache','--no-recipes','--output',prepared)
+    assert r.returncode==0,(r.stdout,r.stderr)
+    pr=json.loads((prepared/'report.json').read_text())
+    assert len(pr['preparations'])==1 and pr['preparations'][0]['proof']['independently_checked']
+    commands=pr['commands']
+    assert '--no-recipes' not in next(c['argv'] for c in commands if c['label']=='prepare-1-cardinals-sequence-changes-zero')
+    assert '--no-recipes' in next(c['argv'] for c in commands if c['label']=='sequence-changes-membership')
+    assert 'Explicit prerequisite proofs (1, separate certificates)' in run(sys.executable,'tools/proof-dev.py','report',prepared).stdout
+    import hashlib
+    retained_input=Path(pr['final_state'])
+    fake=Path(temp)/'retry-input';fake.mkdir()
+    retry={'family':'cardinals','challenge':'sequence-changes-membership',
+           'state':str(retained_input),'base':pr['base']['path'],
+           'input_sha256':hashlib.sha256(retained_input.read_bytes()).hexdigest(),
+           'flags':['--no-cache','--no-recipes'],'profile':False}
+    (fake/'report.json').write_text(json.dumps({'status':'failed','retry':retry}))
+    shown=run(sys.executable,'tools/proof-dev.py','retry',fake,'--show')
+    assert shown.returncode==0 and '--no-recipes' in shown.stdout and str(retained_input) in shown.stdout
+    retried=Path(temp)/'retried'
+    r=run(sys.executable,'tools/proof-dev.py','retry',fake,'--no-build','--output',retried)
+    assert r.returncode==0,(r.stdout,r.stderr)
+    assert json.loads((retried/'report.json').read_text())['status']=='passed'
+    retry['input_sha256']='0'*64
+    (fake/'report.json').write_text(json.dumps({'status':'failed','retry':retry}))
+    r=run(sys.executable,'tools/proof-dev.py','retry',fake,'--show')
+    assert r.returncode!=0 and 'input changed' in r.stderr
+    assert run(sys.executable,'tools/proof-dev.py','cardinals','x','--prepare','bad:x').returncode!=0
 print('Proof development: bounded diagnostics, views, fresh/continuation/reuse and failure reports passed')

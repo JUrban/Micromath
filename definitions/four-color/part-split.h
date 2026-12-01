@@ -11,6 +11,7 @@
 enum { TS_TAG=DR_OPS,TS_GOOD_SECTOR,TS_GOOD,TS_SECTOR_SPLIT,TS_ROW,TS_ALL,
  TS_SPLIT,TS_TEST,TS_OPS };
 Symbol four_color_part_split_require(DefinitionState*,unsigned);
+Symbol require_typed_split_opposite(DefinitionState *);
 const char *four_color_part_split_name(unsigned);
 bool four_color_part_split_fold(unsigned,unsigned*,unsigned*);
 #endif

@@ -19,11 +19,11 @@ with tempfile.TemporaryDirectory(prefix='structural-laws-', dir=BASE) as tmp:
     run([BASE / 'structure-certificate', '-', prefix, '--proved-laws-only'])
     assert not prefix.with_suffix('.assumptions').read_bytes()
     r = json.loads(prefix.with_suffix('.json').read_text())
-    assert r['admissions'] == 0 and r['proved_schemas'] == 165, r
+    assert r['admissions'] == 0 and r['proved_schemas'] == 166, r
     assert r['schema_preparation'] <= r['generated'] and r['exported'] > 1000, r
     rows = dict(line.split('\t') for line in prefix.with_suffix('.proved-laws.tsv').read_text().splitlines()[1:])
     assert len(rows) == r['proved_schemas']
-    for name in ('eq-zero-successor', 'eq-successor-zero', 'eq-successors',
+    for name in ('structure-soundness', 'eq-zero-successor', 'eq-successor-zero', 'eq-successors',
                  'eq-true-false', 'eq-false-true', 'lt-zero-successor',
                  'lt-successor-zero', 'lt-successors', 'add-successor', 'subtract-zero',
                  'subtract-from-zero', 'subtract-successors', 'length-concat', 'at-tail', 'at-concat-right', 'at-concat', 'at-empty', 'length-cons', 'list-count-empty', 'list-count-cons', 'list-count-concat', 'list-absent-concat-left', 'list-absent-concat-right', 'list-present-head', 'list-present-at', 'encoding-eq-pairs', 'encoding-eq-cons', 'encoding-eq-concat', 'encoding-list-equality',

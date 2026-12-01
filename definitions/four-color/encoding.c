@@ -110,3 +110,29 @@ const char *four_color_encoding_name(unsigned i){definitions_require(i<AD_OPS,"e
 bool four_color_encoding_fold(unsigned i,unsigned *row,unsigned *mode){
  if(i<AD_CHECK&&(i&1)){*row=i-1;*mode=(i==AD_GROUP_MEMBER_COUNT||i==AD_EDGE_MATCH_COUNT)?1:(i==AD_DEGREE_SUM||i==AD_CROSS_DEGREE_SUM)?2:0;return true;}return false;
 }
+/* Semantic incidence sets used by the soundness proof. They are ordinary
+ * definitions; none changes the executable check or its certificate layout. */
+static Symbol oriented_set(DefinitionState*s){
+ COMMON;DATA(X);Symbol image=definition_symbol(s,"set.Image"),un=definition_symbol(s,"set.Iunion"),single=definition_symbol(s,"set.Singleton"),prod=definition_symbol(s,"set.CartProd"),join=definition_symbol(s,"set.Union2"),cross=G(AD_CROSS_DEGREE_ROW),domains[3],bodies[3],parts[6];
+ domains[0]=E(LEN(EDGES));domains[1]=E(LEN(GROUPS));domains[2]=E(A(un,LEN(GROUPS),A(prod,U(single,B),A(cross,B,L(R(X))))));
+ bodies[0]=E(PAIR(P0(AT(L(EDGES),B)),P1(AT(L(EDGES),B))));
+ const DefinitionExpr *ni=ITE(EQ(U(succ,B),L(LEN(GROUPS))),ZERO,U(succ,B));
+ bodies[1]=E(PAIR(P0(AT(L(GROUPS),B)),P0(AT(L(GROUPS),ni))));
+ bodies[2]=E(PAIR(P0(AT(L(GROUPS),P0(B))),AT(P1(AT(L(GROUPS),P0(B))),P1(B))));
+ for(unsigned i=0;i<3;++i){parts[2*i]=definition_term(s,image,domains[i],bodies[i]);Symbol rev=E(PAIR(P1(R(bodies[i])),P0(R(bodies[i]))));parts[2*i+1]=definition_term(s,image,domains[i],rev);}
+ Symbol result=parts[5];for(unsigned i=5;i-->0;)result=definition_term(s,join,parts[i],result);return result;
+}
+static Symbol neighbor_set(DefinitionState*s){
+ COMMON;DATA(X);Symbol image=definition_symbol(s,"set.Image"),un=definition_symbol(s,"set.Iunion"),single=definition_symbol(s,"set.Singleton"),prod=definition_symbol(s,"set.CartProd"),degree=G(AD_DEGREE_ROW);
+ const DefinitionExpr*d=A(un,LEN(R(names)),A(prod,U(single,B),A(degree,B,L(R(X))))),*body=PAIR(P0(B),AT(AT(L(R(neighbors)),P0(B)),P1(B)));
+ return E(A(image,d,body));
+}
+static Symbol neighbor_condition(DefinitionState*s){
+ COMMON;DATA(X);Symbol range=require_function_image(s),normal=require_to_list(s);
+ const DefinitionExpr *a=P0(B),*b=P1(B),*n=L(LEN(R(names))),*nr=U(range,U(normal,AT(L(R(neighbors)),a))),*back=U(range,U(normal,AT(L(R(neighbors)),b)));
+ return E(AI(AND(IN(a,n),IN(b,nr)),AND(IN(b,n),AND(IN(a,back),NOT(EQ(a,b))))));
+}
+#define SEMANTIC(fn,name,body) Symbol fn(DefinitionState*s){static const DefinitionRecipe r={"definition.fourcolor.encoding." name ".v1",name,1,0,body,NULL};return definition_require(s,&r);}
+SEMANTIC(four_color_encoding_oriented_set,"encodingOrientedSet",oriented_set)
+SEMANTIC(four_color_encoding_neighbor_set,"encodingNeighborSet",neighbor_set)
+SEMANTIC(four_color_encoding_neighbor_condition,"encodingNeighborCondition",neighbor_condition)

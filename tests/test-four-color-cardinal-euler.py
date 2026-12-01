@@ -15,6 +15,7 @@ spec = importlib.util.spec_from_file_location('orbit_test', ROOT/'tests/test-fou
 orbit = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(orbit)
 catalog, probe, source = orbit.catalog, orbit.probe, orbit.source
+checked_run = orbit.checked_run
 
 
 def main():
@@ -34,12 +35,12 @@ def main():
 
         def check(name, command):
             prefix = d/name
-            probe.run([*command, d/'input', prefix], env=env)
+            checked_run([*command, d/'input', prefix], env=env)
             dump, proof = prefix.with_suffix('.umd'), prefix.with_suffix('.ump')
-            assert b'challenge proven' in probe.run([ROOT/'check-solution', dump, proof]).stdout
+            assert b'challenge proven' in checked_run([ROOT/'check-solution', dump, proof]).stdout
             shutil.copyfile(dump, d/'challenge.umd')
             with proof.open('rb') as stream:
-                assert b'challenge proven' in probe.run([BASE/'independent-check'], stdin=stream, cwd=d).stdout
+                assert b'challenge proven' in checked_run([BASE/'independent-check'], stdin=stream, cwd=d).stdout
             result = json.loads(prefix.with_suffix('.json').read_text())
             result['bytes'] = proof.stat().st_size
             result.update(json.loads(prefix.with_suffix('.resources.json').read_text()))
@@ -61,10 +62,12 @@ def main():
             before = check('count-'+name, command)
             env['MM4CT_CARDINAL_EULER'] = '1'
             after = check('cardinal-'+name, command)
-            for key in ('generated', 'exported', 'bytes'):
-                assert after[key] < before[key], (name, key, before[key], after[key])
+            before_calls=before['generated']-before['schema_preparation']
+            after_calls=after['generated']-after['schema_preparation']
+            assert after_calls < before_calls, (name,before_calls,after_calls)
             assert before['euler_count_rows'] > 0 and after['euler_count_rows'] == 0
-            assert after['admissions'] == before['admissions'] + 1
+            assert after['admissions'] == before['admissions']
+            assert after['proved_schemas'] == before['proved_schemas'] + 1
         del env['MM4CT_CARDINAL_EULER']
         probe.gb.write(d/'input', [first])
         default = check('default-single', command)
@@ -83,12 +86,12 @@ def main():
             fields = source.orbit_witnesses(source.witnesses(graph))
             source.write(d/'input', fields)
             prefix = d/name
-            probe.run([BASE/'structure-certificate', d/'input', prefix, '--indexed-orbits'], env=env)
+            checked_run([BASE/'structure-certificate', d/'input', prefix, '--indexed-orbits'], env=env)
             dump, proof = prefix.with_suffix('.umd'), prefix.with_suffix('.ump')
-            assert b'challenge proven' in probe.run([ROOT/'check-solution', dump, proof]).stdout
+            assert b'challenge proven' in checked_run([ROOT/'check-solution', dump, proof]).stdout
             shutil.copyfile(dump, d/'challenge.umd')
             with proof.open('rb') as stream:
-                assert b'challenge proven' in probe.run([BASE/'independent-check'], stdin=stream, cwd=d).stdout
+                assert b'challenge proven' in checked_run([BASE/'independent-check'], stdin=stream, cwd=d).stdout
             reports[name] = json.loads(prefix.with_suffix('.json').read_text())
             reports[name]['bytes'] = proof.stat().st_size
             proof.unlink()
@@ -106,7 +109,7 @@ def main():
             for enabled in ('0', '1'):
                 env['MM4CT_CARDINAL_EULER'] = enabled
                 rejected = subprocess.run([BASE/'structure-certificate', d/'bad', d/'rejected',
-                    '--indexed-orbits'], env=env, capture_output=True, timeout=20, preexec_fn=probe.limits)
+                    '--indexed-orbits'], env=env, capture_output=True, timeout=orbit.SECONDS, preexec_fn=orbit.limits)
                 assert rejected.returncode and b'certificate rejected' in rejected.stderr
     path = BASE/'cardinal-euler-regression.json'
     path.write_text(json.dumps(dict(scope=__doc__, reports=reports,

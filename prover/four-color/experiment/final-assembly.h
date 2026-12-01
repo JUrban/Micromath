@@ -3,23 +3,26 @@
 #include "assembly-laws.h"
 extern "C" {
 #include "definitions/four-color/uniform-bound.h"
+#include "definitions/four-color/finitary.h"
+#include "prover/core/record.h"
 #include "prover/logic/guarded.h"
 }
 namespace fourcolor {
-/* Fixed mathematical prefix for the final consumer. Euler's formula and
- * minimal-map cubicity give a positive face charge. Each transfer is counted
- * once with each sign across its edge, so this fact needs NO rule match,
- * configuration exclusion, numeric bound or presentation computation.
- * Proving that general conservation argument remains deferred mathematics. */
+/* Final consumer of the outside bound and the seven degree exclusions.
+ * The combinatorial path prepares its ordinary mathematics inside recording. */
 struct FinalAssembly {
- DefinitionState*s;AssemblyLaws laws;Theorem positive;
+ DefinitionState*s;AssemblyLaws laws{};Theorem positive=0;
+ bool geometric;
  Symbol target,outside;std::array<Symbol,7> degrees;
  AssemblyCost cost{};
- FinalAssembly(DefinitionState*state,DiagramAdmission admit):s(state){
-  laws=declare_assembly_laws(s,admit,true);
-  positive=admit(boolean.True,require_minimal_positive_charge(s),X,Y,
-                 "Euler positive charge under antisymmetric transfers (global)");
-  target=definition_require(s,&four_color_challenge("four-color")->recipe);
+ uint64_t minimality_preparation=0;
+ FinalAssembly(DefinitionState*state,DiagramAdmission admit,bool drawing=true):s(state),geometric(drawing){
+  if(geometric){
+   laws=declare_assembly_laws(s,admit,true);
+   positive=admit(boolean.True,require_minimal_positive_charge(s),X,Y,
+                  "Euler positive charge under antisymmetric transfers (global)");
+   target=definition_require(s,&four_color_challenge("four-color")->recipe);
+  }else target=require_combinatorial_four_color(s);
   outside=four_color_uniform_bound_require(s,UB_RANGE);
   Symbol excluded=four_color_presentation_root_require(s,PR_EXCLUDED_ARITY);
   for(unsigned i=0;i<7;++i)degrees[i]=unary(excluded,assembly_number(s,5+i));
@@ -36,7 +39,18 @@ struct FinalAssembly {
   return result;
  }
  Symbol challenge(unsigned count){return count==7?target:term(boolean.Impl,guard(count),target);}
+ static void prepare_finitary(DefinitionState* s){
+  ScratchMark mark=theory_scratch_mark();
+  (void)assembly_positive_charge(s);
+  (void)assembly_finitary_laws(s);
+  (void)assembly_minimality_reduction(s);
+  theory_scratch_reset(mark);
+ }
  Theorem finish(const std::array<Theorem,7>&facts,Theorem cap,unsigned count=7){
+  if(!geometric){
+   laws=assembly_finitary_laws(s);
+   positive=assembly_positive_charge(s);
+  }
   exact(cap,outside);AssemblyInput input{};input.guard=guard(count);
   input.outside=logic_from_truth(input.guard,cap);
   input.positive=logic_from_truth(input.guard,positive);
@@ -44,7 +58,11 @@ struct FinalAssembly {
    if(i<count){exact(facts[i],degrees[i]);input.degrees[i]=logic_from_truth(input.guard,facts[i]);}
    else input.degrees[i]=logic_extract(input.guard,degrees[i]); // retained, never asserted
   }
-  Theorem result=assemble_four_color(s,laws,input,true,&cost);
+  AssemblyLaws proved=laws;
+  uint64_t before=record_proof_input_steps();
+  proved.minimal=assembly_minimality_reduction(s);
+  minimality_preparation=record_proof_input_steps()-before;
+  Theorem result=assemble_four_color(s,proved,input,geometric,&cost);
   result=proof_equation(count==7?logic_close(result):result);
   exact(result,challenge(count));
   // A cached result need not be the recorder's last step.

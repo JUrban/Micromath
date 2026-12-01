@@ -116,9 +116,9 @@ static Theorem multiplication_negative(void) {
   ThmBody choice=app(get_thm(right)->f,conditional.Ite),branches=app(choice.y,boolean.Pair);
   Theorem positive=natural_mul_negation_at(X,un(to_int,Y)),negative=natural_mul_negation_at(X,magnitude);
   negative=proof_congruence(minus,negative,negative);
-  left=proof_trans(left,ite_rewrite(proof_refl(choice.x),positive,negative));
-  left=proof_trans(left,proof_symm(named_ite(minus,choice.x,branches.x,branches.y)));
-  return eq_introduce(proof_trans(left,proof_diagonal_congruence(minus,proof_symm(right))));
+  left=group_chain(left,ite_rewrite(proof_refl(choice.x),positive,negative));
+  left=group_chain(left,proof_symm(named_ite(minus,choice.x,branches.x,branches.y)));
+  return eq_introduce(group_chain(left,proof_diagonal_congruence(minus,proof_symm(right))));
 }
 static Theorem multiplication_sum_left(void) {
   Symbol add=require_integer_add(state),iteration=require_integer_nat_mul(state),minus=require_integer_neg(state);

@@ -1,0 +1,109 @@
+{
+  "family": "four-color-finitary",
+  "target": "M8.server-ready",
+  "nodes": {
+    "existing-degree-root": {
+      "contract": "prover/four-color/M8-Sol.md#audited-starting-point",
+      "requires": [],
+      "theorem": "presentation-degree-root"
+    },
+    "existing-uniform-range": {
+      "contract": "prover/four-color/M8-Sol.md#audited-starting-point",
+      "requires": [],
+      "theorem": "uniform-charge-range"
+    },
+    "existing-minimality": {
+      "contract": "prover/four-color/M8-Sol.md#audited-starting-point",
+      "requires": [],
+      "theorem": "minimal-counterexample-reduction"
+    },
+    "M8.1": {
+      "contract": "prover/four-color/M8-Sol.md#m81--pin-the-clean-target-and-recording-boundary",
+      "requires": []
+    },
+    "M8.2": {
+      "contract": "prover/four-color/M8-Sol.md#m82--prove-the-four-small-assembly-interfaces",
+      "requires": ["M8.1", "degree-empty", "degree-step", "degree-cover", "degree-eliminate"]
+    },
+    "degree-empty": {
+      "contract": "prover/four-color/M8-Sol.md#m82--prove-the-four-small-assembly-interfaces",
+      "requires": [],
+      "theorem": "excluded-degree-interval-empty"
+    },
+    "degree-step": {
+      "contract": "prover/four-color/M8-Sol.md#m82--prove-the-four-small-assembly-interfaces",
+      "requires": [],
+      "theorem": "excluded-degree-interval-step"
+    },
+    "degree-cover": {
+      "contract": "prover/four-color/M8-Sol.md#m82--prove-the-four-small-assembly-interfaces",
+      "requires": [],
+      "theorem": "excluded-degree-cover"
+    },
+    "degree-eliminate": {
+      "contract": "prover/four-color/M8-Sol.md#m82--prove-the-four-small-assembly-interfaces",
+      "requires": [],
+      "theorem": "excluded-degree-eliminate"
+    },
+    "M8.3": {
+      "contract": "prover/four-color/M8-Sol.md#m83--finite-sum-reindexing-and-partition-interface",
+      "requires": ["M8.1", "set-sum-permutation", "set-sum-partition"]
+    },
+    "set-sum-permutation": {
+      "contract": "prover/four-color/M8-Sol.md#m83--finite-sum-reindexing-and-partition-interface",
+      "requires": []
+    },
+    "set-sum-partition": {
+      "contract": "prover/four-color/M8-Sol.md#m83--finite-sum-reindexing-and-partition-interface",
+      "requires": []
+    },
+    "score-conservation": {
+      "contract": "prover/four-color/M8-Sol.md#m84--transfer-conservation-and-face-total",
+      "requires": ["set-sum-permutation"],
+      "theorem": "map-discharge-score-conservation"
+    },
+    "actual-face-total": {
+      "contract": "prover/four-color/M8-Sol.md#m84--transfer-conservation-and-face-total",
+      "requires": ["score-conservation", "set-sum-partition"],
+      "theorem": "map-discharge-face-total"
+    },
+    "M8.4": {
+      "contract": "prover/four-color/M8-Sol.md#m84--transfer-conservation-and-face-total",
+      "requires": ["M8.3", "actual-face-total"]
+    },
+    "euler-baseline": {
+      "contract": "prover/four-color/M8-Sol.md#m85--euler-total-and-positive-charge-existence",
+      "requires": [],
+      "theorem": "map-minimal-charge-baseline"
+    },
+    "positive-charge": {
+      "contract": "prover/four-color/M8-Sol.md#m85--euler-total-and-positive-charge-existence",
+      "requires": ["euler-baseline", "actual-face-total"],
+      "theorem": "minimal-positive-charge"
+    },
+    "M8.5": {
+      "contract": "prover/four-color/M8-Sol.md#m85--euler-total-and-positive-charge-existence",
+      "requires": ["M8.4", "positive-charge"]
+    },
+    "M8.6": {
+      "contract": "prover/four-color/M8-Sol.md#m86--admission-free-native-provider-closure",
+      "requires": ["M8.2", "M8.5", "existing-degree-root", "existing-uniform-range"]
+    },
+    "M8.7": {
+      "contract": "prover/four-color/M8-Sol.md#m87--record-preparation-and-compose-actual-exclusions",
+      "requires": ["M8.1", "M8.6"]
+    },
+    "M8.8": {
+      "contract": "prover/four-color/M8-Sol.md#m88--combinatorial-final-assembly",
+      "requires": ["M8.2", "M8.5", "M8.7", "existing-minimality"]
+    },
+    "M8.9": {
+      "contract": "prover/four-color/M8-Sol.md#m89--checkpoint-and-stream-integrity",
+      "requires": ["M8.7"]
+    },
+    "M8.server-ready": {
+      "contract": "prover/four-color/M8-Sol.md#m810--local-release-gate-and-server-runbook",
+      "requires": ["M8.8", "M8.9"]
+    }
+  }
+}

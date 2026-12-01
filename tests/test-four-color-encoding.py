@@ -64,7 +64,9 @@ with tempfile.TemporaryDirectory(prefix='encoding-replay-',dir=BASE) as tmp:
         checked();new=(d/'case.assumptions').read_bytes()
         if inventory is None:inventory=new
         assert new==inventory and len(new.splitlines())==json.loads((d/'case.json').read_text())['admissions']
-        assert json.loads((d/'case.json').read_text())['schema_count']==((94 if indexed else 95 if sparse else 92) + (90 if options else 0))
+        report=json.loads((d/'case.json').read_text())
+        assert report['schema_count']==((95 if indexed else 95 if sparse else 92) + (90 if options else 0)), report
+        assert all(line.split()[0] not in (b'structure-soundness', b'encoding-soundness') for line in new.splitlines()), new
         cases.append((fields,read(d/'encoding')))
     # Re-reading flattens ExtensionCode's balanced lists and rebuilds them with a
     # different tree shape. The correspondence must still be proved extensionally.
@@ -83,8 +85,10 @@ with tempfile.TemporaryDirectory(prefix='encoding-replay-',dir=BASE) as tmp:
         assert (d/'bad-result.assumptions').read_bytes()==inventory
         failures.append(label)
     reject('duplicate name',lambda n,l,c,k:n.__setitem__(0,n[1]))
+    reject('out-of-range name index',lambda n,l,c,k:l[1][0].__setitem__(0,(len(n),l[1][0][0][1])))
     reject('missing name',lambda n,l,c,k:n.pop())
     reject('boundary rotation',lambda n,l,c,k:l[1][0].append(l[1][0].pop(0)))
+    reject('reversed boundary orientation',lambda n,l,c,k:l[1][0].reverse())
     reject('missing interior vertex',lambda n,l,c,k:c[1][1].pop())
     reject('altered interior edge',lambda n,l,c,k:c[0].__setitem__(0,(c[0][0][0],c[0][0][0])))
     reject('missing internal edge in BOTH tables',lambda n,l,c,k:(l[0].pop(),c[0].pop()))

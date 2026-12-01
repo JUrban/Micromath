@@ -17,6 +17,11 @@ struct AssemblyInput {
 };
 struct AssemblyCost {uint64_t preparation=0,interval=0,cover=0,eliminate=0,minimal=0,geometric=0;};
 Symbol assembly_number(DefinitionState*,unsigned);
+/* Prove the four graph-independent finitary interfaces while recording. */
+AssemblyLaws assembly_finitary_laws(DefinitionState*);
+Theorem assembly_positive_charge(DefinitionState*);
+/* Fetch the proved finitary minimality reduction while recording. */
+Theorem assembly_minimality_reduction(DefinitionState*);
 /* All input facts must be native True=Impl(guard,exact claim).
  * Output True=Impl(guard,original four-color challenge), or combinatorial
  * endpoint if geometric=false. Missing/mismatched facts fail. */

@@ -24,6 +24,7 @@ PROFILE = re.compile(r'\bPROFILE_(?:STATIC_)?PROOF\s*\(\s*(\w+)\s*,')
 REGISTER = re.compile(r'\b(?:JORDAN_BINDER_LAW|JORDAN_LAW|CHALLENGE|LAW)\s*\(\s*(' + STRING + r')\s*,\s*(' + STRING + r')')
 EXPLICIT = re.compile(r'\{\s*(' + STRING + r')\s*,\s*(' + STRING + r')\s*,\s*\{\s*"challenge\.([^".]+)\.[^"]*"\s*,\s*NULL\s*,\s*\d+\s*,\s*\d+\s*,\s*(\w+)\s*,')
 DISPATCH = re.compile(r'!strcmp\s*\(\s*\w+\s*,\s*(' + STRING + r')\s*\)\s*\)\s*return\s+(\w+)\s*;')
+CALL_DISPATCH = re.compile(r'!strcmp\s*\(\s*\w+\s*,\s*(' + STRING + r')\s*\)\s*\)\s*(?:result\s*=|return\s+)([^;{}]+);')
 FAMILIES = {'jordan': 'topology', 'cardinal': 'cardinals', 'set-theory': 'sets',
             'real': 'reals', 'complex': 'complex', 'rational': 'rationals',
             'universe': 'universes', 'rank': 'ranks'}
@@ -187,6 +188,23 @@ def make_index(root=ROOT):
         if path.startswith('prover/'):
             for m in DISPATCH.finditer(src['text']):
                 dispatch[cstring(m[1])].append((m[2], location(path, src, m.start())))
+            # Some families dispatch by calling a getter, optionally wrapping its
+            # kernel equality as a proposition. Follow only these known wrappers;
+            # do not guess a callback from arbitrary calls inside a branch.
+            for m in CALL_DISPATCH.finditer(src['text']):
+                expression=m[2].strip()
+                while True:
+                    call=re.match(r'(\w+)\s*\(',expression)
+                    if not call:break
+                    name=call[1]
+                    if name not in ('proof_equation','eq_introduce'):
+                        if name in functions:
+                            dispatch[cstring(m[1])].append((name,location(path,src,m.start())))
+                        break
+                    try:end=closing(expression,call.end()-1,'(',')')
+                    except ValueError:break
+                    if expression[end:].strip():break
+                    expression=expression[call.end():end-1].strip()
 
     def locate_functions(name, family, preferred=None):
         all_found = functions.get(name, [])

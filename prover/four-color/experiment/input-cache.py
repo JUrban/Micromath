@@ -41,7 +41,7 @@ def reuse_manifest(run,provenance,names):
     if missing:raise ValueError('prior run lacks prepared inputs: '+', '.join(missing))
     return selected
 
-def load(root,identity,name,directory,*,expected=None):
+def validate(root,identity,name,*,expected=None):
     entry=Path(root)/identity/name
     if not entry.exists():return None
     data=json.loads((entry/'entry.json').read_text())
@@ -53,8 +53,19 @@ def load(root,identity,name,directory,*,expected=None):
         path=entry/label
         if path.stat().st_size!=data['inputs'][label]['bytes'] or digest(path)!=data['inputs'][label]['sha256']:
             raise ValueError('input cache content mismatch: '+str(path))
-        dest=directory/label;shutil.copyfile(path,dest);paths.append(dest)
+        paths.append(path)
     return paths,data
+
+def load(root,identity,name,directory,*,expected=None):
+    validated=validate(root,identity,name,expected=expected)
+    if validated is None:return None
+    sources,data=validated
+    retained=[]
+    for label,source in zip(FILES,sources):
+        destination=directory/label
+        shutil.copyfile(source,destination)
+        retained.append(destination)
+    return retained,data
 def save(root,identity,name,paths,metadata):
     parent=Path(root)/identity;parent.mkdir(parents=True,exist_ok=True)
     entry=parent/name

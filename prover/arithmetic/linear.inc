@@ -132,8 +132,15 @@ static Theorem il_eq_order_derive(Symbol a,Symbol b,Symbol unused) {
 Theorem integer_equation(DefinitionState *s,const char *name,Symbol a,Symbol b) { arithmetic_prepare(s);return exact_arithmetic(name,a,b); }
 Theorem integer_open(DefinitionState *s,Symbol f,Symbol a,Symbol b) { arithmetic_prepare(s);return opened(f,a,b); }
 Theorem integer_normalized(DefinitionState *s,Symbol v) { arithmetic_prepare(s);return known_integer_normalized(v); }
+Theorem integer_additive_equation(DefinitionState *s,Symbol a,Symbol b) {
+  arithmetic_prepare(s);
+  ScratchMark mark=theory_scratch_mark();
+  return theory_scratch_return(mark,group_equal(a,b));
+}
 Theorem integer_le_translate(DefinitionState *s,Symbol a,Symbol b,Symbol c) {
-  arithmetic_prepare(s);static const ProofRecipe r={.name="integer le translation.v1",.arity=3,.equation=true,.derive=il_translate};return proof_recipe_apply(&r,a,b,c);
+  arithmetic_prepare(s);
+  static const ProofRecipe r={.library=true,.name="integer le translation.v1",.arity=3,.equation=true,.derive=il_translate};
+  return proof_recipe_apply(&r,a,b,c);
 }
 Theorem integer_le_add(DefinitionState *s,Symbol a,Symbol b,Symbol c,Symbol d) {
   arithmetic_prepare(s);static const ProofRecipe r={.name="integer le add.v1",.arity=4,.derive_many=il_add_derive};Symbol args[]={a,b,c,d};return proof_recipe_apply_many(&r,args);

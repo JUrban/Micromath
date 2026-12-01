@@ -27,6 +27,11 @@ assert search(entries,[],exact='fun_graph_value')[0]['visibility']=='public'
 assert search(entries,[],exact='finite_sequence_minimum',kind='helper')[0]['visibility']=='local'
 assert search(entries,[],exact='require_grid_polygon',kind='definition')[0]['visibility']=='public'
 assert search(entries,[],exact='real-le-transitive',kind='theorem')[0]['statements']
+for name,callback in [('color-xor-cancel','four_color_xor_cancel'),
+                      ('color-xor-bits','four_color_xor_bits')]:
+    law=search(entries,[],exact=name,kind='theorem',family='four-color-finitary')[0]
+    assert [p['name'] for p in law['proofs']]==[callback],law
+    assert law['proofs'][0]['path']=='prover/four-color/color-bits.c'
 for e in entries:
     for loc in e.get('statements',[])+e.get('proofs',[])+e.get('declarations',[])+([e['location']] if 'location' in e else []):
         assert loc['path'] in sources and 1 <= loc['line'] <= len(sources[loc['path']]['source'].splitlines()),loc

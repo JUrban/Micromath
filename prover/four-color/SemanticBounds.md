@@ -1,10 +1,9 @@
 # Semantic bound certificates: replacement contract
 
-Status: the direct generator is implemented and connected to presentation and
-combined replay, opt-in with `MM4CT_SEMANTIC_BOUNDS=1`. It has checked small real
-bounds and a presentation fixture, not the full catalog. Fixed, input-independent
-mathematical equations are admitted in the isolated experiment; no finite
-instance or search row is admitted. Ordinary axioms are unchanged.
+The direct generator is connected to presentation and combined replay through
+`MM4CT_SEMANTIC_BOUNDS=1`. M7 replaces its fixed experimental equations with
+ordinary finitary theorems. The checked providers and the remaining
+obligations are recorded in [the M7 continuation](M7-Current.md).
 
 ## Budget and verification gate
 
@@ -619,3 +618,230 @@ as necessary. The next redesign is guarded scalar counting without per-state
 residual-list reconstruction. See ScalarCounts.md for full cost partitions,
 fixed experimental assumptions, checked regressions and resource bounds.
 The full non-coloring/coloring ratio is still unknown for the new representation.
+
+## Finitary provider endpoints
+
+`local-fit-count-cardinality` counts the selected index set, so repeated table
+entries retain their multiplicities. The singleton and zero laws expose the
+fit test and the universal absence condition. `part-fit-at` proves the
+original padded read interface, including an out-of-range index. The bounded
+comparison mode has its own provider key and requires both index bounds.
+`part-fit-same-box` transfers fit in either direction using equality of
+normalized endpoints.
+
+The native arithmetic guards now use `toNat` on the count allowances before
+addition. Previously an arbitrary allowance could have different
+interpretations in a local count bound and in its scalar comparison.
+`structureAdd` sends its first input directly to membership recursion while
+`localCountUpper` and `localCountLower` interpret their limits through
+`toNat`. The join equations now add normalized limits, the charge equations
+compare normalized bound operands, and the unguarded root computes its width
+from the same normalized hub as `LB_INSTANCE`. These changes affect the
+generic provider equations. The concrete numeral inputs and the published
+local bound statements retain their existing interpretation.
+
+A packed pair in a bound premise can be an arbitrary object. The join proof
+opens the original bound application at its actual argument, then uses its
+list and limit projections. Equality to a reconstructed pair would require a
+pairhood premise. The proof of the concatenation lookup also aligns the
+named list length with its graph view before substituting the length into the
+index test.
+
+The count constructors, joined and residual counts, local root, and
+impossible-state laws passed both C checkers in continuation, fresh finitary
+construction, and saved-state reuse. In the fresh run, `semantic-root` uses
+2,200 target calls and 271,224 prerequisite calls. Its export has 186,188
+steps and 1,813,813 bytes. The generation command took 0.17 seconds.
+[Count and charge](../../build/proof-dev/m72-count-charge-verify/report.json) ·
+[Count composition](../../build/proof-dev/m72-count-compose-verify/report.json) ·
+[Root and residual](../../build/proof-dev/m72-root-and-residual-verify/report.json)
+
+Exclusion covers are inclusion of the sets of boxes in the lists. Zero fit
+count is equivalent to failure of every box in that set, so permutations and
+duplicate exclusions preserve state allowance. Count summaries still use list
+multiplicities for nonzero counts. Both C checkers accepted the 12 exclusion,
+refinement, and closure endpoints in all three modes. The `semantic-box-same`
+provider also passed after adding `LB_BOX_EQ` query registration for the lazy
+reflexive-box profile.
+[Exclusion and closure checks](../../build/proof-dev/m72-exclusions-and-closures-verify/report.json) ·
+[Reflexive box replay](../../build/proof-dev/m72-reflexive-box-verify/report.json)
+
+Before the coordinate providers, both C checkers accepted the following native fixtures and rejected the
+false allowance in each profile. The component count includes evaluation of
+the root premises, theorem application, and recording the result. There is
+no matched baseline isolating the cost of the arithmetic schema correction.
+[Default](../../build/four-color/m72-exclusions-native-default.json) ·
+[Symbolic](../../build/four-color/m72-exclusions-native-symbolic.json) ·
+[Reflexive](../../build/four-color/m72-exclusions-native-reflexive.json) ·
+[Assumption inventories](../../build/four-color/m72-native-assumptions.json)
+
+| Fixture | Assumptions | Generated | Schema preparation | Exported | Bytes | Generation seconds | Root component calls |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Real one-node case 0 | 19 | 2,673,715 | 2,280,524 | 1,412,152 | 14,383,529 | 2.41 | 8,148 |
+| Symbolic merged exclusions | 58 | 2,462,877 | 2,329,208 | 1,196,574 | 12,120,021 | 1.91 | 1,218 |
+| Symbolic merged exclusions with reflexive boxes | 58 | 2,464,497 | 2,331,996 | 1,196,520 | 12,119,021 | 1.88 | 48 |
+
+The coordinate providers use bounded fit on two cons lists. Head coverage
+applies the scalar interval intersection law to two complementary ranges.
+Prefix coverage passes the fitting tail to the checked child cover and
+restores the shared head. The charge theorem uses the same observation and
+exclusion list in either child. The skip-excluded theorem adds a box with zero
+fit count, so its negative child admits every observation of the parent.
+All seven new endpoints passed both C checkers in continuation, fresh
+construction and saved-state reuse. The fresh target costs for head, prefix,
+charge and skip-excluded are 4,950, 6,021, 4,388 and 2,523 calls.
+[Cover and interval checks](../../build/proof-dev/m72-coordinate-cover-verify/report.json) ·
+[Charge and cons fit checks](../../build/proof-dev/m72-coordinate-compose-verify/report.json)
+
+Both C checkers accepted the post-coordinate fixtures. The guarded range case
+exercised head coverage, prefix coverage and coordinate charge with 321, 34
+and 50 component calls. It rejected a corrupted cut. The bounded pruned case
+used the new skip rule at 26 nodes with 955 total component calls. All four
+proved rule names are absent from the current native admission inventories.
+[Default](../../build/four-color/m72-coordinate-native-default.json) ·
+[Guarded range](../../build/four-color/m72-coordinate-native-range.json) ·
+[Pruned](../../build/four-color/m72-coordinate-native-pruned.json) ·
+[Assumption inventories](../../build/four-color/m72-coordinate-native-assumptions.json)
+
+| Fixture | Assumptions | Generated | Schema preparation | Exported | Bytes | Generation seconds |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Real one-node case 0 | 16 | 2,741,626 | 2,348,436 | 1,412,152 | 14,383,529 | 2.30 |
+| Guarded range | 29 | 2,867,205 | 2,684,020 | 1,505,402 | 15,305,544 | 2.29 |
+| Guarded pruned | 72 | 3,860,324 | 2,735,656 | 2,599,307 | 35,667,887 | 4.71 |
+
+Box intersection preserves the width of its left operand. The readback proof
+uses the constructor's reversed prefix indices and the existing ordinal
+involution. A selected coordinate is the interval intersection of the two
+padded reads. A fitting intersection satisfies its left operand and satisfies
+its right operand when the right width is at most the left width. Two fitting
+operands always give a fitting intersection. These laws support state
+refinement, a zero count for an excluded intersection, and the target split
+with a fitting-intersection child and a nonfitting-exclusion child.
+
+The native unrestricted lookup now returns the pair of normalized left
+endpoints. An arbitrary first entry may have a noncanonical representation,
+and interval intersection normalizes its endpoints even for an unrestricted
+right interval. Actual numeric ranges retain their interpretation. A bounded
+native run exercised this corrected shortcut and passed both C checkers.
+The published local charge and bound statements retain their shape.
+[Shortcut use](../../build/four-color/m72-meet-normalized-range-use.log) ·
+[Assumption inventories](../../build/four-color/m72-meet-assumptions.json)
+
+All 14 intersection and readback endpoints, including the direct fit-count
+cons regression, passed continuation, fresh construction, and saved reuse
+with both C checkers. The continuation after fit-count cons detected a list
+constructor and successor alias retained by the earlier lookup proof. The
+adapter now aligns those exact arguments before using the comparison law.
+Fresh target calls are 1,463 for refine-meet, 3,533 for
+upper-intersection-excluded and 4,358 for charge-split. The last generates
+759,409 calls including 755,041 for prerequisites, exports 505,645 steps and
+5,054,158 bytes, and takes 0.48 seconds.
+[Intersection verification](../../build/proof-dev/m72-meet-final-verify/report.json)
+
+The two-branch empty fixture and both pruned profiles passed native replay and
+rejected a false allowance or missing match premise. The same pruned input and
+options before and after the semantic replacements used 399 component calls
+for 10 charge splits, 176 for 10 meet refinements, and 28,776 for 25
+excluded intersections. These component totals include premise evaluation.
+[Two-branch fixture](../../build/four-color/m72-meet-native-empty-v6.json) ·
+[Matched pruned fixture](../../build/four-color/m72-meet-native-pruned-v6.json) ·
+[Direct range profile](../../build/four-color/m72-meet-native-direct-ranges.json)
+
+| Fixture | Assumptions | Generated | Schema preparation | Exported | Bytes | Generation seconds |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Two-branch empty fixture | 14 | 2,868,997 | 2,474,612 | 1,521,943 | 15,496,711 | 2.27 |
+| Guarded pruned after meet composition | 67 | 3,981,995 | 2,857,327 | 2,668,244 | 36,585,551 | 4.38 |
+| Guarded pruned with direct range reads | 68 | 3,981,846 | 2,862,150 | 2,664,913 | 36,534,414 | 5.00 |
+
+The mask cover reads one selected observation. All earlier rows of a mask
+are unrestricted. Each scalar cut therefore gives a fitting mask on its side
+of the cut, and intersection with the original box preserves its width.
+The mask constructor recurses on its actual coordinate. Its four native
+object providers use `eq(toNat(k),k)` as the coordinate guard. The generator
+proves the guard from its normalized numeric coordinate. The mask definition
+and the published bounds keep their existing statements.
+
+All eight mask endpoints passed continuation, fresh and reuse with both C
+checkers. Fresh `semantic-cover-masks` takes 771,597 generated calls, including
+768,169 prerequisite and 3,418 target calls. It exports 511,838 steps and
+5,111,313 bytes. Both guarded pruned profiles passed native replay and rejected
+the missing match premise. On the matched direct-range profile, 68 assumptions
+fell to 63. Component calls rose by 128 in total, including four calls in the
+three cover applications. The measurement includes dependent evaluations.
+[Mask verification](../../build/proof-dev/m72-mask-verify/report.json) ·
+[Matched direct range profile](../../build/four-color/m72-mask-native-direct.json) ·
+[Raw lookup profile](../../build/four-color/m72-mask-native-raw.json)
+
+| Profile | Assumptions | Generated | Schema preparation | Exported | Bytes | Generation seconds |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Guarded pruned with direct range reads | 63 | 4,025,636 | 2,905,426 | 2,685,218 | 36,803,561 | 4.33 |
+| Guarded pruned with raw lookups | 62 | 4,020,173 | 2,895,149 | 2,688,965 | 36,859,669 | 4.36 |
+
+The table-band zero rule uses a bounded conjunction to transfer every table
+entry's selected degree into the declared band. Separation from the allowed
+box's range excludes a fit for every entry. The raw list-conjunction view
+also supplies the table-band empty, cons and concatenation providers. The
+block-pruning fixture exercised the zero-count rule 19 times with 8,464
+component calls. It generated 4,026,106 calls and exported 2,690,768 steps
+and 36,882,985 bytes in 4.31 seconds before replacing the three constructor
+assumptions. Fresh band-zero takes 506,678 calls, including 2,880 target
+calls, and exports 349,144 steps and 3,465,337 bytes in 0.27 seconds.
+[Block-pruning fixture](../../build/four-color/m72-band-native.json) ·
+[Band and mixed verification](../../build/proof-dev/m72-mixed-and-band-constructors-verify/report.json)
+
+The mixed rule converts the selected-source miss count to the difference
+between the selected table length and its fitting count. Cancelling that
+difference transfers the bound to target fits against selected source fits.
+The pointwise subtable comparison then extends the bound to all sources.
+The native rule normalizes its limit in both the mixed count premise and
+the allowance equality. That is the same limit on the numeric inputs.
+Fresh construction generates 676,726 calls, including 12,409 target calls,
+and exports 466,118 steps and 4,655,173 bytes in 0.37 seconds. The checked-in
+degree-seven signed fixture uses the ordinary rule once at 104 component
+calls. Both C checkers passed its certificate, which retains 126 assumptions.
+[Signed native fixture](../../build/four-color/m72-mixed-native.json)
+
+The five source-subtable rules compare fitting counts pointwise. Dropping a
+head uses its nonnegative fitting contribution. Keeping a head and joining
+two selections use addition of count inequalities. The six endpoints,
+including the mixed regression, passed continuation, fresh construction and
+reuse with both C checkers. Fresh source-subtable join takes 648,827 calls,
+including 6,304 target calls, and exports 418,635 steps / 4,168,813 bytes
+in 0.32 seconds. Native source selection applies all five providers with
+728 component calls total. The selected degree-seven fixture retains 121
+assumptions and generated 3,526,101 calls, including 2,996,022 schema
+preparation, with 2,079,229 exported steps / 24,305,177 bytes in 3.54 seconds.
+The alternative source-selection path, continued evaluator and two small
+root cases passed both checkers. A missing exclusion and an excessive
+negative charge were rejected. The guarded band-constructor regression
+retains 62 assumptions with no table-band constructor admissions.
+[Source-subtable verification](../../build/proof-dev/m72-source-subtables-verify/report.json) ·
+[Signed fixture suite](../../build/four-color/m72-source-subtables-native.json) ·
+[Guarded band-constructor fixture](../../build/four-color/m72-band-constructor-native.json)
+
+Ordinary theorems now cover all 47 core `semantic-*` schemas, counting
+both disjointness modes. The guarded root discharges the exclusion count
+from the actual indexed match-box list. The map root applies the vector
+bound after the checked occurrence of any fitting match contradicts an
+explicit configuration exclusion. The guarded width premise now uses the
+same normalized hub as its vector conclusion. The native result predicates
+and the map-side configuration exclusion premise are unchanged.
+
+The bounded indexed one-match native case uses these two root providers,
+both source providers and four proved match-fold constructors. It retains
+19 registered imports with standard semantic options and 113 with the
+selected signed options. These are different profiles. The latter retains
+predicate, scalar, box, orbit-count and Euler-cardinality imports.
+The ordinary roots and their dependencies pass fresh, continuation and
+saved reuse, with 18 alternative C checks. The native case passes both C
+checkers cold and warmed at a 1.5 GiB virtual-memory cap. The stock fixture's
+1 GiB virtual-memory cap fails during export, including with temporary
+collection enabled. The measured RSS of the passing cold run is 756,376 KiB.
+[Ordinary roots](../../build/proof-dev/m74-semantic-roots-verify/report.json) ·
+[Native cold and warmed profiles](../../build/four-color/m74-native-root-profiles.json) ·
+[Selected signed profile](../../build/four-color/m74-native-signed-root-profile.json)
+
+A fresh finitary `encoding-occurrence-transport` regression passed both C
+checkers with the updated basic library. It generated 34,537,860 calls and
+exported 12,914,949 steps and 154,405,947 bytes in 123.78 seconds.
+[Fresh occurrence regression](../../build/proof-dev/m7-base-regression/report.json)

@@ -106,6 +106,11 @@ static Symbol build_restrict(DefinitionState *s) {
   Operations o=operations(s); Symbol select=require_select(s);
   return E(A(select,R(X),IN(U(o.p0,B),L(R(Y)))));
 }
+static Symbol build_conjugate(DefinitionState *s) {
+  Operations o=operations(s);
+  Symbol at=require_graph_apply(s),inverse=require_inverse(s),image=require_function_image(s),graph=require_function_graph(s);
+  return E(A(graph,U(image,R(X)),A(at,L(R(X)),A(at,L(R(Y)),A(at,L(U(inverse,R(X))),B)))));
+}
 static Symbol build_solution_kind(DefinitionState *s,bool descendants) {
   Operations o=operations(s);
   Symbol function=require_function(s), domain=require_function_domain(s);
@@ -160,6 +165,7 @@ GETTER(require_natural_successor,"definition.naturalSuccessor.v1","natSucc",1,0,
 GETTER(require_membership_minimum,"definition.membershipMinimum.v1","membershipMinimum",1,1,build_minimum)
 GETTER(require_membership_progressive,"definition.membershipProgressive.v1","membershipProgressive",1,1,build_progressive)
 GETTER(require_graph_apply,"definition.graphApply.v1","graphApply",2,0,build_apply)
+GETTER(require_graph_conjugate,"definition.graphConjugate.v1","graphConjugate",2,0,build_conjugate)
 /* Injectivity of the evaluator on a specified set; graph typing is separate. */
 static Symbol build_graph_injective_on(DefinitionState *s) {
   Operations o=operations(s);Symbol apply=require_graph_apply(s);
@@ -178,6 +184,11 @@ GETTER(require_natural_recursion,"definition.naturalRecursion.v1","naturalRecurs
 static Symbol ordinal_subset_order(DefinitionState *s) {
   Operations o=operations(s);Symbol ordinal=require_ordinal(s);
   return E(IMP(AND(U(ordinal,R(X)),U(ordinal,R(Y))),EQ(SUB(R(X),R(Y)),OR(IN(R(X),R(Y)),EQ(R(X),R(Y))))));
+}
+static Symbol ordinal_successor_subset(DefinitionState*s){
+  Operations o=operations(s);Symbol ord=require_ordinal(s),succ=require_successor(s);
+  return E(IMP(AND(U(ord,R(X)),U(ord,R(Y))),
+    EQ(SUB(R(X),R(Y)),SUB(U(succ,R(X)),U(succ,R(Y))))));
 }
 static Symbol transitive_successor_subset(DefinitionState *s) {
   Operations o=operations(s);Symbol succ=require_successor(s);
@@ -213,6 +224,51 @@ static Symbol ordinal_zero_partition(DefinitionState *s) {
   Symbol join=definition_symbol(s,"set.Union2"),single=definition_symbol(s,"set.Singleton");
   return E(IMP(AND(U(ordinal,R(X)),NOT(EQ(R(X),ZERO))),
     EQ(A(join,A(select,R(X),IN(ZERO,B)),U(single,ZERO)),R(X))));
+}
+static Symbol ordinal_positive_tail(DefinitionState *s) {
+  Operations o=operations(s);Symbol ordinal=require_ordinal(s),select=require_select(s);
+  return E(IMP(U(ordinal,R(X)),EQ(A(select,R(X),IN(ZERO,B)),
+    A(select,R(X),NOT(IN(B,R(o.truth)))))));
+}
+static Symbol ordinal_difference_separation(DefinitionState *s) {
+  Operations o=operations(s);Symbol ordinal=require_ordinal(s),select=require_select(s);
+  const DefinitionExpr *i=U(o.p0,B),*j=U(o.p1,B),*rest=A(select,R(Y),NOT(IN(B,L(R(X)))));
+  return E(IMP(AND(U(ordinal,R(X)),U(ordinal,R(Y))),
+    AI(AND(IN(i,L(R(X))),IN(j,L(rest))),IN(i,j))));
+}
+static Symbol graph_disjoint_union(DefinitionState *s) {
+  Operations o=operations(s);Symbol fn=require_function(s),dom=require_function_domain(s),d=definition_symbol(s,"set.Disjoint");
+  return E(IMP(AND(AND(U(fn,R(X)),U(fn,R(Y))),A(d,U(dom,R(X)),U(dom,R(Y)))),U(fn,A(o.union2,R(X),R(Y)))));
+}
+static Symbol graph_union_projections(DefinitionState *s) {
+  Operations o=operations(s);Symbol dom=require_function_domain(s),im=require_function_image(s);
+  return E(AND(EQ(U(dom,A(o.union2,R(X),R(Y))),A(o.union2,U(dom,R(X)),U(dom,R(Y)))),
+    EQ(U(im,A(o.union2,R(X),R(Y))),A(o.union2,U(im,R(X)),U(im,R(Y))))));
+}
+static Symbol graph_conjugate_round_trip(DefinitionState *s) {
+  Operations o=operations(s);Symbol inj=require_injective_function(s),fn=require_function(s),dom=require_function_domain(s),
+    im=require_function_image(s),inv=require_inverse(s),conj=require_graph_conjugate(s);
+  return E(IMP(AND(U(inj,R(X)),AND(U(fn,R(Y)),AND(EQ(U(dom,R(Y)),U(dom,R(X))),SUB(U(im,R(Y)),U(dom,R(X)))))),
+    EQ(A(conj,U(inv,R(X)),A(conj,R(X),R(Y))),R(Y))));
+}
+static Symbol graph_conjugate_image_round_trip(DefinitionState *s) {
+  Operations o=operations(s);Symbol inj=require_injective_function(s),fn=require_function(s),dom=require_function_domain(s),
+    im=require_function_image(s),inv=require_inverse(s),conj=require_graph_conjugate(s);
+  return E(IMP(AND(U(inj,R(X)),AND(U(fn,R(Y)),AND(EQ(U(dom,R(Y)),U(im,R(X))),SUB(U(im,R(Y)),U(im,R(X)))))),
+    EQ(A(conj,R(X),A(conj,U(inv,R(X)),R(Y))),R(Y))));
+}
+static Symbol graph_restriction_union(DefinitionState *s) {
+  Operations o=operations(s);Symbol r=require_graph_restrict(s);
+  const DefinitionExpr *g=U(o.p0,R(X)),*a=U(o.p1,R(X));
+  return E(EQ(A(r,g,A(o.union2,a,R(Y))),A(o.union2,A(r,g,a),A(r,g,R(Y)))));
+}
+static Symbol graph_restriction_full(DefinitionState *s) {
+  Operations o=operations(s);Symbol r=require_graph_restrict(s),d=require_function_domain(s);
+  return E(EQ(A(r,R(X),U(d,R(X))),R(X)));
+}
+static Symbol graph_restriction_singleton(DefinitionState *s) {
+  Operations o=operations(s);Symbol r=require_graph_restrict(s),d=require_function_domain(s),f=require_function(s),a=require_graph_apply(s);
+  return E(IMP(AND(U(f,R(X)),IN(R(Y),U(d,R(X)))),EQ(A(r,R(X),U(o.singleton,R(Y))),U(o.singleton,PAIR(R(Y),A(a,R(X),R(Y)))))));
 }
 static Symbol ordinal_successor_comparison(DefinitionState *s) {
   Operations o=operations(s); Symbol ordinal=require_ordinal(s),succ=require_successor(s);
@@ -437,7 +493,15 @@ static const SetTheoryChallenge challenges[]={
   CHALLENGE("graph-insertion","Inserting a compatible edge preserves functionality",2,0,graph_insertion),
   CHALLENGE("graph-application","Application returns the value of a graph edge",2,0,graph_application),
   CHALLENGE("graph-restriction","Restriction preserves functionality and restricts the domain",2,0,graph_restriction),
+  CHALLENGE("graph-disjoint-union","Functions on disjoint domains combine into a function",2,0,graph_disjoint_union),
+  CHALLENGE("graph-union-projections","Domain and image preserve graph unions",2,0,graph_union_projections),
+  CHALLENGE("graph-conjugate-round-trip","Conjugation by a partial bijection and its inverse recovers an endomap",2,0,graph_conjugate_round_trip),
+  CHALLENGE("graph-conjugate-image-round-trip","Conjugation to a bijection's source and back recovers a target endomap",2,0,graph_conjugate_image_round_trip),
+  CHALLENGE("graph-restriction-union","Restriction distributes over a union of carriers",2,0,graph_restriction_union),
+  CHALLENGE("graph-restriction-full","Restriction to the graph's whole domain recovers the graph",1,0,graph_restriction_full),
+  CHALLENGE("graph-restriction-singleton","Restriction to one domain point is its single graph edge",2,0,graph_restriction_singleton),
   CHALLENGE("ordinal-subset-order","Ordinal inclusion is membership or equality",2,0,ordinal_subset_order),
+  CHALLENGE("ordinal-successor-subset","Successor preserves ordinal inclusion",2,0,ordinal_successor_subset),
   CHALLENGE("transitive-successor-subset","Successor inclusion in a transitive set is membership",2,0,transitive_successor_subset),
   CHALLENGE("ordinal-union","The union of a set of ordinals is an ordinal",1,0,ordinal_union),
   CHALLENGE("ordinal-empty","The empty set is an ordinal",0,0,ordinal_empty),
@@ -445,6 +509,8 @@ static const SetTheoryChallenge challenges[]={
   CHALLENGE("ordinal-successor","Successors of ordinals are ordinals",1,0,ordinal_successor),
   CHALLENGE("ordinal-zero-partition","A nonzero ordinal is its positive members together with zero",1,0,ordinal_zero_partition),
   CHALLENGE("ordinal-zero-order","A nonzero ordinal contains zero",1,0,ordinal_zero_order),
+  CHALLENGE("ordinal-positive-tail","The positive members of an ordinal are its difference with one",1,0,ordinal_positive_tail),
+  CHALLENGE("ordinal-difference-separation","An ordinal lies strictly before the complement inside another ordinal",2,0,ordinal_difference_separation),
   CHALLENGE("ordinal-successor-comparison","Successor preserves ordinal membership order",2,0,ordinal_successor_comparison),
   CHALLENGE("ordinal-comparison","Any two ordinals are comparable by membership or equality",2,0,ordinal_compare),
   CHALLENGE("membership-asymmetric","Membership has no two-cycles",2,0,membership_asymmetric),

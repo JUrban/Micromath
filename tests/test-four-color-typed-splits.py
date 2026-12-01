@@ -127,7 +127,7 @@ Qed.
         for high in (0,1):
             c=scoped(fallback,high);t.s.write(d/'input',[c,c])
             run([BASE/'presentation-certificate']+BACKEND+['--scoped',d/'input',prefix]);verify(prefix,d)
-            r=json.loads(prefix.with_suffix('.json').read_text());assert r['schema_count']==(190 if LEGACY else 236),r['schema_count']
+            r=json.loads(prefix.with_suffix('.json').read_text());assert r['schema_count']==(190 if LEGACY else 240),r['schema_count']
     # Real range-cover leaves, including shared source checks and exact fallback.
     range_cases=[]
     for line in (50,4539):

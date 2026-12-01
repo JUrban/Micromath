@@ -88,6 +88,7 @@ struct GroundCheckFamily {
  // Indices use this family's namespace, including inherited-family offsets.
  unsigned source_check=0,source_local=0;
  StructureSourceStore *source_store=nullptr;
+ bool semantic_bounds=false; // selected bound compiler, independent of other semantic rules
  bool normalize_lists=false; // fixed constructor normalization equations
  // Optional native aligned-list comparison equations (family operation IDs).
  unsigned box_subset=0,box_disjoint=0,range_subset=0,range_disjoint=0;
@@ -218,6 +219,10 @@ Theorem structure_color_query(StructureProof*,Symbol operation,Symbol a,Symbol b
 // is deliberately not prepared by graph replay while fold-concat is admitted.
 StructureProof* structure_prepare_laws(DefinitionState*,TheoremMetadata&,const std::string& prefix,unsigned suite=1);
 Symbol structure_challenge(const StructureProof*);
+// Build the exact occurrence conclusion using only definitions and input data.
+Symbol structure_exclusion_challenge(DefinitionState*,TheoremMetadata&,const std::string&);
+Symbol structure_closed_fixture_challenge(DefinitionState*,TheoremMetadata&,const std::string&,
+                                          const GroundCheckFamily&);
 size_t structure_schema_count(const StructureProof*);
 size_t structure_admission_count(const StructureProof*);
 // Diagnostic prefix, only with RAW export: all generated lookup facts are

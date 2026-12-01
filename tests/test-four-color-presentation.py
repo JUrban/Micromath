@@ -55,7 +55,7 @@ with tempfile.TemporaryDirectory(prefix='presentation-test-',dir=BASE) as tmp:
         inv=prefix.with_suffix('.assumptions').read_bytes()
         if inventory is None:inventory=inv
         assert inv==inventory
-        assert b'hubcap-count-to-score' in inv and b'hubcap-score-composition' in inv
+        assert b'hubcap-count-to-score' not in inv and b'hubcap-score-composition' not in inv
         assert b'challenge proven' in run([ROOT/'check-solution',prefix.with_suffix('.umd'),prefix.with_suffix('.ump')])
         shutil.copyfile(prefix.with_suffix('.umd'),d/'challenge.umd')
         with prefix.with_suffix('.ump').open('rb') as proof:assert b'challenge proven' in run([BASE/'independent-check'],stdin=proof,cwd=d)

@@ -16,7 +16,9 @@ def replay(output, *args):
     p = subprocess.run([sys.executable, str(DRIVER), '--families', '--output',
                         str(output), *map(str, args)], cwd=ROOT,
                        capture_output=True, timeout=90)
-    assert p.returncode == 0, (p.stdout.decode(), p.stderr.decode())
+    log=output/'export.log'
+    assert p.returncode == 0, (p.stdout.decode(), p.stderr.decode(),
+                               log.read_text()[-6000:] if log.exists() else '')
     r = json.loads((output / 'summary.json').read_text())
     assert r['kernel_check']['exit'] == r['independent_check']['exit'] == 0
     inventory = gzip.decompress((output / 'assumptions.txt.gz').read_bytes())
@@ -80,15 +82,23 @@ with tempfile.TemporaryDirectory(prefix='extension-', dir=BASE) as tmp:
             assert info['family_proofs'] > 0
             lines = inventory.splitlines()
             if not admitted:
-                assert r['assumptions'] == r['global_admission_audit'] == 405
+                assert r['assumptions'] == r['global_admission_audit'] == 0
                 fingerprints.add(r['global_admission_fingerprint'])
-                assert b'AUDIT global-only 405 admissions;' in inventory
+                assert b'AUDIT global-only' not in inventory
+                for label in (b'binary mask ', b'list normalization ', b'code head ',
+                              b'code tail ', b'code append ', b'mask ports ', b'move predecessors '):
+                    assert not any(line.startswith(label) for line in lines), label
+                assert r['sufficient']['constructor_preparation'] > 0
                 assert b'good boundary annihilates' not in inventory
                 assert info['compiled_observations']
                 assert info['observation_compile_repeat'] == 0
-                assert inventory.count(b'observation exclusion for arbitrary diagram seeds and boundary (global)') == 24
+                soundness = info['witness_compilation']
+                assert soundness['semantic_preparation_calls'] > 0
+                assert 0 < soundness['semantic_interface_calls'] <= 32
+                assert inventory.count(b'observation exclusion for nonempty diagram boundary (global)') == 0
+                assert b'observation exclusion for arbitrary diagram seeds and boundary' not in inventory
             assert sum(line.startswith(b'extension ') and b'(global)' in line
-                       for line in lines) == 22
+                       for line in lines) == 0
             assert (b'fixed-graph extension for arbitrary interior bit tuple'
                     in inventory) == admitted
         a, b = reports

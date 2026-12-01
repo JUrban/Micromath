@@ -2,6 +2,7 @@
 #include "cardinals.h"
 #include "prover/sets/theorems.h"
 #include "prover/arithmetic/theorems.h"
+#include "prover/arithmetic/linear.h"
 #include "definitions/functions.h"
 #include "definitions/auxiliary.h"
 #include "prover/sets/graphs.h"
@@ -470,7 +471,8 @@ static Theorem equipotent_symmetry_derive(Symbol a,Symbol b,Symbol unused) {
   Symbol guard=equipotent(a,b),g=fol_witness(guard,true),inv=fun_inverse(g);
   Theorem parts=fol_exists_eliminate(logic_assume(guard));
   parts=matched(parts,and(fun_injective(g),and(eq_value(fun_domain(g),a),eq_value(fun_image(g),b))));
-  Theorem injective=bool_implication_transitive(logic_and_left(parts),fun_inverse_injective(g));
+  Theorem inverse_law=fun_inverse_injective(g);
+  Theorem injective=bool_implication_transitive(matched(logic_and_left(parts),get_thm(inverse_law)->x),inverse_law);
   Theorem projections=logic_from_truth(guard,fun_inverse_projections(g));
   Theorem sizes=logic_and_right(parts);
   Theorem domain=logic_eq_transitive(logic_and_left(projections),logic_and_right(sizes));
@@ -532,10 +534,9 @@ static Theorem bijection_preimage(Bijection f,Symbol z,Theorem member,Symbol *x)
 static Symbol composed_body(Symbol g,Symbol h) {
   return fun_apply(ctx_lift(h),fun_apply(ctx_lift(g),context.Bvar0));
 }
-static Theorem equipotent_transitive_derive(Symbol a,Symbol b,Symbol c) {
-  Symbol guard=and(equipotent(a,b),equipotent(b,c));
-  Bijection f=bijection_witness(a,b,logic_extract(guard,equipotent(a,b)));
-  Bijection h=bijection_witness(b,c,logic_extract(guard,equipotent(b,c)));
+static Bijection compose_bijections(Bijection f,Bijection h) {
+  Symbol a=f.a,c=h.b,guard=get_thm(f.parts)->x;
+  theory_require(f.b==h.a && get_thm(h.parts)->x==guard,"bijection composition endpoints and guard");
   Symbol body=composed_body(f.g,h.g),g=fun_graph(state,a,body);
   Symbol conditions=fun_injective_conditions(g);
   ThmBody split=*get_thm(theory_node(conditions).definition),u=*get_thm(theory_node(split.y).definition);
@@ -594,7 +595,14 @@ static Theorem equipotent_transitive_derive(Symbol a,Symbol b,Symbol c) {
   Theorem backward=set_subset_intro(c,range,logic_curry(member));
   Theorem image=logic_rewrite(bool_implications_conjoin(forward,backward),set_extensionality(range,c));
   Theorem domain=logic_from_truth(guard,fun_graph_domain(state,a,body));
-  return equipotent_intro(a,c,g,bool_implications_conjoin(injective,bool_implications_conjoin(domain,image)));
+  return (Bijection){a,c,g,bool_implications_conjoin(injective,bool_implications_conjoin(domain,image))};
+}
+static Theorem equipotent_transitive_derive(Symbol a,Symbol b,Symbol c) {
+  Symbol guard=and(equipotent(a,b),equipotent(b,c));
+  Bijection f=bijection_witness(a,b,logic_extract(guard,equipotent(a,b)));
+  Bijection h=bijection_witness(b,c,logic_extract(guard,equipotent(b,c)));
+  Bijection composed=compose_bijections(f,h);
+  return equipotent_intro(a,c,composed.g,composed.parts);
 }
 static Theorem equipotent_transitive(Symbol a,Symbol b,Symbol c,Theorem ab,Theorem bc) {
   static const ProofRecipe recipe={.name="equipotence transitivity.v1",.arity=3,.derive=equipotent_transitive_derive};
@@ -1286,7 +1294,8 @@ static Theorem equipotence_successor_split(void) {
   Theorem member=successor_include(n,logic_extract(local,set_in(x,n)));
   member=logic_eq_rewrite(member,logic_eq_argument(sets.In,logic_eq_symmetry(logic_weaken(local,dom)),x,true));
   Theorem sub=set_subset_intro(n,fun_domain(f.g),logic_curry(member));
-  Theorem domain=bool_implication_transitive(sub,fun_restrict_domain_exact(f.g,n));
+  Theorem domain_law=fun_restrict_domain_exact(f.g,n);
+  Theorem domain=bool_implication_transitive(matched(sub,get_thm(domain_law)->x),domain_law);
   Theorem eqb=logic_from_truth(guard,proof_equation(eq_reflexive(b)));
   Theorem equivalent=equipotent_intro(n,b,r,bool_implications_conjoin(inj,bool_implications_conjoin(domain,eqb)));
   equivalent=equipotent_symmetry(n,b,equivalent);
@@ -1704,6 +1713,38 @@ static Theorem finite_image(void) {
   at=matched(at,is_finite(set_image(X,Y)));
   fol_fold_end(&finite_fold);fol_fold_end(&image_fold);fol_fold_end(&card_fold);return at;
 }
+static Theorem finite_powerset(void){
+  Symbol card=require_cardinality(state),nat=require_natural(state);FolFold cardfold,imagefold;
+  fol_fold_begin(&cardfold,card);fol_fold_binder_begin(&imagefold,sets.Image,2);
+  proof_recipes_add_constructor(require_finite(state));
+  Symbol predicate=is_finite(set_powerset(context.Bvar0)),ind=definition_require(state,&cardinal_challenge("finite-induction")->recipe),
+    raw=get_thm(opened(ind,predicate,predicate))->f;
+  ThmBody induction=*get_thm(theory_node(raw).definition),premise=*get_thm(theory_node(induction.x).definition);
+  Theorem law=cardinal_fact("finite-induction",predicate,predicate,raw);
+  Theorem base=logic_from_truth(boolean.True,cardinal_fact("finite-singleton",boolean.False,Y,is_finite(set_singleton(boolean.False))));
+  base=logic_rewrite_reverse(base,proof_diagonal_congruence(nat,proof_diagonal_congruence(card,set_powerset_empty())));
+  Theorem eval=predicate_evaluation(predicate,boolean.False);
+  base=logic_rewrite_reverse(matched(base,get_thm(eval)->f),eval);
+  Symbol pair=fol_witness(premise.y,false),a=unary(boolean.P0,pair),x=unary(boolean.P1,pair),
+    fresh=not(set_in(x,a)),pa=set_powerset(a),property=is_finite(pa),g=and(and(boolean.True,fresh),property),
+    body=set_union2(context.Bvar0,set_singleton(ctx_lift(x))),im=set_image(pa,body),target=set_union2(pa,im);
+  Theorem ih=logic_extract(g,property);
+  Theorem image=cardinal_fact("finite-image",pa,body,term(boolean.Impl,property,is_finite(im)));
+  image=apply(logic_from_truth(g,image),ih);
+  Theorem unite=cardinal_fact("finite-union",pa,im,term(boolean.Impl,and(property,is_finite(im)),is_finite(target)));
+  Theorem next=apply(logic_from_truth(g,unite),bool_implications_conjoin(ih,image));
+  Theorem change=proof_diagonal_congruence(nat,proof_diagonal_congruence(card,set_powerset_insert(a,x)));
+  next=logic_rewrite_reverse(next,change);
+  next=matched(logic_curry(logic_curry(next)),get_thm(fol_evaluate(pair,fol_body(premise.y,false)))->f);
+  Theorem steps=fol_all_intro(premise.y,next);
+  Theorem all=apply(logic_from_truth(boolean.True,law),bool_implications_conjoin(base,steps));
+  FolFold finitefold;fol_fold_begin(&finitefold,require_finite(state));
+  Theorem at=fol_all_eliminate(logic_from_truth(is_finite(X),logic_close(all)),X);
+  Theorem named=opened(require_finite(state),X,X);named=proof_trans(named,fol_equal(get_thm(named)->f,is_finite(X)));
+  at=apply(at,logic_rewrite_reverse(logic_assume(is_finite(X)),named));
+  at=matched(at,is_finite(set_powerset(X)));
+  fol_fold_end(&finitefold);fol_fold_end(&imagefold);fol_fold_end(&cardfold);return at;
+}
 
 /* A finite image has a finite section. Choice is used only to choose one
  * preimage per target, so neither injectivity nor a finite source is needed.
@@ -1892,6 +1933,28 @@ static Theorem finite_subset_cardinality(void) {
   Theorem result=set_subset_intro(ca,cardinality(b),logic_curry(inb));
   fol_fold_end(&fold);return result;
 }
+static Theorem finite_subset_split(void){
+ FolFold fold;fol_fold_begin(&fold,require_cardinality(state));
+ Symbol a=X,b=Y,d=set_difference(b,a),joined=set_union2(a,d),g=and(is_finite(b),set_subset(a,b));
+ Theorem fa=cardinal_fact("finite-subset",a,b,term(boolean.Impl,g,is_finite(a)));
+ fa=proof_as_application(fa,boolean.Impl,g,is_finite(a));
+ Theorem subset=logic_from_truth(g,proof_equation(set_select_subset(b,not(set_in(context.Bvar0,ctx_lift(a))))));
+ subset=matched(subset,set_subset(d,b));
+ Symbol dp=and(is_finite(b),set_subset(d,b));
+ Theorem fd=cardinal_fact("finite-subset",d,b,term(boolean.Impl,dp,is_finite(d)));
+ fd=bool_implication_transitive(bool_implications_conjoin(logic_extract(g,is_finite(b)),subset),proof_as_application(fd,boolean.Impl,dp,is_finite(d)));
+ Theorem same=apply(logic_from_truth(g,proof_equation(set_lattice_selected(true,a,b))),logic_extract(g,set_subset(a,b)));
+ same=logic_rewrite_reverse(same,proof_congruence(equality_axioms.Eq,set_union_difference(a,b),proof_refl(b)));
+ Theorem disjoint=logic_from_truth(g,proof_equation(set_disjoint_difference(a,b)));
+ Symbol pre=and(is_finite(a),and(is_finite(d),set_disjoint(a,d))),sum=term(require_integer_add(state),cardinality(a),cardinality(d)),
+  out=and(is_finite(joined),eq_value(cardinality(joined),sum));
+ Theorem law=cardinal_fact("finite-disjoint-union",a,d,term(boolean.Impl,pre,out));
+ Theorem addition=bool_implication_transitive(bool_implications_conjoin(fa,bool_implications_conjoin(fd,disjoint)),proof_as_application(law,boolean.Impl,pre,out));
+ Theorem size=fol_object_congruence(same,cardinality(context.Bvar0));
+ size=matched(size,eq_value(cardinality(joined),cardinality(b)));
+ Theorem result=logic_eq_transitive(logic_eq_symmetry(size),logic_and_right(addition));
+ fol_fold_end(&fold);return result;
+}
 
 static Theorem finite_product_factor(Symbol a,Symbol b,bool second,Theorem finite,Theorem nonempty) {
   Symbol p=product(a,b),factor=second?b:a,other=second?a:b,guard=get_thm(finite)->x;
@@ -2019,17 +2082,64 @@ static Theorem finite_singleton(void) {
 }
 
 static Theorem bijection_cardinality_derive(const Symbol *v) {
+  /* The witness interface uses the raw function predicates. A caller may
+   * have folded their named aliases, including inside equipotent's binder. */
+  Symbol ops[]={require_equipotent(state),require_injective_function(state),require_function_domain(state),require_function_image(state)};
+  FolFold raw[4];for(unsigned i=0;i<4;++i)fol_unfold_begin(&raw[i],ops[i]);
   Symbol a=v[0],b=v[1],g=v[2],guard=and(fun_injective(g),and(eq_value(fun_domain(g),a),eq_value(fun_image(g),b)));
   Theorem equivalent=equipotent_intro(a,b,g,logic_assume(guard));
   Symbol target=eq_value(cardinality(a),cardinality(b));
   Theorem law=cardinal_fact("cardinality-invariant",a,b,term(boolean.Impl,equipotent(a,b),target));
-  return bool_implication_transitive(equivalent,proof_as_application(law,boolean.Impl,equipotent(a,b),target));
+  Theorem result=bool_implication_transitive(equivalent,proof_as_application(law,boolean.Impl,equipotent(a,b),target));
+  for(unsigned i=4;i-->0;)fol_fold_end(&raw[i]);
+  return result;
 }
+
 Theorem cardinal_bijection_cardinality(DefinitionState *s,Symbol a,Symbol b,Symbol graph) {
   DefinitionState *previous=state;state=s;
   require_cardinal_theorem(s,cardinal_challenge("cardinality-invariant"));
   static const ProofRecipe r={.name="bijection gives equal cardinalities.v1",.arity=3,.derive_many=bijection_cardinality_derive};
   Symbol args[]={a,b,graph};Theorem result=proof_recipe_apply_many(&r,args);state=previous;return result;
+}
+static Theorem injective_image_cardinality_derive(const Symbol *v){
+  Symbol h=v[0],a=v[1],domain=fun_domain(h),body=fun_apply(ctx_lift(h),context.Bvar0);
+  Symbol graph=fun_graph(state,a,body),image=set_image(a,body);
+  Symbol guard=and(fun_injective(h),set_subset(a,domain));
+  Symbol every=fun_graph_injectivity_predicate(a,body),w=fol_witness(every,false);
+  Symbol x=unary(boolean.P0,w),y=unary(boolean.P1,w);
+  Symbol members=and(set_in(x,a),set_in(y,a)),equal=eq_value(fun_apply(h,x),fun_apply(h,y));
+  Symbol local=and(and(guard,members),equal);
+  Symbol points[]={x,y};
+  Theorem element[2];
+  for(unsigned i=0;i<2;++i){
+    Symbol p=points[i];
+    Theorem law=logic_from_truth(local,proof_equation(set_subset_eliminate(p,a,domain)));
+    law=apply(law,logic_extract(local,set_subset(a,domain)));
+    element[i]=apply(law,logic_extract(local,set_in(p,a)));
+  }
+  Theorem input=bool_implications_conjoin(logic_extract(local,fun_injective(h)),
+    bool_implications_conjoin(bool_implications_conjoin(element[0],element[1]),logic_and_right(logic_assume(local))));
+  Theorem cancel=fun_injective_values(h,x,y);
+  cancel=bool_implication_transitive(matched(input,get_thm(cancel)->x),cancel);
+  Theorem all=fol_all_intro(every,logic_curry(logic_curry(cancel)));
+  Theorem injective=fun_graph_injective(state,a,body);
+  injective=bool_implication_transitive(matched(all,get_thm(injective)->x),injective);
+  Theorem graphDomain=logic_from_truth(guard,proof_equation(fun_graph_domain(state,a,body)));
+  Theorem graphRange=logic_from_truth(guard,proof_equation(fun_graph_range(state,a,body)));
+  Theorem bijection=bool_implications_conjoin(injective,bool_implications_conjoin(graphDomain,graphRange));
+  Theorem same=cardinal_bijection_cardinality(state,a,image,graph);
+  same=bool_implication_transitive(matched(bijection,get_thm(same)->x),same);
+  return logic_eq_symmetry(same);
+}
+Theorem cardinal_injective_image(DefinitionState *s,Symbol h,Symbol a){
+  DefinitionState *previous=state;state=s;
+  require_cardinal_theorem(s,cardinal_challenge("cardinality-invariant"));
+  static const ProofRecipe r={.library=true,.name="injective image cardinality.v1",.arity=2,
+    .derive_many=injective_image_cardinality_derive};
+  Symbol args[]={h,a};
+  Theorem result=proof_recipe_apply_many(&r,args);
+  state=previous;
+  return result;
 }
 static Theorem natural_cardinality_value_derive(const Symbol *v) {
   /* Object congruence must preserve the public card application even when
@@ -2054,14 +2164,87 @@ Theorem cardinal_natural_value(DefinitionState *s,Symbol a) {
   state=previous;return result;
 }
 
+static Theorem cardinal_small_members(const Symbol*v,bool bounded){
+ Symbol a=v[0],x=v[1],y=v[2],one=boolean.True,condition=bounded?set_subset(cardinality(a),one):eq_value(cardinality(a),one),guard=and(condition,and(set_in(x,a),set_in(y,a)));
+ Theorem valid=logic_from_truth(guard,cardinal_fact("cardinality-valid",a,a,and(cardinal(cardinality(a)),equipotent(a,cardinality(a)))));
+ Bijection f=bijection_witness(a,cardinality(a),logic_and_right(valid));
+ Theorem sizes=logic_and_right(f.parts);
+ if(!bounded){
+  Theorem image=logic_eq_transitive(logic_and_right(sizes),logic_and_left(logic_assume(guard)));
+  f.b=one;f.parts=bool_implications_conjoin(logic_and_left(f.parts),bool_implications_conjoin(logic_and_left(sizes),image));
+ }
+ Theorem members[2],values[2];Symbol points[]={x,y};
+ for(unsigned i=0;i<2;++i){
+  members[i]=logic_extract(guard,set_in(points[i],a));values[i]=logic_and_right(bijection_at(f,points[i],members[i]));
+  if(bounded){
+   Theorem inclusion=bool_implication_transitive(logic_and_left(logic_assume(guard)),set_subset_eliminate(fun_apply(f.g,points[i]),cardinality(a),one));
+   values[i]=apply(inclusion,values[i]);
+  }
+  values[i]=logic_rewrite(values[i],proof_congruence(sets.In,proof_refl(fun_apply(f.g,points[i])),set_truth()));
+  values[i]=logic_rewrite(values[i],set_singleton_membership(fun_apply(f.g,points[i]),boolean.False));
+  members[i]=logic_eq_rewrite(members[i],logic_eq_argument(sets.In,logic_eq_symmetry(logic_and_left(logic_and_right(f.parts))),points[i],true));
+ }
+ Theorem equal=logic_eq_transitive(values[0],logic_eq_symmetry(values[1]));
+ Theorem law=fun_injective_values(f.g,x,y),premise=bool_implications_conjoin(logic_and_left(f.parts),bool_implications_conjoin(bool_implications_conjoin(members[0],members[1]),equal));
+ return bool_implication_transitive(matched(premise,get_thm(law)->x),law);
+}
+static Theorem cardinal_one_members_derive(const Symbol*v){return cardinal_small_members(v,false);}
+static Theorem cardinal_subsingleton_members_derive(const Symbol*v){return cardinal_small_members(v,true);}
+Theorem cardinal_one_members(DefinitionState*s,Symbol a,Symbol x,Symbol y){
+ DefinitionState*previous=state;state=s;require_cardinal_theorem(s,cardinal_challenge("cardinality-valid"));
+ static const ProofRecipe r={.library=true,.name="cardinality one has equal members.v1",.arity=3,.derive_many=cardinal_one_members_derive};
+ Symbol args[]={a,x,y};Theorem result=proof_recipe_apply_many(&r,args);state=previous;return result;
+}
+Theorem cardinal_subsingleton_members(DefinitionState*s,Symbol a,Symbol x,Symbol y){
+ DefinitionState*previous=state;state=s;require_cardinal_theorem(s,cardinal_challenge("cardinality-valid"));
+ static const ProofRecipe r={.library=true,.name="cardinality bounded by one has equal members.v1",.arity=3,.derive_many=cardinal_subsingleton_members_derive};
+ Symbol args[]={a,x,y};Theorem result=proof_recipe_apply_many(&r,args);state=previous;return result;
+}
+static Theorem cardinal_zero_empty_derive(const Symbol*v){
+ Symbol a=v[0],guard=eq_value(cardinality(a),boolean.False);Theorem valid=logic_from_truth(guard,cardinal_fact("cardinality-valid",a,a,and(cardinal(cardinality(a)),equipotent(a,cardinality(a)))));
+ Bijection f=bijection_witness(a,cardinality(a),logic_and_right(valid));
+ Theorem sizes=logic_and_right(f.parts),image=logic_eq_transitive(logic_and_right(sizes),logic_assume(guard));
+ Theorem parts=bool_implications_conjoin(logic_and_left(f.parts),bool_implications_conjoin(logic_and_left(sizes),image));
+ return equipotent_empty(a,equipotent_intro(a,boolean.False,f.g,parts));
+}
+Theorem cardinal_zero_empty(DefinitionState*s,Symbol a){
+ DefinitionState*previous=state;state=s;require_cardinal_theorem(s,cardinal_challenge("cardinality-valid"));
+ static const ProofRecipe r={.library=true,.name="cardinality zero is empty.v1",.arity=1,.derive_many=cardinal_zero_empty_derive};
+ Symbol args[]={a};Theorem result=proof_recipe_apply_many(&r,args);state=previous;return result;
+}
+
 typedef Theorem (*Derivation)(void);
 #include "parity.inc"
 #include "finite-order.inc"
 #include "finite-functions.inc"
 #include "finite-count.inc"
+#include "finite-overlap.inc"
+#include "finite-fibers.inc"
+#include "uniform-union.inc"
+#include "finite-enumeration.inc"
+#include "finite-sums.inc"
 
 static Derivation derivation(const char *name) {
+  if(!strcmp(name,"integer-finite-set-sum-enumeration"))return finite_set_sum_enumeration;
+  if(!strcmp(name,"integer-finite-set-sum-permutation"))return finite_set_sum_permutation;
+  if(!strcmp(name,"integer-finite-set-sum-restrict"))return finite_set_sum_restrict;
+  if(!strcmp(name,"integer-finite-set-sum-partition"))return finite_set_sum_partition;
+  if(!strcmp(name,"integer-finite-set-sum-congruence"))return finite_set_sum_congruence;
+  if(!strcmp(name,"integer-finite-set-sum-monotone"))return finite_set_sum_monotone;
+  if(!strcmp(name,"integer-finite-set-sum-add"))return finite_set_sum_add;
+  if(!strcmp(name,"integer-finite-set-sum-scale"))return finite_set_sum_scale;
+  if(!strcmp(name,"integer-finite-set-sum-constant"))return finite_set_sum_constant;
+  if(!strcmp(name,"integer-finite-set-sum-transfers"))return finite_set_sum_transfers;
+  if(!strcmp(name,"natural-fiber-cardinality"))return natural_fiber_cardinality;
+  if(!strcmp(name,"finite-uniform-union"))return finite_uniform_union;
+  if(!strcmp(name,"finite-ordinal-cardinality"))return finite_ordinal_cardinality;
+  if(!strcmp(name,"finite-choice-length"))return finite_choice_length;
+  if(!strcmp(name,"finite-choice-enumeration"))return finite_choice_enumeration;
   if(!strcmp(name,"natural-filter-count"))return natural_filter_count;
+  if(!strcmp(name,"natural-filter-valid"))return natural_filter_valid;
+  if(!strcmp(name,"natural-filter-restrict"))return natural_filter_restrict;
+  if(!strcmp(name,"natural-filter-shift"))return natural_filter_shift;
+  if(!strcmp(name,"natural-filter-successor"))return natural_filter_successor;
   if(!strcmp(name,"finite-injective-endomorphism"))return finite_injective_endomorphism;
   if(!strcmp(name,"injective-filter-cardinality"))return injective_filter_cardinality;
   if(!strcmp(name,"function-domain-equipotent"))return function_domain_equipotent;
@@ -2069,6 +2252,7 @@ static Derivation derivation(const char *name) {
   if(!strcmp(name,"finite-function"))return finite_function;
   if(!strcmp(name,"finite-function-image"))return finite_function_image;
   if(!strcmp(name,"finite-image-cardinality"))return finite_image_cardinality;
+  if(!strcmp(name,"finite-equal-image-cancel"))return finite_equal_image_cancel;
   if(!strcmp(name,"finite-function-image-cardinality"))return finite_function_image_cardinality;
   if(!strcmp(name,"ordinal-no-containing-set"))return no_ordinal_container;
   if(!strcmp(name,"choice-enumeration-recursion"))return enumeration_recursion;
@@ -2092,6 +2276,7 @@ static Derivation derivation(const char *name) {
   if(!strcmp(name,"finite-invariant"))return finite_invariant;
   if(!strcmp(name,"nat-cardinality-invariant"))return nat_cardinality_invariant;
   if(!strcmp(name,"finite-empty"))return finite_empty;
+  if(!strcmp(name,"finite-powerset"))return finite_powerset;
   if(!strcmp(name,"finite-cardinality"))return finite_cardinality;
   if(!strcmp(name,"nat-cardinality-natural"))return nat_cardinality_natural;
   if(!strcmp(name,"cardinality-singleton"))return cardinality_singleton;
@@ -2128,12 +2313,14 @@ static Derivation derivation(const char *name) {
   if(!strcmp(name,"finite-insert"))return finite_insert;
   if(!strcmp(name,"finite-union"))return finite_union;
   if(!strcmp(name,"finite-disjoint-union"))return finite_disjoint_union;
+  if(!strcmp(name,"finite-union-intersection-count"))return finite_union_intersection_count;
   if(!strcmp(name,"finite-product"))return finite_product;
   if(!strcmp(name,"nat-cardinality-product"))return nat_cardinality_product;
   if(!strcmp(name,"finite-image"))return finite_image;
   if(!strcmp(name,"finite-image-section"))return finite_image_section;
   if(!strcmp(name,"finite-subset"))return finite_subset;
   if(!strcmp(name,"finite-subset-cardinality"))return finite_subset_cardinality;
+  if(!strcmp(name,"finite-subset-split"))return finite_subset_split;
   if(!strcmp(name,"equipotence-product-row"))return product_row_equivalence;
   if(!strcmp(name,"equipotence-insert"))return equipotence_insert;
   if(!strcmp(name,"equipotence-successor-split"))return equipotence_successor_split;
@@ -2143,6 +2330,8 @@ bool cardinal_proof_available(const DefinitionChallenge *c) { return c && deriva
 typedef struct { DefinitionState *state;const DefinitionChallenge *challenge;Symbol symbol; } Request;
 static Theorem build(void *data) {
   Request *r=data;DefinitionState *previous=state;state=r->state;
+  finite_enumeration_dependencies(r->challenge->name);
+  finite_set_sum_dependencies(r->challenge->name);
   static bool prepared;if(!prepared){axioms_prove_metadata();prepared=true;}
   finite_function_dependencies(r->challenge->name);
   if(!strcmp(r->challenge->name,"finite-injective-endomorphism")) {
@@ -2152,13 +2341,26 @@ static Theorem build(void *data) {
   }
   if(!strcmp(r->challenge->name,"injective-filter-cardinality"))
     require_cardinal_theorem(state,cardinal_challenge("cardinality-invariant"));
-  if(!strcmp(r->challenge->name,"natural-filter-count")) {
+  if(!strcmp(r->challenge->name,"natural-fiber-cardinality")) {
+    const char *deps[]={"finite-empty","cardinality-empty","equipotence-product-row","cardinality-invariant","natural-cardinality","finite-disjoint-union"};
+    for(unsigned i=0;i<6;++i)require_cardinal_theorem(state,cardinal_challenge(deps[i]));
+    const char *sets[]={"nat-recursion-zero","nat-recursion-successor","nat-weak-induction","membership-irreflexive"};
+    for(unsigned i=0;i<4;++i)require_set_theory_theorem(state,set_theory_challenge(sets[i]));
+    require_arithmetic_theorem(state,arithmetic_challenge("to-nat-closed"));
+  }
+  if(!strcmp(r->challenge->name,"natural-filter-count")||!strcmp(r->challenge->name,"natural-filter-valid")) {
     const char *deps[]={"finite-empty","cardinality-empty","finite-insert"};
     for(unsigned i=0;i<3;++i)require_cardinal_theorem(state,cardinal_challenge(deps[i]));
     const char *sets[]={"nat-recursion-zero","nat-recursion-successor","nat-weak-induction","membership-irreflexive"};
     for(unsigned i=0;i<4;++i)require_set_theory_theorem(state,set_theory_challenge(sets[i]));
     require_arithmetic_theorem(state,arithmetic_challenge("to-nat-identity"));
     require_arithmetic_theorem(state,arithmetic_challenge("to-nat-closed"));
+  }
+  if(!strcmp(r->challenge->name,"natural-filter-shift")||!strcmp(r->challenge->name,"natural-filter-successor"))
+    require_cardinal_theorem(state,cardinal_challenge("natural-filter-count"));
+  if(!strcmp(r->challenge->name,"natural-filter-restrict")){
+    require_cardinal_theorem(state,cardinal_challenge("natural-filter-valid"));
+    (void)set_select_restrict(X,Y,Y);
   }
   /* Establish dependencies before retaining the new enumeration boundary.
    * Its recursion equation opens that boundary; consumers keep it folded. */
@@ -2210,6 +2412,14 @@ static Theorem build(void *data) {
   }
   if(!strcmp(r->challenge->name,"finite-union-closure"))
     require_cardinal_theorem(state,cardinal_challenge("finite-induction"));
+  if(!strcmp(r->challenge->name,"finite-uniform-union")) {
+    const char *const deps[]={"finite-induction","finite-insert","finite-empty","cardinality-empty","finite-disjoint-union"};
+    for(unsigned i=0;i<sizeof(deps)/sizeof(*deps);++i)
+      (void)require_cardinal_theorem(state,cardinal_challenge(deps[i]));
+    const char *const arithmetic[]={"int-mul-zero-left","int-mul-succ-left","int-succ-natural"};
+    for(unsigned i=0;i<sizeof(arithmetic)/sizeof(*arithmetic);++i)
+      (void)require_arithmetic_theorem(state,arithmetic_challenge(arithmetic[i]));
+  }
   if(!strcmp(r->challenge->name,"finite-induction")) {
     require_cardinal_theorem(state,cardinal_challenge("finite-characterization"));
     require_cardinal_theorem(state,cardinal_challenge("equipotence-successor-split"));
@@ -2239,6 +2449,12 @@ static Theorem build(void *data) {
     const char *arithmetic[]={"int-natural","to-int-identity","int-add-zero-right","int-add-succ-right","int-succ-natural"};
     for(size_t i=0;i<sizeof(arithmetic)/sizeof(*arithmetic);++i)require_arithmetic_theorem(state,arithmetic_challenge(arithmetic[i]));
   }
+  if(!strcmp(r->challenge->name,"finite-union-intersection-count")){
+    const char *deps[]={"finite-subset","finite-disjoint-union","finite-cardinality"};
+    for(size_t i=0;i<sizeof(deps)/sizeof(*deps);++i)require_cardinal_theorem(state,cardinal_challenge(deps[i]));
+    (void)integer_equation(state,"int-add-comm",X,Y);
+    (void)integer_equation(state,"int-add-assoc",term(boolean.Pair,X,Y),Y);
+  }
   if(!strcmp(r->challenge->name,"finite-product")) {
     const char *deps[]={"finite-induction","finite-insert","finite-empty","cardinality-empty","finite-disjoint-union","equipotence-product-row","cardinality-invariant"};
     for(size_t i=0;i<sizeof(deps)/sizeof(*deps);++i)require_cardinal_theorem(state,cardinal_challenge(deps[i]));
@@ -2257,7 +2473,7 @@ static Theorem build(void *data) {
     require_cardinal_theorem(state,cardinal_challenge("finite-image"));
     require_cardinal_theorem(state,cardinal_challenge("finite-empty"));
   }
-  if(!strcmp(r->challenge->name,"finite-subset-cardinality")){
+  if(!strcmp(r->challenge->name,"finite-subset-cardinality")||!strcmp(r->challenge->name,"finite-subset-split")){
     require_cardinal_theorem(state,cardinal_challenge("finite-subset"));
     require_cardinal_theorem(state,cardinal_challenge("finite-disjoint-union"));
     require_arithmetic_theorem(state,arithmetic_challenge("natural-add-interval"));
@@ -2276,6 +2492,11 @@ static Theorem build(void *data) {
   if(!strcmp(r->challenge->name,"finite-image")) {
     const char *deps[]={"finite-induction","finite-insert","finite-empty"};
     for(size_t i=0;i<sizeof(deps)/sizeof(*deps);++i)require_cardinal_theorem(state,cardinal_challenge(deps[i]));
+  }
+  if(!strcmp(r->challenge->name,"finite-powerset")){
+    const char*deps[]={"finite-induction","finite-singleton","finite-image","finite-union"};
+    for(unsigned i=0;i<4;++i)require_cardinal_theorem(state,cardinal_challenge(deps[i]));
+    (void)set_powerset_empty();(void)set_powerset_insert(X,Y);
   }
   if(!strcmp(r->challenge->name,"nat-cardinality-product")) {
     const char *deps[]={"finite-product","finite-image","finite-cardinality","cardinality-empty"};
@@ -2344,6 +2565,11 @@ static Theorem build(void *data) {
     require_arithmetic_theorem(state,arithmetic_challenge("to-nat-identity"));
     require_arithmetic_theorem(state,arithmetic_challenge("nat-parity-step"));
   }
+  if(!strcmp(r->challenge->name,"finite-equal-image-cancel")) {
+    const char *deps[]={"finite-subset","finite-image-cardinality","finite-proper-subset-cardinality"};
+    for(size_t i=0;i<sizeof(deps)/sizeof(*deps);++i)require_cardinal_theorem(state,cardinal_challenge(deps[i]));
+    require_set_theory_theorem(state,set_theory_challenge("membership-irreflexive"));
+  }
   bool fold_enumeration=strcmp(r->challenge->name,"choice-enumeration-recursion")!=0;
   /* Each context transport is derived once and cached by the FOL library. */
   Symbol ops[]={require_ordinal(state),require_choice_remainder(state),require_choice_step(state),
@@ -2365,7 +2591,8 @@ static Theorem build(void *data) {
     fol_prove_unary(tn);proof_recipes_add_constructor(tn);fol_fold_begin(&to_nat_fold,tn);
   }
   FolFold function_folds[2];
-  bool function_interface=!strncmp(r->challenge->name,"function-",9)||!strncmp(r->challenge->name,"finite-function",15)||!strcmp(r->challenge->name,"finite-image-cardinality");
+  bool function_interface=!strncmp(r->challenge->name,"function-",9)||!strncmp(r->challenge->name,"finite-function",15)||
+    !strcmp(r->challenge->name,"finite-image-cardinality")||!strcmp(r->challenge->name,"finite-equal-image-cancel");
   if(function_interface){fol_fold_begin(function_folds,require_finite(state));fol_fold_begin(function_folds+1,require_cardinality(state));}
   proof_profile_enter(r->challenge->name);
   Theorem proof=proof_equation(derivation(r->challenge->name)());
@@ -2387,4 +2614,25 @@ Theorem require_cardinal_theorem(DefinitionState *s,const DefinitionChallenge *c
 
 Theorem cardinal_truth(DefinitionState *s,const char *name,Symbol a,Symbol b) {
   DefinitionState *previous=state;state=s;Theorem t=cf_truth(name,a,b);state=previous;return t;
+}
+
+Theorem cardinal_distinct_pair_size(DefinitionState *s,Symbol x,Symbol y,Theorem distinct){
+  Symbol g=get_thm(distinct)->x,b=context.Bvar0,one=set_singleton(x),members=set_union2(one,set_singleton(y));
+  Symbol natCard=require_nat_cardinality(s),succ=require_successor(s);
+  FolFold successorFold;fol_operators_begin(&successorFold,1,&(FolOperator){succ,0,1});
+  Theorem reversed=fol_rewrite(fol_align_conclusion(distinct,not(eq_value(x,y))),
+    proof_diagonal_congruence(boolean.Not,eq_symmetric_values(x,y)));
+  Theorem off=fol_rewrite_reverse(reversed,proof_diagonal_congruence(boolean.Not,set_singleton_membership(y,x)));
+  Theorem finite=logic_from_truth(g,proof_equation(cardinal_truth(s,"finite-singleton",x,Y)));
+  Theorem insert=apply(logic_from_truth(g,proof_equation(cardinal_truth(s,"finite-insert",one,y))),bool_implications_conjoin(finite,off));
+  Theorem size=apply(logic_from_truth(g,proof_equation(cardinal_truth(s,"finite-cardinality",members,Y))),logic_and_left(insert));
+  Theorem singleton=logic_from_truth(g,proof_equation(cardinal_truth(s,"cardinality-singleton",x,Y)));
+  Theorem numeral=fol_object_congruence(singleton,unary(succ,b));
+  Theorem pair=logic_from_truth(g,proof_equation(eq_introduce(proof_symm(set_union_singletons(x,y)))));
+  Theorem start=fol_object_congruence(pair,unary(natCard,b));
+  Theorem value=logic_from_truth(g,proof_equation(eq_introduce(arithmetic_successor_one(s))));
+  Theorem added=logic_eq_transitive(logic_eq_transitive(start,size),logic_and_right(insert));
+  Theorem result=logic_eq_transitive(logic_eq_transitive(added,numeral),value);
+  fol_operators_end(&successorFold,1);
+  return result;
 }

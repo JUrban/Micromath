@@ -17,6 +17,35 @@ Search reads current source without a build. Comparison matches challenge/mode
 pairs and reports costs and changed profile phases, with warnings for mismatched
 inputs, options, or compiler configurations. Both commands provide `--help`.
 
+## Preparing and retrying one proof
+
+Use repeated `--prepare FAMILY:CHALLENGE` options to build and independently
+check prerequisites before the selected target. They run in the given order and
+feed their saved theory into the next proof, including across library families.
+Their calls, steps and bytes are reported separately from the target; their
+certificates must not be added to the target as if it were one pruned export.
+
+```sh
+python3 tools/proof-dev.py cardinals sequence-changes-membership \
+  --prepare cardinals:sequence-changes-zero --no-cache --no-recipes \
+  --profile --output build/proof-dev/sequence-raw
+python3 tools/proof-dev.py retry build/proof-dev/sequence-raw
+```
+
+`--no-cache` and `--no-recipes` affect selected proofs, not prerequisite
+preparation. They exercise uncached construction without discarding explicitly
+declared operator syntax. With `--mode verify`, the fresh proof still starts
+from bare base axioms, without the preparation chain.
+
+When proving or checking fails, the runner prints a retry command. It verifies
+the hash of the retained input, builds current source, and runs the normal prover
+and checker in a new managed directory. It never loads the partial failed output
+or repeats the preparation chain. `retry --show` prints the command; `--output`,
+`--profile`, `--debug`, `--timeout` and `--no-build` are available. Environment
+budgets come from the current shell. A failure before a proof input is built
+requires rerunning the original command. Retention still applies: retry while
+the failed run's input is available.
+
 Routine runs independently check certificates, then remove their challenge
 files, proofs and intermediate snapshots. **Use the default output directory or
 `--output build/proof-dev/NAME` to get automatic cross-run retention**, on both
@@ -60,11 +89,47 @@ reports describe the checks performed at the time, not retained certificates.
 ## Compact workflow and token measurements
 
 ```sh
+# Start with one theorem: current source links, recent attempts, costs, failure/retry.
+python3 tools/proof-dev.py inspect four-color-finitary diagram-color-scan-cons
 python3 tools/proof-search.py --card next-coordinate-interior-overlap --kind theorem
 # Optional: render the statement with the existing definition-only builder.
 python3 tools/proof-search.py --card next-coordinate-interior-overlap --kind theorem --state axioms.umd
 python3 tools/proof-dev.py report build/proof-dev/MILESTONE --limit 5
+python3 tools/proof-dev.py report build/proof-dev/MILESTONE --costs 5
 ```
+
+`inspect FAMILY CHALLENGE` finds the latest three matching attempts in the managed
+output tree, including explicit prerequisite proofs run under another family.
+It shows statement/builder source locations, checked modes, generated/exported
+costs and the largest named costs of the newest completed result. A failed newest attempt
+adds the bounded diagnostic and retained-input retry command. A later failure in
+another theorem does not erase earlier checked results in the same batch.
+Use `--runs N`, `--costs N`, `--no-source` or `--root DIR` to narrow the view.
+Use `--report DIR --mode fresh` to inspect one theorem in an exact comparison
+run, without reading its potentially large JSON report. `--lemma KEY` replaces
+the largest-cost table with that helper's own calls and build/load/reuse counts:
+
+```sh
+python3 tools/proof-dev.py inspect four-color-finitary color-path-trace-cons \
+  --report build/proof-dev/m2-path-final --mode fresh \
+  --lemma four-color.path-trace-cons.v1
+```
+
+This distinguishes a thin challenge wrapper from the named helper doing the
+proof. A missing profile, a missing call, and an untested mode are reported
+separately; none means a zero-cost proof. The command never rebuilds a retired
+report or selects a theory implicitly.
+This command is read-only: no compilation, replay, pruning, implicit theory
+selection, or assertion that current sources were checked. Missing/retired
+reports are explicitly distinguished from missing proofs. `latest FAMILY`
+still locates a retained continuation state; `inspect` is theorem-specific.
+
+`report DIR --costs N` lists the largest named builders by **own generated
+calls**, plus generation time. These costs are disjoint; they are neither
+inclusive costs nor per-lemma exported costs. Retired profiles are reported as
+unavailable. This is useful before optimizing an apparently expensive lemma:
+most of its run may be preparing reusable prerequisites. The lightweight
+`make check-proof-inspect` tests these distinctions without building provers.
 
 Cards show the argument layout in the statement-builder source, direct named
 prerequisites, and one source application when found. This is heuristic source
@@ -118,6 +183,19 @@ cycles and orphan nodes, and queries the current prover's `--list` for actual
 availability. It never admits facts or treats a callback as a checked proof.
 Reported verification is historical evidence, not a substitute for replay;
 different prover hashes are marked. Run `make check-proof-plan` for its tests.
+
+For a local proof, inspect just its dependency closure and linked contract:
+
+```sh
+python3 tools/proof-plan.py prover/four-color/mathematical-plan.json \
+  --focus cyclic-trace-reconstruction --contract --source-only
+```
+
+`--focus` hides unrelated obligations; `--contract` reads exactly the linked
+Markdown section (including subsections). `--source-only` works without building
+or running a prover and explicitly leaves builder availability unchecked. Omit
+it and supply `--report DIR` to inspect recorded checks against the binary.
+All three options also support `--json`. This is a reading tool, not proof evidence.
 
 Optional `MICROMATH_FOL_STEP_LIMIT` and `MICROMATH_FOL_UNFOLD_LIMIT` environment
 variables bound each FOL comparison/evaluation's inclusive kernel calls and

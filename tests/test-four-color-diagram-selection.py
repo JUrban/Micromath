@@ -61,9 +61,11 @@ with tempfile.TemporaryDirectory(prefix='diagram-selection-', dir=BASE) as tempo
         reports.append(result)
     old, new = reports
     assert old['global_admission_fingerprint'] == new['global_admission_fingerprint']
-    assert old['global_admission_audit'] == new['global_admission_audit'] == 405
+    assert old['global_admission_audit'] == new['global_admission_audit'] == 0
     for key in ('sat_replay_calls', 'sat_input_calls', 'native_eval_calls'):
-        assert old['diagram'][key] == new['diagram'][key], key
+        assert old['diagram'][key] == new['diagram'][key], (key,
+            {k:(old['diagram'][k],new['diagram'][k]) for k in old['diagram']
+             if (k.startswith('native_') or k=='observation_compile_calls') and old['diagram'][k]!=new['diagram'][k]})
     assert new['diagram']['selection_prepare_calls'] > 0
     assert new['diagram']['selection_evaluate_calls'] > 0
     assert new['diagram']['selection_close_calls'] > 0

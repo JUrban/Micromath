@@ -102,7 +102,7 @@ void sat_lrat_add(uint64_t id, const int64_t *lits, size_t count, Symbol symbol,
   Clause *c;
   if (lrat_state.declared_inputs) {
     c = lrat_clause_find(id);
-    theory_require(c && !c->nodes && !c->filtered && c->literals.n == count &&
+    theory_require(c && !c->proof && c->literals.n == count &&
                        (!count || !memcmp(c->literals.v, lits, count * sizeof(*lits))),
                    "proof matches declared clause");
     free(c->literals.v);
@@ -113,25 +113,26 @@ void sat_lrat_add(uint64_t id, const int64_t *lits, size_t count, Symbol symbol,
   if (truth) {
     theory_require(h.out == boolean.True && h.f == symbol && h.x == X && h.y == Y,
                    "global clause theorem");
-    Theorem converted = c->conversion ? proof_trans(premise, c->conversion) : premise;
-    if (c->nodes[c->root].negative) {
+    Theorem converted = c->proof->conversion ? proof_trans(premise, c->proof->conversion) : premise;
+    if (c->proof->nodes[c->proof->root].negative) {
       Theorem absorption = signed_truth(lrat_state.cnf, converted);
-      Theorem negation = sat_not(c->symbol);
-      c->absorption = theory_retain(signed_negative_unit(absorption, negation));
+      Theorem negation = sat_not(c->proof->symbol);
+      c->proof->absorption = theory_retain(signed_negative_unit(absorption, negation));
     } else
-      c->truth = theory_retain(converted);
+      c->proof->truth = theory_retain(converted);
   } else {
     theory_require(h.out == lrat_state.cnf && h.f == boolean.And && h.x == lrat_state.cnf &&
                        h.y == symbol,
                    "initial clause absorption");
     Theorem converted =
-        c->conversion ? proof_rewrite_arguments(premise, proof_refl(lrat_state.cnf), c->conversion)
-                      : premise;
-    if (c->nodes[c->root].negative)
-      converted = signed_negative_unit(converted, sat_not(c->symbol));
-    c->absorption = theory_retain(converted);
+        c->proof->conversion
+            ? proof_rewrite_arguments(premise, proof_refl(lrat_state.cnf), c->proof->conversion)
+            : premise;
+    if (c->proof->nodes[c->proof->root].negative)
+      converted = signed_negative_unit(converted, sat_not(c->proof->symbol));
+    c->proof->absorption = theory_retain(converted);
   }
-  c->conversion = 0;
+  c->proof->conversion = 0;
   lrat_signed_learn(c);
   if (lrat_state.options.filters)
     filter_note_input(c);
@@ -170,7 +171,7 @@ static void add_native_filter(uint64_t id,const int64_t *lits,size_t count,
                  id <= lrat_state.initial_count && sat_lrat_needed(id),
                  "native filter input requires planned embedded replay");
   Clause *c=lrat_clause_find(id);
-  theory_require(c && !c->nodes && !c->filtered && count>=2 &&
+  theory_require(c && !c->proof && count>=2 &&
                  c->literals.n==count && !memcmp(c->literals.v,lits,count*sizeof(*lits)),
                  "native filter proof matches declared clause");
   ScratchMark mark=theory_scratch_mark();
@@ -190,6 +191,7 @@ static void add_native_filter(uint64_t id,const int64_t *lits,size_t count,
       ++outputs;}
     theory_require(outputs==1,"native unit input has one output");
   }
+  lrat_clause_prepare(c);
   filter_native_input(c,positions,zero,unit);
   c->native_input=true;
   theory_scratch_reset(mark);
@@ -202,22 +204,37 @@ void sat_lrat_add_filter_unit(uint64_t id,const int64_t *lits,size_t count,const
   add_native_filter(id,lits,count,positions,zero,true);
 }
 
+void lrat_clause_prepare(Clause *c) {
+  if (!c->proof) {
+    c->proof = alloc(1, sizeof(*c->proof));
+    if (++lrat_state.proof_payloads > lrat_state.peak_proof_payloads)
+      lrat_state.peak_proof_payloads = lrat_state.proof_payloads;
+  }
+}
+
 void lrat_clause_release(Clause *c) {
-  if (c->pins)
+  if (!c->proof) {
+    free(c->literals.v);
+    c->literals = (Numbers){0};
+    return;
+  }
+  if (c->proof->pins)
     return;
   filter_release_clause(c);
-  theory_release(c->absorption);
-  c->absorption = 0;
-  theory_release(c->truth);
-  c->truth = 0;
-  for (size_t i = 0; c->nodes && i < c->used; ++i) {
-    signed_packing_release(&c->nodes[i].cache);
-    theory_release(c->nodes[i].definition);
+  theory_release(c->proof->absorption);
+  c->proof->absorption = 0;
+  theory_release(c->proof->truth);
+  c->proof->truth = 0;
+  for (size_t i = 0; c->proof->nodes && i < c->proof->used; ++i) {
+    signed_packing_release(&c->proof->nodes[i].cache);
+    theory_release(c->proof->nodes[i].definition);
   }
   free(c->literals.v);
   c->literals = (Numbers){0};
-  free(c->nodes);
-  c->nodes = NULL;
+  free(c->proof->nodes);
+  free(c->proof);
+  c->proof = NULL;
+  --lrat_state.proof_payloads;
 }
 
 Clause *lrat_active_clause(Reader *r, int64_t id, bool deletion) {
@@ -232,11 +249,14 @@ Theorem sat_lrat_replay(FILE *file, const char *path) {
   if (!lrat_state.plan_attempted)
     sat_lrat_plan(file, path);
   theory_require(file == lrat_state.planned_file, "replay planned LRAT input");
-  if (lrat_state.declared_inputs)
-    for (uint64_t id = 1; id <= lrat_state.initial_count; ++id)
-      theory_require(!sat_lrat_needed(id) || lrat_clause_find(id)->nodes ||
-                         lrat_clause_find(id)->native_input,
-                     "needed input clause has a proof");
+  if (lrat_state.declared_inputs) {
+    for (uint64_t id = 1; id <= lrat_state.initial_count; ++id) {
+      Clause *c = lrat_clause_find(id);
+      theory_require(!sat_lrat_needed(id) ||
+                         (c->proof && (c->proof->nodes || (c->native_input && c->proof->filtered))),
+                       "needed input clause has a proof");
+    }
+  }
   uint64_t setup_end = record_proof_input_steps(), last_id = lrat_state.initial_count;
   bool planned = lrat_state.dependencies_planned;
   Reader lrat = {.path = path, .f = file};
@@ -268,14 +288,16 @@ Theorem sat_lrat_replay(FILE *file, const char *path) {
         ++lrat_state.unused_additions;
         continue;
       }
-      if (lrat_state.options.filters)
+      if (lrat_state.options.filters) {
+        lrat_clause_prepare(c);
         c->literals = step.literals;
-      else
+      } else
         lrat_signed_build(c, step.literals, 0);
     } else if (lrat_state.options.filters) {
       c = alloc(1, sizeof(*c));
       c->id = step.id;
       c->active = true;
+      lrat_clause_prepare(c);
       c->literals = step.literals;
       lrat_clause_insert(c);
     } else
@@ -315,11 +337,17 @@ SatLratStats sat_lrat_stats(void) {
 }
 
 void sat_lrat_end(void) {
+  if (lrat_state.options.profile)
+    fprintf(stderr, "LRAT storage: %zu headers of %zu bytes; peak %zu payloads of %zu bytes\n",
+            lrat_state.table_used, sizeof(Clause), lrat_state.peak_proof_payloads,
+            sizeof(ClauseProof));
   /* Teardown releases all records together, without walking recipe edges. */
   for (Clause *c = lrat_state.all_clauses; c; c = c->next) {
-    free(c->deferred.v);
-    c->deferred = (Numbers){0};
-    c->pins = 0;
+    if (c->proof) {
+      free(c->proof->deferred.v);
+      c->proof->deferred = (Numbers){0};
+      c->proof->pins = 0;
+    }
   }
   while (lrat_state.all_clauses) {
     Clause *c = lrat_state.all_clauses;
@@ -328,6 +356,7 @@ void sat_lrat_end(void) {
     free(c->goal_bits);
     free(c);
   }
+  theory_require(!lrat_state.proof_payloads, "all LRAT payloads released");
   for (size_t i = 0; i < 2 * lrat_state.nvars; ++i)
     theory_release(lrat_state.global[i]);
   theory_roots_end(variable_roots);

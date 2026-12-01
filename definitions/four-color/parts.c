@@ -50,6 +50,11 @@ static Symbol fold(DefinitionState*s,unsigned row){Operations o=operations(s);Sy
 FOLD(sub_all,PT_SUB_ROW) FOLD(meet_all,PT_MEET_ROW) FOLD(split_all,PT_SPLIT_ROW)
 FOLD(rot_all,PT_ROT_ROW) FOLD(fit_all,PT_FIT_ROW) FOLD(shift_all,PT_SHIFT_ROW)
 static Symbol number(DefinitionState*s,unsigned n){Symbol v=definition_symbol(s,"bool.False"),su=require_natural_successor(s);while(n--)v=definition_unary(s,su,v);return v;}
+Symbol four_color_part_rotation_certificate(DefinitionState *s,Symbol box,Symbol rotated,Symbol cut){
+ Operations o=operations(s);
+ Symbol kind=number(s,4);
+ return E(PAIR(R(kind),PAIR(R(box),PAIR(R(rotated),PAIR(ZERO,PAIR(ZERO,PAIR(R(cut),ZERO)))))));
+}
 static Symbol check(DefinitionState*s){COMMON;DATA(X);Symbol contain=G(PT_SUB_ALL),intersection=G(PT_MEET_ALL),split=G(PT_SPLIT_ALL),rotate=G(PT_ROT_ALL),apart=G(PT_DISJOINT);
  Symbol n1=number(s,1),n2=number(s,2),n3=number(s,3),n4=number(s,4);
  const DefinitionExpr *np=LEN(R(p)),*nq=LEN(R(q)),*nr=LEN(R(r));
@@ -84,3 +89,23 @@ static const DefinitionRecipe recipes[]={
 Symbol four_color_parts_require(DefinitionState*s,unsigned i){definitions_require(i<PT_OPS,"part operation index");return definition_require(s,&recipes[i]);}
 const char*four_color_parts_name(unsigned i){definitions_require(i<PT_OPS,"part operation index");return recipes[i].name;}
 bool four_color_parts_fold(unsigned i,unsigned*row,unsigned*mode){switch(i){case PT_SUB_ALL:case PT_MEET_ALL:case PT_SPLIT_ALL:case PT_ROT_ALL:case PT_FIT_ALL:case PT_SHIFT_ALL:*row=i-1;*mode=0;return true;default:return false;}}
+
+/* Interpret every observation using the padded interval at that index. */
+static Symbol observation_fit(DefinitionState *s){
+ Operations o=operations(s);Symbol len=require_list_length(s),range=G(PT_AT),has=G(PT_CONTAINS),
+  at=four_color_structure_require(s,SC_AT);
+ return E(AI(IN(B,L(U(len,R(Y)))),A(has,A(range,L(R(X)),B),A(at,L(R(Y)),B))));
+}
+GET(require_part_observation_fit,"partObservationFit",2,observation_fit)
+Symbol four_color_part_observation_fit_body(DefinitionState *s){
+ Operations o=operations(s);Symbol fit=G(PT_FIT),all=require_part_observation_fit(s),len=require_list_length(s);
+ const DefinitionExpr *raw=A(fit,R(X),R(Y)),*padded=A(all,R(X),R(Y)),*same=EQ(U(len,R(X)),U(len,R(Y)));
+ return E(AND(IMP(raw,padded),IMP(same,IMP(padded,raw))));
+}
+Symbol four_color_part_observation_prefix_body(DefinitionState *s){
+ Operations o=operations(s);Symbol all=require_part_observation_fit(s),cat=require_list_concat(s),len=require_list_length(s);
+ const DefinitionExpr *front=P0(R(Y)),*full=A(cat,front,P1(R(Y)));
+ const DefinitionExpr *short_fit=A(all,R(X),front),*long_fit=A(all,R(X),full);
+ const DefinitionExpr *lengths=SUBSET(U(len,R(X)),U(len,front));
+ return E(AND(IMP(long_fit,short_fit),IMP(AND(short_fit,lengths),long_fit)));
+}

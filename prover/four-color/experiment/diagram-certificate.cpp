@@ -404,6 +404,7 @@ Theorem native_eval(unsigned id,Symbol list,unsigned wanted){if(list==boolean.Fa
 }
 Theorem native_observe(size_t i,unsigned wanted,bool unit_input){unsigned export_scope=proof_export_profile_scope(10);++native_observe_count;auto image=images[i];auto it=targets.find(image.canonical);need(it!=targets.end(),"native target has a proven Kempe fact");Target t=it->second;
     Theorem evaluated=native_eval(native_starts[image.palette],t.list,wanted);uint64_t start=record_proof_input_steps();Theorem x=proof_app(X,t.list,Y);
+    uint64_t prepared=observation_compile_calls;
     Theorem g=sub2(diagonal_good,x,x,t.fact);
     if(!native_observations[image.palette]){
         native_observations[image.palette]=extension_interface->observation(image.palette,native_states[native_starts[image.palette]].symbol);
@@ -411,7 +412,9 @@ Theorem native_observe(size_t i,unsigned wanted,bool unit_input){unsigned export
         uint64_t before=record_proof_input_steps();need(extension_interface->observation(image.palette,native_states[native_starts[image.palette]].symbol)==native_observations[image.palette],"observation compiler reuse");observation_compile_repeat+=record_proof_input_steps()-before;
     }
     Theorem zero=sub1(native_observations[image.palette],g,evaluated,proof_app(boolean.False,t.list,Y));
-    native_good_calls+=record_proof_input_steps()-start;start=record_proof_input_steps();
+    // Observation theorem preparation has its own counter. Keep it separate
+    // from concrete uses, just as native schema preparation is separated.
+    native_good_calls+=record_proof_input_steps()-start-(observation_compile_calls-prepared);start=record_proof_input_steps();
     if(unit_input){proof_export_profile_scope(export_scope);return zero;}
     Symbol f=out(evaluated);
     Theorem unit=proof_instantiate(native_left_identity(),f,Y);
@@ -798,7 +801,9 @@ Theorem diagram_replay(const std::string& path){for(auto [key,t]:mask_cache){(vo
             if(boundary_order||unit){for(unsigned j=0;j<width;++j)positions[j]=j;active=0;}
             for(size_t j=0;j<active;++j)wanted|=1u<<positions[j];
             for(unsigned j=0;j<width;++j)if(positions[j]!=j){++native_ordered;break;}
-            uint64_t start=record_proof_input_steps(),schemas=diagram_native_calls();Theorem zero=native_observe(i,wanted,unit);native_eval_calls+=record_proof_input_steps()-start-(diagram_native_calls()-schemas);
+            uint64_t start=record_proof_input_steps(),schemas=diagram_native_calls(),observations=observation_compile_calls;
+            Theorem zero=native_observe(i,wanted,unit);
+            native_eval_calls+=record_proof_input_steps()-start-(diagram_native_calls()-schemas)-(observation_compile_calls-observations);
             start=record_proof_input_steps();
             if(unit){++native_unit_inputs;sat_lrat_add_filter_unit(id+1,clauses[id].literals.data(),clauses[id].literals.size(),positions.data(),zero);}
             else sat_lrat_add_filter_ordered(id+1,clauses[id].literals.data(),clauses[id].literals.size(),positions.data(),zero);

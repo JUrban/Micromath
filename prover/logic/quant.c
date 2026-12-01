@@ -5,6 +5,7 @@
 #include "prover/logic/guarded.h"
 #include "prover/core/recipes.h"
 #include "prover/logic/binder.h"
+#include "prover/logic/boolean-prover.h"
 
 Symbol quant_exists(Symbol predicate) { return unary(quantifiers.Exists, predicate); }
 Symbol quant_choice(Symbol predicate) { return unary(quantifiers.Choice, predicate); }
@@ -14,6 +15,32 @@ Symbol quant_exists_and(Symbol first, Symbol second) {
 }
 Symbol quant_all_implies(Symbol premise, Symbol conclusion) {
   return term(quantifiers.AllImpl, premise, conclusion);
+}
+static Theorem bounded_duality_derive(Symbol selector,Symbol predicate,Symbol unused) {
+  (void)unused;Symbol np=unary(boolean.Not,predicate),imp=term(boolean.Impl,selector,np),
+    ni=unary(boolean.Not,imp),ex=quant_exists(ni),args[]={selector,predicate};
+  Theorem t=proof_trans(quant_all_implies_definition(selector,np),quant_all_definition(imp));
+  t=proof_diagonal_congruence(boolean.Not,t);
+  t=proof_trans(t,boolean_equation(unary(boolean.Not,unary(boolean.Not,ex)),ex,1,&ex));
+  Theorem body=boolean_equation(ni,term(boolean.And,selector,predicate),2,args);
+  t=proof_trans(t,proof_diagonal_congruence(quantifiers.Exists,body));
+  return proof_trans(t,proof_symm(quant_exists_and_definition(selector,predicate)));
+}
+Theorem quant_bounded_duality(Symbol selector,Symbol predicate) {
+  static const ProofRecipe r={.library=true,.name="bounded quantifier de Morgan.v1",.arity=2,.equation=true,.derive=bounded_duality_derive};
+  return proof_recipe_apply(&r,selector,predicate,Y);
+}
+static Theorem bounded_all_duality_derive(Symbol selector,Symbol predicate,Symbol unused){
+  (void)unused;Symbol imp=term(boolean.Impl,selector,predicate),negative=unary(boolean.Not,predicate),args[]={selector,predicate};
+  Theorem t=proof_trans(quant_all_implies_definition(selector,predicate),quant_all_definition(imp));
+  Theorem body=boolean_equation(unary(boolean.Not,imp),term(boolean.And,selector,negative),2,args);
+  body=proof_diagonal_congruence(quantifiers.Exists,body);
+  body=proof_trans(body,proof_symm(quant_exists_and_definition(selector,negative)));
+  return proof_trans(t,proof_diagonal_congruence(boolean.Not,body));
+}
+Theorem quant_bounded_all_duality(Symbol selector,Symbol predicate){
+  static const ProofRecipe r={.library=true,.name="bounded universal de Morgan.v1",.arity=2,.equation=true,.derive=bounded_all_duality_derive};
+  return proof_recipe_apply(&r,selector,predicate,Y);
 }
 
 PROFILE_PROOF(quant_exists_and_definition, (Symbol first, Symbol second), (first, second)) {

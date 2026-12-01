@@ -11,6 +11,7 @@ extern "C" {
 #include "definitions/four-color/semantic-bound.h"
 #include "definitions/four-color/structure.h"
 #include "definitions/lists.h"
+#include "definitions/arithmetic.h"
 #include "prover/core/recipes.h"
 #include "prover/core/record.h"
 #include "prover/core/lemma-store.h"
@@ -50,9 +51,13 @@ std::vector<GroundEquation> guarded_scalar_equations(DefinitionState*s){
  auto when=[&](const char*n,Symbol a,Symbol b,Symbol condition){law(n,a,A(conditional.Ite,condition,P(b,a)));};
  Symbol g=P0(X),sa=P0(P1(X)),sb=P1(P1(X)),k=P0(Y),l=P1(Y);
  Symbol left=B(B(g,A(z.upper,sa,k)),A(z.upper,sb,l));
- law("guard-count-add",left,B(left,A(z.upper,A(z.add,sa,sb),A(z.add,k,l))));
+ Symbol natural=require_natural(s);
+ auto N=[&](Symbol x){return unary(natural,x);};
+ Symbol types=B(B(N(sa),N(sb)),B(N(k),N(l)));
+ when("guard-count-add",left,B(left,A(z.upper,A(z.add,sa,sb),A(z.add,k,l))),types);
  Symbol weak=B(g,A(z.upper,P1(X),k));
- law("guard-count-weaken",weak,B(weak,A(z.upper,P1(X),A(z.add,k,l))));
+ Symbol weak_types=B(B(N(P1(X)),N(boolean.False)),B(N(k),N(l)));
+ when("guard-count-weaken",weak,B(weak,A(z.upper,P1(X),A(z.add,k,l))),weak_types);
  // Pointwise geometry: ground witness predicates do all finite checking.
  Symbol state=P0(X),target=P0(P1(X)),index=P1(P1(X));
  Symbol guard=A(z.allows,state,Y),pattern=A(z.fit,target,Y);
@@ -70,8 +75,9 @@ std::vector<GroundEquation> guarded_scalar_equations(DefinitionState*s){
   N(A(z.lt,unary(z.len,box),unary(z.len,pivot))));
  Symbol sides=P1(X);yes=P(P0(sides),ex);no=P(P1(sides),ex);
  when("guard-coordinate-cover",A(z.allows,parent,Y),O(A(z.allows,yes,Y),A(z.allows,no,Y)),A(z.cover,box,sides));
- Symbol obs=A(z.witness,X,Y),table=P0(Y),bound=P1(Y);
- law("guard-count-close",A(z.local,X,Y),A(boolean.Impl,A(z.allows,X,obs),A(z.upper,A(z.total,table,obs),bound)));
+ Symbol table=P0(Y),bound=P1(Y),fixed=unary(require_to_nat(s),bound);
+ Symbol obs=A(z.witness,X,Y);
+ law("guard-count-close",A(z.local,X,Y),A(boolean.Impl,A(z.allows,X,obs),A(z.upper,A(z.total,table,obs),fixed)));
  if(std::getenv("MM4CT_SIGNED_COUNTS")){
   Symbol mixed=require_local_mixed_pattern_count(s),local=require_local_mixed_count_upper(s);
   Symbol witness=A(require_local_mixed_pattern_witness(s),X,Y);
@@ -514,8 +520,13 @@ struct GuardedScalar::Impl {
    // Specialize the arithmetic once, leaving only the guard variable X.
    // The runtime then consumes the two native child facts directly: two
    // compositions and one elimination, plus projection/constant instances.
-   Symbol left=B(X,ra),both=B(left,rb);Theorem arithmetic=count.plus(a.n,b.n);
-   Theorem eq=templ("guard-count-add",P(X,P(count.sum(n.left),count.sum(n.right))),P(count.number(a.n),count.number(b.n)),{arithmetic});
+   Symbol left=B(X,ra),both=B(left,rb);
+   Symbol sum_left=count.sum(n.left),sum_right=count.sum(n.right);
+   Theorem types=count.sum_types(sum_left,sum_right,a.n,b.n);
+   Theorem eq=templ("guard-count-add",P(X,P(sum_left,sum_right)),P(count.number(a.n),count.number(b.n)));
+   eq=fourcolor::scalar_select(eq,types);
+   Theorem arithmetic=count.plus(a.n,b.n);
+   eq=proof_template_instantiate_facts(eq,X,Y,1,&arithmetic);
    SumRecipe r{own(proof_as_application(eq,boolean.And,both,result)),theory_node(left).definition,theory_node(both).definition,ra,rb,result};
    hit=sum_recipes.emplace(key,r).first;
    ground_check_note_cost(p,"guard-scalar-sum-preparation",record_proof_input_steps()-start);
@@ -632,8 +643,14 @@ struct GuardedScalar::Impl {
   }
   Bound result=bound(state,tree,impossible,zero);
   if(result.n<=limit){Theorem t=result.fact;
-   if(result.n!=limit){uint64_t start=record_proof_input_steps();Theorem arithmetic=count.plus(result.n,limit-result.n);
-    t=native(templ("guard-count-weaken",P(guard(state),count.sum(tree)),P(count.number(result.n),count.number(limit-result.n)),{t,arithmetic}),guard(state),up(tree,limit));
+   if(result.n!=limit){uint64_t start=record_proof_input_steps();
+    unsigned gap=limit-result.n;Symbol sum=count.sum(tree);
+    Theorem types=count.sum_types(sum,boolean.False,result.n,gap);
+    Theorem eq=templ("guard-count-weaken",P(guard(state),sum),P(count.number(result.n),count.number(gap)));
+    eq=fourcolor::scalar_select(eq,types);
+    Theorem facts[]={t,count.plus(result.n,gap)};
+    eq=proof_template_instantiate_facts(eq,X,Y,2,facts);
+    t=native(eq,guard(state),up(tree,limit));
     ground_check_note_cost(p,"guard-scalar-weaken",record_proof_input_steps()-start);}
    solved[state]=own(t);
   }
@@ -656,7 +673,9 @@ struct GuardedScalar::Impl {
   if(parametric){uint64_t begin=record_proof_input_steps();
    yes=proof_application_instantiate_facts(yes,X,A(z.witness,root,P(table_data,num)),0,nullptr);
    ground_check_note_cost(p,"parametric-count-close",record_proof_input_steps()-begin);}
-  Theorem eq=templ(sources?"guard-mixed-close":"guard-count-close",root,P(table_data,num),{yes});
+  std::vector<Theorem> closure_facts{yes};
+  if(!sources)closure_facts.push_back(count.normalize_number(limit));
+  Theorem eq=templ(sources?"guard-mixed-close":"guard-count-close",root,P(table_data,num),closure_facts);
   Theorem result=ground_check_publish(p,proof_as_application(proof_symm(eq),z.local,root,P(table_data,num)));
   ground_check_note_cost(p,"guard-scalar-closure",record_proof_input_steps()-start);return result;
  }

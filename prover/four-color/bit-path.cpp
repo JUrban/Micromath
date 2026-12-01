@@ -3,17 +3,25 @@
 extern "C" {
 #include "definitions/four-color/interpreters.h"
 #include "definitions/lists.h"
+#include "interpreter-laws.h"
 #include "prover/core/recipes.h"
 #include "prover/core/record.h"
 #include "prover/core/constants.h"
 #include "prover/logic/bool.h"
 }
 namespace fourcolor {
+void prepare_bit_path_definitions(DefinitionState*s){require_diagram_bit_at(s);require_list_cons(s);}
+BitPathLemmas require_bit_path_laws(DefinitionState*s){
+ Theorem empty=four_color_path_native(s,0),left=four_color_path_native(s,1),right=four_color_path_native(s,2);
+ return {empty,left,right};
+}
+
 struct BitPathCompiler::Impl {
  DefinitionState*s;Symbol at,cons;BitPathLemmas laws;BitPathCost counters;
  std::map<Symbol,Theorem> compiled;
  Impl(DefinitionState*state,BitPathLemmas input):s(state),laws(input){
   at=require_diagram_bit_at(s);cons=require_list_cons(s);
+  if(!laws.empty&&!laws.left&&!laws.right)laws=require_bit_path_laws(s);
   for(Theorem t:{laws.empty,laws.left,laws.right}){
    theory_require(t&&get_thm(t)->f==at,"native diagram path theorem");
   }

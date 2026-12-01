@@ -18,8 +18,10 @@ with tempfile.TemporaryDirectory(prefix='final-assembly-test-',dir=BASE) as temp
     for name,options in [('finitary',['--finitary']),('geometric',[]),('charge',['--charge'])]:
         prefix=tmp/name
         p=run([BASE/'assembly-test',prefix,*options]);assert p.returncode==0,p.stderr[-3000:]
-        report=json.loads(p.stdout);assert report['admissions']=={'finitary':5,'geometric':6,'charge':7}[name]
-        assert report['generated']<5000,report
+        report=json.loads(p.stdout);assert report['admissions']=={'finitary':0,'geometric':5,'charge':6}[name]
+        assert 'minimal-counterexample reduction' not in prefix.with_suffix('.assumptions').read_text()
+        assert 0 < report['minimality_preparation'] < report['generated'],report
+        assert report['generated']-report['minimality_preparation']-report['assembly_law_preparation']<5000,report
         assert b'challenge proven' in run([ROOT/'check-solution',prefix.with_suffix('.umd'),prefix.with_suffix('.ump')]).stdout
         link=tmp/'challenge.umd';link.unlink(missing_ok=True);link.symlink_to(prefix.with_suffix('.umd'))
         with prefix.with_suffix('.ump').open('rb') as f:

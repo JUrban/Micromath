@@ -1,12 +1,40 @@
 # Four-color theorem project
 
-Next: [end-to-end computational proof plan](EndToEndPlan.md), with difficult
-mathematics isolated in fixed assumptions. [Current.md](Current.md) records the
-completed structural closure; measurements below include historical baselines.
+The full computational certificate has now completed on the server and the
+user reports successful checking against its experimental prefix (2026-11-26).
+That run assumes **613 fixed mathematical equations**. M1 has since replaced
+two program equations with ordinary proofs; M2 replaces 251 more
+interpreter equations. New prefixes omit them. See
+[remaining mathematical work](MathematicalDebt.md) for their families and
+difficulty. Pending full-run gates in historical notes below predate this run.
+
+Next: [mathematical completion plan](MathematicalPlan.md), with numbered
+milestones, existing results to reuse, exact consumer gates and a separate
+geometric bridge. The [program equations (M1)](ProgramLaws.md) are proved and
+integrated; [color/trace and extension-witness interpretation (M2)](InterpreterLaws.md)
+is complete. The [semantic interface redesign](SemanticInterfaceReview.md)
+now supplies matching coverage and predecessor meaning directly, and composes
+presentation claims through actual child theorems. Its fixed mathematical
+soundness interfaces in M3 are now proved; M7 remains open. The next mathematical
+milestone is M4, finite maps and patch soundness; its
+[hypothesis and semantic-detour audit](MapAudit.md) is complete, and
+[finite orbit/component laws (M4.2)](Orbits.md) are proved and independently
+checked. [M4.10 structural semantics](StructuralSemantics.md) is also complete:
+dense and indexed witnesses imply raw validity, connectedness and Euler
+planarity. M4.11 is next, completing the structural patch fields. The
+[computational plan](EndToEndPlan.md) records the preceding phase.
+[Current.md](Current.md) is the continuation record; measurements below include
+historical baselines.
 See [current computational coverage](Coverage.md) for the optimized compiler,
 bounded tests, remaining full-replay gates and the scope of the size estimates.
 The [server run guide](ServerRun.md) supplies the portable bundle, exact
 commands, resource controls and bounded-memory streaming optimization.
+
+## Earlier computational milestones
+
+The pending-run statements in this section describe their original milestones;
+the reported full replay above supersedes those gates, but not the mathematical
+admissions.
 
 The [persistent-table transport pilot](SourceCostRedesign.md#checked-persistent-tuple-transport-pilot-2026-11-24)
 tests a construction-based replacement for repeated graph validation. Run
@@ -152,7 +180,7 @@ experimental generic interfaces; their mathematical proofs remain outstanding.
 which proofs are shared globally or cached per graph/finite object, and how
 the certificate will exclude a shape from a **finitary combinatorial** minimal
 counterexample. Includes the historical baseline inventory. The current experiment has
-405 fixed global mathematical schemas and **zero generated admissions on the
+403 core fixed global mathematical schemas and **zero generated admissions on the
 default integrated path**. A dependency audit checks for concrete graph, seed
 and color references; the mathematical schemas still need proofs. See [Current.md](Current.md).
 

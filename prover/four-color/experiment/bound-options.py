@@ -12,7 +12,7 @@ SIGNED_FLAGS=('LAZY_BOXES','RESIDUAL_COUNTS','SYMBOLIC_STATES','SPARSE_MATCHES',
     'ROOT_CREDIT','SPARSE_SUBSETS','SIGNED_COUNTS','GUARDED_SCALAR')
 
 
-def signed_environment(base=None,*,integrated=False):
+def signed_environment(base=None,*,integrated=False,native_only=False):
     # Reset experimental controls so a caller's comparison/legacy switches do
     # not silently change the selected profile. Preserve an explicit budget.
     old=os.environ if base is None else base
@@ -22,4 +22,5 @@ def signed_environment(base=None,*,integrated=False):
     env={k:v for k,v in old.items() if not k.startswith('MM4CT_') or k in retained}
     env.update({'MM4CT_'+k:'1' for k in SIGNED_FLAGS})
     if integrated:env['MM4CT_SEMANTIC_BOUNDS']='1'
+    if native_only:env['MM4CT_STRICT_NATIVE']='1'
     return env

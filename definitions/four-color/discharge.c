@@ -1,6 +1,8 @@
 #include "internal.h"
 #include "structure.h"
 #include "discharge.h"
+#include "discharge-score.h"
+#include "part-map.h"
 #define G(i) four_color_discharge_require(s,i)
 static Symbol number(DefinitionState*s,unsigned n){Symbol v=definition_symbol(s,"bool.False"),su=require_natural_successor(s);while(n--)v=definition_unary(s,su,v);return v;}
 #define AT(a,b) A(at,a,b)
@@ -93,7 +95,15 @@ static Symbol forced_row(DefinitionState*s){COMMON;Symbol cmp=G(DR_CMP);return E
 static Symbol remain_row(DefinitionState*s){COMMON;Symbol cmp=G(DR_CMP);const DefinitionExpr*p=AT(P1(R(Y)),SUB(SUB(LEN(P1(R(Y))),N(1)),R(X)));return E(ITE(EQ(A(cmp,P0(R(Y)),p),N(1)),L1(p),ZERO));}
 static Symbol classify(DefinitionState*s){COMMON;Symbol count=G(DR_FORCED_COUNT),scan=G(DR_REMAIN_ALL);const DefinitionExpr*n=LEN(R(Y)),*data=PAIR(R(X),R(Y));return E(PAIR(A(count,n,data),A(scan,n,data)));}
 static Symbol rule_valid_row(DefinitionState*s){COMMON;Symbol valid=G(DR_VALID);return E(U(valid,AT(R(Y),R(X))));}
-static Symbol box_row(DefinitionState*s){COMMON;const DefinitionExpr*v=AT(R(Y),R(X)),*t=TAG(v),*any=PAIR(ZERO,ZERO);return E(L5(FLD(v,0),FLD(v,1),ITE(LE(N(1),t),FLD(v,2),any),ITE(LE(N(2),t),FLD(v,3),any),ITE(LE(N(3),t),FLD(v,4),any)));}
+static Symbol box_sector_cells(DefinitionState*s,const DefinitionExpr *v){
+ COMMON;const DefinitionExpr*t=TAG(v),*any=PAIR(ZERO,ZERO);
+ return E(L5(FLD(v,0),FLD(v,1),ITE(LE(N(1),t),FLD(v,2),any),ITE(LE(N(2),t),FLD(v,3),any),ITE(LE(N(3),t),FLD(v,4),any)));
+}
+static Symbol box_sector(DefinitionState *s){return box_sector_cells(s,R(X));}
+GET(require_discharge_box_sector,"dischargeBoxSector",1,box_sector)
+static Symbol plain_sector(DefinitionState *s){COMMON;return E(S0(R(X),R(Y)));}
+GET(require_discharge_plain_sector,"dischargePlainSector",2,plain_sector)
+static Symbol box_row(DefinitionState*s){Symbol at=four_color_structure_require(s,SC_AT);return box_sector_cells(s,AT(R(Y),R(X)));}
 static Symbol box(DefinitionState*s){COMMON;Symbol scan=G(DR_BOX_ALL);return E(A(scan,LEN(R(X)),R(X)));}
 /* Finite folds: conjunction / number of true rows / concatenated row lists. */
 static Symbol fold(DefinitionState*s,unsigned row,unsigned mode){COMMON;Symbol rec=require_natural_recursion(s),r=G(row),succ=require_natural_successor(s);const DefinitionExpr*v=A(r,P0(B),L(R(Y))),*acc=P1(B),*next=mode==3?CAT(acc,v):mode==1?ITE(v,U(succ,acc),acc):AND(acc,v);return E(A(rec,PAIR(mode?ZERO:ONE,R(X)),next));}

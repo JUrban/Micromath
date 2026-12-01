@@ -9,6 +9,7 @@ import fcntl
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import uuid
@@ -32,6 +33,43 @@ def atomic(path, value):
     with temporary.open('w') as f:
         json.dump(value, f, indent=2); f.write('\n'); f.flush(); os.fsync(f.fileno())
     temporary.replace(path); sync(path.parent)
+
+STATE_PARTS = ('kernel.zst', 'theory.zst', 'record.zst', 'consumers.zst', 'lemmas.zst')
+
+
+def verify_chunks(directory, rows, total, stored):
+    offset = compressed = 0
+    names = set()
+    for row in rows:
+        name = row['name']
+        if (not re.fullmatch(r'chunk-[0-9a-f]{32}\.zst', name) or name in names
+                or row['offset'] != offset or type(row['bytes']) is not int or row['bytes'] <= 0):
+            raise ValueError('invalid checkpoint chunk order or offset')
+        names.add(name)
+        path = directory / name
+        if path.is_symlink() or not path.is_file() or path.stat().st_size != row['stored_bytes']:
+            raise ValueError(f'checkpoint artifact missing or changed: {name}')
+        offset += row['bytes']
+        compressed += row['stored_bytes']
+    if offset != total or compressed != stored:
+        raise ValueError('checkpoint journal length mismatch')
+
+
+def state_directory(directory, value):
+    stage, name = value['stage'], value['directory']
+    if type(stage) is not int or not 0 <= stage <= 10 or not re.fullmatch(fr'stage-{stage}-[0-9]+', name):
+        raise ValueError('invalid producer checkpoint directory or stage')
+    state = directory / name
+    if state.is_symlink() or not state.is_dir():
+        raise ValueError('checkpoint state directory missing or changed')
+    return state
+
+
+def verify_prefix(directory, expected, identity):
+    prefix = directory / 'prefix.umd'
+    if (prefix.is_symlink() or not prefix.is_file() or digest(prefix) != expected
+            or (identity and identity.get('challenge_sha256', expected) != expected)):
+        raise ValueError('checkpoint original challenge changed')
 
 
 class Journal:
@@ -57,20 +95,30 @@ class Journal:
         if resume:
             if not latest.is_file(): raise ValueError('no committed proof checkpoint; use --reuse-inputs for this old run')
             self.latest = json.loads(latest.read_text())
-            if self.latest.get('version') != 1: raise ValueError('unsupported producer checkpoint version')
+            if self.latest.get('version') != 2:
+                raise ValueError('unsupported producer checkpoint version; use --reuse-inputs')
             if self.latest.get('identity') != identity: raise ValueError('checkpoint inputs or export settings changed')
             self.chunks = list(self.latest['chunks'])
             self.committed = len(self.chunks)
             self.total = self.latest['bytes']
-            if self.total != sum(c['bytes'] for c in self.chunks): raise ValueError('checkpoint journal length mismatch')
+            verify_chunks(self.directory, self.chunks, self.total, self.latest['stored_bytes'])
+            verify_prefix(self.directory, self.latest['prefix_sha256'], identity)
+            state = state_directory(self.directory, self.latest)
+            if sorted(r['name'] for r in self.latest['state_files']) != sorted(
+                    state.name + '/' + part for part in STATE_PARTS):
+                raise ValueError('checkpoint state does not belong to the committed stage')
             for row in self.chunks: self.verify(row)
             for row in self.latest['state_files']: self.verify(row, nested=True)
             for row in self.latest.get('reports', []):
+                report_dir = state / 'reports'
+                if report_dir.is_symlink() or Path(row['name']).parent != Path(state.name) / 'reports':
+                    raise ValueError('checkpoint report does not belong to the committed stage')
                 self.verify(row, nested=True)
                 if self.prefix:
-                    shutil.copyfile(self.directory / row['name'], Path(str(self.prefix) + row['suffix']))
-            if digest(self.directory / 'prefix.umd') != self.latest['prefix_sha256']:
-                raise ValueError('checkpoint original challenge changed')
+                    suffix = row['suffix']
+                    if not suffix.startswith(('.', '-')) or Path(suffix).name != suffix:
+                        raise ValueError('invalid checkpoint report suffix')
+                    shutil.copyfile(self.directory / row['name'], Path(str(self.prefix) + suffix))
         elif latest.exists() or any(p.name!='.lock' for p in self.directory.iterdir()):
             raise ValueError('checkpoint directory is not empty; use resume or a fresh directory')
         # Only artifacts owned by this journal, not user inputs. Uncommitted
@@ -99,7 +147,8 @@ class Journal:
         result = {'MM4CT_CHECKPOINT_DIR': str(self.directory)}
         if self.latest:
             result.update(MM4CT_RESUME_STATE=str(self.directory / self.latest['directory']),
-                          MM4CT_RESUME_STAGE=str(self.latest['stage']))
+                          MM4CT_RESUME_STAGE=str(self.latest['stage']),
+                          MM4CT_RESUME_BYTES=str(self.latest['bytes']))
         return result
 
     def replay(self):
@@ -128,7 +177,9 @@ class Journal:
         self.output.flush(); os.fsync(self.output.fileno()); self.output.close(); self.output = None
         if status: raise RuntimeError(f'checkpoint compression failed ({status})')
         final = self.path.with_suffix(''); self.path.replace(final); self.path = None
-        self.chunks.append(dict(name=final.name, bytes=self.frame_bytes, sha256=digest(final)))
+        self.chunks.append(dict(name=final.name, offset=self.total - self.frame_bytes,
+                                bytes=self.frame_bytes, stored_bytes=final.stat().st_size,
+                                sha256=digest(final)))
         self.frame_bytes = 0
 
     def write(self, data):
@@ -144,12 +195,14 @@ class Journal:
         value = json.loads(pending.read_text())
         if value['bytes'] > self.total: return
         if value['bytes'] != self.total: raise ValueError('producer checkpoint is not at the journal boundary')
-        name = value['directory']
-        if not name.startswith('stage-') or Path(name).name != name: raise ValueError('invalid producer checkpoint directory')
+        state = state_directory(self.directory, value)
+        name = state.name
+        if self.latest and value['stage'] <= self.latest['stage']:
+            raise ValueError('producer checkpoint stage did not advance')
         self._finish()
         files = []
-        for part in ('kernel.zst', 'theory.zst', 'record.zst', 'consumers.zst', 'lemmas.zst'):
-            path = self.directory / name / part
+        for part in STATE_PARTS:
+            path = state / part
             files.append(dict(name=name + '/' + part, sha256=digest(path)))
         reports = []
         if self.prefix:
@@ -159,14 +212,15 @@ class Journal:
             for source in self.prefix.parent.glob(self.prefix.name + '*'):
                 if not source.is_file() or source.is_symlink(): continue
                 suffix = source.name[len(self.prefix.name):]
-                if not suffix.endswith(('.json', '.assumptions', '-assumptions')): continue
+                if not suffix.endswith(('.json', '.assumptions', '-assumptions', '.proved-laws.tsv')): continue
                 if source.stat().st_size > 16 * 1024**2: raise ValueError('unexpectedly large checkpoint report')
                 target = report_dir / source.name; shutil.copyfile(source, target); sync(target)
                 reports.append(dict(name=str(target.relative_to(self.directory)), suffix=suffix, sha256=digest(target)))
             sync(report_dir)
             sync(report_dir.parent)
         sync(self.directory / 'prefix.umd')
-        value.update(version=1, chunks=list(self.chunks), state_files=files,
+        value.update(version=2, chunks=list(self.chunks), state_files=files,
+                     stored_bytes=sum(row['stored_bytes'] for row in self.chunks),
                      reports=reports, identity=self.identity,
                      prefix_sha256=digest(self.directory / 'prefix.umd'),
                      scope='Untrusted producer state; only final replay from the original prefix proves the challenge.')
@@ -183,10 +237,19 @@ class Journal:
             if path.name not in keep and path.is_dir(): shutil.rmtree(path)
         print(f'Proof checkpoint committed: stage {value["stage"]}, {self.total:,} bytes', flush=True)
 
+    def finish(self, sha256):
+        self._finish()
+        stored = sum(row['stored_bytes'] for row in self.chunks)
+        prefix = digest(self.directory / 'prefix.umd')
+        verify_prefix(self.directory, prefix, self.identity)
+        atomic(self.directory / 'complete.json', dict(
+            version=2, bytes=self.total, stored_bytes=stored, chunks=self.chunks, checked=True,
+            sha256=sha256, prefix_sha256=prefix, identity=self.identity,
+            stage=self.latest['stage'] if self.latest else None))
+        return stored
+
     def close(self, success=False):
         if success:
-            self._finish()
-            atomic(self.directory / 'complete.json', dict(bytes=self.total, chunks=self.chunks, checked=True))
             self.lock.close()
             return
         if self.process:

@@ -55,9 +55,19 @@ static Theorem parity_step(void) {
 }
 static Theorem parity_two_steps(void) {
   prepare_arithmetic("nat-parity-step");Symbol next=require_natural_successor(state),op=require_natural_parity(state);
+  FolFold folds[6];parity_folds_begin(folds);
   Theorem result=exact_arithmetic("nat-parity-step",un(next,X),Y);
-  result=proof_trans(result,proof_diagonal_congruence(boolean.Not,exact_arithmetic("nat-parity-step",X,Y)));
-  result=proof_trans(result,proof_symm(proof_equation(proof_instantiate(boolean.involution,un(op,X),Y))));return eq_introduce(result);
+  Theorem second=proof_diagonal_congruence(boolean.Not,exact_arithmetic("nat-parity-step",X,Y));
+  /* An earlier definition may retain natSucc(X,X), while template
+   * substitution uses its body. Prove the local view equality explicitly. */
+  if(get_thm(result)->f!=get_thm(second)->out)
+    result=proof_trans(result,fol_equal(get_thm(result)->f,get_thm(second)->out));
+  result=proof_trans(result,second);
+  Theorem cancel=proof_symm(proof_equation(proof_instantiate(boolean.involution,un(op,X),Y)));
+  if(get_thm(result)->f!=get_thm(cancel)->out)
+    result=proof_trans(result,fol_equal(get_thm(result)->f,get_thm(cancel)->out));
+  result=proof_trans(result,cancel);
+  result=eq_introduce(result);parity_folds_end(folds);return result;
 }
 
 /* Convert the normalized successor formula once at a known natural value. */

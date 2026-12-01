@@ -45,11 +45,12 @@ template<class F>void file(const std::filesystem::path& path,bool writing,F acti
  if(writing)sync_file(path);
 }
 bool state(FILE*f,CheckpointState&s,bool writing,StructureSourceStore&sources,ExclusionCatalog&catalog){
- if(!checkpoint_header(f,"four-color-stage-1",writing)||!CP_VALUE(f,s.stage,writing)||
+ if(!checkpoint_header(f,"four-color-stage-2",writing)||!CP_VALUE(f,s.stage,writing)||
     !CP_VALUE(f,s.bytes,writing)||!CP_VALUE(f,s.reflection_calls,writing)||!CP_VALUE(f,s.uniform_calls,writing)||
     !CP_VALUE(f,s.presentation_calls,writing)||!CP_VALUE(f,s.preparation_calls,writing)||
+    !CP_VALUE(f,s.startup_calls,writing)||!CP_VALUE(f,s.assembly_preparation_calls,writing)||
     !CP_VALUE(f,s.cap,writing)||!CP_ARRAY(f,s.degrees.data(),s.degrees.size(),writing))return false;
- uint64_t n=s.facts.size();if(!CP_VALUE(f,n,writing)||n>10000||s.stage<1||s.stage>10)return false;
+ uint64_t n=s.facts.size();if(!CP_VALUE(f,n,writing)||n>10000||s.stage>10||(!s.stage&&n))return false;
  if(!writing)s.facts.resize(n);
  if(!CP_ARRAY(f,s.facts.data(),n,writing))return false;
  if(!writing){for(Theorem t:s.facts)if(!t||t>=get_thm_used_space()||!theory_is_reserved(t))return false;
