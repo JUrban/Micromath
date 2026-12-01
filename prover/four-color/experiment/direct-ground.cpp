@@ -652,6 +652,12 @@ struct DirectGround::Impl {
    if(f<=Y||f==boolean.P0||f==boolean.P1||theory_node(f).constant)result=run(f,a,b);
    else if(f==boolean.Pair||f==c.cons||f==c.concat||f==c.at||f==c.bulk[BT_LEAF]||f==c.bulk[BT_FORK])result=proof_app(f,a,b);
    else if(f==equality_axioms.Eq||f==boolean.And||f==c.succ||f==c.norm)result=run(f,a,b);
+   else if(auto diagonal=known.find({f,a,a});diagonal!=known.end()&&theory_node(f).unary){
+    // A folded unary child can appear bare in a fork expression evaluated at
+    // both children. Transport the checked diagonal result to that application.
+    Theorem projection=run(X,a,b);
+    result=sub2(theory_node(f).unary,projection,projection,diagonal->second);
+   }
    else{
     need(f!=c.bulk[BT_RANGE]&&f!=c.bulk[BT_LIST]&&f!=c.bulk[BT_VALUES]&&f!=c.bulk[BT_READ],"bulk compiler missing child fact");
     Theorem def=theory_node(f).definition;need(def,"bulk compiler undefined expression");ThmBody h=*get_thm(def);
