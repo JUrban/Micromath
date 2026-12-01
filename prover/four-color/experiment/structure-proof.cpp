@@ -192,7 +192,8 @@ struct StructureProof {
   bool model_foundation=(name.rfind("summary-leaf-",0)==0||name=="summary-model-0-valid"||name=="summary-model-1-valid"||(name=="summary-model-2-valid"&&four_color_structural_law_available("bit-order-transitive")))&&!bulk_laws_only&&!map_laws_only&&!summary_laws_only;
   bool model_instance=four_color_model_law_available(name.c_str())&&(!laws_only||query_laws_only||model_foundation);
   bool order_instance=four_color_order_law_available(name.c_str())&&(!laws_only||query_laws_only||(!bulk_laws_only&&!map_laws_only&&!summary_laws_only&&(name!="summary-order-2-strict"||four_color_structural_law_available("bit-order-transitive"))));
-  bool foundation=(!query_laws_only||name=="bit-order-transitive"||name=="numeric-sorted-summary"||name=="summary-query-count-zero"||name=="summary-query-count-one"||name=="summary-query-inter-zero"||name=="summary-query-inter-right")&&four_color_structural_law_available(proof_provider(name))&&(!bulk_laws_only||name=="bulk-readback"||name=="bulk-fold-leaf"||name=="bulk-fold-fork")&&(!map_laws_only||name.rfind("list-map-",0)==0)&&(!summary_laws_only||name=="summary-fold-empty"||name=="summary-fold-singleton"||name=="summary-join-associative"||name=="summary-fold-prefix"||name=="summary-fold-suffix"||name=="summary-fold-endpoints"||name=="summary-fold-concat");
+  const char *provider=proof_provider(name);
+  bool foundation=(!query_laws_only||name=="bit-order-transitive"||name=="numeric-sorted-summary"||name=="summary-query-count-zero"||name=="summary-query-count-one"||name=="summary-query-inter-zero"||name=="summary-query-inter-right")&&four_color_structural_law_available(provider)&&(!bulk_laws_only||name=="bulk-readback"||name=="bulk-fold-leaf"||name=="bulk-fold-fork")&&(!map_laws_only||name.rfind("list-map-",0)==0)&&(!summary_laws_only||name=="summary-fold-empty"||name=="summary-fold-singleton"||name=="summary-join-associative"||name=="summary-fold-prefix"||name=="summary-fold-suffix"||name=="summary-fold-endpoints"||name=="summary-fold-concat");
   if(foundation||bulk_instance||map_instance||summary_instance||query_instance||model_instance||order_instance||reindex_instance||index_instance){
    // The evaluator may temporarily retain a pending schema as a cached
    // result. Keep our own reference until destruction, including after its
@@ -203,6 +204,9 @@ struct StructureProof {
    for(size_t i=0;i<metadata.symbol_id_count;++i)if(metadata.symbol_ids[i].value==definition.f){operation_key=metadata.symbol_ids[i].key;break;}
    need(!operation_key.empty(),"proved schema operation identifier");
    std::string key="lemma.fourcolor.structural."+operation_key+"."+name+".v1";
+   // Truth-valued adapters share lhs=True and a local name across families.
+   // Their checked providers identify different reusable implications.
+   if(name!=provider){key+='.';key+=provider;}
    // The old admission name is shared by two different native antecedents.
    // Keep their proved adapters separate when both formats use one state.
    if(name=="structure-soundness")key+=indexed?".indexed":".dense";

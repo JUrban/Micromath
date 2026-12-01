@@ -19,7 +19,7 @@ ROOT=Path(__file__).resolve().parents[3]
 BASE=ROOT/'build/four-color'
 
 
-def run(command,prefix,logs,memory_mib,seconds,*,env=None,checkpoint_dir=None,resume=False,identity=None):
+def run(command,prefix,logs,memory_mib,seconds,*,env=None,checkpoint_dir=None,resume=False,identity=None,stage2_predecessor=None):
     prefix=Path(prefix).resolve();logs=Path(logs).resolve()
     fifo=prefix.with_suffix('.ump');snapshot=prefix.with_suffix('.umd')
     link=prefix.parent/'challenge.umd'
@@ -32,7 +32,7 @@ def run(command,prefix,logs,memory_mib,seconds,*,env=None,checkpoint_dir=None,re
     if checkpoint_dir:
         spec=importlib.util.spec_from_file_location('checkpoint_journal',Path(__file__).with_name('checkpoint-journal.py'))
         module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
-        journal=module.Journal(checkpoint_dir,resume=resume,identity=identity,prefix=prefix)
+        journal=module.Journal(checkpoint_dir,resume=resume,identity=identity,prefix=prefix,stage2_predecessor=stage2_predecessor)
         env=dict(os.environ if env is None else env,**journal.environment())
     elif resume:raise ValueError('resume requires a checkpoint directory')
     resumed=dict(journal.latest) if journal and journal.latest else None

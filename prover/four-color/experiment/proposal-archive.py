@@ -39,13 +39,20 @@ def save(directory,degree,case,selected,search):
     (directory/'plan.json').write_text(json.dumps(report,indent=2)+'\n')
     return report
 
+def manifest(directory, degree):
+    report=json.loads((Path(directory)/'plan.json').read_text())
+    if report.get('version')!=1 or report.get('degree')!=degree:
+        raise ValueError('archive version/degree mismatch (old statistics-only plans cannot be replayed)')
+    if type(report.get('input_bytes')) is not int or report['input_bytes']<=0:
+        raise ValueError('invalid presentation archive size')
+    return report
+
 def load(directory,degree,output,max_bytes=1024**3):
     # output=None verifies the complete gzip/header/hash without expanding it
     # onto disk (inventory and portable-package preflight).
     directory=Path(directory);output=Path(output) if output is not None else None
-    report=json.loads((directory/'plan.json').read_text())
-    if report.get('version')!=1 or report.get('degree')!=degree:
-        raise ValueError('archive version/degree mismatch (old statistics-only plans cannot be replayed)')
+    report=manifest(directory,degree)
+    max_bytes=min(max_bytes,report['input_bytes'])
     size=0;digest=hashlib.sha256();head=b'';created=False
     try:
         with (output.open('xb') if output is not None else nullcontext(None)) as dest:

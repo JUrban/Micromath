@@ -36,6 +36,39 @@ def atomic(path, value):
 
 STATE_PARTS = ('kernel.zst', 'theory.zst', 'record.zst', 'consumers.zst', 'lemmas.zst')
 
+# The M8 provider fix changes lemma keys only. The optional exporter change
+# adds a bounded test entry point, with no change to production handle layout.
+PROVIDER_SOURCE = 'prover/four-color/experiment/structure-proof.cpp'
+EXPORTER_SOURCE = 'prover/four-color/experiment/flip-certificate.cpp'
+STAGE2_SOURCE_EDITS = {
+    PROVIDER_SOURCE: ('201fa5458dac28749d198d9405dc03061584c50e0007d716c31a6d9db291e793',
+                      'bbfa7bd9a285e5d61a59abd2e22441b5f02de184138321e5a912230f3d2fbb60'),
+    EXPORTER_SOURCE: ('56d8f8d16e9d17b03d2e9b1855bcf1887a510111096048d1d77640617cece7d6',
+                      '0044d3570e266202e4bff108713b451f699f989beac7cc9cb0b0b12c447de461'),
+}
+
+
+def stage2_provider_predecessor(latest, old_inventory, current_sources):
+    def native(sources):
+        return {name: row['sha256'] for name, row in sources.items()
+                if name == 'Makefile' or Path(name).suffix in ('.c', '.h', '.cpp', '.inc')}
+
+    if latest.get('version') != 2 or latest.get('stage') != 2:
+        raise ValueError('the provider fix can resume only a version-2 stage-2 checkpoint')
+    producer = old_inventory['binaries']['build/four-color/flip-certificate']['sha256']
+    if latest.get('identity', {}).get('producer_sha256') != producer:
+        raise ValueError('the stage-2 producer does not match the previous run inventory')
+    old, new = native(old_inventory['sources']), native(current_sources)
+    changed = {name: (old.get(name), new.get(name)) for name in old.keys() | new.keys()
+               if old.get(name) != new.get(name)}
+    unsupported = {name for name, pair in changed.items() if pair != STAGE2_SOURCE_EDITS.get(name)}
+    if changed.get(PROVIDER_SOURCE) != STAGE2_SOURCE_EDITS[PROVIDER_SOURCE]:
+        unsupported.add(PROVIDER_SOURCE)
+    if unsupported:
+        shown = ', '.join(sorted(unsupported)[:6])
+        raise ValueError('the stage-2 provider fix requires the audited native source changes; unexpected: ' + shown)
+    return producer
+
 
 def verify_chunks(directory, rows, total, stored):
     offset = compressed = 0
@@ -75,7 +108,7 @@ def verify_prefix(directory, expected, identity):
 class Journal:
     frame_limit = 64 * 1024**2
 
-    def __init__(self, directory, resume=False, identity=None, prefix=None):
+    def __init__(self, directory, resume=False, identity=None, prefix=None, stage2_predecessor=None):
         self.directory = Path(directory).resolve()
         self.directory.mkdir(parents=True, exist_ok=True)
         self.lock = (self.directory / '.lock').open('a')
@@ -97,7 +130,10 @@ class Journal:
             self.latest = json.loads(latest.read_text())
             if self.latest.get('version') != 2:
                 raise ValueError('unsupported producer checkpoint version; use --reuse-inputs')
-            if self.latest.get('identity') != identity: raise ValueError('checkpoint inputs or export settings changed')
+            if self.latest.get('identity') != identity:
+                if (not stage2_predecessor or self.latest['stage'] != 2 or
+                        self.latest.get('identity') != dict(identity, producer_sha256=stage2_predecessor)):
+                    raise ValueError('checkpoint inputs or export settings changed')
             self.chunks = list(self.latest['chunks'])
             self.committed = len(self.chunks)
             self.total = self.latest['bytes']

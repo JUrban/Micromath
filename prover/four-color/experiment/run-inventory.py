@@ -134,6 +134,32 @@ def retain(directory, paths):
                 discarded_bytes=removed)
 
 
+def source_inventory(root=ROOT):
+    # Include uncommitted and new source files: a git revision alone does not
+    # identify this working tree. Avoid external checkouts and generated data.
+    # Enumerate the source directories directly: bundles have no Git, and a
+    # bundle unpacked inside an ignored directory of another repository must
+    # not accidentally receive an empty source fingerprint from git ls-files.
+    candidates=[p for p in root.iterdir() if p.is_file()]
+    for base in ('definitions','prover','sat'):
+        for directory,dirs,files_here in os.walk(root/base):
+            dirs[:]=[d for d in dirs if d not in ('.git','build','cadical','__pycache__')]
+            candidates.extend(Path(directory)/name for name in files_here)
+    names=b'\0'.join(str(p.relative_to(root)).encode() for p in candidates)
+    sources = {}
+    for raw in set(names.split(b'\0')):
+        if not raw:
+            continue
+        name = raw.decode(); path = root / name
+        if (path.is_file() and path.suffix in ('.c', '.h', '.cpp', '.inc', '.py')
+                and (len(path.relative_to(root).parts) == 1 or
+                     name.startswith(('definitions/', 'prover/', 'sat/')))
+                and not name.startswith('sat/cadical/')):
+            sources[name] = path
+    sources['Makefile'] = root / 'Makefile'
+    return files(dict(sorted(sources.items())))
+
+
 def write(output, command, *, reference=False):
     binaries = [BASE / 'flip-certificate', BASE / 'bulk', BASE / 'swap-cost', BASE / 'family-blocks',
                 ROOT / 'sat/cadical/build/cadical', ROOT / 'check-solution',
@@ -145,29 +171,7 @@ def write(output, command, *, reference=False):
                   scope='Run provenance only; not proof evidence')
     if reference:
         result['reference'] = verify_reference()
-    # Include uncommitted and new source files: a git revision alone does not
-    # identify this working tree. Avoid external checkouts and generated data.
-    # Enumerate the source directories directly: bundles have no Git, and a
-    # bundle unpacked inside an ignored directory of another repository must
-    # not accidentally receive an empty source fingerprint from git ls-files.
-    candidates=[p for p in ROOT.iterdir() if p.is_file()]
-    for base in ('definitions','prover','sat'):
-        for directory,dirs,files_here in os.walk(ROOT/base):
-            dirs[:]=[d for d in dirs if d not in ('.git','build','cadical','__pycache__')]
-            candidates.extend(Path(directory)/name for name in files_here)
-    names=b'\0'.join(str(p.relative_to(ROOT)).encode() for p in candidates)
-    sources = {}
-    for raw in set(names.split(b'\0')):
-        if not raw:
-            continue
-        name = raw.decode(); path = ROOT / name
-        if (path.is_file() and path.suffix in ('.c', '.h', '.cpp', '.inc', '.py')
-                and (len(path.relative_to(ROOT).parts) == 1 or
-                     name.startswith(('definitions/', 'prover/', 'sat/')))
-                and not name.startswith('sat/cadical/')):
-            sources[name] = path
-    sources['Makefile'] = ROOT / 'Makefile'
-    result['sources'] = files(dict(sorted(sources.items())))
+    result['sources'] = source_inventory()
     # This describes rebuilding now, not an assertion about historical flags
     # used for the existing executable. Exact binary hashes above are decisive.
     plan = subprocess.check_output(['make', '-n', '-B', 'four-color-replay-tools'], cwd=ROOT)

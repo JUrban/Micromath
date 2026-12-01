@@ -32,6 +32,7 @@ def main():
     p.add_argument('--proof-window-facts',type=int,default=262144,help='bounded cross-window fact sharing')
     p.add_argument('--checkpoints',action='store_true',help='retain compressed proof bytes and stage state for resuming generation')
     p.add_argument('--resume-run',type=Path,help='resume a checkpointed run; reuse its inputs and replay its saved proof prefix')
+    p.add_argument('--resume-stage2-provider-fix',action='store_true',help='resume stage 2 across the audited M8 provider fix')
     p.add_argument('--checkpoint-dir',type=Path,help='checkpoint location override, e.g. after moving a run to another checkout')
     p.add_argument('--check-inputs',action='store_true',help='check required files and cached sizes, then exit without generation or creating output')
     p.add_argument('--input-cache',type=Path,default=BASE/'server-input-cache')
@@ -46,6 +47,8 @@ def main():
     if a.proof_window_facts<0:p.error('invalid fact cache limit')
     if (a.checkpoints or a.resume_run) and (a.mode!='prove' or not a.proof_window_steps):p.error('checkpoints require prove with proof windows')
     if a.checkpoint_dir and not (a.checkpoints or a.resume_run):p.error('--checkpoint-dir requires --checkpoints or --resume-run')
+    if a.resume_stage2_provider_fix and not (a.resume_run and a.target=='combinatorial'):
+        p.error('--resume-stage2-provider-fix requires a combinatorial --resume-run')
     if a.resume_run:
         if a.reuse_inputs:p.error('--resume-run already selects the input run')
         a.reuse_inputs=a.resume_run
@@ -65,7 +68,8 @@ def main():
     if a.output.exists():p.error(f'output directory already exists: {a.output}; choose a new output directory')
     count=module('server-preflight').check(ROOT,a.mode,reuse=a.reuse_inputs,cache=a.input_cache,
         checkpoint=checkpoint_dir if a.checkpoints or a.resume_run else None,
-        resume=bool(a.resume_run),load_prefix=a.load_prefix,target=a.target,challenge=a.challenge)
+        resume=bool(a.resume_run),load_prefix=a.load_prefix,target=a.target,challenge=a.challenge,
+        stage2_provider_fix=a.resume_stage2_provider_fix)
     if a.check_inputs:
         if a.target=='combinatorial':
             print(f'Finitary challenge and seven archives audited; {count} prepared native configurations validated. No output created.')
@@ -95,6 +99,7 @@ def main():
     if a.reuse_inputs:cmd+=['--reuse-inputs',a.reuse_inputs.resolve()]
     if a.checkpoints or a.resume_run:cmd+=['--checkpoint-dir',checkpoint_dir]
     if a.resume_run:cmd+=['--resume']
+    if a.resume_stage2_provider_fix:cmd+=['--resume-stage2-provider-fix']
     cli.run(cmd,env=env,cwd=ROOT)
 
 if __name__=='__main__':cli.main(main)

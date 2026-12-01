@@ -58,6 +58,7 @@ def main():
     ap.add_argument('--reuse-inputs',type=Path,help='require exact inputs recorded by this prior run; skip search/SAT even when producer code changed')
     ap.add_argument('--checkpoint-dir',type=Path,help='durable compressed proof journal and stage checkpoints (requires --pipe)')
     ap.add_argument('--resume',action='store_true',help='resume generation from --checkpoint-dir; replay saved proof bytes in both checkers')
+    ap.add_argument('--resume-stage2-provider-fix',action='store_true')
     args=ap.parse_args()
     if args.four_color and not args.target:ap.error('select a four-color target profile')
     finitary=args.target=='combinatorial'
@@ -70,6 +71,8 @@ def main():
         args.signed_bounds=True
         args.challenge=args.challenge.resolve()
     if args.resume and not args.checkpoint_dir:ap.error('--resume requires --checkpoint-dir')
+    if args.resume_stage2_provider_fix and not (args.resume and finitary):
+        ap.error('--resume-stage2-provider-fix requires a combinatorial checkpoint resume')
     if args.checkpoint_dir:
         if not args.pipe or not args.proof_window_steps:ap.error('checkpoints require --pipe and --proof-window-steps')
         os.environ['MM4CT_COLLECT_TEMPORARIES']='1'
@@ -261,6 +264,7 @@ def main():
             return
         if args.pipe:
             identity=None
+            stage2_predecessor=None
             if args.checkpoint_dir:
                 identity=dict(inputs=[[runner.digest(path) for path in row] for row in manifest],
                               reflections=runner.digest(rf) if reflections else None,
@@ -273,8 +277,14 @@ def main():
                     identity.update(target='combinatorial',fragment='finitary',
                                     challenge_sha256=runner.digest(args.challenge),
                                     producer_sha256=runner.digest(BASE/'flip-certificate'))
+                if args.resume_stage2_provider_fix:
+                    journal=module('checkpoint-journal')
+                    latest=json.loads((args.checkpoint_dir/'latest.json').read_text())
+                    old=json.loads((args.reuse_inputs/'run-inventory.json').read_text())
+                    current=json.loads((out/'run-inventory.json').read_text())
+                    stage2_predecessor=journal.stage2_provider_predecessor(latest,old,current['sources'])
             measured=module('stream-check').run(command,prefix,out,args.memory_mib,args.seconds,
-                checkpoint_dir=args.checkpoint_dir,resume=args.resume,identity=identity)
+                checkpoint_dir=args.checkpoint_dir,resume=args.resume,identity=identity,stage2_predecessor=stage2_predecessor)
         else:
             usage=runner.timed(command,out/'batch',args.memory_mib,args.seconds)
             check(prefix,out,runner,args.memory_mib,args.seconds)

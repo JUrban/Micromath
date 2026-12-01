@@ -63,7 +63,7 @@ def catalog_layouts(catalog):
 
 
 def check(root, mode, *, reuse=None, cache=None, checkpoint=None, resume=False,
-          load_prefix=None, target=None, challenge=None):
+          load_prefix=None, target=None, challenge=None, stage2_provider_fix=False):
     root = Path(root)
     base = root / 'build/four-color'
     problems = []
@@ -132,9 +132,13 @@ def check(root, mode, *, reuse=None, cache=None, checkpoint=None, resume=False,
                 if finitary and challenge and Path(challenge).is_file() and (base / 'flip-certificate').is_file():
                     identity = value.get('identity') or {}
                     digest = module('input-cache').digest
+                    producer = digest(base / 'flip-certificate')
+                    if stage2_provider_fix:
+                        old_inventory = read_json(Path(reuse) / 'run-inventory.json')
+                        sources = module('run-inventory').source_inventory(root)
+                        producer = module('checkpoint-journal').stage2_provider_predecessor(value, old_inventory, sources)
                     if value.get('version') != 2 or (identity.get('target'), identity.get('fragment'), identity.get('challenge_sha256'),
-                        identity.get('producer_sha256')) != ('combinatorial', 'finitary', digest(challenge),
-                                                              digest(base / 'flip-certificate')):
+                        identity.get('producer_sha256')) != ('combinatorial', 'finitary', digest(challenge), producer):
                         problems.append('Checkpoint target, clean challenge or producer changed. Reuse its input cache for a fresh recording.')
     count = 0
     if reuse:

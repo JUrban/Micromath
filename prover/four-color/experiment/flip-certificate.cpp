@@ -980,8 +980,8 @@ static GroundCheckFamily catalog_reflection_family(){
             four_color_reflection_require,four_color_reflection_name,four_color_reflection_fold};
 }
 struct FixtureChallenge {
-    std::string structure,reflection,bound,degree;
-    bool active()const{return !structure.empty()||!degree.empty();}
+    std::string structure,reflection,bound,degree,uniform;
+    bool active()const{return !structure.empty()||!degree.empty()||!uniform.empty();}
 };
 static bool write_fixture_challenge(const FixtureChallenge& fixture,FILE* output){
     if(!init())return false;
@@ -1000,7 +1000,8 @@ static bool write_fixture_challenge(const FixtureChallenge& fixture,FILE* output
     if(!fixture.degree.empty()){
         ClosedPresentationFamily family;
         target=structure_closed_fixture_challenge(s,metadata,fixture.degree,family.family);
-    }else if(!fixture.bound.empty())target=structure_closed_fixture_challenge(s,metadata,fixture.bound,semantic_bound_family(true));
+    }else if(!fixture.uniform.empty())target=structure_closed_fixture_challenge(s,metadata,fixture.uniform,uniform_bound_family(true,true));
+    else if(!fixture.bound.empty())target=structure_closed_fixture_challenge(s,metadata,fixture.bound,semantic_bound_family(true));
     else if(!fixture.reflection.empty())target=structure_closed_fixture_challenge(s,metadata,fixture.reflection,catalog_reflection_family());
     else target=structure_exclusion_challenge(s,metadata,fixture.structure);
     definitions_end(s);
@@ -1045,13 +1046,17 @@ static FILE* clean_challenge(const std::string& input,const std::string& output,
 int main(int argc,char** argv){try{
     fourcolor::install_crash_diagnostics();
     TheoremMetadata metadata{};
-    if(argc>=2&&(std::string(argv[1])=="--build-exclusion-challenge"||std::string(argv[1])=="--build-degree-challenge")){
+    if(argc>=2&&(std::string(argv[1])=="--build-exclusion-challenge"||std::string(argv[1])=="--build-degree-challenge"||std::string(argv[1])=="--build-uniform-challenge")){
         FixtureChallenge fixture;
         bool degree=std::string(argv[1])=="--build-degree-challenge";
+        bool uniform=std::string(argv[1])=="--build-uniform-challenge";
         theory_require(argc==4||argc==6,"--build-exclusion-challenge STRUCTURE OUT [--reflections FILE | --bound-fixture FILE]");
         if(degree){
             theory_require(argc==4,"--build-degree-challenge PRESENTATION OUT");
             fixture.degree=argv[2];
+        }else if(uniform){
+            theory_require(argc==4,"--build-uniform-challenge UNIFORM OUT");
+            fixture.uniform=argv[2];
         }else fixture.structure=argv[2];
         if(argc==6){
             std::string option=argv[4];
@@ -1085,6 +1090,7 @@ int main(int argc,char** argv){try{
         else if(arg=="--exclusion-fixture"&&i+1<argc&&fixture.structure.empty())fixture.structure=argv[++i];
         else if(arg=="--bound-fixture"&&i+1<argc&&fixture.bound.empty())fixture.bound=argv[++i];
         else if(arg=="--degree-fixture"&&i+1<argc&&fixture.degree.empty())fixture.degree=argv[++i];
+        else if(arg=="--uniform-fixture"&&i+1<argc&&fixture.uniform.empty())fixture.uniform=argv[++i];
         else if(arg=="--degree-cap"&&semantic_batch)degree_cap=true;
         else if(arg=="--reflections"&&semantic_batch&&i+1<argc)reflection_input=argv[++i];
         else if(arg=="--uniform-bound"&&semantic_batch&&i+1<argc&&uniform_input.empty())uniform_input=argv[++i];
@@ -1110,6 +1116,10 @@ int main(int argc,char** argv){try{
     theory_require(!fixture.active()||(target_profile.empty()&&final_presentations.empty()&&uniform_input.empty()&&presentation_path.empty()),
                    "bounded finitary fixture expects one supplied challenge");
     theory_require(fixture.degree.empty()||(!bounded_exclusion&&fixture.bound.empty()),"degree fixture has a single presentation");
+    if(!fixture.uniform.empty()){
+        theory_require(!bounded_exclusion&&fixture.degree.empty(),"uniform fixture has a single bound");
+        degree_cap=true;uniform_input=fixture.uniform;
+    }
     fixture.reflection=reflection_input;
     combinatorial_export=target_profile=="combinatorial"||fixture.active();
     theory_require(combinatorial_export==!clean_input.empty(),"finitary export requires --challenge FILE");
@@ -1289,8 +1299,9 @@ int main(int argc,char** argv){try{
     if(!uniform_input.empty()){
         require_discharge_map_exact_fit(batch_library.state);require_discharge_part_fit(batch_library.state);
         uniform_family.exclusion=fourcolor::ExclusionCatalog::resolve;uniform_family.exclusion_data=catalog.get();
-        uniform=lazy_graphs&&final_assembly?
-            ground_check_prepare_deferred(batch_library.state,metadata,uniform_input,prefix+".uniform",&uniform_family,final_assembly->outside,shared_consumer_schema):
+        uniform=lazy_graphs&&(final_assembly||!fixture.uniform.empty())?
+            ground_check_prepare_deferred(batch_library.state,metadata,uniform_input,prefix+".uniform",&uniform_family,
+                final_assembly?final_assembly->outside:supplied_challenge,shared_consumer_schema):
             ground_check_prepare(batch_library.state,metadata,uniform_input,prefix+".uniform",&uniform_family,true,shared_consumer_schema);
         challenge=structure_challenge(uniform);
     }
@@ -1480,10 +1491,24 @@ int main(int argc,char** argv){try{
         uint64_t before=record_proof_input_steps();
         result=structure_prove(presentation);presentation_calls=record_proof_input_steps()-before;
         structure_report(presentation,false);structure_destroy(presentation);presentation=nullptr;
-    }else if(uniform){
-        uint64_t before=record_proof_input_steps();
-        result=structure_prove(uniform);uniform_calls=record_proof_input_steps()-before;
-        structure_report(uniform,false);structure_destroy(uniform);uniform=nullptr;
+    }else if(uniform||!fixture.uniform.empty()){
+        result=checkpoint_state.cap;
+        if(uniform){
+            uint64_t before=record_proof_input_steps();
+            result=structure_prove(uniform);uniform_calls=record_proof_input_steps()-before;
+            structure_report(uniform,false);structure_destroy(uniform);uniform=nullptr;
+            if(!fixture.uniform.empty()){
+                checkpoint_state.cap=theory_retain(result);
+                save_checkpoint(3);
+            }
+        }
+        if(!fixture.uniform.empty()){
+            Theorem end=theory_scratch_reserve(4);
+            theory_require(rule_proj1(X,Y,end)&&rule_proj2(X,Y,end+1)&&rule_refl(boolean.True,end+2)&&
+                rule_substitute1(checkpoint_state.cap,end,end+1,end+2,end+3),"emit exact bounded uniform degree exclusion");
+            result=end+3;
+            theory_release(checkpoint_state.cap);
+        }
     }else if(bound){
         result=structure_prove(bound);
         structure_report(bound,false);structure_destroy(bound);

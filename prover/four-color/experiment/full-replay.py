@@ -40,6 +40,7 @@ def main():
     p.add_argument('--reuse-inputs',type=Path,help='require prepared untrusted inputs from an earlier run; allows changed producer code')
     p.add_argument('--checkpoint-dir',type=Path)
     p.add_argument('--resume',action='store_true')
+    p.add_argument('--resume-stage2-provider-fix',action='store_true')
     a=p.parse_args()
     if not a.plan_only and not a.target:p.error('select --target combinatorial or --target geometric')
     if (a.target=='combinatorial')!=bool(a.challenge):p.error('--target combinatorial requires --challenge FILE')
@@ -51,18 +52,29 @@ def main():
     if min(a.memory_mib,a.seconds,a.input_budget_mib)<=0:p.error('limits must be positive')
     if a.reuse_inputs and (not a.input_cache or a.plan_only):p.error('--reuse-inputs needs --input-cache and a replay/prefix run')
     if sum((a.plan_only,a.prefix_only,bool(a.load_prefix)))>1:p.error('choose only one of --plan-only, --prefix-only, --load-prefix')
-    inventory=module('run-inventory');reference=inventory.verify_reference()
-    used=inventory.workspace_usage(ROOT)
-    budget=a.input_budget_mib*1024**2
     if a.proof_window_steps is not None and a.proof_window_steps<=0:p.error('positive proof window required')
-    if not a.plan_only and used+budget>inventory.workspace_limit():raise RuntimeError('prune artifacts or reduce the expanded input budget before replay')
-    archive=module('proposal-archive');selected=set();plans=[]
+    inventory=module('run-inventory');reference=inventory.verify_reference()
+    archive=module('proposal-archive')
+    archives=[(degree,directory,archive.manifest(directory,degree)['input_bytes'])
+              for degree,directory in enumerate(a.plans,5)]
+    expanded_bytes=sum(size for _,_,size in archives)
+    if expanded_bytes>a.input_budget_mib*1024**2:
+        raise ValueError(f'presentation archives expand to {expanded_bytes:,} bytes, above the {a.input_budget_mib:,} MiB input budget')
+    if not a.plan_only:
+        used=inventory.workspace_usage(ROOT)
+        limit=inventory.workspace_limit()
+        if used+expanded_bytes>limit:
+            gib=1024**3
+            raise RuntimeError(f'workspace limit before replay: checkout uses {used/gib:.2f} GiB, '
+                               f'presentation archives need {expanded_bytes/gib:.2f} GiB, and the limit is {limit/gib:.2f} GiB. '
+                               'Move old proof artifacts out of the checkout or increase --workspace-mib if disk space allows.')
+    selected=set();plans=[]
     with tempfile.TemporaryDirectory(prefix='full-replay-',dir=BASE) as temporary:
-        tmp=Path(temporary);inputs=[];remaining=budget
-        for degree,directory in enumerate(a.plans,5):
+        tmp=Path(temporary);inputs=[]
+        for degree,directory,size in archives:
             path=tmp/f'degree{degree}'
-            plan=archive.load(directory,degree,None if a.plan_only else path,max_bytes=remaining)
-            remaining-=plan['input_bytes'];inputs.append(path)
+            plan=archive.load(directory,degree,None if a.plan_only else path,max_bytes=size)
+            inputs.append(path)
             names=plan['configuration_sources']
             if not names or any(not isinstance(v,str) or re.fullmatch(r'cf\d{3}(?:/mirror)?(?:/rotation-\d+)?',v) is None for v in names):
                 raise ValueError(f'invalid source manifest for degree {degree}')
@@ -77,7 +89,7 @@ def main():
             if not set(originals)<=set(catalog):raise ValueError('presentation source outside the configuration catalog')
             originals=catalog
         manifest=dict(presentations=plans,configuration_sources=sorted(selected),originals=originals,
-                      mirrors=mirrors,expanded_bytes=budget-remaining,uniform_search=search,
+                      mirrors=mirrors,expanded_bytes=sum(plan['input_bytes'] for plan in plans),uniform_search=search,
                       reference_sha256=reference,command=[sys.executable,*sys.argv],
                       signed_bounds=a.signed_bounds,
                       proof_window_steps=a.proof_window_steps,
@@ -98,6 +110,7 @@ def main():
         if a.reuse_inputs:command+=['--reuse-inputs',a.reuse_inputs.resolve()]
         if a.checkpoint_dir:command+=['--checkpoint-dir',a.checkpoint_dir.resolve()]
         if a.resume:command+=['--resume']
+        if a.resume_stage2_provider_fix:command+=['--resume-stage2-provider-fix']
         if a.load_prefix:command+=['--load-prefix',a.load_prefix]
         if a.target:command+=['--target',a.target]
         if a.challenge:command+=['--challenge',a.challenge.resolve()]
