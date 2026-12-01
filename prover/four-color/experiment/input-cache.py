@@ -1,8 +1,9 @@
 """Reusable UNTRUSTED coloring witnesses; proofs are always regenerated.
 
 Automatic reuse requires exact producer provenance. Explicit reuse from a prior
-run allows a changed producer, but pins the reference and input content hashes. This
-cache contains no .umd/.ump or theorem facts and grants no logical authority.
+run allows a changed producer and later audit-only references, while preserving
+recorded reference and input content hashes. This cache contains no .umd/.ump or
+theorem facts and grants no logical authority.
 """
 import hashlib
 import json
@@ -12,6 +13,14 @@ import shutil
 import tempfile
 
 FILES=('witness','diagram','lrat','structure')
+# These files were added for the M4.1 and M5 proof audits. The old producers
+# did not read them when preparing any of the four cached input files.
+AUDIT_REFERENCES = frozenset({
+    'hypermap.v', 'walkup.v', 'jordan.v', 'geometry.v', 'patch.v', 'embed.v',
+    'contract.v', 'birkhoff.v', 'snip.v', 'sew.v', 'revsnip.v',
+})
+
+
 def digest(path):
     h=hashlib.sha256()
     with Path(path).open('rb') as f:
@@ -25,8 +34,16 @@ def reuse_manifest(run,provenance,names):
     run=Path(run)
     old=json.loads((run/'run-inventory.json').read_text())
     current=provenance if isinstance(provenance,dict) else json.loads(Path(provenance).read_text())
-    if not old.get('reference') or old['reference']!=current.get('reference'):
-        raise ValueError('reused input reference differs from current pinned reference')
+    previous_reference = old.get('reference')
+    current_reference = current.get('reference')
+    if not isinstance(previous_reference, dict) or not previous_reference or not isinstance(current_reference, dict):
+        raise ValueError('reused input reference differs from current pinned reference: missing reference inventory')
+    changed = {name for name, sha256 in previous_reference.items()
+               if name not in current_reference or current_reference[name] != sha256}
+    missing = current_reference.keys() - previous_reference.keys() - AUDIT_REFERENCES
+    if changed or missing:
+        names = ', '.join(sorted(changed | missing))
+        raise ValueError('reused input reference differs from current pinned reference: ' + names)
     rows=json.loads((run/'prepared-inputs.json').read_text())
     if not isinstance(rows,list):raise ValueError('invalid prepared input manifest')
     fallback=key(run/'run-inventory.json');selected={}
@@ -35,7 +52,10 @@ def reuse_manifest(run,provenance,names):
         if not re.fullmatch(r'cf[0-9]{3}',name) or name in selected:
             raise ValueError('invalid or duplicate prepared configuration')
         identity=row.get('cache_identity',fallback)
-        if not re.fullmatch(r'[0-9a-f]{64}',identity):raise ValueError('invalid cache identity')
+        if identity is None:
+            raise ValueError('prior run did not retain a prepared cache for '+name)
+        if not isinstance(identity,str) or not re.fullmatch(r'[0-9a-f]{64}',identity):
+            raise ValueError('invalid cache identity')
         selected[name]=dict(identity=identity,inputs=row['inputs'])
     missing=sorted(set(names)-selected.keys())
     if missing:raise ValueError('prior run lacks prepared inputs: '+', '.join(missing))
