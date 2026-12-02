@@ -1,0 +1,281 @@
+{
+  "family": "topology",
+  "target": "edge-and-turn",
+  "nodes": {
+    "directed-span": {
+      "contract": "prover/four-color/M9-Current.md#directed-boundary-span",
+      "theorem": "closed-curve-directed-span-joined",
+      "requires": []
+    },
+    "span-in-region": {
+      "contract": "prover/four-color/M9-Current.md#directed-boundary-span",
+      "theorem": "closed-curve-directed-span-joined-in",
+      "requires": ["directed-span"]
+    },
+    "sector-window": {
+      "contract": "prover/four-color/M9-Current.md#directed-boundary-span",
+      "theorem": "closed-curve-sector-joined",
+      "requires": ["span-in-region"]
+    },
+    "ordered-gap": {
+      "contract": "prover/four-color/M9-Current.md#directed-boundary-span",
+      "theorem": "closed-curve-ordered-gap-joined",
+      "requires": ["sector-window"]
+    },
+    "retained-gap": {
+      "contract": "prover/four-color/M9-Current.md#directed-boundary-span",
+      "theorem": "closed-curve-retained-gap-joined",
+      "requires": ["ordered-gap"]
+    },
+    "closed-half-values": {
+      "contract": "prover/four-color/M9-Current.md#radial-sector",
+      "theorem": "concat-closed-half-values",
+      "requires": []
+    },
+    "square-face-values": {
+      "contract": "prover/four-color/M9-Current.md#radial-sector",
+      "theorem": "square-boundary-face-values",
+      "requires": ["closed-half-values"]
+    },
+    "square-face-determinant": {
+      "contract": "prover/four-color/M9-Current.md#radial-sector",
+      "theorem": "square-face-determinant",
+      "requires": []
+    },
+    "square-face-sides": {
+      "contract": "prover/four-color/M9-Current.md#radial-sector",
+      "theorem": "square-boundary-face-sides",
+      "requires": ["square-face-values", "square-face-determinant", "triangle-cyclic"]
+    },
+    "square-quarter-parameters": {
+      "contract": "prover/four-color/M9-Current.md#radial-sector",
+      "theorem": "square-face-parameter-segments",
+      "requires": []
+    },
+    "square-ordered-face-pair": {
+      "contract": "prover/four-color/M9-Current.md#radial-sector",
+      "theorem": "square-boundary-ordered-face-pair",
+      "requires": ["square-face-sides", "square-quarter-parameters"]
+    },
+    "square-next-mark": {
+      "contract": "prover/four-color/M9-Current.md#radial-sector",
+      "theorem": "square-boundary-next-left-mark",
+      "requires": ["square-ordered-face-pair"]
+    },
+    "square-prev-mark": {
+      "contract": "prover/four-color/M9-Current.md#radial-sector",
+      "theorem": "square-boundary-prev-left-mark",
+      "requires": ["square-ordered-face-pair"]
+    },
+    "sector": {
+      "contract": "prover/four-color/M9-Current.md#radial-sector",
+      "theorem": "square-retained-turn",
+      "requires": ["retained-gap", "square-next-mark", "square-prev-mark"]
+    },
+    "reversal": {
+      "contract": "prover/four-color/M9-Current.md#straight-line-orientation",
+      "theorem": "plane-side-reversal",
+      "requires": []
+    },
+    "parallel-line": {
+      "contract": "prover/four-color/M9-Current.md#straight-line-orientation",
+      "theorem": "plane-offset-side-value",
+      "requires": []
+    },
+    "unit-ray": {
+      "contract": "prover/four-color/M9-Current.md#straight-line-orientation",
+      "theorem": "plane-unit-ray",
+      "requires": []
+    },
+    "segment-continuity": {
+      "contract": "prover/four-color/M9-Current.md#signed-affine-segments",
+      "theorem": "plane-segment-curve",
+      "requires": ["unit-ray"]
+    },
+    "segment-value": {
+      "contract": "prover/four-color/M9-Current.md#signed-affine-segments",
+      "theorem": "plane-segment-value",
+      "requires": ["unit-ray"]
+    },
+    "segment-image-reversal": {
+      "contract": "prover/four-color/M9-Current.md#signed-affine-segments",
+      "theorem": "plane-segment-image-reversal",
+      "requires": ["segment-value"]
+    },
+    "side-interpolation": {
+      "contract": "prover/four-color/M9-Current.md#signed-affine-segments",
+      "theorem": "plane-side-interpolation",
+      "requires": []
+    },
+    "segment-left": {
+      "contract": "prover/four-color/M9-Current.md#signed-affine-segments",
+      "theorem": "plane-segment-left",
+      "requires": ["segment-continuity", "segment-value", "side-interpolation"]
+    },
+    "bend-side-values": {
+      "contract": "prover/four-color/M9-Current.md#signed-affine-segments",
+      "theorem": "plane-bend-side-values",
+      "requires": []
+    },
+    "affine-displacement": {
+      "contract": "prover/four-color/M9-Current.md#segment-clearance",
+      "theorem": "plane-affine-displacement-bound",
+      "requires": []
+    },
+    "side-variation": {
+      "contract": "prover/four-color/M9-Current.md#segment-clearance",
+      "theorem": "plane-side-variation",
+      "requires": []
+    },
+    "left-open": {
+      "contract": "prover/four-color/M9-Current.md#segment-clearance",
+      "theorem": "plane-left-side-open",
+      "requires": ["side-variation"]
+    },
+    "perturbed-avoids": {
+      "contract": "prover/four-color/M9-Current.md#segment-clearance",
+      "theorem": "plane-perturbed-segment-avoids",
+      "requires": ["affine-displacement", "segment-value", "segment-continuity"]
+    },
+    "segment-clearance": {
+      "contract": "prover/four-color/M9-Current.md#segment-clearance",
+      "theorem": "plane-segment-clearance",
+      "requires": ["perturbed-avoids", "segment-continuity"]
+    },
+    "common-left": {
+      "contract": "prover/four-color/M9-Current.md#bend-witnesses-and-neighboring-segments",
+      "theorem": "plane-common-left-approach",
+      "requires": ["segment-continuity", "segment-value", "side-interpolation"]
+    },
+    "side-endpoints": {
+      "contract": "prover/four-color/M9-Current.md#bend-witnesses-and-neighboring-segments",
+      "theorem": "plane-side-endpoints",
+      "requires": []
+    },
+    "noncollinear-bend": {
+      "contract": "prover/four-color/M9-Current.md#bend-witnesses-and-neighboring-segments",
+      "theorem": "plane-noncollinear-bend-left-near",
+      "requires": ["bend-side-values", "common-left", "side-endpoints"]
+    },
+    "triangle-cyclic": {
+      "contract": "prover/four-color/M9-Current.md#bend-witnesses-and-neighboring-segments",
+      "theorem": "plane-triangle-side-cyclic",
+      "requires": []
+    },
+    "forward-extension": {
+      "contract": "prover/four-color/M9-Current.md#bend-witnesses-and-neighboring-segments",
+      "theorem": "plane-forward-extension-side",
+      "requires": ["reversal", "triangle-cyclic", "side-endpoints", "side-interpolation"]
+    },
+    "forward-bend": {
+      "contract": "prover/four-color/M9-Current.md#bend-witnesses-and-neighboring-segments",
+      "theorem": "plane-forward-bend-left-near",
+      "requires": ["forward-extension", "parallel-line", "common-left", "side-endpoints"]
+    },
+    "collinear-parameter": {
+      "contract": "prover/four-color/M9-Current.md#bend-witnesses-and-neighboring-segments",
+      "theorem": "plane-collinear-parameter",
+      "requires": []
+    },
+    "affine-rebase": {
+      "contract": "prover/four-color/M9-Current.md#bend-witnesses-and-neighboring-segments",
+      "theorem": "plane-affine-rebase",
+      "requires": []
+    },
+    "simple-collinear-forward": {
+      "contract": "prover/four-color/M9-Current.md#bend-witnesses-and-neighboring-segments",
+      "theorem": "plane-simple-collinear-forward",
+      "requires": ["collinear-parameter", "affine-rebase", "segment-continuity", "segment-value"]
+    },
+    "collinear-left-side": {
+      "contract": "prover/four-color/M9-Current.md#bend-witnesses-and-neighboring-segments",
+      "theorem": "plane-simple-collinear-left-side",
+      "requires": ["simple-collinear-forward", "forward-extension"]
+    },
+    "simple-bend": {
+      "contract": "prover/four-color/M9-Current.md#bend-witnesses-and-neighboring-segments",
+      "theorem": "plane-simple-bend-left-near",
+      "requires": ["noncollinear-bend", "forward-bend", "simple-collinear-forward"]
+    },
+    "nonpositive-segment": {
+      "contract": "prover/four-color/M9-Current.md#bend-witnesses-and-neighboring-segments",
+      "theorem": "plane-segment-nonpositive",
+      "requires": ["segment-continuity", "segment-value", "side-interpolation"]
+    },
+    "opposite-segments": {
+      "contract": "prover/four-color/M9-Current.md#bend-witnesses-and-neighboring-segments",
+      "theorem": "plane-opposite-segments-avoid",
+      "requires": ["segment-left", "nonpositive-segment"]
+    },
+    "avoids-preceding": {
+      "contract": "prover/four-color/M9-Current.md#bend-witnesses-and-neighboring-segments",
+      "theorem": "plane-after-bend-avoids-before",
+      "requires": ["opposite-segments", "side-endpoints", "triangle-cyclic"]
+    },
+    "avoids-following": {
+      "contract": "prover/four-color/M9-Current.md#bend-witnesses-and-neighboring-segments",
+      "theorem": "plane-before-bend-avoids-after",
+      "requires": ["opposite-segments", "side-endpoints"]
+    },
+    "positive-side-clearance": {
+      "contract": "prover/four-color/M9-Current.md#segment-clearance",
+      "theorem": "plane-positive-side-clearance",
+      "requires": ["left-open"]
+    },
+    "middle-segment-clearance": {
+      "contract": "prover/four-color/M9-Current.md#segment-clearance",
+      "theorem": "plane-middle-segment-clearance",
+      "requires": ["positive-side-clearance", "segment-clearance", "avoids-preceding", "avoids-following"]
+    },
+    "closed-family-obstacle": {
+      "contract": "prover/four-color/M9-Current.md#segment-clearance",
+      "theorem": "plane-finite-family-obstacle",
+      "requires": []
+    },
+    "disjoint-end-balls": {
+      "contract": "prover/four-color/M9-Current.md#segment-clearance",
+      "theorem": "plane-disjoint-equal-radius-balls",
+      "requires": []
+    },
+    "indexed-clearance": {
+      "contract": "prover/four-color/M9-Current.md#indexed-polygonal-side-pairing",
+      "theorem": "plane-polygonal-indexed-clearance",
+      "requires": ["middle-segment-clearance", "closed-family-obstacle", "disjoint-end-balls", "segment-continuity"]
+    },
+    "right-indexed-clearance": {
+      "contract": "prover/four-color/M9-Current.md#indexed-polygonal-side-pairing",
+      "theorem": "plane-polygonal-right-indexed-clearance",
+      "requires": ["middle-segment-clearance", "closed-family-obstacle", "disjoint-end-balls", "segment-continuity", "segment-image-reversal"]
+    },
+    "uniform-clearance": {
+      "contract": "prover/four-color/M9-Current.md#indexed-polygonal-side-pairing",
+      "theorem": "plane-polygonal-uniform-clearance",
+      "requires": ["indexed-clearance"]
+    },
+    "right-uniform-clearance": {
+      "contract": "prover/four-color/M9-Current.md#indexed-polygonal-side-pairing",
+      "theorem": "plane-polygonal-right-uniform-clearance",
+      "requires": ["right-indexed-clearance"]
+    },
+    "left-side-pairing": {
+      "contract": "prover/four-color/M9-Current.md#indexed-polygonal-side-pairing",
+      "theorem": "plane-polygonal-left-side-joined",
+      "requires": ["simple-bend", "collinear-left-side", "uniform-clearance"]
+    },
+    "right-side-pairing": {
+      "contract": "prover/four-color/M9-Current.md#indexed-polygonal-side-pairing",
+      "theorem": "plane-polygonal-right-side-joined",
+      "requires": ["simple-bend", "collinear-left-side", "reversal", "right-uniform-clearance"]
+    },
+    "sides": {
+      "contract": "prover/four-color/M9-Current.md#indexed-polygonal-side-pairing",
+      "theorem": "plane-polygonal-sides-joined",
+      "requires": ["left-side-pairing", "right-side-pairing"]
+    },
+    "edge-and-turn": {
+      "contract": "prover/four-color/M9-Current.md#combined-edge-and-turn",
+      "theorem": "plane-polygonal-edge-and-turn",
+      "requires": ["sides", "sector", "collinear-left-side"]
+    }
+  }
+}

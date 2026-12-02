@@ -21,7 +21,7 @@ def axioms(path):
 assert b'Usage:' in run(builder, '-h')
 assert b'Usage:' in run(builder, '--help')
 names = [line.split()[0] for line in run(builder, '--list').decode().splitlines()]
-assert names == ['four-color', 'four-color-embedded']
+assert names == ['four-color']
 with tempfile.TemporaryDirectory(prefix='four-color-', dir='build') as d:
     d = Path(d)
     finite, base = d/'finite.umd', d/'base.umd'
@@ -32,13 +32,17 @@ with tempfile.TemporaryDirectory(prefix='four-color-', dir='build') as d:
     assert axioms(core) == axioms(finite)
     core_text = run('./print-dump', '--math', core).decode()
     assert 'complexes' not in core_text and 'reals' not in core_text
-    assert 'def fourColors = succ (succ 2)' in core_text
+    assert 'fourColors' not in core_text
     assert 'def (finiteGraph X) = ((simpleGraph X) && (finite X0))' in core_text
     assert 'def (simpleGraph X) = allImpl (b0. b0 ∈ X1) (b0. graphEdgeOn b0 X0)' in core_text
     assert 'def (graphEdgeOn X Y) = existsAnd (b0. (b0_0 ∈ Y) && (b0_1 ∈ Y)) (b0. (not (b0_0 = b0_1)) && (X = (upair b0_0 b0_1)))' in core_text
     assert '((domain Y) = X0)' in core_text
-    assert '((funImage Y) ⊆ fourColors)' in core_text
+    assert '((funImage Y) ⊆ (succ (succ 2)))' in core_text
     assert '(allImpl (b0. (upair b0_0 b0_1) ∈ X1) (b0. not ((graphApply Y b0_0) = (graphApply Y b0_1))))' in core_text
+    assert '((domain Y1) = X0)' in core_text
+    assert '((funImage Y1) ⊆ Y0)' in core_text
+    assert '(allImpl (b0. (upair b0_0 b0_1) ∈ X1) (b0. not ((graphApply Y1 b0_0) = (graphApply Y1 b0_1))))' in core_text
+    assert 'def (chromaticNumber X) = membershipMinimum (b0. (ordinal b0) && (exists (b1. graphColoring X (b0, b1))))' in core_text
     for name in names:
         dest, repeat = d/(name+'.umd'), d/'repeat.umd'
         run(builder, name, base, dest)
@@ -50,17 +54,22 @@ with tempfile.TemporaryDirectory(prefix='four-color-', dir='build') as d:
         # Actual plane embedding, not a combinatorial certificate assumed planar.
         assert '((injectiveFun Y0) && (((domain Y0) = X0) && ((funImage Y0) ⊆ complexes)))' in text
         assert '((function Y1) && ((domain Y1) = X1))' in text
-        assert '(arcC (graphApply Y1 b0))' in text
-        assert '(upair (graphApply (graphApply Y1 b0) 0) (graphApply (graphApply Y1 b0) 1)) = (funImage (graphRestrict Y0 b0))' in text
+        assert '(arcC (Y1 @ b0))' in text
+        assert '(upair ((Y1 @ b0) @ 0) ((Y1 @ b0) @ 1)) = (funImage (graphRestrict Y0 b0))' in text
         # Isolated vertices cannot be swallowed by an edge; only shared endpoints
         # can be common to two different edge traces. These conditions are distinct.
-        assert '((graphApply Y0 b0_1) ∈ (curveImage (graphApply Y1 b0_0))) => (b0_1 ∈ b0_0)' in text
+        assert '((Y0 @ b0_1) ∈ (curveImage (Y1 @ b0_0))) => (b0_1 ∈ b0_0)' in text
         assert '((b0_0 ∈ X1) && (b0_1 ∈ X1)) && (not (b0_0 = b0_1))' in text
-        assert '((curveImage (graphApply Y1 b0_0)) ∩ (curveImage (graphApply Y1 b0_1))) ⊆ (funImage (graphRestrict Y0 (b0_0 ∩ b0_1)))' in text
-        target = ('def (challenge X) = ((finitePlanarGraphC X) => (exists (b0. fourColoring X b0)))'
-                  if name == 'four-color' else
-                  'def (challenge X Y) = (((finiteGraph X) && (planeGraphEmbeddingC X Y)) => (exists (b0. fourColoring X b0)))')
-        assert target in text
+        assert '((curveImage (Y1 @ b0_0)) ∩ (curveImage (Y1 @ b0_1))) ⊆ (funImage (graphRestrict Y0 (b0_0 ∩ b0_1)))' in text
+        assert text.splitlines()[-1] == 'def (challenge X) = ((finitePlanarGraphC X) => ((chromaticNumber X) ≤ⁱ 4))'
+        assert 'def (cpxMaxDist X Y)' in text and 'cpxDistance' not in text
+        assert 'fourColors' not in text and 'fourColoring' not in text
+        for operator in ['*ⁱ', '+𐞥', '≤ʳ', '-ᶜ']:
+            assert f' {operator} ' in text, operator
+        assert 'def (realMax X Y)' in text
+        assert 'def (ratMin X Y)' in text
+        for domain in 'ⁱ𐞥ʳᶜ':
+            assert f' min{domain} ' not in text and f' max{domain} ' not in text
         bad = subprocess.run([builder, name, str(finite), str(repeat)], capture_output=True)
         assert bad.returncode and b'universe' in bad.stderr
     all_dump = d/'all.umd'

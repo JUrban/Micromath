@@ -1,8 +1,10 @@
 #include <string.h>
 #include "four-color.h"
 #include "definitions/auxiliary.h"
+#include "definitions/arithmetic.h"
 #include "definitions/complex.h"
 #include "definitions/functions.h"
+#include "definitions/numerals.h"
 #include "definitions/plane-topology.h"
 #include "definitions/set-theory.h"
 #include "definitions/universes.h"
@@ -50,18 +52,14 @@ static Symbol finite_planar_graph(DefinitionState *s) {
 }
 GET(require_finite_planar_graph,"finitePlanarGraphC",1,finite_planar_graph)
 static Symbol four_color(DefinitionState *s) {
-  Operations o=operations(s);Symbol planar=require_finite_planar_graph(s),color=require_four_coloring(s);
-  return E(IMP(U(planar,R(X)),EX(A(color,L(R(X)),B))));
-}
-static Symbol four_color_embedded(DefinitionState *s) {
-  Operations o=operations(s);Symbol finite=require_finite_graph(s),embedding=require_plane_graph_embedding(s),color=require_four_coloring(s);
-  return E(IMP(AND(U(finite,R(X)),A(embedding,R(X),R(Y))),EX(A(color,L(R(X)),B))));
+  Operations o=operations(s);
+  Symbol planar=require_finite_planar_graph(s),chromatic=require_chromatic_number(s),
+         le=require_integer_le(s),four=definition_numeral_u64(s,4);
+  return E(IMP(U(planar,R(X)),A(le,U(chromatic,R(X)),R(four))));
 }
 static const DefinitionChallenge catalogue[]={
-  {"four-color","Every finite simple planar graph has a proper coloring with four colors",
-   {"challenge.fourcolor.four-color.v1",NULL,1,0,four_color,NULL}},
-  {"four-color-embedded","Four-color a finite simple graph with a supplied plane embedding",
-   {"challenge.fourcolor.four-color-embedded.v1",NULL,2,0,four_color_embedded,NULL}}
+  {"four-color","Every finite simple planar graph has chromatic number at most four",
+   {"challenge.fourcolor.four-color.v2",NULL,1,0,four_color,NULL}}
 };
 const DefinitionChallenge *four_color_challenges(size_t *n) {
   *n=sizeof(catalogue)/sizeof(*catalogue);return catalogue;

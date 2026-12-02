@@ -1,0 +1,36 @@
+{
+  "family": "topology",
+  "target": "transverse-separation",
+  "nodes": {
+    "arc-outside-ball": {
+      "contract": "prover/four-color/M9-Current.md#arc-outside-a-ball",
+      "theorem": "jordan-arc-outside-ball",
+      "requires": []
+    },
+    "common-boundary": {
+      "contract": "prover/four-color/M9-Current.md#common-boundary",
+      "theorem": "jordan-common-boundary",
+      "requires": ["arc-outside-ball"]
+    },
+    "segment-in-ball": {
+      "contract": "prover/four-color/M9-Current.md#connected-half-balls",
+      "theorem": "plane-segment-in-ball",
+      "requires": []
+    },
+    "half-ball": {
+      "contract": "prover/four-color/M9-Current.md#connected-half-balls",
+      "theorem": "plane-half-ball-connected",
+      "requires": ["segment-in-ball"]
+    },
+    "supplied-witness": {
+      "contract": "prover/four-color/M9-Current.md#transverse-separation",
+      "theorem": "jordan-transverse-separation-with-components",
+      "requires": ["common-boundary", "half-ball"]
+    },
+    "transverse-separation": {
+      "contract": "prover/four-color/M9-Current.md#transverse-separation",
+      "theorem": "jordan-transverse-separation",
+      "requires": ["supplied-witness"]
+    }
+  }
+}

@@ -103,12 +103,18 @@ static Theorem map_curve_output(Symbol f,Symbol p,Theorem map,Theorem realmember
   Theorem parts=logic_rewrite(map,topology_opened(require_real_complex_map(topology_state),f,f));
   Theorem domain=logic_and_left(logic_and_right(parts));
   Theorem in_domain=logic_eq_rewrite(realmember,topology_guarded_argument(sets.In,logic_eq_symmetry(domain),p,true));
+  /* The graph application interface uses projection images. Transport from
+   * the named map projections explicitly, even when a caller folds them. */
+  Theorem domain_view=topology_opened(require_function_domain(topology_state),f,f);
+  in_domain=logic_rewrite(in_domain,proof_congruence(sets.In,proof_refl(p),domain_view));
   Theorem law=fun_apply_edge(f,p);
   Theorem edge=bool_implication_transitive(topology_matched(bool_implications_conjoin(logic_and_left(parts),in_domain),get_thm(law)->x),law);
   Theorem inrange=fun_projection_member(f,term(boolean.Pair,p,fun_apply(f,p)),true,edge);
   inrange=topology_matched(inrange,set_in(fun_apply(f,p),range));
   inrange=logic_rewrite(inrange,proof_congruence(sets.In,proof_symm(topology_opened(apply,f,p)),proof_refl(range)));
-  return topology_subset_member(value,range,c,topology_matched(logic_and_right(logic_and_right(parts)),set_subset(range,c)),inrange);
+  Theorem range_view=topology_opened(require_function_image(topology_state),f,f);
+  Theorem subset=logic_rewrite(logic_and_right(logic_and_right(parts)),proof_congruence(sets.Subset,range_view,proof_refl(c)));
+  return topology_subset_member(value,range,c,subset,inrange);
 }
 Theorem topology_curve_map_output(Symbol f,Symbol p,Theorem continuous,Theorem realmember) {
   Theorem map=logic_and_left(logic_rewrite(continuous,topology_opened(require_real_complex_continuous(topology_state),f,f)));

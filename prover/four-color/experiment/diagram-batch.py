@@ -50,8 +50,8 @@ def main():
     ap.add_argument('--pipe',action='store_true',help='check the shared raw proof in both kernels without storing it (implies --shared-only --raw)')
     ap.add_argument('--prefix-only',action='store_true',help='prepare challenge.umd only; no computational facts are proved')
     ap.add_argument('--load-prefix',type=Path,help='restore this exact separately prepared experimental snapshot')
-    ap.add_argument('--target',choices=('combinatorial','geometric'))
-    ap.add_argument('--challenge',type=Path,help='clean challenge for --target combinatorial')
+    ap.add_argument('--target',choices=('combinatorial','topological','geometric'))
+    ap.add_argument('--challenge',type=Path,help='clean challenge for an ordinary target')
     ap.add_argument('--signed-bounds',action='store_true',help='use the explicit optimized signed-count profile for bound/presentation consumers')
     ap.add_argument('--proof-window-steps',type=int,help='prune bounded windows in raw/streamed export')
     ap.add_argument('--input-cache',type=Path,help='reuse hash-checked untrusted coloring inputs; never imports proofs')
@@ -61,17 +61,18 @@ def main():
     ap.add_argument('--resume-stage2-provider-fix',action='store_true')
     args=ap.parse_args()
     if args.four_color and not args.target:ap.error('select a four-color target profile')
-    finitary=args.target=='combinatorial'
-    if finitary!=bool(args.challenge):ap.error('--target combinatorial requires --challenge FILE')
-    if finitary:
+    ordinary=args.target in ('combinatorial','topological')
+    topological=args.target=='topological'
+    if ordinary!=bool(args.challenge):ap.error('ordinary replay requires --challenge FILE')
+    if ordinary:
         if not args.four_color or args.load_prefix or not args.reuse_inputs:
-            ap.error('combinatorial replay requires seven degrees, a clean challenge, and cached inputs')
+            ap.error('ordinary replay requires seven degrees, a clean challenge, and cached inputs')
         if not (args.prefix_only or ((args.pipe or args.raw) and args.proof_window_steps)):
-            ap.error('combinatorial replay requires a positive proof window')
+            ap.error('ordinary replay requires a positive proof window')
         args.signed_bounds=True
         args.challenge=args.challenge.resolve()
     if args.resume and not args.checkpoint_dir:ap.error('--resume requires --checkpoint-dir')
-    if args.resume_stage2_provider_fix and not (args.resume and finitary):
+    if args.resume_stage2_provider_fix and not (args.resume and args.target=='combinatorial'):
         ap.error('--resume-stage2-provider-fix requires a combinatorial checkpoint resume')
     if args.checkpoint_dir:
         if not args.pipe or not args.proof_window_steps:ap.error('checkpoints require --pipe and --proof-window-steps')
@@ -81,7 +82,7 @@ def main():
         if not (args.pipe or args.raw or args.prefix_only):ap.error('proof windows require --pipe or --raw')
         os.environ['MICROMATH_PROOF_WINDOW_STEPS']=str(args.proof_window_steps)
     if args.signed_bounds:
-        selected=module('bound-options').signed_environment(integrated=True,native_only=finitary)
+        selected=module('bound-options').signed_environment(integrated=True,native_only=ordinary)
         os.environ.clear();os.environ.update(selected)
     if args.memory_mib<=0 or args.seconds<=0:ap.error('memory and time limits must be positive')
     out=args.output.resolve();out.mkdir(parents=True,exist_ok=False)
@@ -253,8 +254,9 @@ def main():
         if args.prefix_only:
             runner.timed(command+['--prefix-only'],out/'batch',args.memory_mib,args.seconds)
             shutil.copyfile(prefix.with_suffix('.umd'),out/'challenge.umd')
-            if not finitary:shutil.copyfile(Path(str(prefix)+'.fixed-assumptions'),out/'fixed.assumptions')
-            report.update(scope=('Definitions-only finitary combinatorial challenge' if finitary else
+            if not ordinary:shutil.copyfile(Path(str(prefix)+'.fixed-assumptions'),out/'fixed.assumptions')
+            report.update(scope=('Definitions-only ordinary one-universe topological challenge' if topological else
+                          'Definitions-only finitary combinatorial challenge' if ordinary else
                                  'Experimental challenge and fixed mathematical assumptions'),
                           proven=False,challenge_sha256=runner.digest(out/'challenge.umd'),
                           challenge_bytes=(out/'challenge.umd').stat().st_size)
@@ -273,8 +275,8 @@ def main():
                               presentation=runner.digest(args.presentation) if args.presentation else None,
                               signed_bounds=args.signed_bounds,degree_cap=args.degree_cap,
                               window=args.proof_window_steps,facts=os.environ.get('MICROMATH_PROOF_WINDOW_FACTS','0'))
-                if finitary:
-                    identity.update(target='combinatorial',fragment='finitary',
+                if ordinary:
+                    identity.update(target=args.target,fragment='universes:1' if topological else 'finitary',
                                     challenge_sha256=runner.digest(args.challenge),
                                     producer_sha256=runner.digest(BASE/'flip-certificate'))
                 if args.resume_stage2_provider_fix:
@@ -293,11 +295,11 @@ def main():
         r=json.loads(prefix.with_suffix('.json').read_text());r.update(measured)
         r['generated_this_run']=r['generated']-r.get('resumed_generated_calls',0)
         r['challenge_sha256']=runner.digest(prefix.with_suffix('.umd'))
-        if finitary and (r['admissions'] or r['challenge_sha256']!=runner.digest(args.challenge)):
-            raise RuntimeError('combinatorial exporter changed the base or registered an admission')
+        if ordinary and (r['admissions'] or r['challenge_sha256']!=runner.digest(args.challenge)):
+            raise RuntimeError('ordinary exporter changed the base or registered an admission')
         r['loaded_prefix']=str(args.load_prefix) if args.load_prefix else None
-        if finitary and Path(str(prefix)+'.fixed-assumptions').stat().st_size:
-            raise RuntimeError('combinatorial exporter reported fixed assumptions')
+        if ordinary and Path(str(prefix)+'.fixed-assumptions').stat().st_size:
+            raise RuntimeError('ordinary exporter reported fixed assumptions')
         shutil.copyfile(Path(str(prefix)+'.fixed-assumptions'),out/'fixed.assumptions')
         r['per_graph']=[json.loads(Path(str(prefix)+f'-{i}.json').read_text()) for i in range(len(cases))]
         def provider_calls(path):
@@ -314,7 +316,7 @@ def main():
                 providers=graph_prefix.with_suffix('.structure.proved-laws.tsv')
                 if providers.is_file():
                     g['proved_structural_schemas']=provider_calls(providers)
-                if finitary and (g['combined_global_admissions'] != 0 or g['assumptions'] or not providers.is_file()):
+                if ordinary and (g['combined_global_admissions'] != 0 or g['assumptions'] or not providers.is_file()):
                     raise RuntimeError(f'{cases[i]}: incomplete admission-free provider report')
         report['shared']=r
         if args.shared_exclusions:r['assembly']=json.loads(Path(str(prefix)+'.assembly.json').read_text())
@@ -340,8 +342,9 @@ def main():
             for i in range(5,5+prefix_count):
                 (out/f'degree{i}.assumptions').write_bytes(Path(str(prefix)+f'.degree{i}.assumptions').read_bytes())
             report['scope']='Original four-color challenge from live computation, relative to the listed fixed mathematical assumptions'
-            if finitary:report['scope']='Combinatorial four-color challenge proved from ordinary finitary axioms'
-            if finitary:
+            if topological:report['scope']='Public four-color challenge proved from ordinary one-universe axioms'
+            elif ordinary:report['scope']='Combinatorial four-color challenge proved from ordinary finitary axioms'
+            if ordinary:
                 consumers=['uniform',*(f'degree{i}' for i in range(5,12))]
                 if reflections:consumers.append('reflections')
                 r['proved_consumer_schemas']={}
@@ -353,7 +356,7 @@ def main():
                         raise RuntimeError(f'{consumer}: incomplete admission-free provider report')
                     r['proved_consumer_schemas'][consumer]=provider_calls(providers)
                 if (out/'final.assumptions').stat().st_size:
-                    raise RuntimeError('combinatorial assembly reported an admission')
+                    raise RuntimeError('ordinary assembly reported an admission')
             if prefix_count<7:report['scope']=f'Conditional four-color assembly: degrees {5+prefix_count}..11 remain explicit hypotheses, not proved facts'
             r['remaining_degrees']=list(range(5+prefix_count,12))
             report['proven']=True

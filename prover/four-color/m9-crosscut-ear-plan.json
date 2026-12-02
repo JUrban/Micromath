@@ -1,0 +1,172 @@
+{
+  "family": "topology",
+  "target": "ear-insertion",
+  "nodes": {
+    "relative-closure": {
+      "contract": "prover/four-color/M9-Current.md#crosscut-and-ear-insertion",
+      "theorem": "path-component-relative-closure",
+      "requires": []
+    },
+    "open-region": {
+      "contract": "prover/four-color/M9-Current.md#crosscut-and-ear-insertion",
+      "theorem": "open-region-path-component",
+      "requires": []
+    },
+    "theta-exclusion": {
+      "contract": "prover/four-color/M9-Current.md#theta-closure-exclusion",
+      "theorem": "theta-component-misses-arm",
+      "requires": []
+    },
+    "theta-classification": {
+      "contract": "prover/four-color/M9-Current.md#crosscut-and-ear-insertion",
+      "theorem": "theta-component-classification",
+      "requires": [
+        "relative-closure",
+        "open-region",
+        "theta-exclusion"
+      ]
+    },
+    "realize-arc-chain": {
+      "contract": "prover/four-color/M9-Current.md#crosscut-and-ear-insertion",
+      "theorem": "finite-oriented-arc-chain",
+      "requires": []
+    },
+    "drawn-path-realization": {
+      "contract": "prover/four-color/M9-Current.md#crosscut-and-ear-insertion",
+      "theorem": "drawn-path-realization",
+      "requires": [
+        "realize-arc-chain"
+      ]
+    },
+    "select-oriented-face": {
+      "contract": "prover/four-color/M9-Current.md#crosscut-and-ear-insertion",
+      "theorem": "drawn-ear-selected-face",
+      "requires": [
+        "drawn-path-realization"
+      ]
+    },
+    "trace-extension": {
+      "contract": "prover/four-color/M9-Current.md#crosscut-and-ear-insertion",
+      "theorem": "drawn-ear-trace-extension",
+      "requires": []
+    },
+    "dart-blocks": {
+      "contract": "prover/four-color/M9-Current.md#oriented-ear-splice",
+      "theorem": "drawn-darts-edge-partition",
+      "requires": []
+    },
+    "map-blocks": {
+      "contract": "prover/four-color/M9-Current.md#oriented-ear-splice",
+      "theorem": "disjoint-finite-map-union",
+      "requires": []
+    },
+    "corner-exchange": {
+      "contract": "prover/four-color/M9-Current.md#oriented-ear-splice",
+      "theorem": "face-corner-exchange",
+      "requires": []
+    },
+    "path-edge-indices": {
+      "contract": "prover/four-color/M9-Current.md#oriented-ear-splice",
+      "theorem": "drawn-path-edge-index",
+      "requires": []
+    },
+    "path-contour": {
+      "contract": "prover/four-color/M9-Current.md#oriented-ear-splice",
+      "theorem": "drawn-path-contour",
+      "requires": [
+        "path-map",
+        "path-darts"
+      ]
+    },
+    "corner-merge-and-split": {
+      "contract": "prover/four-color/M9-Current.md#oriented-ear-splice",
+      "theorem": "two-corner-face-splice",
+      "requires": [
+        "corner-exchange"
+      ]
+    },
+    "oriented-face-splice": {
+      "contract": "prover/four-color/M9-Current.md#oriented-ear-splice",
+      "theorem": "drawn-ear-spliced-map",
+      "requires": [
+        "path-contour",
+        "corner-merge-and-split",
+        "dart-blocks",
+        "map-blocks",
+        "tail-fiber-swaps"
+      ]
+    },
+    "ear-insertion": {
+      "contract": "prover/four-color/M9-Current.md#oriented-ear-splice",
+      "theorem": "drawn-ear-insertion",
+      "requires": [
+        "common-face-labels",
+        "oriented-face-splice",
+        "ear-sizes"
+      ]
+    },
+    "ordered-cut-pieces": {
+      "contract": "prover/four-color/M9-Current.md#oriented-ear-splice",
+      "theorem": "drawn-face-ordered-cut-pieces",
+      "requires": [
+        "drawn-path-realization"
+      ]
+    },
+    "supplied-crosscut": {
+      "contract": "prover/four-color/M9-Current.md#oriented-ear-splice",
+      "theorem": "drawn-face-crosscut-with-boundary-arcs",
+      "requires": [
+        "supplied-jordan-crosscut",
+        "open-region"
+      ]
+    },
+    "common-face-labels": {
+      "contract": "prover/four-color/M9-Current.md#oriented-ear-splice",
+      "theorem": "drawn-ear-face-labels",
+      "requires": [
+        "select-oriented-face",
+        "ordered-cut-pieces",
+        "trace-extension",
+        "supplied-crosscut"
+      ]
+    },
+    "ear-sizes": {
+      "contract": "prover/four-color/M9-Current.md#oriented-ear-splice",
+      "theorem": "drawn-ear-size-increments",
+      "requires": [
+        "path-edge-indices"
+      ]
+    },
+    "path-darts": {
+      "contract": "prover/four-color/M9-Current.md#oriented-ear-splice",
+      "theorem": "drawn-path-darts",
+      "requires": []
+    },
+    "path-nodes": {
+      "contract": "prover/four-color/M9-Current.md#oriented-ear-splice",
+      "theorem": "drawn-path-node-permutation",
+      "requires": [
+        "path-darts"
+      ]
+    },
+    "path-map": {
+      "contract": "prover/four-color/M9-Current.md#oriented-ear-splice",
+      "theorem": "drawn-path-map",
+      "requires": [
+        "path-nodes"
+      ]
+    },
+    "supplied-jordan-crosscut": {
+      "contract": "prover/four-color/M9-Current.md#oriented-ear-splice",
+      "theorem": "jordan-crosscut-with-boundary-arcs",
+      "requires": [
+        "theta-classification"
+      ]
+    },
+    "tail-fiber-swaps": {
+      "contract": "prover/four-color/M9-Current.md#oriented-ear-splice",
+      "theorem": "two-tail-fiber-swaps",
+      "requires": []
+    }
+  }
+}

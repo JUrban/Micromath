@@ -1,0 +1,200 @@
+{
+  "family": "topology",
+  "target": "conditional",
+  "nodes": {
+    "components": {
+      "contract": "prover/four-color/M9-Map.md#graph-connectivity-and-simple-paths",
+      "requires": [],
+      "theorem": "graph-component-path"
+    },
+    "cycle": {
+      "contract": "prover/four-color/M9-Map.md#finite-ears-and-cycles",
+      "requires": [
+        "cycle-dart-map",
+        "cycle-ear"
+      ],
+      "theorem": "drawn-cycle-face-state"
+    },
+    "cycle-dart-map": {
+      "contract": "prover/four-color/M9-Map.md#finite-ears-and-cycles",
+      "requires": [],
+      "theorem": "drawn-cycle-dart-map"
+    },
+    "cycle-ear": {
+      "contract": "prover/four-color/M9-Map.md#finite-ears-and-cycles",
+      "requires": [
+        "ear-existence"
+      ],
+      "theorem": "drawn-two-connected-cycle-ear"
+    },
+    "ear-existence": {
+      "contract": "prover/four-color/M9-Map.md#finite-ears-and-cycles",
+      "requires": [
+        "components"
+      ],
+      "theorem": "drawn-ear-exists"
+    },
+    "ear-insertion": {
+      "contract": "prover/four-color/M9-Map.md#finite-ears-and-cycles",
+      "requires": [],
+      "theorem": "drawn-ear-insertion"
+    },
+    "ear-in-subgraph": {
+      "contract": "prover/four-color/M9-Map.md#finite-ears-and-cycles",
+      "requires": [],
+      "theorem": "drawn-ear-supergraph"
+    },
+    "block-face-state": {
+      "contract": "prover/four-color/M9-Map.md#block-assembly-and-euler-identity",
+      "requires": [
+        "cycle",
+        "ear-insertion",
+        "ear-in-subgraph"
+      ],
+      "theorem": "drawn-two-connected-face-state"
+    },
+    "primal-incidence": {
+      "contract": "prover/four-color/M9-Map.md#euler-planar-primal-map",
+      "requires": [],
+      "theorem": "drawn-primal-map-from-incidence"
+    },
+    "primal-component": {
+      "contract": "prover/four-color/M9-Map.md#block-assembly-and-euler-identity",
+      "requires": [
+        "components",
+        "primal-incidence"
+      ],
+      "theorem": "drawn-primal-map-component"
+    },
+    "primal-connected": {
+      "contract": "prover/four-color/M9-Map.md#block-assembly-and-euler-identity",
+      "requires": [
+        "primal-component"
+      ],
+      "theorem": "drawn-primal-map-connected"
+    },
+    "connected-block": {
+      "contract": "prover/four-color/M9-Map.md#block-assembly-and-euler-identity",
+      "requires": [
+        "block-face-state",
+        "primal-connected",
+        "orbit-counts"
+      ],
+      "theorem": "drawn-two-connected-primal-map"
+    },
+    "orbit-counts": {
+      "contract": "prover/four-color/M9-Map.md#block-assembly-and-euler-identity",
+      "requires": ["primal-incidence"],
+      "theorem": "drawn-primal-map-orbit-counts"
+    },
+    "cut-splice": {
+      "contract": "prover/four-color/M9-Map.md#block-assembly-and-euler-identity",
+      "requires": [
+        "primal-connected",
+        "graph-cut",
+        "components-union"
+      ],
+      "theorem": "drawn-primal-map-cut-join"
+    },
+    "graph-cut": {
+      "contract": "prover/four-color/M9-Map.md#block-assembly-and-euler-identity",
+      "requires": ["components"],
+      "theorem": "graph-cut-edge-parts"
+    },
+    "graph-disconnected": {
+      "contract": "prover/four-color/M9-Map.md#block-assembly-and-euler-identity",
+      "requires": ["components"],
+      "theorem": "graph-disconnected-edge-parts"
+    },
+    "components-union": {
+      "contract": "prover/four-color/M9-Map.md#block-assembly-and-euler-identity",
+      "requires": ["primal-incidence", "graph-disconnected"],
+      "theorem": "drawn-primal-map-disjoint-union"
+    },
+    "single-edge": {
+      "contract": "prover/four-color/M9-Map.md#block-assembly-and-euler-identity",
+      "requires": ["orbit-counts", "primal-connected"],
+      "theorem": "drawn-single-edge-primal-map"
+    },
+    "empty-map": {
+      "contract": "prover/four-color/M9-Map.md#block-assembly-and-euler-identity",
+      "requires": ["primal-incidence"],
+      "theorem": "drawn-empty-primal-map"
+    },
+    "map": {
+      "contract": "prover/four-color/M9-Map.md#euler-planar-primal-map",
+      "requires": [
+        "connected-block",
+        "cut-splice",
+        "components-union",
+        "single-edge",
+        "empty-map"
+      ],
+      "theorem": "finite-drawn-graph-euler-map"
+    },
+    "dual": {
+      "contract": "prover/four-color/M9-Map.md#occurrence-coning-and-transport",
+      "requires": [
+        "dual-fields",
+        "dual-geometry",
+        "dual-counts"
+      ],
+      "theorem": "occurrence-cone-dual-eligible"
+    },
+    "dual-fields": {
+      "contract": "prover/four-color/M9-Map.md#occurrence-coning-and-transport",
+      "requires": [],
+      "theorem": "occurrence-cone-dual-fields"
+    },
+    "dual-node": {
+      "contract": "prover/four-color/M9-Map.md#occurrence-coning-and-transport",
+      "requires": [
+        "dual-fields"
+      ],
+      "theorem": "occurrence-cone-dual-node"
+    },
+    "dual-faces": {
+      "contract": "prover/four-color/M9-Map.md#occurrence-coning-and-transport",
+      "requires": ["dual-fields"],
+      "theorem": "occurrence-cone-dual-faces"
+    },
+    "dual-geometry": {
+      "contract": "prover/four-color/M9-Map.md#occurrence-coning-and-transport",
+      "requires": ["dual-fields", "dual-node", "dual-faces"],
+      "theorem": "occurrence-cone-dual-geometry"
+    },
+    "dual-component": {
+      "contract": "prover/four-color/M9-Map.md#occurrence-coning-and-transport",
+      "requires": ["dual-fields"],
+      "theorem": "occurrence-cone-dual-component"
+    },
+    "dual-counts": {
+      "contract": "prover/four-color/M9-Map.md#occurrence-coning-and-transport",
+      "requires": ["dual-fields", "dual-node", "dual-faces", "dual-component"],
+      "theorem": "occurrence-cone-dual-counts"
+    },
+    "graph-coloring": {
+      "contract": "prover/four-color/M9-Map.md#occurrence-coning-and-transport",
+      "requires": [
+        "dual-fields",
+        "dual-faces"
+      ],
+      "theorem": "drawn-primal-cone-coloring"
+    },
+    "chromatic-bound": {
+      "contract": "prover/four-color/M9-Map.md#occurrence-coning-and-transport",
+      "requires": [],
+      "theorem": "graph-chromatic-bound"
+    },
+    "conditional": {
+      "contract": "prover/four-color/M9-Map.md#conditional-assembly",
+      "requires": [
+        "map",
+        "dual",
+        "graph-coloring",
+        "chromatic-bound"
+      ],
+      "theorem": "four-color-from-combinatorial"
+    }
+  }
+}

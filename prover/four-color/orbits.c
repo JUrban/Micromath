@@ -184,7 +184,9 @@ static Theorem restriction(const Space*v,Symbol a){
   bound=apply(bound,bool_implications_conjoin(fn,all));
   bound=rewrite(bound,subset_right(logic_eq_symmetry(dom),fun_image(r)));
   Theorem onto=apply(truth(g,cardinal_truth(v->s,"finite-injective-endomorphism",r,Y)),bool_implications_conjoin(fr,bool_implications_conjoin(inj,bound)));
-  onto=align(onto,eq_value(fun_image(r),fun_domain(r)));
+  Symbol domain=fun_domain(r);
+  onto=align(onto,eq_value(fun_image(r),domain));
+  dom=align(dom,eq_value(domain,a));
   return logic_eq_transitive(onto,dom);
 }
 

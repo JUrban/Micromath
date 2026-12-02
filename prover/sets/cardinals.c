@@ -527,7 +527,7 @@ static Theorem bijection_preimage(Bijection f,Symbol z,Theorem member,Symbol *x)
   Theorem value=fol_object_congruence(shape,unary(boolean.P1,context.Bvar0));
   value=logic_eq_transitive(logic_and_right(origin),value);
   Theorem domain=fun_projection_member(f.g,e,false,logic_and_left(origin));
-  domain=logic_eq_rewrite(domain,logic_eq_argument(sets.In,logic_and_left(sizes),*x,true));
+  domain=fol_eq_rewrite_bounded(domain,logic_eq_argument(sets.In,logic_and_left(sizes),*x,true),NULL);
   value=matched(value,eq_value(z,fun_apply(f.g,*x)));
   return bool_implications_conjoin(domain,value);
 }

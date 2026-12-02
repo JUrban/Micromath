@@ -23,6 +23,14 @@
 #include "part-fit.h"
 #include "part-map.h"
 #include "discharge-count.h"
+
+Theorem four_color_occurrence_cone_fields(DefinitionState *,Symbol);
+Theorem four_color_occurrence_cone_node(DefinitionState *,Symbol);
+Theorem four_color_occurrence_cone_faces(DefinitionState *,Symbol);
+Theorem four_color_occurrence_cone_geometry(DefinitionState *,Symbol);
+Theorem four_color_occurrence_cone_component(DefinitionState *,Symbol);
+Theorem four_color_occurrence_cone_counts(DefinitionState *,Symbol);
+Theorem four_color_occurrence_cone_eligible(DefinitionState *,Symbol);
 #include "local-fit-count.h"
 #include "quiz-geometry.h"
 #include "quiz-support.h"
@@ -575,6 +583,14 @@ static Theorem build(void *data) {
     result=four_color_map_clamped_coloring(r->s,r->target,!strcmp(n,"map-coloring-clamped-value"));
   else if(!strcmp(n,"map-coloring-node")||!strcmp(n,"map-coloring-node-nonfixed"))
     result=four_color_node_coloring(r->s,n,r->target);
+  else if(!strcmp(n,"graph-chromatic-bound"))result=graph_chromatic_bound(r->s,r->target);
+  else if(!strcmp(n,"occurrence-cone-dual-fields"))result=four_color_occurrence_cone_fields(r->s,r->target);
+  else if(!strcmp(n,"occurrence-cone-dual-node"))result=four_color_occurrence_cone_node(r->s,r->target);
+  else if(!strcmp(n,"occurrence-cone-dual-faces"))result=four_color_occurrence_cone_faces(r->s,r->target);
+  else if(!strcmp(n,"occurrence-cone-dual-geometry"))result=four_color_occurrence_cone_geometry(r->s,r->target);
+  else if(!strcmp(n,"occurrence-cone-dual-component"))result=four_color_occurrence_cone_component(r->s,r->target);
+  else if(!strcmp(n,"occurrence-cone-dual-counts"))result=four_color_occurrence_cone_counts(r->s,r->target);
+  else if(!strcmp(n,"occurrence-cone-dual-eligible"))result=four_color_occurrence_cone_eligible(r->s,r->target);
   else if(!strncmp(n,"map-paired-coloring-",20))result=four_color_paired_coloring(r->s,n,r->target);
   else if(!strncmp(n,"map-paired-trace-",17))result=four_color_paired_trace(r->s,n,r->target);
   else if(!strcmp(n,"map-xor-coloring-value")||!strcmp(n,"map-xor-coloring"))

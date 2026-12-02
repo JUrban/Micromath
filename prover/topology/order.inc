@@ -297,6 +297,8 @@ Theorem topology_maximum_upper(Symbol a,Symbol b,Symbol c,Theorem ac,Theorem bc)
 
 Theorem topology_maximum_bound(Symbol a,Symbol b,bool second) {return max_bound(a,b,second);}
 
+Theorem topology_absolute_bound(Symbol a,bool negative) {return abs_bound(a,negative);}
+
 Theorem topology_zero_normalized(void){return zero_normalized();}
 
 Theorem topology_minimum_bound(Symbol a,Symbol b,bool second){return min_bound(a,b,second);}

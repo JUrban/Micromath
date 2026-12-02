@@ -40,6 +40,8 @@
 #include "prover/four-color/exclusion-catalog.h"
 #include "prover/four-color/covers.h"
 extern "C" {
+#include "prover/topology/theorems.h"
+Theorem topology_opened(Symbol,Symbol,Symbol);
 #include "definitions/four-color/occurrence-input.h"
 #include "definitions/four-color/reflection.h"
 #include "definitions/four-color/exclusion.h"
@@ -1023,7 +1025,8 @@ static bool audit_fixture_challenge(const FixtureChallenge& fixture,FILE* suppli
     same=same&&!ferror(supplied)&&!ferror(expected);
     return !fclose(expected)&&same;
 }
-static FILE* clean_challenge(const std::string& input,const std::string& output,const FixtureChallenge& fixture){
+static FILE* clean_challenge(const std::string& input,const std::string& output,const FixtureChallenge& fixture,
+                            const DefinitionChallenge* topological){
     namespace fs=std::filesystem;
     if(!fs::exists(output)||!fs::equivalent(input,output))
         fs::copy_file(input,output,fs::copy_options::overwrite_existing);
@@ -1033,16 +1036,33 @@ static FILE* clean_challenge(const std::string& input,const std::string& output,
     // kernel. Isolate that construction from the prover's kernel registry.
     pid_t audit=fork();
     theory_require(audit>=0,"start combinatorial challenge audit");
-    if(audit==0)_exit((fixture.active()?audit_fixture_challenge(fixture,source):
-                      four_color_audit_combinatorial_challenge(source))?0:1);
+    if(audit==0)_exit((topological?four_color_audit_one_universe_challenge(source,topological):
+                      fixture.active()?audit_fixture_challenge(fixture,source):four_color_audit_combinatorial_challenge(source))?0:1);
     int status=0;pid_t done;
     do {done=waitpid(audit,&status,0);} while(done<0&&errno==EINTR);
     theory_require(done==audit&&WIFEXITED(status)&&WEXITSTATUS(status)==0,
+                   topological?"expected the exact definitions-only one-universe topological challenge":
                    fixture.active()?"expected the definitions-only finitary fixture":
                                     "expected the definitions-only finitary four-color-combinatorial challenge");
     theory_require(fseek(source,0,SEEK_SET)==0,"rewind audited combinatorial challenge");
     return source;
 }
+
+/* Apply an ordinary kernel implication to its exact premise. Re-emit the
+ * resulting endpoint because a proof cache can return an earlier fact. */
+static Theorem finish_topological(Theorem implication,Theorem premise,Symbol target){
+    ThmBody given=*get_thm(premise);
+    fourcolor::FinalAssembly::exact(implication,term(boolean.Impl,given.f,target));
+    fourcolor::FinalAssembly::exact(premise,given.f);
+    Theorem applied=proof_equation(logic_close(logic_apply(logic_from_truth(boolean.True,implication),
+                                                          logic_from_truth(boolean.True,premise))));
+    fourcolor::FinalAssembly::exact(applied,target);
+    Theorem end=theory_scratch_reserve(4);
+    theory_require(rule_proj1(X,Y,end)&&rule_proj2(X,Y,end+1)&&rule_refl(boolean.True,end+2)&&
+        rule_substitute1(applied,end,end+1,end+2,end+3),"emit exact topological endpoint");
+    return end+3;
+}
+
 int main(int argc,char** argv){try{
     fourcolor::install_crash_diagnostics();
     TheoremMetadata metadata{};
@@ -1110,19 +1130,23 @@ int main(int argc,char** argv){try{
     theory_require(!degree_cap||!uniform_input.empty(),"degree cap needs uniform bound data");
     theory_require(final_presentations.empty()||presentation_path.empty(),"final assembly uses seven degree presentations");
     theory_require(!prefix_only||load_prefix.empty(),"--prefix-only and --load-prefix are mutually exclusive");
-    theory_require(target_profile.empty()||target_profile=="geometric"||target_profile=="combinatorial","four-color target profile");
+    bool topological_export=target_profile=="topological";
+    theory_require(target_profile.empty()||target_profile=="geometric"||target_profile=="combinatorial"||topological_export,"four-color target profile");
     theory_require(final_presentations.size()!=7||!target_profile.empty(),"select a four-color target profile");
     bool bounded_exclusion=!fixture.structure.empty();
-    theory_require(!fixture.active()||(target_profile.empty()&&final_presentations.empty()&&uniform_input.empty()&&presentation_path.empty()),
-                   "bounded finitary fixture expects one supplied challenge");
+    bool topological_fixture=topological_export&&bounded_exclusion;
+    theory_require(!fixture.active()||((target_profile.empty()||topological_fixture)&&final_presentations.empty()&&uniform_input.empty()&&presentation_path.empty()),
+                   "bounded fixture expects one supplied challenge");
+    theory_require(!topological_fixture||(fixture.bound.empty()&&fixture.degree.empty()&&fixture.uniform.empty()&&reflection_input.empty()),
+                   "bounded topological fixture expects one configuration exclusion");
     theory_require(fixture.degree.empty()||(!bounded_exclusion&&fixture.bound.empty()),"degree fixture has a single presentation");
     if(!fixture.uniform.empty()){
         theory_require(!bounded_exclusion&&fixture.degree.empty(),"uniform fixture has a single bound");
         degree_cap=true;uniform_input=fixture.uniform;
     }
     fixture.reflection=reflection_input;
-    combinatorial_export=target_profile=="combinatorial"||fixture.active();
-    theory_require(combinatorial_export==!clean_input.empty(),"finitary export requires --challenge FILE");
+    combinatorial_export=target_profile=="combinatorial"||topological_export||fixture.active();
+    theory_require(combinatorial_export==!clean_input.empty(),"ordinary export requires --challenge FILE");
     if(combinatorial_export){
         theory_require(semantic_batch&&load_prefix.empty()&&presentation_path.empty()&&
             (prefix_only||fixture.active()||final_presentations.size()==7),"combinatorial export expects the clean challenge and all seven degree inputs");
@@ -1181,12 +1205,17 @@ int main(int argc,char** argv){try{
     size_t prefix_kernel_slots=0;
     uint64_t finitary_startup=0;
     Symbol supplied_challenge=0;
+    const DefinitionChallenge* bridge=nullptr;
+    if(topological_export)bridge=jordan_challenge("four-color-from-combinatorial");
     fourcolor::shared_interfaces.enabled=true;
     if(combinatorial_export){
-        FILE* input=clean_challenge(clean_input,prefix+".umd",fixture);
+        const DefinitionChallenge* audited=topological_export?
+            (topological_fixture?bridge:four_color_challenge("four-color")):nullptr;
+        FILE* input=clean_challenge(clean_input,prefix+".umd",fixture,audited);
         if(prefix_only){
             theory_require(!fclose(input),"close audited combinatorial challenge");
-            std::cout<<"Audited definitions-only finitary combinatorial challenge\n";
+            std::cout<<(topological_export?"Audited exact ordinary one-universe topological challenge\n":
+                                            "Audited definitions-only finitary combinatorial challenge\n");
             return 0;
         }
         theory_require(prover_state_load(input,&metadata,AXIOMS_FINITARY),"attach audited combinatorial challenge");
@@ -1194,7 +1223,7 @@ int main(int argc,char** argv){try{
         supplied_challenge=metadata.roles.challenge;
         prefix_kernel_slots=theory_import_input_limit(get_thm_used_space());
         open_recording();
-        axioms_prove_metadata();
+        if(!topological_export)axioms_prove_metadata();
     }else{
         theory_require(init(),"batch kernel initialization");
         if(final_presentations.empty())axioms_init();
@@ -1209,6 +1238,16 @@ int main(int argc,char** argv){try{
         prover_library_attach(&metadata);
     }
     batch_library.state=prover_definitions_begin(&metadata);
+    Symbol bridge_symbol=topological_export?definition_require(batch_library.state,&bridge->recipe):0;
+    const std::string bridge_key=topological_export?
+        std::string("theorem.topology.")+bridge->name+strrchr(bridge->recipe.key,'.'):"";
+    if(bridge){
+        // Establish the bridge before preparing the native finitary consumers.
+        // On resume this preparation recreates the original symbol layout in
+        // the discard sink before loading the saved producer and proof stream.
+        (void)require_topology_theorem(batch_library.state,bridge);
+        axioms_prove_metadata();
+    }
     std::unique_ptr<fourcolor::FinalAssembly> final_assembly;
     if(!final_presentations.empty())final_assembly=std::make_unique<fourcolor::FinalAssembly>(
         batch_library.state,shared_consumer_schema,!combinatorial_export);
@@ -1253,6 +1292,7 @@ int main(int argc,char** argv){try{
         if(e->structure)structure_set_source_store(e->structure,&source_facts);
     }
     theory_require(manifest.eof()&&(!graphs.empty()||(bounded_exclusion&&!reflection_input.empty())),"nonempty batch manifest");
+    if(topological_export)theory_require(graphs.size()==(topological_fixture?1:633),"exact topological input configuration count");
     std::vector<FlipExperiment::Tree> tree;unsigned root=0;Symbol challenge=supplied_challenge;
     if(!combinatorial_export){
         root=graphs[0]->tree_build(tree,challenges,0,challenges.size());challenge=tree[root].symbol;
@@ -1331,10 +1371,11 @@ int main(int argc,char** argv){try{
         const char*names[]={"empty-interval","extend-interval","degree-cover","positive-hub-elimination","drawing-color-transport","Euler-positive-charge"};
         if(!combinatorial_export){
             for(unsigned i=0;i<laws.size();++i){ThmBody h=*get_thm(laws[i]);inventory<<names[i]<<' '<<h.out<<' '<<h.f<<' '<<h.x<<' '<<h.y<<'\n';}
-        }else theory_require(challenge==supplied_challenge,"exact combinatorial challenge symbol");
+        }else if(!topological_export)theory_require(challenge==supplied_challenge,"exact combinatorial challenge symbol");
         theory_require(bool(inventory),"write final mathematical inventory");
     }
     size_t fixed_assumptions=fourcolor::shared_interfaces.admissions.size();
+    if(topological_export)theory_require(!fixed_assumptions,"topological replay requires zero admissions");
     const size_t expected_fixed_assumptions=0;
     if(!presentation&&!uniform&&fixed_assumptions!=expected_fixed_assumptions)
         fprintf(stderr,"Shared admission inventory: expected %zu, got %zu\n",expected_fixed_assumptions,fixed_assumptions);
@@ -1361,6 +1402,7 @@ int main(int argc,char** argv){try{
     else finitary_startup=record_proof_input_steps();
     if(discard){
         stop_caches();
+        if(bridge)lemma_store_end();
         theory_require(record_proof_end()&&!fclose(discard),"finish resumed handle preparation");
     }
     fourcolor::CheckpointState checkpoint_state;
@@ -1373,6 +1415,12 @@ int main(int argc,char** argv){try{
     auto save_checkpoint=[&](unsigned stage){if(checkpoint){
         stop_caches();checkpoint_state.stage=stage;checkpoint->save(checkpoint_state,source_facts,*catalog);start_caches();
     }};
+    auto save_topological_premise=[&](Theorem premise){
+        if(topological_export&&checkpoint){
+            facts.push_back(theory_retain(premise));
+            save_checkpoint(10);
+        }
+    };
     auto restore_checkpoint=[&](){
         lemma_store_begin(&metadata,false);
         checkpoint->load(resume_env,checkpoint_state,source_facts,*catalog);
@@ -1480,11 +1528,17 @@ int main(int argc,char** argv){try{
             catch(const std::exception&e){throw std::runtime_error("degree "+std::to_string(5+i)+": "+e.what());}
             presentation_calls+=record_proof_input_steps()-before;
             structure_report(degree_proofs[i],false);structure_destroy(degree_proofs[i]);degree_proofs[i]=nullptr;
-            save_checkpoint(4+i);
+            if(!topological_export||i<6)save_checkpoint(4+i);
         }
-        before=record_proof_input_steps();result=final_assembly->finish(degree_facts,cap,final_presentations.size());
-        minimality_preparation=final_assembly->minimality_preparation;
-        final_calls=record_proof_input_steps()-before-minimality_preparation;
+        if(topological_export&&resume_env&&resume_stage==10){
+            result=facts.back();
+            fourcolor::FinalAssembly::exact(result,challenge);
+        }else{
+            before=record_proof_input_steps();result=final_assembly->finish(degree_facts,cap,final_presentations.size());
+            minimality_preparation=final_assembly->minimality_preparation;
+            final_calls=record_proof_input_steps()-before-minimality_preparation;
+            save_topological_premise(result);
+        }
         for(Theorem t:degree_facts)if(t)theory_release(t);
         theory_release(cap);
     }else if(presentation){
@@ -1513,11 +1567,16 @@ int main(int argc,char** argv){try{
         result=structure_prove(bound);
         structure_report(bound,false);structure_destroy(bound);
     }else if(bounded_exclusion){
-        Theorem end=theory_scratch_reserve(4);
-        theory_require(!facts.empty()&&rule_proj1(X,Y,end)&&rule_proj2(X,Y,end+1)&&
-            rule_refl(boolean.True,end+2)&&rule_substitute1(facts.back(),end,end+1,end+2,end+3),
-            "emit exact bounded configuration exclusion");
-        result=end+3;
+        if(topological_fixture&&resume_env&&resume_stage==10){
+            result=facts.back();
+        }else{
+            Theorem end=theory_scratch_reserve(4);
+            theory_require(!facts.empty()&&rule_proj1(X,Y,end)&&rule_proj2(X,Y,end+1)&&
+                rule_refl(boolean.True,end+2)&&rule_substitute1(facts.back(),end,end+1,end+2,end+3),
+                "emit exact bounded configuration exclusion");
+            result=end+3;
+            save_topological_premise(result);
+        }
     }else{
         if(checkpoint){
             Theorem tt=proof_as_application(proof_symm(bool_and_idempotent(boolean.True)),boolean.And,boolean.True,boolean.True);
@@ -1537,6 +1596,23 @@ int main(int argc,char** argv){try{
             result=end+3;
         }
     }
+    if(topological_export){
+        const ThmBody expected={boolean.True,bridge_symbol,X,Y};
+        Theorem fact=lemma_find(bridge_key.c_str(),&expected);
+        theory_require(fact!=0,"missing checked step-7 implication in producer checkpoint");
+        Symbol comb=require_combinatorial_four_color(batch_library.state);
+        Symbol public_challenge=definition_require(batch_library.state,&four_color_challenge("four-color")->recipe);
+        Theorem implication=proof_equation(proof_trans(proof_equation(fact),topology_opened(bridge_symbol,X,Y)));
+        fourcolor::FinalAssembly::exact(implication,term(boolean.Impl,comb,public_challenge));
+        // The small replay has the conditional theorem as its exact endpoint.
+        // Discharge the proved exclusion through the same application path.
+        if(topological_fixture)implication=proof_equation(logic_from_truth(get_thm(result)->f,fact));
+        else fourcolor::FinalAssembly::exact(result,comb);
+        size_t before=record_proof_input_steps();
+        result=finish_topological(implication,result,supplied_challenge);
+        final_calls+=record_proof_input_steps()-before;
+        challenge=supplied_challenge;
+    }
     ThmBody h=*get_thm(result);
     theory_require(h.out==boolean.True&&h.f==challenge&&h.x==X&&h.y==Y,"batch conjunction conclusion");
     uint64_t generated=record_proof_input_steps();theory_require(fourcolor::shared_interfaces.admissions.size()==fixed_assumptions,"no admissions during batch proving");theory_require(record_proof_end(),"batch export");checkpoint.reset();theory_require(!fclose(destination),"close batch export");
@@ -1545,6 +1621,7 @@ int main(int argc,char** argv){try{
         <<",\"prefix_kernel_slots\":"<<prefix_kernel_slots<<",\"streamed_preparation_calls\":"<<streamed_preparation_calls
         <<",\"finitary_startup_calls\":"<<checkpoint_state.startup_calls<<",\"finitary_assembly_preparation_calls\":"<<finitary_assembly_preparation
         <<",\"target\":\""<<(!fixture.degree.empty()?"degree-exclusion":!fixture.bound.empty()?"source-bound":
+            topological_fixture?"topological-conditional-fixture":topological_export?"topological":
             bounded_exclusion?"configuration-exclusion":combinatorial_export?"combinatorial":final_assembly?"geometric":"fixture")<<"\"}\n";
         theory_require(bool(assembly),"write presentation assembly report");}
     std::ofstream report(prefix+".json");report<<"{\"generated\":"<<generated<<",\"exported\":"<<record_proof_steps()<<",\"graphs\":"<<graph_count<<",\"shared_hits\":"<<fourcolor::shared_interfaces.hits<<",\"shared_entries\":"<<fourcolor::shared_interfaces.reductions.size()<<",\"rule_hits\":"<<fourcolor::shared_interfaces.rule_hits<<",\"rule_builds\":"<<fourcolor::shared_interfaces.rule_builds<<",\"count_hits\":"<<fourcolor::shared_interfaces.count_hits<<",\"admissions\":"<<fourcolor::shared_interfaces.admissions.size()<<",\"slots\":"<<get_thm_used_space()<<"}\n";

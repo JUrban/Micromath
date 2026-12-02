@@ -43,6 +43,7 @@ static Theorem arc_decomposition_nonflat(bool fixedImaginary) {
   Theorem fixed=topology_equal_chain(flat_coordinate(p,X,pm,flat),logic_eq_symmetry(flat_coordinate(q,X,qm,flat)));
   Theorem pc=topology_subset_member(p,traces[0],complexes,typed[0],members[0][0]),qc=topology_subset_member(q,traces[0],complexes,typed[0],members[0][1]);
   Theorem distinct=topology_implication("arc-endpoints-distinct",arcs[0],arcs[0],arcsGiven[0]);
+  distinct=topology_matched(distinct,unary(boolean.Not,eq_value(p,q)));
   Symbol a=observed_coordinate(!fixedImaginary,p),b=observed_coordinate(!fixedImaginary,q),same=eq_value(a,b),bad=term(boolean.And,g,same);
   Theorem equal=flat_points_equal(fixedImaginary,p,q,logic_weaken(bad,pc),logic_weaken(bad,qc),logic_weaken(bad,fixed),logic_and_right(logic_assume(bad)));
   Theorem ne=topology_negate_after_contradiction(logic_contradiction(equal,logic_weaken(bad,distinct),boolean.False));

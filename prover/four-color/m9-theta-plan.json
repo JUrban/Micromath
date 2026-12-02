@@ -1,0 +1,37 @@
+{
+  "family": "topology",
+  "target": "theta-component-misses-arm",
+  "nodes": {
+    "connected-closure-component": {
+      "contract": "prover/four-color/M9-Current.md#theta-closure-exclusion",
+      "theorem": "connected-closure-component",
+      "requires": []
+    },
+    "first-contact-restriction": {
+      "contract": "prover/four-color/M9-Current.md#theta-closure-exclusion",
+      "theorem": "first-contact-restriction",
+      "requires": []
+    },
+    "three-arcs-disjoint-star": {
+      "contract": "prover/four-color/M9-Current.md#theta-closure-exclusion",
+      "theorem": "three-arcs-disjoint-star",
+      "requires": []
+    },
+    "arc-split-interior": {
+      "contract": "prover/four-color/M9-Current.md#theta-closure-exclusion",
+      "theorem": "arc-split-interior",
+      "requires": []
+    },
+    "continuous-k33-obstruction": {
+      "contract": "prover/jordan/Interfaces.md#continuous-k33-obstruction-311",
+      "theorem": "continuous-k33-obstruction",
+      "requires": []
+    },
+    "theta-component-misses-arm": {
+      "contract": "prover/four-color/M9-Current.md#theta-closure-exclusion",
+      "theorem": "theta-component-misses-arm",
+      "requires": ["connected-closure-component", "first-contact-restriction",
+                   "three-arcs-disjoint-star", "arc-split-interior", "continuous-k33-obstruction"]
+    }
+  }
+}

@@ -36,15 +36,38 @@ static Symbol four_colors(DefinitionState *s) {
   Symbol successor=require_successor(s),two=definition_symbol(s,"set.Two");
   return E(U(successor,U(successor,R(two))));
 }
-GET(require_four_colors,"fourColors",0,four_colors)
-static Symbol four_coloring(DefinitionState *s) {
+Symbol require_four_colors(DefinitionState *s) {
+  /* Keep the established ordinal term used by the finite color certificates. */
+  static const DefinitionRecipe r={
+    "definition.graph.fourColors.v1",NULL,0,0,four_colors,NULL
+  };
+  return definition_require(s,&r);
+}
+static Symbol coloring(DefinitionState *s, const DefinitionExpr *colors,
+                       const DefinitionExpr *assignment) {
   Operations o=operations(s);
   Symbol simple=require_simple_graph(s),fn=require_function(s),domain=require_function_domain(s),
-         range=require_function_image(s),at=require_graph_apply(s),colors=require_four_colors(s),
+         range=require_function_image(s),at=require_graph_apply(s),
          upair=definition_symbol(s,"set.Upair");
-  const DefinitionExpr *u=P0(B),*v=P1(B),*c=L(R(Y));
+  const DefinitionExpr *u=P0(B),*v=P1(B),*c=L(assignment);
   Symbol proper=E(AI(IN(A(upair,u,v),L(V1)),NOT(EQ(A(at,c,u),A(at,c,v)))));
-  return E(AND(U(simple,R(X)),AND(U(fn,R(Y)),
-    AND(EQ(U(domain,R(Y)),V0),AND(SUBSET(U(range,R(Y)),R(colors)),R(proper))))));
+  return E(AND(U(simple,R(X)),AND(U(fn,assignment),
+    AND(EQ(U(domain,assignment),V0),AND(SUBSET(U(range,assignment),colors),R(proper))))));
+}
+static Symbol four_coloring(DefinitionState *s) {
+  Symbol colors=require_four_colors(s);
+  return coloring(s,R(colors),R(Y));
 }
 GET(require_four_coloring,"fourColoring",2,four_coloring)
+static Symbol graph_coloring(DefinitionState *s) {
+  Operations o=operations(s);
+  return coloring(s,P0(R(Y)),P1(R(Y)));
+}
+GET(require_graph_coloring,"graphColoring",2,graph_coloring)
+static Symbol chromatic_number(DefinitionState *s) {
+  Operations o=operations(s);
+  Symbol ordinal=require_ordinal(s),minimum=require_membership_minimum(s),
+         color=require_graph_coloring(s);
+  return E(U(minimum,AND(U(ordinal,B),EX(A(color,L(L(R(X))),PAIR(L(B),B))))));
+}
+GET(require_chromatic_number,"chromaticNumber",1,chromatic_number)

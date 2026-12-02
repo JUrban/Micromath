@@ -6,6 +6,17 @@ PROOF_DEBUG_CFLAGS ?= -O0 -g3 -Wall -Wextra
 PROOF_UNITS_topology = prover/topology/theorems.c prover/topology/support.c prover/topology/walk-lists.c prover/topology/coordinate-view.c prover/topology/component-separation.c prover/topology/separator-crossing.c prover/topology/sequence-order.c prover/topology/trapped.c prover/topology/bounded-region.c \
     prover/jordan/edge-traversal.c prover/jordan/edge-sets.c prover/jordan/edge-parity.c prover/jordan/simple-transforms.c prover/jordan/crosscuts.c prover/jordan/k33.c prover/jordan/embeddings.c prover/jordan/short-arms.c prover/jordan/arc-complement.c prover/jordan/arc-exterior.c prover/jordan/subarcs.c prover/topology/closed-cover.c prover/topology/component-count.c prover/topology/corridors.c prover/topology/rectilinear-joining.c prover/jordan/complementary-arcs.c prover/jordan/first-contact.c prover/jordan/square-boundary.c prover/jordan/annulus.c prover/jordan/accessibility.c prover/jordan/arc-surgery.c prover/jordan/outer-crosscut.c prover/jordan/two-crosscuts.c prover/jordan/five-arcs.c prover/jordan/five-arcs-k33.c prover/jordan/cycle-surgery.c prover/jordan/two-connected.c prover/jordan/frame-view.c prover/jordan/grid-integration.c prover/jordan/vertex-sides.c prover/jordan/boundary.c prover/jordan/finite-chains.c prover/jordan/uniform-grid.c prover/jordan/subdivision.c prover/jordan/curve-sampling.c prover/jordan/neighborhood-chain.c prover/jordan/filled-blocks.c prover/jordan/metric-family.c prover/jordan/sample-blocks.c prover/jordan/sample-grid.c prover/jordan/polygon-witness.c prover/jordan/crossings.c \
     prover/jordan/vertical-crossings.c prover/jordan/cyclic-parity.c prover/jordan/path-parity.c prover/jordan/edge-labels.c prover/jordan/row-traversal.c
+PROOF_UNITS_topology += prover/topology/oriented-lines.c
+PROOF_UNITS_topology += prover/topology/signed-segments.c
+PROOF_UNITS_topology += prover/topology/affine-clearance.c
+PROOF_UNITS_topology += prover/topology/local-separation.c
+PROOF_UNITS_topology += prover/jordan/theta.c
+PROOF_UNITS_topology += prover/jordan/theta-regions.c
+PROOF_UNITS_topology += prover/jordan/curve-chains.c
+PROOF_UNITS_topology += prover/jordan/drawn-paths.c
+PROOF_UNITS_topology += prover/graphs/vertex-paths.c
+PROOF_UNITS_topology += prover/jordan/ear-splice.c
+PROOF_UNITS_topology += prover/topology/regions.c
 PROOF_UNITS_cardinals = prover/sets/cardinals.c
 PROOF_UNITS_arithmetic = prover/arithmetic/theorems.c
 PROOF_UNITS_sets = prover/sets/theorems.c

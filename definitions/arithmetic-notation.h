@@ -5,4 +5,6 @@
  * removing arithmetic infixes inherited from other layers. */
 void definition_real_notation(TheoremMetadata *);
 void definition_complex_notation(TheoremMetadata *);
+/* Assign each available binary arithmetic operator its domain suffix. */
+void definition_typed_arithmetic_notation(TheoremMetadata *);
 #endif

@@ -23,6 +23,7 @@
 #include "structure.h"
 #include "encoding.h"
 #include "occurrence-input.h"
+#include "occurrence-cone.h"
 #include "semantic-input.h"
 #include "exclusion.h"
 #include "reflection.h"
@@ -973,6 +974,13 @@ static Symbol permutation_swap_law(DefinitionState *s,unsigned kind){
  const DefinitionExpr *same=EQ(A(orb,old,a),A(orb,old,b)),*joined=EQ(A(orb,next,a),A(orb,next,b));
  const DefinitionExpr *guard=AND(typed,AND(ends,equation));
  if(kind==0)return E(IMP(guard,AND(IMP(same,NOT(joined)),IMP(NOT(same),joined))));
+ if(kind==5){
+  Symbol graph=require_function_graph(s), ite=definition_symbol(s,"ite.Ite"),at=require_graph_apply(s);
+  const DefinitionExpr *stops=OR(EQ(B,L(a)),EQ(B,L(b)));
+  const DefinitionExpr *step=A(ite,stops,PAIR(B,A(at,L(p),B))),*stopped=A(graph,d,step);
+  return E(IMP(AND(guard,same),
+    EQ(A(orb,next,b),A(orb,PAIR(d,stopped),A(at,p,a)))));
+ }
  if(kind==1){
   const DefinitionExpr *x=P1(R(Y)),*op=A(orb,old,x),*oq=A(orb,next,x),*before=NOT(OR(IN(a,op),IN(b,op)));
   const DefinitionExpr *after=NOT(OR(IN(a,oq),IN(b,oq))),*match=EQ(op,oq);
@@ -996,6 +1004,7 @@ static Symbol permutation_swap_unaffected(DefinitionState *s){return permutation
 static Symbol permutation_swap_count(DefinitionState *s){return permutation_swap_law(s,2);}
 static Symbol permutation_swap_merged_orbit(DefinitionState *s){return permutation_swap_law(s,3);}
 static Symbol permutation_swap_merge_relation(DefinitionState *s){return permutation_swap_law(s,4);}
+static Symbol permutation_swap_split_orbit(DefinitionState *s){return permutation_swap_law(s,5);}
 
 static Symbol patch_partition(DefinitionState *s,bool overlap) {
  Operations o=operations(s);Symbol valid=four_color_patch_require(s,PATCH_VALID),
@@ -8736,11 +8745,27 @@ static Symbol part_fit_checked_rotation(DefinitionState *s){
   const DefinitionExpr *guard=AND(U(check,R(cert)),AND(EQ(U(len,front),cut),AND(EQ(U(len,box),U(len,old)),A(fit,box,old))));
   return E(IMP(guard,A(fit,rotated,newer)));
 }
+static Symbol graph_chromatic_bound(DefinitionState *s) {
+  Operations o=operations(s);
+  Symbol nat=require_natural(s),color=require_graph_coloring(s),
+    chromatic=require_chromatic_number(s),le=require_integer_le(s);
+  const DefinitionExpr *palette=P0(R(Y)),*size=U(chromatic,R(X));
+  return E(IMP(AND(U(nat,palette),A(color,R(X),R(Y))),
+    AND(U(nat,size),A(le,size,palette))));
+}
 static const DefinitionChallenge catalogue[]={
 #define CHALLENGE_V(n,desc,a,b,v) {n,desc,{"challenge.fourcolor.finite." n v,NULL,a,0,b,NULL}}
 #define CHALLENGE(n,desc,a,b) CHALLENGE_V(n,desc,a,b,".v1")
 #define CHALLENGE2(n,desc,a,b) CHALLENGE_V(n,desc,a,b,".v2")
  CHALLENGE("four-color-combinatorial","Every eligible finite map admits a face coloring",0,require_combinatorial_four_color),
+ CHALLENGE("graph-chromatic-bound","A graph coloring in a natural palette bounds the natural chromatic number",2,graph_chromatic_bound),
+ CHALLENGE("occurrence-cone-dual-fields","The dual occurrence cone is a finite map with the three stated steps",1,four_color_occurrence_cone_fields_body),
+ CHALLENGE("occurrence-cone-dual-node","The dual node orbit at an occurrence consists of its three triangle sides",2,four_color_occurrence_cone_node_body),
+ CHALLENGE("occurrence-cone-dual-faces","The dual face orbits at a base side and a rim side are the tagged primal node and face orbits",2,four_color_occurrence_cone_faces_body),
+ CHALLENGE("occurrence-cone-dual-geometry","A plain map with distinct node classes across edges has a plain, bridgeless and precubic occurrence dual",1,four_color_occurrence_cone_geometry_body),
+ CHALLENGE("occurrence-cone-dual-component","Each occurrence-cone component consists of all three sides over one original component",2,four_color_occurrence_cone_component_body),
+ CHALLENGE("occurrence-cone-dual-counts","The occurrence dual counts darts, triangle nodes, the two types of faces and components",1,four_color_occurrence_cone_counts_body),
+ CHALLENGE("occurrence-cone-dual-eligible","The occurrence dual of a loopless plain Euler-planar map is an eligible finite map",1,four_color_occurrence_cone_eligible_body),
  CHALLENGE("excluded-degree-interval-empty","The half-open degree interval with equal endpoints excludes all its degrees",2,four_color_empty_degree_interval_body),
  CHALLENGE("excluded-degree-interval-step","Exclusion of the upper degree extends an excluded half-open interval",2,four_color_extend_degree_interval_body),
  CHALLENGE("excluded-degree-cover","Inside and outside exclusions cover every degree",2,four_color_cover_degrees_body),
@@ -9619,6 +9644,7 @@ static const DefinitionChallenge catalogue[]={
  CHALLENGE("permutation-swap-merge-relation","After swapping successors from distinct orbits a point is reachable exactly by its old orbit or through the merged union",2,permutation_swap_merge_relation),
  CHALLENGE("permutation-swap-unaffected","Orbits avoiding both swapped points remain equal",2,permutation_swap_unaffected),
  CHALLENGE("permutation-swap-count","A successor swap increases or decreases the orbit count by one",2,permutation_swap_count),
+ CHALLENGE("permutation-swap-split-orbit","One new orbit after a same-orbit successor swap is the old successor segment stopped at the two cuts",2,permutation_swap_split_orbit),
  CHALLENGE("orbit-symmetric","Finite permutation reachability is symmetric",2,orbit_symmetric),
  CHALLENGE("orbit-equal","Two points in one finite permutation orbit have equal orbits",2,orbit_equal),
  CHALLENGE("orbit-predecessor","Every point of a finite permutation orbit has a predecessor in that orbit",2,orbit_predecessor),

@@ -292,25 +292,52 @@ static Theorem stopped_at_most_one(const StoppedOrbit *t,Theorem endB){
   return finish_negative(logic_or_cases(cases,impossible[0],impossible[1]),test);
 }
 
-static Theorem split_when_equal(const StoppedOrbit *t,Theorem same){
+static Theorem stopped_hits_second_cut(const StoppedOrbit *t,Theorem same){
   const SuccessorSwap *v=t->swap;
-  Symbol g=get_thm(same)->x,p=v->p[0],q=v->p[1],a=v->cut[0],b=v->cut[1];
-  Symbol ap=orbit(v,p,a),aq=orbit(v,q,a),bq=orbit(v,q,b);
+  Symbol g=get_thm(same)->x,p=v->p[0],a=v->cut[0],b=v->cut[1],ap=orbit(v,p,a);
   Symbol test=set_in(b,t->orbit),yes=both(g,test),no=both(g,neg(test));
   Theorem bIn=orbit_self(v,p,b,logic_weaken(no,v->typed[1]));
   bIn=move_set(bIn,logic_eq_symmetry(logic_weaken(no,same)),b);
   Theorem includes=old_in_stopped(t,logic_and_right(logic_assume(no)));
   Theorem fromOld=in_subset(ap,t->orbit,b,includes,bIn);
-  Theorem endB=logic_or_cases(truth(g,proof_symm(bool_or_complement(test))),logic_and_right(logic_assume(yes)),fromOld);
-  Theorem endA=stopped_at_most_one(t,endB);
+  return logic_or_cases(truth(g,proof_symm(bool_or_complement(test))),logic_and_right(logic_assume(yes)),fromOld);
+}
+
+static Theorem new_orbit_in_stopped(const StoppedOrbit *t,Theorem endB,Theorem endA){
+  const SuccessorSwap *v=t->swap;
+  Symbol g=get_thm(endB)->x,q=v->p[1],b=v->cut[1];
   Theorem next=move_point(logic_weaken(g,t->starts),logic_eq_symmetry(logic_weaken(g,v->atCuts[1])),t->orbit);
   Theorem closes=close_from_stop(t,1,absent_cut_rule(t,1,0,endA),cut_rule(t,1,1,next));
-  Theorem bSubset=orbit_least(v,q,b,t->orbit,t->subset,endB,closes);
+  return orbit_least(v,q,b,t->orbit,t->subset,endB,closes);
+}
+
+static Theorem split_when_equal(const StoppedOrbit *t,Theorem same){
+  const SuccessorSwap *v=t->swap;
+  Symbol g=get_thm(same)->x,q=v->p[1],a=v->cut[0],b=v->cut[1];
+  Symbol aq=orbit(v,q,a),bq=orbit(v,q,b);
+  Theorem endB=stopped_hits_second_cut(t,same);
+  Theorem endA=stopped_at_most_one(t,endB);
+  Theorem bSubset=new_orbit_in_stopped(t,endB,endA);
   Symbol equal=eq_value(aq,bq),bad=both(g,equal);
   Theorem member=orbit_self(v,q,a,logic_weaken(bad,v->typed[0]));
   Theorem shared=move_set(member,logic_and_right(logic_assume(bad)),a);
   Theorem root=in_subset(bq,t->orbit,a,bSubset,shared);
   return finish_negative(logic_contradiction(root,logic_weaken(bad,endA),boolean.False),equal);
+}
+
+static Theorem exact_split_orbit(const SuccessorSwap *v,Theorem same){
+  StoppedOrbit t=stopped_orbit(v);
+  Symbol g=get_thm(same)->x,q=v->p[1],b=v->cut[1],target=orbit(v,q,b);
+  Theorem endB=stopped_hits_second_cut(&t,same);
+  Theorem upper=new_orbit_in_stopped(&t,endB,stopped_at_most_one(&t,endB));
+  Theorem bIn=orbit_self(v,q,b,v->typed[1]);
+  Theorem closed=orbit_closed(v,q,b,v->carrierClosed[1]);
+  Theorem next=step_in(v,target,q,b,closed,bIn);
+  Theorem starts=move_point(next,v->atCuts[1],target);
+  Theorem subset=law(v,"orbit-subset",q,b,g);
+  Theorem stoppedClosed=close_under_stop(&t,1,target,subset,closed);
+  Theorem lower=orbit_least(v,t.graph,t.root,target,subset,starts,stoppedClosed);
+  return fol_rewrite(bool_implications_conjoin(upper,lower),set_extensionality(target,t.orbit));
 }
 
 static Theorem merge_when_distinct(const StoppedOrbit *t,Theorem distinct){
@@ -599,11 +626,12 @@ Theorem four_color_swap_orbits(DefinitionState *s,const char *name,Symbol target
   bool unchanged=!strcmp(name,"permutation-swap-unaffected");
   bool merged=!strcmp(name,"permutation-swap-merged-orbit");
   bool relation=!strcmp(name,"permutation-swap-merge-relation");
+  bool exactSplit=!strcmp(name,"permutation-swap-split-orbit");
   bool count=!strcmp(name,"permutation-swap-count"),split=!strcmp(name,"permutation-swap-orbits");
-  theory_require(unchanged||merged||relation||split||count,"unknown successor swap theorem");
+  theory_require(unchanged||merged||relation||split||exactSplit||count,"unknown successor swap theorem");
   const char *laws[]={"permutation-closed-carrier","orbit-subset","orbit-closed","orbit-least","orbit-self"};
   for(unsigned i=0;i<sizeof(laws)/sizeof(*laws);++i)(void)four_color_finitary_fact(s,laws[i],X,Y);
-  if(split){
+  if(split||exactSplit){
     const char *deps[]={"orbit-fixed-singleton","orbit-comparable-points","orbit-equal"};
     for(unsigned i=0;i<sizeof(deps)/sizeof(*deps);++i)(void)four_color_finitary_fact(s,deps[i],X,Y);
     (void)fun_graph_value(s,X,Y,X);
@@ -633,11 +661,12 @@ Theorem four_color_swap_orbits(DefinitionState *s,const char *name,Symbol target
   Theorem input=logic_assume(law.x);
   Theorem entries=relation?logic_and_left(input):input;
   SuccessorSwap v=successor_swap(s,unchanged||relation?p0(Y):Y,
-    (unchanged||merged||relation)?logic_and_left(entries):entries);
+    (unchanged||merged||relation||exactSplit)?logic_and_left(entries):entries);
   Theorem proof;
   if(unchanged)proof=swap_unaffected(&v,p1(Y),logic_and_right(input));
   else if(merged)proof=swap_merged_orbit(&v,logic_and_right(input));
   else if(relation)proof=swap_merge_relation(&v,p0(p1(Y)),p1(p1(Y)),logic_and_right(entries),logic_and_right(input));
+  else if(exactSplit)proof=exact_split_orbit(&v,logic_and_right(input));
   else if(count)proof=swap_family_count(&v);
   else proof=successor_swap_orbits(&v);
   Theorem result=fol_align_conclusion(proof,law.y);

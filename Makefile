@@ -9,6 +9,7 @@ PROGRAMS := definitions/number-demo prover/prove-rationals definitions/build-rat
 
 # Jordan statement bodies compile independently of the ordered registry.
 JORDAN_DEFINITIONS = build/definitions/jordan.o $(patsubst %.c,build/%.o,$(wildcard definitions/jordan/*.c))
+GRAPH_DRAWING_DEFINITIONS = build/definitions/graphs.o build/definitions/graph-paths.o build/definitions/four-color/four-color.o
 
 DEFINITION_CORE = build/definitions/definition.o build/definitions/auxiliary.o
 DEFINITIONS = $(DEFINITION_CORE) build/definitions/functions.o build/definitions/cantor-bernstein.o build/definitions/set-theory.o build/definitions/cardinals.o build/definitions/arithmetic.o build/definitions/numerals.o build/definitions/pairs.o build/definitions/rationals.o
@@ -248,7 +249,7 @@ check-complex: build-axioms definitions/build-complex-challenge prover/prove-com
 check: check-complex
 
 # Topology/Jordan challenge construction stays independent of prover code.
-definitions/build-jordan-challenge: build/definitions/lists.o build/kernel.o build/theorem-dump.o build/snapshot.o $(CONTINUUM_DEFINITIONS) build/definitions/complex.o build/definitions/plane-topology.o build/definitions/rectilinear.o build/definitions/grid.o $(JORDAN_DEFINITIONS) build/definitions/arithmetic-notation.o build/definitions/challenge-cli.o build/definitions/build-jordan-challenge.o
+definitions/build-jordan-challenge: build/definitions/lists.o build/kernel.o build/theorem-dump.o build/snapshot.o $(CONTINUUM_DEFINITIONS) build/definitions/complex.o build/definitions/plane-topology.o build/definitions/rectilinear.o build/definitions/grid.o $(JORDAN_DEFINITIONS) $(GRAPH_DRAWING_DEFINITIONS) build/definitions/arithmetic-notation.o build/definitions/challenge-cli.o build/definitions/build-jordan-challenge.o
 	$(CC) $(CFLAGS) $^ -o $@
 
 build/four-color/check-scans: $(COMMON) $(DEFINITIONS) build/definitions/cardinals.o build/prover/sets/cardinals.o build/prover/sets/theorems.o build/prover/arithmetic/theorems.o build/prover/lists/theorems.o build/definitions/lists.o build/definitions/graphs.o build/definitions/four-color/scans.o build/prover/four-color/scans.o build/prover/four-color/check-scans.o build/proof-stream.o build/proof-file.o build/prover/core/export.o build/prover/core/record.o
@@ -322,6 +323,7 @@ FOUR_COLOR_FINITARY_DEFINITIONS = build/definitions/boolean-support.o build/defi
 FOUR_COLOR_FINITARY_BASE = build/definitions/pairs.o $(DEFINITION_CORE) build/definitions/functions.o build/definitions/set-theory.o build/definitions/cardinals.o build/definitions/arithmetic.o build/definitions/lists.o build/definitions/graphs.o
 FOUR_COLOR_FINITARY_DEFINITIONS += build/definitions/four-color/snip.o build/definitions/four-color/sew.o build/definitions/four-color/replacements.o
 FOUR_COLOR_FINITARY_DEFINITIONS += build/definitions/four-color/spoke.o
+FOUR_COLOR_FINITARY_DEFINITIONS += build/definitions/four-color/occurrence-cone.o
 FOUR_COLOR_STRUCTURAL_PROOFS += build/definitions/boolean-support.o build/prover/four-color/color-words.o build/prover/four-color/support-coloring.o build/prover/sets/boolean-support.o build/prover/four-color/trace-laws.o build/prover/four-color/program-laws.o build/prover/four-color/interpreter-laws.o
 FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/trace-simulation.o build/prover/four-color/path-trace.o
 FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/theorems.o build/prover/four-color/contracts.o build/prover/four-color/embedding.o build/prover/four-color/kempe.o build/prover/four-color/matchings.o build/prover/four-color/color-constraints.o build/prover/four-color/color-bits.o
@@ -329,6 +331,8 @@ FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/scan-witness.o
 FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/orbits.o build/prover/four-color/map-foundation.o
 FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/map-transport.o
 FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/map-coloring.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/graphs/chromatic-bound.o
+FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/occurrence-cone.o
 FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/map-geometry.o
 FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/map-mirror.o
 FOUR_COLOR_STRUCTURAL_PROOFS += build/prover/four-color/ring-indices.o
@@ -444,7 +448,7 @@ check-four-color-finitary: definitions/build-list-challenge prover/prove-lists d
 	python3 tests/test-four-color-finitary.py
 check: check-four-color-finitary
 
-definitions/four-color/build-challenge: build/kernel.o build/theorem-dump.o build/snapshot.o $(CONTINUUM_DEFINITIONS) build/definitions/complex.o build/definitions/plane-topology.o build/definitions/graphs.o build/definitions/four-color/four-color.o build/definitions/challenge-cli.o build/definitions/four-color/build-challenge.o
+definitions/four-color/build-challenge: build/kernel.o build/theorem-dump.o build/snapshot.o $(CONTINUUM_DEFINITIONS) build/definitions/complex.o build/definitions/plane-topology.o build/definitions/graphs.o build/definitions/four-color/four-color.o build/definitions/arithmetic-notation.o build/definitions/challenge-cli.o build/definitions/four-color/build-challenge.o build/definitions/four-color/topological-audit.o build/axioms.o build/axiom-declarations.o
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
 
 build/tests/test-graph-definitions: build/kernel.o build/theorem-dump.o build/snapshot.o $(DEFINITION_CORE) build/definitions/functions.o build/definitions/set-theory.o build/definitions/pairs.o build/definitions/cardinals.o build/definitions/arithmetic.o build/definitions/graphs.o build/tests/test-graph-definitions.o
@@ -487,7 +491,7 @@ build/four-color/flip-certificate: build/prover/four-color/input-compiler.o buil
     build/definitions/graphs.o build/definitions/four-color/maps.o build/definitions/four-color/words.o build/definitions/four-color/diagrams.o build/definitions/four-color/bit-tuple.o build/definitions/four-color/extension-code.o build/definitions/four-color/interpreters.o build/definitions/four-color/masks.o build/definitions/four-color/matching-code.o build/definitions/four-color/decoded.o build/definitions/four-color/witnesses.o build/prover/four-color/experiment/extension-interface.o $(SAT_LRAT) build/sat/equality.o \
     build/proof-stream.o build/prover/core/export.o build/prover/core/record.o
 	@mkdir -p $(@D)
-	$(CXX) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
+	$(CXX) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -lgmp -o $@
 
 # Compile the separate demonstration checker without changing implementations/.
 build/four-color/independent-check: implementations/check.c
@@ -608,12 +612,14 @@ check-jordan-definitions: build-axioms print-dump definitions/build-jordan-chall
 	python3 tests/test-jordan-definitions.py
 check: check-jordan-definitions
 
-TOPOLOGY_PROVER_LIBRARY = build/definitions/lists.o build/prover/lists/theorems.o $(COMMON) $(CONTINUUM_DEFINITIONS) build/prover/sets/cardinals.o build/prover/sets/ranks.o build/prover/sets/universe-index.o build/prover/sets/number-sets.o build/prover/sets/theorems.o build/prover/arithmetic/theorems.o build/prover/rationals/theorems.o build/prover/sets/regularity.o build/prover/reals/theorems.o build/proof-stream.o build/proof-file.o build/prover/core/export.o build/prover/core/record.o build/prover/core/theory-cli.o build/definitions/complex.o build/prover/complex/theorems.o build/definitions/plane-topology.o build/definitions/rectilinear.o build/definitions/grid.o $(JORDAN_DEFINITIONS) $(PROOF_UNITS_topology:%.c=build/%.o)
+definitions/build-jordan-challenge: $(FOUR_COLOR_FINITARY_DEFINITIONS)
+
+TOPOLOGY_PROVER_LIBRARY = build/definitions/lists.o build/prover/lists/theorems.o $(COMMON) $(CONTINUUM_DEFINITIONS) build/prover/sets/cardinals.o build/prover/sets/ranks.o build/prover/sets/universe-index.o build/prover/sets/number-sets.o build/prover/sets/theorems.o build/prover/arithmetic/theorems.o build/prover/rationals/theorems.o build/prover/sets/regularity.o build/prover/reals/theorems.o build/proof-stream.o build/proof-file.o build/prover/core/export.o build/prover/core/record.o build/prover/core/theory-cli.o build/definitions/complex.o build/prover/complex/theorems.o build/definitions/plane-topology.o build/definitions/rectilinear.o build/definitions/grid.o $(JORDAN_DEFINITIONS) $(GRAPH_DRAWING_DEFINITIONS) $(FOUR_COLOR_FINITARY_DEFINITIONS) $(FOUR_COLOR_STRUCTURAL_PROOFS) $(PROOF_UNITS_topology:%.c=build/%.o)
 prover/prove-topology: $(TOPOLOGY_PROVER_LIBRARY) build/prover/prove-topology.o
-	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -lgmp -o $@
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -lgmp -lstdc++ -o $@
 
 build/tests/test-coordinate-view: $(TOPOLOGY_PROVER_LIBRARY) build/tests/test-coordinate-view.o
-	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -lgmp -o $@
+	$(CC) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -lgmp -lstdc++ -o $@
 
 .PHONY: check-coordinate-views
 check-coordinate-views: build/tests/test-coordinate-view build/tests/test-fol build-axioms
@@ -663,6 +669,8 @@ check-jordan-integration: definitions/build-jordan-challenge prover/prove-topolo
 
 .PHONY: check-jordan
 check-jordan: definitions/build-jordan-challenge prover/prove-topology build-axioms check-solution
+	python3 tests/test-m96-orientation.py
+	python3 tests/test-m9-ear-insertion.py
 	python3 tests/test-jordan-arcs.py --package jordan
 
 .PHONY: check-proof-inspect check-proof-dev
@@ -907,6 +915,10 @@ check-four-color-fold-stack: build/four-color/structure-certificate check-soluti
 
 # Includes host witness preparation, not just the proof exporter/checkers.
 four-color-replay-tools: build/four-color/bulk build/four-color/swap-cost build/four-color/family-blocks build/four-color/flip-certificate build/four-color/independent-check check-solution definitions/build-four-color-finitary-challenge sat/cadical/build/cadical
+four-color-topological-replay-tools: four-color-replay-tools definitions/four-color/build-challenge build-axioms print-dump
+check-four-color-topological-export: four-color-topological-replay-tools definitions/build-jordan-challenge
+	python3 tests/test-four-color-topological-export.py
+.PHONY: four-color-topological-replay-tools check-four-color-topological-export
 check-four-color-proposal-archive: four-color-replay-tools build/four-color/presentation-certificate
 	python3 tests/test-four-color-proposal-archive.py
 check-four-color-final-assembly: build/four-color/assembly-test build/four-color/independent-check check-solution
@@ -1001,6 +1013,7 @@ prover/prove-four-color-finitary: build/prover/four-color/color-bits.o
 definitions/build-four-color-finitary-challenge: build/definitions/four-color/color-constraints.o
 build/four-color/flip-certificate: build/definitions/four-color/color-constraints.o
 build/four-color/flip-certificate: $(FOUR_COLOR_FINITARY_DEFINITIONS)
+build/four-color/flip-certificate: $(TOPOLOGY_PROVER_LIBRARY) build/definitions/four-color/topological-audit.o
 build/four-color/flip-certificate: build/definitions/four-color/clean-challenge.o
 build/four-color/flip-certificate: build/prover/four-color/experiment/checkpoint.o build/proof-file.o
 build/four-color/flip-certificate: build/definitions/four-color/color-bits.o

@@ -1,4 +1,49 @@
-# Finitary combinatorial four-color replay
+# Ordinary four-color server replay
+
+## M9.8 Topological four-color theorem
+
+Use the M9 sources and the prepared M8 inputs. Copy the pinned references,
+all seven degree archives, the prepared cache and the old run's
+`prepared-inputs.json` and `run-inventory.json`. The old finitary proof
+journal has a different challenge identity. Start a new journal with input
+reuse. Build CaDiCaL first if the checkout needs it, following the
+[server layout instructions below](#updating-through-git-or-using-a-fresh-clone).
+
+```sh
+make -j4 four-color-topological-replay-tools
+./build-axioms --universes 1 build/four-color/one-universe.umd
+definitions/four-color/build-challenge four-color \
+  build/four-color/one-universe.umd build/four-color/topological.umd
+definitions/four-color/build-challenge --audit-topological build/four-color/topological.umd
+
+python3 prover/four-color/experiment/server-run.py prove --target topological \
+  --challenge build/four-color/topological.umd \
+  --reuse-inputs /path/to/old-m8-run --input-cache /path/to/prepared-cache \
+  --checkpoints --memory-mib 32768 --workspace-mib 262144 \
+  --output build/four-color/m9-server --check-inputs
+```
+
+Use the same command without `--check-inputs` for the production run. Preflight
+audits the exact definitions and axiom inventory and inspects all 633 cached
+configurations and the seven archives. The production exporter records the
+Step 7 bridge before retaining its first checkpoint. After the seven degree
+roots, stage 10 retains the proved combinatorial proposition. The exporter
+applies the bridge after that boundary and emits the public challenge as its
+last fact. Both C checkers consume the same stream from the original base.
+
+Resume only from a topological checkpoint with the same producer and proof
+windows. Keep the existing topological challenge, replace `--reuse-inputs`
+with `--resume-run build/four-color/m9-server`, and choose a new output
+directory. Both C checkers replay the saved prefix before the suffix.
+
+Keep `run-inventory.json`, `inputs.json`, `summary.json`, `fixed.assumptions`,
+both checker logs and the completed checkpoint journal. The summary records
+the challenge and proof hashes, generated and exported steps, streamed and
+compressed bytes, elapsed time and peak child RSS. `fixed.assumptions` and the
+consumer admission inventories must be empty. Use `extract-proof.py` on the
+topological checkpoint directory if a standalone certificate is needed.
+
+## M8 Finitary combinatorial four-color theorem
 
 The M8 target is `all M. mapEligible(M) => mapColorable(M)` for finite
 combinatorial maps. See [the implementation status](M8-Current.md) and
@@ -12,6 +57,12 @@ degree archives. Keep the existing prepared-input cache and the previous run's
 `prepared-inputs.json` and `run-inventory.json`. Both manifest and cache paths
 may point to the old checkout. Build the tools and the clean challenge locally
 on the server.
+
+The older experiment's input cache can be reused with its original manifests.
+M8 pins eleven more Coq reference files used for the M4.1 and M5 proof audits.
+Copy the added files into the server reference directory too. An older inventory
+can omit those additions. Every reference hash it recorded still has to match,
+and preflight checks the complete current set of reference files on disk.
 
 ```sh
 make -j4 four-color-replay-tools build-axioms print-dump
@@ -37,6 +88,13 @@ python3 prover/four-color/experiment/server-run.py prove --target combinatorial 
   --output build/four-color/m8-server --check-inputs
 ```
 
+`--workspace-mib` caps allocated space under the checkout, including prior runs.
+Check usage with `du -sh .` and filesystem availability with `df -h .`. The seven
+archives take about 1.09 GiB to unpack. Leave additional space for the new journal
+and two producer states. Large artifacts from earlier runs can be moved outside
+the checkout while retaining the two input manifests and the prepared cache.
+Use a larger workspace limit only when the filesystem has room for the run.
+
 The recording starts from the supplied challenge bytes. All mathematical
 preparation and computational proofs are emitted from that base. The
 checkpoint boundaries are shared mathematics (stage 0), all exclusions (1),
@@ -52,6 +110,49 @@ python3 prover/four-color/experiment/server-run.py prove --target combinatorial 
   --resume-run build/four-color/m8-server --input-cache /path/to/server-input-cache \
   --memory-mib 32768 --workspace-mib 65536 --output build/four-color/m8-resumed
 ```
+
+### Resume after the stage-2 provider failure
+
+If the run committed stage 2 and then hit a `fol_equal` binder mismatch while
+preparing the uniform charge cap, build in a clean checkout of the M8 provider
+fix at `061e943`. The server-setup Python and documentation updates can be
+applied there. The stage-2 audit checks the native source inventory, including
+the Makefile, so keep subsequent mathematical changes in their own checkout.
+Use the failed run's manifests, cache and journal from that run.
+
+```sh
+old_run=/path/to/old-checkout/build/four-color/m8-server-try2
+cache=/path/to/old-checkout/build/four-color/server-input-cache
+checkpoints="$old_run/checkpoints"
+
+read -r window_steps window_facts < <(python3 - "$checkpoints/latest.json" <<'PY'
+import json
+from pathlib import Path
+import sys
+
+state = json.loads(Path(sys.argv[1]).read_text())
+assert state['version'] == 2 and state['stage'] == 2
+print(state['identity']['window'], state['identity']['facts'])
+PY
+)
+resume=(prove --target combinatorial
+  --challenge build/four-color/combinatorial.umd
+  --resume-run "$old_run" --resume-stage2-provider-fix
+  --checkpoint-dir "$checkpoints" --input-cache "$cache"
+  --proof-window-steps "$window_steps" --proof-window-facts "$window_facts"
+  --memory-mib 32768 --workspace-mib 262144
+  --output build/four-color/m8-server-try3)
+python3 prover/four-color/experiment/server-run.py "${resume[@]}" --check-inputs
+```
+
+Run the same command without `--check-inputs` after preflight passes. The dry
+pass checks the challenge, prefix hash, producer migration, proof windows, cache
+and archives. Both C checkers replay the saved bytes before the new suffix. If the
+native source audit rejects the old inventory, use a checkout matching that
+inventory plus the audited fix, or start a fresh M8 journal with `--reuse-inputs`.
+Once a later stage is committed, resume normally with the rebuilt producer.
+
+### Check a completed replay
 
 Use the report directory of the successful run and its
 `checkpoint-location.json` to recover the certificate. Allow disk space

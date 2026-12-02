@@ -23,7 +23,10 @@ base = out / 'base.umd'
 run('./build-axioms', '--universes', '1', base)
 original = axioms(base)
 names = [line.split()[0] for line in run(builder, '--list').decode().splitlines()]
-assert len(names) == 1172 and 'jordan-curve' in names
+assert len(names) == 1276
+assert {'jordan-curve', 'jordan-crosscut-with-boundary-arcs', 'drawn-ear-insertion'} <= set(names)
+assert {'plane-side-reversal', 'plane-side-endpoints', 'plane-half-ball-connected'} <= set(names)
+assert not {'plane-polygonal-edge-and-turn', 'plane-polygonal-sides-joined', 'square-retained-turn'} & set(names)
 for name in names:
     dest, repeat = out / (name + '.umd'), out / 'repeat.umd'
     run(builder, name, base, dest)
@@ -95,6 +98,20 @@ two_components = run('./print-dump', '--math', out / 'jordan-two-path-components
 assert f'def (challenge X Y) = ((simpleClosedCurve X) => {witness})' in two_components
 consumer = run('./print-dump', '--math', out / 'jordan-from-path-components.umd').decode()
 assert f'def (challenge X Y) = (((simpleClosedCurve X) && {witness}) =>' in consumer
+
+# Both closure equalities must use the caller's component record. The local
+# corollary must preserve both mark orders and test the original curve trace.
+boundary = run('./print-dump', '--math', out / 'jordan-common-boundary.umd').decode()
+assert ('def (challenge X Y) = (((simpleClosedCurve X) && (twoComponentsC (cpxComplement (curveImage X)) Y)) '
+        '=> (((closureC Y0) = (Y0 ∪ (curveImage X))) && ((closureC Y1) = (Y1 ∪ (curveImage X)))))') in boundary
+for name, curve in (('jordan-transverse-separation', 'X'), ('jordan-transverse-separation-with-components', 'X0')):
+    dump = run('./print-dump', '--math', out / f'{name}.umd').decode()
+    statement = next(line for line in dump.splitlines() if line.startswith('def (challenge X Y)'))
+    trace = f'(curveImage {curve})'
+    assert f'(b0. (b0 ∈ {trace}) = ((planeSideValue (Y00, Y010) b0) = 0))' in statement
+    assert '(((0 < (planeSideValue (Y00, Y010) Y10)) && ((planeSideValue (Y00, Y010) Y11) < 0)) || (((planeSideValue (Y00, Y010) Y10) < 0) && (0 < (planeSideValue (Y00, Y010) Y11))))' in statement
+    assert statement.endswith(f'=> (not (pathJoinedC Y1 (cpxComplement {trace}))))')
+    assert (f'(twoComponentsC (cpxComplement {trace}) X1)' in statement) == (curve == 'X0')
 
 # Finite walks use n+1 vertices and include their start even when n=0.
 walk = run('./print-dump', '--math', out / 'zero-walk-valid.umd').decode()
@@ -233,7 +250,7 @@ text = run('./print-dump', '--math', out / 'jordan-curve.umd').decode()
 # Inspect the public semantic boundary and all alternated binder scopes.
 expected = [
     'def (mapRC X) = ((function X) && (((domain X) = reals) && ((funImage X) ⊆ complexes)))',
-    'def (continuousAtRC X Y) = allImpl (b0. (real b0) && (0 < b0)) (b0. existsAnd (b1. (real b1) && (0 < b1)) (b1. allImpl (b2. (real b2) && ((realAbs (b2 - Y)) < b1)) (b2. (cpxDistance (graphApply X b2) (graphApply X Y)) < b0)))',
+    'def (continuousAtRC X Y) = allImpl (b0. (real b0) && (0 < b0)) (b0. existsAnd (b1. (real b1) && (0 < b1)) (b1. allImpl (b2. (real b2) && ((realAbs (b2 - Y)) < b1)) (b2. (cpxMaxDist (graphApply X b2) (graphApply X Y)) < b0)))',
     'def (continuousRC X) = ((mapRC X) && (allImpl (b0. real b0) (b0. continuousAtRC X b0)))',
     'def (curveImage X) = image unitInterval (b0. graphApply X b0)',
     'def (openC X) = ((X ⊆ complexes) && (allImpl (b0. b0 ∈ X) (b0. existsAnd (b1. (real b1) && (0 < b1)) (b1. (cpxBall b0 b1) ⊆ X))))',
@@ -250,7 +267,7 @@ for line in expected:
 # the graph and both parameter projections must retain their intended scope.
 axis = run('./print-dump', '--math', out / 'nonexpansive-real-axis.umd').decode()
 assert 'def realAxisCurve = functionGraph reals (b0. toReal b0)' in axis
-assert 'def (nonexpansiveRC X) = ((mapRC X) && (allImpl (b0. (real b0_0) && (real b0_1)) (b0. (cpxDistance (graphApply X b0_0) (graphApply X b0_1)) <= (realAbs (b0_0 - b0_1)))))' in axis
+assert 'def (nonexpansiveRC X) = ((mapRC X) && (allImpl (b0. (real b0_0) && (real b0_1)) (b0. (cpxMaxDist (graphApply X b0_0) (graphApply X b0_1)) <= (realAbs (b0_0 - b0_1)))))' in axis
 
 interval = run('./print-dump', '--math', out / 'interval-supremum.umd').decode()
 assert 'def (realInterval X Y) = select reals (b0. (X <= b0) && (b0 <= Y))' in interval
@@ -282,16 +299,16 @@ for strength in ['0', 'w', 'V']:
 # Three nested binders: epsilon, delta, and a single pair of input points.
 # In particular, the last two bounds refer to delta and epsilon respectively.
 uniform = run('./print-dump', '--math', out / 'compact-uniform.umd').decode()
-assert 'def (uniformRC X Y) = ((mapRC X) && ((Y ⊆ reals) && (allImpl (b0. (real b0) && (0 < b0)) (b0. existsAnd (b1. (real b1) && (0 < b1)) (b1. allImpl (b2. ((b2_0 ∈ Y) && (b2_1 ∈ Y)) && ((realAbs (b2_0 - b2_1)) < b1)) (b2. (cpxDistance (graphApply X b2_0) (graphApply X b2_1)) < b0))))))' in uniform
+assert 'def (uniformRC X Y) = ((mapRC X) && ((Y ⊆ reals) && (allImpl (b0. (real b0) && (0 < b0)) (b0. existsAnd (b1. (real b1) && (0 < b1)) (b1. allImpl (b2. ((b2_0 ∈ Y) && (b2_1 ∈ Y)) && ((realAbs (b2_0 - b2_1)) < b1)) (b2. (cpxMaxDist (graphApply X b2_0) (graphApply X b2_1)) < b0))))))' in uniform
 assert 'def (challenge X Y) = (((continuousRC X) && ((Y ⊆ reals) && (compactC Y))) => (uniformRC X Y))' in uniform
 lower = run('./print-dump', '--math', out / 'finite-positive-lower-bound.umd').decode()
 assert 'def (challenge X Y) = (((finite X) && (allImpl (b0. b0 ∈ X) (b0. (real b0) && (0 < b0)))) => (existsAnd (b0. (real b0) && (0 < b0)) (b0. allImpl (b1. b1 ∈ X) (b1. b0 <= b1))))' in lower
 
 local = run('./print-dump', '--math', out / 'continuous-local-oscillation.umd').decode()
-assert 'def (challenge X Y) = (((continuousRC X) && ((real Y0) && ((real Y1) && (0 < Y1)))) => (existsAnd (b0. (real b0) && (0 < b0)) (b0. allImpl (b1. ((real b1_0) && (real b1_1)) && (((cpxDistance b1_0 Y0) < (b0 + b0)) && ((cpxDistance b1_1 Y0) < (b0 + b0)))) (b1. (cpxDistance (graphApply X b1_0) (graphApply X b1_1)) < Y1))))' in local
+assert 'def (challenge X Y) = (((continuousRC X) && ((real Y0) && ((real Y1) && (0 < Y1)))) => (existsAnd (b0. (real b0) && (0 < b0)) (b0. allImpl (b1. ((real b1_0) && (real b1_1)) && (((cpxMaxDist b1_0 Y0) < (b0 + b0)) && ((cpxMaxDist b1_1 Y0) < (b0 + b0)))) (b1. (cpxMaxDist (graphApply X b1_0) (graphApply X b1_1)) < Y1))))' in local
 
 separation = run('./print-dump', '--math', out / 'compact-closed-separation.umd').decode()
-assert 'def (metricSeparatedC X Y) = ((X ⊆ complexes) && ((Y ⊆ complexes) && (existsAnd (b0. (real b0) && (0 < b0)) (b0. allImpl (b1. (b1_0 ∈ X) && (b1_1 ∈ Y)) (b1. b0 <= (cpxDistance b1_0 b1_1))))))' in separation
+assert 'def (metricSeparatedC X Y) = ((X ⊆ complexes) && ((Y ⊆ complexes) && (existsAnd (b0. (real b0) && (0 < b0)) (b0. allImpl (b1. (b1_0 ∈ X) && (b1_1 ∈ Y)) (b1. b0 <= (cpxMaxDist b1_0 b1_1))))))' in separation
 assert 'def (challenge X Y) = (((compactC X) && ((closedC Y) && (disjoint X Y))) => (metricSeparatedC X Y))' in separation
 cover_radius = run('./print-dump', '--math', out / 'compact-ball-cover-radius.umd').decode()
 assert 'def (challenge X Y) = (((compactC X) && ((X ⊆ (bigunion (image Y (b0. cpxBall b0_0 b0_1)))) && (allImpl (b0. b0 ∈ Y) (b0. (real b0_1) && (0 < b0_1))))) => (exists (b0. ((real b0_0) && (0 < b0_0)) && (((finite b0_1) && ((b0_1 ⊆ Y) && (X ⊆ (bigunion (image b0_1 (b1. cpxBall b1_0 b1_1)))))) && (allImpl (b1. b1 ∈ b0_1) (b1. b0_0 <= b1_1))))))' in cover_radius
@@ -1401,9 +1418,9 @@ sample = run('./print-dump', '--math', out / 'sample-grid-block.umd').decode()
 assert 'def (sampleGridAdmissibleC X Y) = ((real Y1) && ((0 < Y1) && (X ∈ (closedRectangleC Y00 Y01))))' in sample
 assert sample.splitlines()[-1].startswith('def (challenge X Y) = ((sampleGridAdmissibleC X Y) => ')
 assert '((cpxBall X Y1) ⊆ (sampleGridFilledC X Y))' in sample.splitlines()[-1]
-assert '(allImpl (b0. b0 ∈ (bigunion (sampleGridBlockC X Y))) (b0. (cpxDistance b0 X) <= (Y1 + Y1)))' in sample.splitlines()[-1]
+assert '(allImpl (b0. b0 ∈ (bigunion (sampleGridBlockC X Y))) (b0. (cpxMaxDist b0 X) <= (Y1 + Y1)))' in sample.splitlines()[-1]
 overlap = run('./print-dump', '--math', out / 'sample-grid-overlap.umd').decode().splitlines()[-1]
-assert '((cpxDistance X0 X1) < Y1)' in overlap
+assert '((cpxMaxDist X0 X1) < Y1)' in overlap
 assert '(not (((sampleGridBlockC X0 Y) ∩ (sampleGridBlockC X1 Y)) = 0))' in overlap
 assert 'exists' not in overlap and 'sampleGridFilled' not in overlap
 

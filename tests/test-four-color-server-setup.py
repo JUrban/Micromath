@@ -1,5 +1,6 @@
 """Relocated server inputs and concise, nonduplicated CLI errors; no proof search."""
 import importlib.util
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -33,6 +34,18 @@ def rejected(call, *messages):
 
 
 preflight = module('server-preflight')
+checkpoints = module('checkpoint-journal')
+producer = 'a' * 64
+stage2 = dict(version=2, stage=2, identity=dict(producer_sha256=producer))
+native_before = {name: dict(sha256=pair[0]) for name, pair in checkpoints.STAGE2_SOURCE_EDITS.items()}
+native_after = {name: dict(sha256=pair[1]) for name, pair in checkpoints.STAGE2_SOURCE_EDITS.items()}
+previous = dict(sources=native_before, binaries={'build/four-color/flip-certificate': {'sha256': producer}})
+assert checkpoints.stage2_provider_predecessor(stage2, previous, native_after) == producer
+rejected(lambda: checkpoints.stage2_provider_predecessor(dict(stage2, stage=1), previous, native_after), 'stage-2 checkpoint')
+rejected(lambda: checkpoints.stage2_provider_predecessor(dict(stage2, identity={}), previous, native_after), 'run inventory')
+rejected(lambda: checkpoints.stage2_provider_predecessor(stage2, previous,
+         dict(native_after, **{'kernel.c': {'sha256': 'changed'}})), 'kernel.c')
+
 with tempfile.TemporaryDirectory(prefix='four-color-server-setup-') as temporary:
     root = Path(temporary); base = root / 'build/four-color'
     pins = root / 'prover/four-color/data/reference.sha256'
@@ -69,6 +82,9 @@ with tempfile.TemporaryDirectory(prefix='four-color-server-setup-') as temporary
         for name in inputs:
             (entry / name).write_text('x')
     assert preflight.check(root, 'prove', reuse=old, cache=cache) == 633
+    pins.write_text(pins.read_text()+'audit-pin hypermap.v\n')
+    (base / 'reference/hypermap.v').touch()
+    assert preflight.check(root, 'prove', reuse=old, cache=cache) == 633
     folders = [cache / identity / 'cf001' / name for name in ('witness', 'diagram', 'lrat', 'structure')]
     witness, diagram, _, structure = folders
     witness.write_text('MMFLIP1 6 14\n')
@@ -86,6 +102,26 @@ with tempfile.TemporaryDirectory(prefix='four-color-server-setup-') as temporary
     write(journal / 'latest.json', dict(chunks=[], state_files=[{'name': 'stage-4/kernel.zst'}]))
     rejected(lambda: preflight.check(root, 'prove', checkpoint=journal, resume=True),
              'prefix.umd', 'stage-4/kernel.zst')
+    prefix = b'audited input snapshot'
+    (journal / 'prefix.umd').write_bytes(prefix)
+    digest = hashlib.sha256(prefix).hexdigest()
+    latest = dict(version=2, prefix_sha256=digest, identity=dict(
+        target='combinatorial', fragment='finitary', challenge_sha256=digest,
+        producer_sha256=producer, window=65536, facts='262144'))
+    preflight.check_resume_profile(journal, latest, digest, producer, 65536, 262144)
+    rejected(lambda: preflight.check_resume_profile(journal, latest, digest, producer, 65536, 262144, 'topological'),
+             'Checkpoint target')
+    one_universe = dict(latest, identity=dict(latest['identity'], target='topological', fragment='universes:1'))
+    preflight.check_resume_profile(journal, one_universe, digest, producer, 65536, 262144, 'topological')
+    rejected(lambda: preflight.check_resume_profile(journal, latest, digest, producer, 1, 262144),
+             '--proof-window-steps', '65536')
+    rejected(lambda: preflight.check_resume_profile(journal, latest, digest, producer, 65536, 1),
+             '--proof-window-facts', '262144')
+    rejected(lambda: preflight.check_resume_profile(journal, latest, 'wrong', producer, 65536, 262144),
+             'clean challenge')
+    (journal / 'prefix.umd').write_bytes(prefix.replace(b'input', b'other'))
+    rejected(lambda: preflight.check_resume_profile(journal, latest, digest, producer, 65536, 262144),
+             'original challenge changed')
 
     # Deep subprocess wrappers must print the cause once, never thousands of
     # arguments or repeated CalledProcessError tracebacks.

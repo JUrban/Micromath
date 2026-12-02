@@ -191,12 +191,24 @@ static Theorem (*derivation(const char *name))(void) {
   if((found=topology_two_crosscuts_derivation(name)))return found;
   if((found=topology_five_arcs_derivation(name)))return found;
   if((found=topology_five_arcs_k33_derivation(name)))return found;
+  if((found=topology_theta_derivation(name)))return found;
+  if((found=topology_theta_regions_derivation(name)))return found;
+  if((found=topology_regions_derivation(name)))return found;
+  if((found=topology_curve_chains_derivation(name)))return found;
+  if((found=topology_drawn_paths_derivation(name)))return found;
+  if((found=topology_drawn_finitary_derivation(name)))return found;
+  if((found=topology_ear_splice_derivation(name)))return found;
   if((found=topology_component_count_derivation(name)))return found;
+  if((found=topology_local_separation_derivation(name)))return found;
+  if((found=topology_graph_paths_derivation(name)))return found;
   if((found=topology_square_boundary_derivation(name)))return found;
   if((found=topology_annulus_derivation(name)))return found;
   if((found=topology_first_contact_derivation(name)))return found;
   if((found=topology_complementary_arcs_derivation(name)))return found;
   if((found=topology_subarcs_derivation(name)))return found;
+  if((found=topology_affine_clearance_derivation(name)))return found;
+  if((found=topology_oriented_lines_derivation(name)))return found;
+  if((found=topology_signed_segments_derivation(name)))return found;
   if((found=topology_arc_exterior_derivation(name)))return found;
   if((found=topology_arc_complement_derivation(name)))return found;
   if((found=topology_two_connected_derivation(name)))return found;
@@ -869,14 +881,21 @@ typedef struct {DefinitionState *topology_state;const DefinitionChallenge *chall
 static Theorem build(void *data) {
   Request *r=data;DefinitionState *prior=topology_state;topology_state=r->topology_state;
   axioms_prove_metadata();
-  /* Establish the existing algebra interfaces before scoped folding. */
-  require_real_theorem(topology_state,real_challenge("real-normalize-valid"));
-  Symbol abs=require_real_abs(topology_state),distance=require_plane_distance(topology_state);
-  fol_prove_unary(abs);proof_recipes_add_constructor(abs);proof_recipes_add_constructor(distance);
-  Symbol ops[]={require_real_max(topology_state),require_real_le(topology_state),require_real_neg(topology_state),require_real_add(topology_state),require_real_sub(topology_state),require_to_real(topology_state)};
-  for(unsigned i=0;i<6;++i)proof_recipes_add_constructor(ops[i]);
+  TopologyDerivation prove=topology_graph_paths_derivation(r->challenge->name);
+  if (!prove) prove=topology_drawn_finitary_derivation(r->challenge->name);
+  if (!prove && !strcmp(r->challenge->name,"single-tail-fiber-swap"))
+    prove=topology_ear_splice_derivation(r->challenge->name);
+  if (!prove) {
+    /* Establish the real algebra interfaces before scoped folding. */
+    require_real_theorem(topology_state,real_challenge("real-normalize-valid"));
+    Symbol abs=require_real_abs(topology_state),distance=require_plane_distance(topology_state);
+    fol_prove_unary(abs);proof_recipes_add_constructor(abs);proof_recipes_add_constructor(distance);
+    Symbol ops[]={require_real_max(topology_state),require_real_le(topology_state),require_real_neg(topology_state),require_real_add(topology_state),require_real_sub(topology_state),require_to_real(topology_state)};
+    for(unsigned i=0;i<6;++i)proof_recipes_add_constructor(ops[i]);
+    prove=derivation(r->challenge->name);
+  }
   proof_profile_enter(r->challenge->name);
-  Theorem t=proof_equation(derivation(r->challenge->name)());
+  Theorem t=proof_equation(prove());
   Theorem target=topology_opened(r->symbol,X,Y);t=topology_chain(t,fol_equal(get_thm(t)->f,get_thm(target)->f));
   t=topology_chain(t,proof_symm(target));proof_profile_leave();topology_state=prior;return t;
 }
@@ -895,6 +914,7 @@ Theorem topology_distance_coordinates(Symbol a,Symbol b){return distance_coordin
 
 /* Shared arithmetic/graph interfaces for separately compiled curve calculus. */
 Theorem topology_minimum_lower(Symbol a,Symbol b,Symbol c,Theorem ca,Theorem cb){return min_lower(a,b,c,ca,cb);}
+Theorem topology_minimum_strict_lower(Symbol c,Symbol a,Symbol b,Theorem ca,Theorem cb){return min_lower_strict(c,a,b,ca,cb);}
 Theorem topology_absolute_nonnegative(Symbol x){return abs_nonnegative(x);}
 Theorem topology_absolute_triangle(Symbol a,Symbol b){return abs_triangle(a,b);}
 Theorem topology_sum_order(Symbol a,Symbol b,Symbol c,Symbol d,Theorem ab,Theorem cd){return sum_order(a,b,c,d,ab,cd);}

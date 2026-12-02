@@ -8,4 +8,6 @@ Symbol require_planar_graph(DefinitionState *);
 Symbol require_finite_planar_graph(DefinitionState *);
 const DefinitionChallenge *four_color_challenges(size_t *);
 const DefinitionChallenge *four_color_challenge(const char *);
+/* Exact definitions-only inventory from the ordinary one-universe base. */
+bool four_color_audit_one_universe_challenge(FILE *,const DefinitionChallenge *);
 #endif

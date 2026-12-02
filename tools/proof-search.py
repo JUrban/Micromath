@@ -129,7 +129,7 @@ def make_index(root=ROOT):
         for path in roots:
             visit(family, path)
     for path in sources:
-        if path.startswith(('prover/topology/', 'prover/jordan/')) and path.endswith('.c'):
+        if path.startswith(('prover/topology/', 'prover/jordan/', 'prover/graphs/')) and path.endswith('.c'):
             visit('topology', path)
 
     functions = defaultdict(list)

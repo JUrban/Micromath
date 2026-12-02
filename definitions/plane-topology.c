@@ -34,7 +34,13 @@ static Symbol plane_distance(DefinitionState *s) {
   const DefinitionExpr *d=A(sub,R(X),R(Y));
   return E(A(max,U(abs,U(re,d)),U(abs,U(im,d))));
 }
-GET(require_plane_distance,"cpxDistance",2,plane_distance)
+Symbol require_plane_distance(DefinitionState *s) {
+  definition_require_universe(s);
+  static const DefinitionRecipe r={
+    "definition.topology.cpxDistance.v1","cpxMaxDist",2,0,plane_distance,NULL
+  };
+  return definition_require(s,&r);
+}
 static Symbol plane_ball(DefinitionState *s) {
   Operations o=operations(s);
   Symbol select=require_select(s),c=require_complex_set(s),d=require_plane_distance(s),lt=require_real_less(s);

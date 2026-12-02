@@ -62,12 +62,29 @@ def catalog_layouts(catalog):
     return layouts
 
 
+def check_resume_profile(checkpoint, latest, challenge_sha256, producer_sha256, window_steps, window_facts,
+                         target='combinatorial'):
+    identity = latest.get('identity') or {}
+    actual = (identity.get('target'), identity.get('fragment'),
+              identity.get('challenge_sha256'), identity.get('producer_sha256'))
+    fragment = 'universes:1' if target == 'topological' else 'finitary'
+    if latest.get('version') != 2 or actual != (target, fragment, challenge_sha256, producer_sha256):
+        raise ValueError('Checkpoint target, clean challenge or producer changed. Reuse its input cache for a fresh recording.')
+    for flag, saved, selected in (
+            ('--proof-window-steps', identity.get('window'), window_steps),
+            ('--proof-window-facts', identity.get('facts'), str(window_facts) if window_facts is not None else None)):
+        if selected is not None and saved != selected:
+            raise ValueError(f'Checkpoint {flag} is {saved!r}; use the original proof window settings.')
+    module('checkpoint-journal').verify_prefix(checkpoint, latest.get('prefix_sha256'), identity)
+
+
 def check(root, mode, *, reuse=None, cache=None, checkpoint=None, resume=False,
-          load_prefix=None, target=None, challenge=None, stage2_provider_fix=False):
+          load_prefix=None, target=None, challenge=None, stage2_provider_fix=False,
+          window_steps=None, window_facts=None):
     root = Path(root)
     base = root / 'build/four-color'
     problems = []
-    finitary = target == 'combinatorial'
+    ordinary = target in ('combinatorial', 'topological')
 
     def require(paths, advice):
         missing = [str(path) for path in paths if not path.is_file()]
@@ -100,12 +117,15 @@ def check(root, mode, *, reuse=None, cache=None, checkpoint=None, resume=False,
     if load_prefix:
         require([Path(load_prefix)], '--load-prefix file is missing:')
     layouts = None
-    if finitary:
-        builder = root / 'definitions/build-four-color-finitary-challenge'
+    if ordinary:
+        build, flag = (('definitions/four-color/build-challenge', '--audit-topological')
+                       if target == 'topological' else
+                       ('definitions/build-four-color-finitary-challenge', '--audit-combinatorial'))
+        builder = root / build
         if challenge is None:
-            problems.append('Supply the definitions-only finitary --challenge FILE.')
-        elif require([builder, Path(challenge)], 'Build the finitary challenge builder and supply --challenge FILE. Missing:'):
-            audit = subprocess.run([builder, '--audit-combinatorial', challenge],
+            problems.append('Supply the definitions-only ordinary --challenge FILE.')
+        elif require([builder, Path(challenge)], 'Build the ordinary challenge builder and supply --challenge FILE. Missing:'):
+            audit = subprocess.run([builder, flag, challenge],
                                    capture_output=True, text=True, timeout=30)
             if audit.returncode:
                 problems.append(audit.stderr.strip())
@@ -128,18 +148,18 @@ def check(root, mode, *, reuse=None, cache=None, checkpoint=None, resume=False,
                 paths = [Path(checkpoint) / 'prefix.umd']
                 for key in ('chunks', 'state_files', 'reports'):
                     paths += [Path(checkpoint) / row['name'] for row in value.get(key, [])]
-                require(paths, 'Checkpoint is incomplete. Copy the entire directory; missing:')
-                if finitary and challenge and Path(challenge).is_file() and (base / 'flip-certificate').is_file():
-                    identity = value.get('identity') or {}
+                complete = require(paths, 'Checkpoint is incomplete. Copy the entire directory; missing:')
+                if complete and ordinary and challenge and Path(challenge).is_file() and (base / 'flip-certificate').is_file():
                     digest = module('input-cache').digest
                     producer = digest(base / 'flip-certificate')
                     if stage2_provider_fix:
                         old_inventory = read_json(Path(reuse) / 'run-inventory.json')
                         sources = module('run-inventory').source_inventory(root)
                         producer = module('checkpoint-journal').stage2_provider_predecessor(value, old_inventory, sources)
-                    if value.get('version') != 2 or (identity.get('target'), identity.get('fragment'), identity.get('challenge_sha256'),
-                        identity.get('producer_sha256')) != ('combinatorial', 'finitary', digest(challenge), producer):
-                        problems.append('Checkpoint target, clean challenge or producer changed. Reuse its input cache for a fresh recording.')
+                    try:
+                        check_resume_profile(Path(checkpoint), value, digest(challenge), producer, window_steps, window_facts, target)
+                    except ValueError as error:
+                        problems.append(str(error))
     count = 0
     if reuse:
         reuse = Path(reuse)
@@ -162,7 +182,7 @@ def check(root, mode, *, reuse=None, cache=None, checkpoint=None, resume=False,
                     elif label != 'entry.json' and path.stat().st_size != row['inputs'][label]['bytes']:
                         wrong.append(str(path))
                         available = False
-                if finitary and available:
+                if ordinary and available:
                     try:
                         paths, _ = helper.validate(cache, row['identity'], name, expected=row['inputs'])
                         layout = native_layout(paths)

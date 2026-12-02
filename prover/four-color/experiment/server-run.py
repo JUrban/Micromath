@@ -22,8 +22,8 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('mode',choices=('inventory','bounds','prefix','prove'))
     p.add_argument('--output',type=Path,required=True)
-    p.add_argument('--target',choices=('combinatorial','geometric'))
-    p.add_argument('--challenge',type=Path,help='supplied definitions-only finitary combinatorial challenge')
+    p.add_argument('--target',choices=('combinatorial','topological','geometric'))
+    p.add_argument('--challenge',type=Path,help='supplied definitions-only ordinary challenge')
     p.add_argument('--load-prefix',type=Path)
     p.add_argument('--memory-mib',type=int,default=16384,help='per child, not total machine memory')
     p.add_argument('--seconds',type=int,default=86400,help='per preparation/replay subprocess')
@@ -38,9 +38,10 @@ def main():
     p.add_argument('--input-cache',type=Path,default=BASE/'server-input-cache')
     p.add_argument('--reuse-inputs',type=Path,help='reuse all hash-checked untrusted inputs from this run, even after code fixes; never regenerate missing inputs')
     a=p.parse_args()
-    if a.mode in ('prefix','prove') and not a.target:p.error('select --target combinatorial or --target geometric')
-    if (a.target=='combinatorial')!=bool(a.challenge):p.error('--target combinatorial requires --challenge FILE')
-    if a.target=='combinatorial' and (a.load_prefix or a.mode=='bounds'):p.error('combinatorial replay takes a clean challenge, with no experimental prefix')
+    ordinary=a.target in ('combinatorial','topological')
+    if a.mode in ('prefix','prove') and not a.target:p.error('select a four-color target')
+    if ordinary!=bool(a.challenge):p.error('ordinary replay requires --challenge FILE')
+    if ordinary and (a.load_prefix or a.mode=='bounds'):p.error('ordinary replay takes a clean challenge')
     if min(a.memory_mib,a.seconds,a.workspace_mib)<=0 or a.proof_window_steps<0:p.error('invalid resource limit')
     if a.load_prefix and a.mode!='prove':p.error('--load-prefix requires prove')
     if a.reuse_inputs and a.mode not in ('prefix','prove'):p.error('--reuse-inputs requires prefix or prove')
@@ -61,18 +62,19 @@ def main():
             checkpoint_dir=Path(module('server-preflight').read_json(pointer)['directory'])
     else:checkpoint_dir=a.output.resolve()/'checkpoints'
     if a.checkpoint_dir:checkpoint_dir=a.checkpoint_dir.resolve()
-    if a.target=='combinatorial' and a.mode in ('prefix','prove') and not a.reuse_inputs:
-        p.error('combinatorial replay requires --reuse-inputs or --resume-run')
-    if a.target=='combinatorial' and a.mode=='prove' and not a.proof_window_steps:
-        p.error('combinatorial replay requires a positive proof window')
+    if ordinary and a.mode in ('prefix','prove') and not a.reuse_inputs:
+        p.error('ordinary replay requires --reuse-inputs or --resume-run')
+    if ordinary and a.mode=='prove' and not a.proof_window_steps:
+        p.error('ordinary replay requires a positive proof window')
     if a.output.exists():p.error(f'output directory already exists: {a.output}; choose a new output directory')
     count=module('server-preflight').check(ROOT,a.mode,reuse=a.reuse_inputs,cache=a.input_cache,
         checkpoint=checkpoint_dir if a.checkpoints or a.resume_run else None,
         resume=bool(a.resume_run),load_prefix=a.load_prefix,target=a.target,challenge=a.challenge,
-        stage2_provider_fix=a.resume_stage2_provider_fix)
+        stage2_provider_fix=a.resume_stage2_provider_fix,
+        window_steps=a.proof_window_steps,window_facts=a.proof_window_facts)
     if a.check_inputs:
-        if a.target=='combinatorial':
-            print(f'Finitary challenge and seven archives audited; {count} prepared native configurations validated. No output created.')
+        if ordinary:
+            print(f'{a.target.capitalize()} challenge and seven archives audited; {count} prepared native configurations validated. No output created.')
         else:
             print(f'Server inputs present; {count} prepared configurations checked. Content hashes are verified during replay. No output created.')
         return

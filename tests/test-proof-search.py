@@ -10,10 +10,12 @@ api=runpy.run_path(str(root/'tools/proof-search.py'))
 make_index,search=api['make_index'],api['search']
 entries,sources=make_index(root)
 topology=[e for e in entries if e['kind']=='theorem' and e['family']=='topology']
-assert len(topology)==1172 and len({e['name'] for e in topology})==1172
+assert len(topology)==1276 and len({e['name'] for e in topology})==1276
 assert all(e['statements'] for e in topology)
-assert len([e for e in topology if e['bindings']])==1169
-assert {e['name'] for e in topology if not e['bindings']}=={'polygon-crossing-obstruction','arc-grid-enclosure', 'arc-point-accessible'}
+assert len([e for e in topology if e['bindings']])==1273
+assert {e['name'] for e in topology if not e['bindings']}=={
+    'polygon-crossing-obstruction', 'arc-grid-enclosure', 'arc-point-accessible',
+}
 assert all(p['path'].startswith('prover/') for e in topology for p in e['proofs'])
 minimum=search(entries,[],exact='finite-sequence-minimum',kind='theorem')[0]
 assert minimum['statements'][0]['path']=='definitions/jordan/sequences.c'

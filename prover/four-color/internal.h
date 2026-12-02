@@ -23,12 +23,11 @@ static inline ThmBody view(Symbol v,Symbol f) {
 static inline Symbol both(Symbol a,Symbol b){return term(boolean.And,a,b);}
 /* Conditional identity for a normalizer defined by ite(P(x),x,default). */
 Theorem four_color_normalization_identity(Symbol normal,Symbol value);
-/* The named proof instantiated through its opened challenge statement. */
-Theorem four_color_finitary_fact(DefinitionState *,const char *,Symbol,Symbol);
 Theorem four_color_degree_range_theorem(DefinitionState *,const char *,Symbol);
 Theorem four_color_assembly_law(DefinitionState *,const char *,Symbol);
 Theorem four_color_presentation_logic(DefinitionState *,const char *,Symbol);
 Theorem four_color_counterexample_sizes(DefinitionState *,const char *,Symbol);
+Theorem graph_chromatic_bound(DefinitionState *,Symbol);
 Theorem four_color_map_restriction(DefinitionState *,const char *,Symbol);
 Theorem four_color_suppress_two(DefinitionState *,const char *,Symbol);
 Theorem four_color_trace_family(DefinitionState *,const char *,Symbol);

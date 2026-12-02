@@ -347,6 +347,7 @@ static Theorem rectangle_boundary_simple(void) {
 #include "square-boundary-image.inc"
 #include "square-boundary-ports.inc"
 #include "square-boundary-radius.inc"
+
 TopologyDerivation topology_square_boundary_derivation(const char *name) {
   if (!strcmp(name, "square-port-frame"))return square_port_frame;
   if (!strcmp(name, "square-boundary-ports"))
