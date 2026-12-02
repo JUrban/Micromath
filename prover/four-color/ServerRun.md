@@ -49,7 +49,9 @@ python3 prover/four-color/experiment/server-run.py prepare \
 ```
 
 This generates the seven degree archives and the native witnesses for all
-633 configurations from the downloaded sources. It records input hashes in
+633 configurations from the downloaded sources. Both phases use up to
+`--jobs` worker processes. Each worker has its own `--memory-mib` limit.
+It records input hashes in
 `prepared/run-inventory.json` and `prepared/prepared-inputs.json`. The
 configuration cache defaults to `build/four-color/server-input-cache`.
 If preparation stops, rerun with a fresh `--output` directory. Verified

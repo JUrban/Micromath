@@ -3,6 +3,7 @@ import importlib.util
 import hashlib
 import json
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -170,5 +171,89 @@ cli.main(main)
     assert result.returncode != 0 and 'prepared-inputs.json' in result.stderr
     assert 'Traceback' not in result.stderr
     assert not (root / 'unused-output').exists()
+
+
+# Exercise the real prepare scheduler using tiny proposal subprocesses. The
+# barrier requires two degrees to run at once, and the marker files expose
+# regeneration on retry without running the expensive reference search.
+with tempfile.TemporaryDirectory(prefix='four-color-prepare-') as temporary:
+    root = Path(temporary)
+    scripts = root / 'prover/four-color/experiment'
+    scripts.mkdir(parents=True)
+    for name in ('server-run.py', 'server-preflight.py', 'proposal-archive.py',
+                 'run-inventory.py', 'flip-survey.py', 'cli-errors.py'):
+        shutil.copyfile(HERE / name, scripts / name)
+    reference = root / 'build/four-color/reference/configurations.v'
+    reference.parent.mkdir(parents=True)
+    reference.touch()
+    pins = root / 'prover/four-color/data/reference.sha256'
+    pins.parent.mkdir()
+    pins.write_text(hashlib.sha256(b'').hexdigest() + ' configurations.v\n')
+    for name in ('check-solution', 'sat/cadical/build/cadical',
+                 *(f'build/four-color/{name}' for name in
+                   ('flip-certificate', 'bulk', 'swap-cost', 'family-blocks', 'independent-check'))):
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
+        path.chmod(0o755)
+    (scripts / 'degree-replay.py').write_text("""\
+import gzip, hashlib, json, os, sys, time
+from pathlib import Path
+degree = int(sys.argv[sys.argv.index('--degree')+1])
+started = Path(f'degree{degree}.started')
+assert not started.exists(), 'a completed degree must be reused'
+started.touch()
+if os.environ.get('TEST_PARALLEL') and degree in (5, 6):
+    peer = Path(f'degree{11-degree}.started')
+    deadline = time.monotonic() + 5
+    while not peer.exists() and time.monotonic() < deadline:
+        time.sleep(.025)
+    assert peer.exists(), 'two degree proposals must run concurrently'
+path = Path(sys.argv[sys.argv.index('--output')+1])
+path.mkdir()
+data = f'MM4CT-SCOPED-PRESENTATION-1 1\\np n {degree} n 0'.encode()
+(path/'presentation.gz').write_bytes(gzip.compress(data))
+(path/'plan.json').write_text(json.dumps(dict(degree=degree, version=1,
+    input_bytes=len(data), input_sha256=hashlib.sha256(data).hexdigest())))
+""")
+    (scripts / 'diagram-batch.py').write_text("""\
+import sys
+from pathlib import Path
+assert '--prepare-inputs-only' in sys.argv
+names = sys.argv[sys.argv.index('--configurations')+1:sys.argv.index('--input-cache')]
+assert names == [f'cf{i:03}' for i in range(1,634)]
+assert len(list(Path('build/four-color').glob('degree*-archive'))) == 7
+Path(sys.argv[sys.argv.index('--output')+1]).mkdir()
+""")
+
+    def prepare(label, jobs, *, parallel=False):
+        env = dict(os.environ, TEST_PARALLEL='1' if parallel else '')
+        return subprocess.run([sys.executable, scripts / 'server-run.py', 'prepare',
+                               '--jobs', str(jobs), '--memory-mib', '256',
+                               '--workspace-mib', '64', '--seconds', '15',
+                               '--output', root / label],
+                              cwd=root, env=env, capture_output=True, timeout=30)
+
+    result = prepare('parallel', 2, parallel=True)
+    assert result.returncode == 0, result.stderr.decode()
+    assert len(list(root.glob('degree*.started'))) == 7
+    hashes = [json.loads(path.read_text())['input_sha256'] for path in
+              sorted((root / 'build/four-color').glob('degree*-archive/plan.json'))]
+    result = prepare('retry', 2)
+    assert result.returncode == 0, result.stderr.decode()
+    for path in (root / 'build/four-color').glob('degree*-archive'):
+        shutil.rmtree(path)
+    for path in root.glob('degree*.started'):
+        path.unlink()
+    result = prepare('serial', 1)
+    assert result.returncode == 0, result.stderr.decode()
+    assert hashes == [json.loads(path.read_text())['input_sha256'] for path in
+                      sorted((root / 'build/four-color').glob('degree*-archive/plan.json'))]
+    damaged = root / 'build/four-color/degree5-archive/presentation.gz'
+    damaged.write_bytes(b'corrupt')
+    result = prepare('corrupt', 2)
+    assert result.returncode != 0 and not (root / 'corrupt').exists()
+    assert not list((root / 'build/four-color').glob('prepare-degree*-*/'))
+print('Prepare scheduler: concurrent degrees, serial-equivalent inputs, archive reuse and corrupt-input rejection passed.')
 
 print('Server setup: missing/relocated inputs, all 633 cache entries, checkpoint files and nested CLI diagnostics passed.')

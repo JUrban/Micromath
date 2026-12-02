@@ -6,7 +6,9 @@ The selected challenge is replayed through both C checkers.
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import os
+import multiprocessing
 from pathlib import Path
+import signal
 import sys
 import importlib.util
 import tempfile
@@ -21,27 +23,54 @@ def module(name):
 cli=module('cli-errors')
 
 
-def prepare(args, env):
+def prepare_archive(task):
+    degree, args, env = task
     archive = module('proposal-archive')
-    inventory = module('run-inventory')
     runner = module('flip-survey')
+    destination = BASE / f'degree{degree}-archive'
+    if destination.exists():
+        plan = archive.load(destination, degree, None, max_bytes=2048 * 1024**2)
+    else:
+        print(f'Preparing the degree {degree} input archive', flush=True)
+        with tempfile.TemporaryDirectory(prefix=f'prepare-degree{degree}-', dir=BASE) as temp:
+            candidate = Path(temp) / 'archive'
+            command = [sys.executable, HERE / 'degree-replay.py', '--plan-only',
+                       '--degree', degree, '--search-seconds', args.seconds, '--output', candidate]
+            runner.timed(command, BASE / f'prepare-degree{degree}', args.memory_mib, args.seconds, env=env)
+            plan = archive.load(candidate, degree, None, max_bytes=2048 * 1024**2)
+            candidate.rename(destination)
+    print(f'Degree {degree} input archive verified', flush=True)
+    return plan['input_bytes']
+
+
+def archive_worker_signals():
+    # Unwind timed() on cancellation so it reaps the proposal process group.
+    def terminate(signum, _frame):
+        raise SystemExit(128 + signum)
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    signal.signal(signal.SIGTERM, terminate)
+
+
+def prepare(args, env):
+    inventory = module('run-inventory')
     with inventory.workspace_guard(limit_bytes=args.workspace_mib * 1024**2):
-        remaining = 2048 * 1024**2
-        for degree in range(5, 12):
-            destination = BASE / f'degree{degree}-archive'
-            if destination.exists():
-                plan = archive.load(destination, degree, None, max_bytes=remaining)
+        tasks = [(degree, args, env) for degree in range(5, 12)]
+        if args.jobs == 1:
+            sizes = list(map(prepare_archive, tasks))
+        else:
+            pool = multiprocessing.get_context('spawn').Pool(
+                min(args.jobs, len(tasks)), initializer=archive_worker_signals)
+            try:
+                sizes = list(pool.imap_unordered(prepare_archive, tasks))
+            except BaseException:
+                pool.terminate()
+                raise
             else:
-                print(f'Preparing the degree {degree} input archive', flush=True)
-                with tempfile.TemporaryDirectory(prefix=f'prepare-degree{degree}-', dir=BASE) as temp:
-                    candidate = Path(temp) / 'archive'
-                    command = [sys.executable, HERE / 'degree-replay.py', '--plan-only',
-                               '--degree', degree, '--search-seconds', args.seconds, '--output', candidate]
-                    runner.timed(command, BASE / f'prepare-degree{degree}', args.memory_mib, args.seconds, env=env)
-                    plan = archive.load(candidate, degree, None, max_bytes=remaining)
-                    candidate.rename(destination)
-            remaining -= plan['input_bytes']
-            print(f'Degree {degree} input archive verified', flush=True)
+                pool.close()
+            finally:
+                pool.join()
+        if sum(sizes) > 2048 * 1024**2:
+            raise ValueError('degree archives exceed the 2048 MiB total expanded input budget')
     configurations = [f'cf{i:03}' for i in range(1, 634)]
     cli.run([sys.executable, HERE / 'diagram-batch.py', '--prepare-inputs-only',
              '--configurations', *configurations, '--input-cache', args.input_cache,
