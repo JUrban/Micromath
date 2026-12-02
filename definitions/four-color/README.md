@@ -5,9 +5,8 @@ builder and a growing catalog of checked basic laws. They define combinatorial m
 counterexamples, normalized colors/traces, matching covers and diagram goodness
 without universes. The geometric challenge below uses the complex plane.
 
-Status: definitions implemented and tested; **no four-color proof yet**.
-The proof project and researched route are in
-[prover/four-color](../../prover/four-color/README.md).
+The one-universe topological proof has passed both C checkers. See the
+[four-color README](../../prover/four-color/README.md) to check or build it.
 
 `extension-code.{h,cpp}` constructs the finite graph data used by the isolated
 [extension compiler](../../prover/four-color/ExtensionInterfaces.md). It uses
@@ -102,9 +101,10 @@ function library. `planarGraphC(G)` existentially quantifies the pair (p,a).
 `finitePlanarGraphC(G)` combines finiteGraph and planarGraphC.
 
 This is the **finite vertex-coloring** statement. Region coloring, infinite
-maps, loops and multigraph encodings are not silently included. The route to
-combinatorial maps, duality and coloring transport are proof obligations in
-[the plan](../../prover/four-color/Plan.md), not definitions of geometric planarity.
+maps, loops and multigraph encodings are not silently included. The proof
+constructs the combinatorial map, takes its dual after triangulation, and
+transports the coloring back to the original graph.
+[Geometric bridge](../../prover/four-color/M9-Sol.md)
 
 Tests inspect the public statement and binder scopes, unchanged axiom inventory,
 finitary construction of the core, universe rejection for the geometric layer,

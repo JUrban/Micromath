@@ -929,7 +929,9 @@ build/four-color/quiz-search.so: prover/four-color/experiment/quiz-search.cpp bu
 
 build/four-color/host-preparation.so: prover/four-color/experiment/host-preparation.cpp build/.compile-flags
 	@mkdir -p $(@D)
-	$(CXX) $(CPPFLAGS) $(CFLAGS) -std=c++17 -fPIC -shared $$(python3-config --includes) $< -o $@
+	$(CXX) $(CPPFLAGS) $(CFLAGS) -std=c++17 -fPIC -shared \
+	    -I"$$(python3 -c 'import sysconfig; print(sysconfig.get_path("include"))')" \
+	    -I"$$(python3 -c 'import sysconfig; print(sysconfig.get_path("platinclude"))')" $< -o $@
 
 check-four-color-host-preparation: build/four-color/host-preparation.so
 	python3 tests/test-four-color-host-preparation.py

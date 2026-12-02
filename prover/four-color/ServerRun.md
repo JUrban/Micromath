@@ -4,101 +4,18 @@
 
 ### Fresh clone through checked proof
 
-Use Linux with Git, curl, Python 3.10 or newer and matching development headers
-(`python3-dev`, providing `python3-config`), GCC/G++, GNU Make, GMP development
-headers, GNU `timeout`, and `zstd`. Run the following from the server.
+Follow the [fresh build and check walkthrough](README.md#build-and-check-the-proof)
+for a new M9.8 run.
 
-**1. Clone and download the pinned inputs**
+### Measured topological server run
 
-```sh
-git clone --branch four-color --single-branch https://git.olsak.net/mirek/Micromath.git um-four-color
-cd um-four-color
-python3 prover/four-color/data/fetch-server-dependencies.py
-```
-
-The downloader fetches CaDiCaL 3.0.1 at its pinned Git revision and checks
-each Rocq reference file against the committed SHA-256 manifest.
-[CaDiCaL release](https://github.com/arminbiere/cadical/releases/tag/rel-3.0.1)
-[Reference pins](data/reference.sha256)
-
-**2. Build the tools**
-
-```sh
-make -j4 four-color-topological-replay-tools
-```
-
-This builds CaDiCaL, the challenge builder, the proof generator, and both
-C checkers.
-
-**3. Generate and print the challenge**
-
-```sh
-work=build/four-color
-mkdir -p "$work/result"
-./build-axioms --universes 1 "$work/one-universe.umd"
-./definitions/four-color/build-challenge four-color \
-  "$work/one-universe.umd" "$work/result/challenge.umd"
-./print-dump --math "$work/result/challenge.umd"
-```
-
-**4. Prepare the computational witnesses**
-
-```sh
-python3 prover/four-color/experiment/server-run.py prepare \
-  --jobs 4 --memory-mib 16384 --workspace-mib 262144 \
-  --output "$work/prepared"
-```
-
-This generates the seven degree archives and the native witnesses for all
-633 configurations from the downloaded sources. Both phases use up to
-`--jobs` worker processes. Each worker has its own `--memory-mib` limit.
-It records input hashes in
-`prepared/run-inventory.json` and `prepared/prepared-inputs.json`. The
-configuration cache defaults to `build/four-color/server-input-cache`.
-Compiled preparation handles map construction, structural witnesses, interval
-classification, quiz matching/navigation and archive encoding. Python retains
-orchestration and search decisions. Set `UM4CT_PYTHON_HOST_PREPARE=1` to
-compare map, interval and encoding loops with Python, or
-`UM4CT_PYTHON_MATCH_SEARCH=1` for Python quiz matching. Both libraries are
-included in the run inventory. Options and witness headers use `UM`. Regenerate prepared
-inputs made with earlier headers before using this build.
-On the same complete degree-6 proposal, moving the remaining host loops into
-C++ reduced preparation from 5.01 to 2.14 seconds (2.3× faster). Peak RSS was
-109 and 114 MiB respectively. Witness bytes and search statistics matched
-exactly. This measures degree-6 preparation only.
-If preparation stops, rerun with a fresh `--output` directory. Verified
-archives and cache entries from the same build are reused automatically.
-
-**5. Generate and extract the proof**
-
-```sh
-python3 prover/four-color/experiment/server-run.py prove --target topological \
-  --challenge "$work/result/challenge.umd" --reuse-inputs "$work/prepared" \
-  --jobs 4 --checkpoints --memory-mib 32768 --workspace-mib 262144 \
-  --output "$work/run"
-
-python3 prover/four-color/experiment/extract-proof.py "$work/run/checkpoints" \
-  --output "$work/result/four-color.ump"
-```
-
-The runner audits the challenge and inputs before generation, then streams
-the certificate through both C checkers. Size `--memory-mib` per process and
-`--workspace-mib` for the whole checkout. Extraction writes the uncompressed
-proof alongside the compressed journal, so allow disk space for both.
-
-**6. Check the standalone proof**
-
-```sh
-./check-solution "$work/result/challenge.umd" "$work/result/four-color.ump"
-(cd "$work/result" && ../independent-check < four-color.ump)
-```
-
-Both checkers should report `challenge proven`.
+See the [measured server run](README.md#measured-server-run) for the proof size,
+timing and memory figures.
 
 ### Reuse existing inputs or resume
 
 If you already have prepared inputs using the current `UM` headers, use
-those in place of step 4. Regenerate older input sets in a fresh checkout.
+those in place of the preparation step. Regenerate older input sets in a fresh checkout.
 The run needs the seven degree archives, the prepared cache, and the old
 run's `prepared-inputs.json` and `run-inventory.json`. Start a fresh
 topological journal using `--reuse-inputs`.

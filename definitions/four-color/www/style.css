@@ -78,27 +78,22 @@ a:focus-visible, summary:focus-visible, .statement .formula:focus-visible { outl
 .wrap { width: min(1120px, calc(100% - 3rem)); margin-inline: auto; }
 .skip { position: absolute; z-index: 4; left: 1rem; top: -5rem; padding: .5rem 1rem; background: var(--sheet); }
 .skip:focus { top: .5rem; }
-.site-header { border-bottom: 1px solid var(--rule); background: var(--sheet); }
+.site-header { color-scheme: dark; --focus: #9db9fb; background: var(--navy); color: #f7faff; }
 .header-inner { min-height: 4.25rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
-.brand { display: flex; align-items: center; gap: .65rem; font-size: 1.1rem; font-weight: 750; color: var(--text); text-decoration: none; }
-.mark { display: grid; grid-template-columns: repeat(2, 7px); gap: 2px; }
-.mark i { width: 7px; height: 7px; border-radius: 2px; background: var(--blue); }
-.mark i:nth-child(2) { background: var(--red); }
-.mark i:nth-child(3) { background: var(--green); }
-.mark i:nth-child(4) { background: var(--gold); }
+.brand { display: flex; align-items: center; gap: .65rem; font-size: 1.1rem; font-weight: 750; color: inherit; text-decoration: none; }
+.mark { color: #13ffc5; font-size: 1.85rem; line-height: 1; }
 nav { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; }
-nav a { font-size: .9rem; color: var(--quiet); text-decoration: none; }
-nav a:hover { color: var(--accent); text-decoration: underline; }
+nav a { font-size: .9rem; color: #d5e0fc; text-decoration: none; }
+nav a:hover { color: #fff; text-decoration: underline; }
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .85fr); align-items: center; gap: clamp(2rem, 6vw, 5.5rem); padding-block: clamp(2.5rem, 6.7vw, 6rem); }
 .eyebrow { color: var(--accent); font-size: .85rem; font-weight: 750; letter-spacing: .13em; text-transform: uppercase; margin: 0 0 .75rem; }
 h1, h2, h3, p { margin-top: 0; }
 h1 { margin-bottom: 1.2rem; font-family: Charter, "Bitstream Charter", "Iowan Old Style", Georgia, serif; font-weight: 650; letter-spacing: -.055em; font-size: clamp(3.2rem, 6.5vw, 6rem); line-height: .96; }
 .lead { max-width: 39ch; margin-bottom: .85rem; font-size: clamp(1.16rem, 2vw, 1.42rem); line-height: 1.48; }
 .intro { max-width: 52ch; color: var(--quiet); }
-.source-links { display: flex; gap: .75rem 1.2rem; flex-wrap: wrap; align-items: center; margin-top: 1.55rem; }
+.source-links { margin-top: 1.55rem; }
 .button { display: inline-block; padding: .52rem .9rem; background: var(--button); color: var(--button-text); border-radius: .35rem; text-decoration: none; font-weight: 650; }
 .button:hover { background: var(--button-hover); }
-.text-link { font-weight: 600; }
 .drawing { margin: 0; border: 1px solid var(--rule); border-radius: .6rem; overflow: hidden; background: var(--graph-paper); }
 .graph { position: relative; aspect-ratio: 5 / 3; background: radial-gradient(circle, var(--graph-grid) 1px, transparent 1px) 50% 50% / 18px 18px; }
 .vertex-top { --x: 50%; --y: 13.426%; --color: var(--blue); }

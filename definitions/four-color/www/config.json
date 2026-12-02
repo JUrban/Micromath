@@ -1,6 +1,8 @@
 {
   "links": {
     "repository": "https://git.olsak.net/mirek/Micromath/src/branch/four-color",
+    "micromath_readme": "https://git.olsak.net/mirek/Micromath/src/branch/main/README.md",
+    "mathematics": "https://git.olsak.net/mirek/Micromath/src/branch/main/Mathematics.md",
     "proof_readme": "https://git.olsak.net/mirek/Micromath/src/branch/four-color/prover/four-color/README.md",
     "proof_commands": "https://git.olsak.net/mirek/Micromath/src/branch/four-color/prover/four-color/ServerRun.md#m98-topological-four-color-theorem"
   },

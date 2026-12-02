@@ -1,332 +1,232 @@
-# Four-color theorem project
+# The four-color theorem in Micromath
 
-Generate the one-universe `challenge.umd` and `four-color.ump` from a public
-`four-color` clone and check the proof with both C checkers.
-[Fresh server walkthrough](ServerRun.md#fresh-clone-through-checked-proof)
+Every finite simple graph that can be drawn in the complex plane with edges
+meeting only at common endpoints has a vertex coloring with at most four
+colors. The Micromath (uM) proof uses the standard axioms with one universe.
+Both C checkers accepted the full proof, which contains **2,636,235,353
+exported proof steps**. [Explore the challenge and its definitions](https://olsak.net/mirek/micromath-4-color/).
 
-The full computational certificate has now completed on the server and the
-user reports successful checking against its experimental prefix (2026-11-26).
-That run assumes **613 fixed mathematical equations**. M1 has since replaced
-two program equations with ordinary proofs; M2 replaces 251 more
-interpreter equations. New prefixes omit them. See
-[remaining mathematical work](MathematicalDebt.md) for their families and
-difficulty. Pending full-run gates in historical notes below predate this run.
+- [Check the proof by streaming](#check-the-proof-by-streaming)
+- [Build and check the proof](#build-and-check-the-proof)
+- [Measured server run](#measured-server-run)
 
-Next: [mathematical completion plan](MathematicalPlan.md), with numbered
-milestones, existing results to reuse, exact consumer gates and a separate
-geometric bridge. The [program equations (M1)](ProgramLaws.md) are proved and
-integrated; [color/trace and extension-witness interpretation (M2)](InterpreterLaws.md)
-is complete. The [semantic interface redesign](SemanticInterfaceReview.md)
-now supplies matching coverage and predecessor meaning directly, and composes
-presentation claims through actual child theorems. Its fixed mathematical
-soundness interfaces in M3 are now proved; M7 remains open. The next mathematical
-milestone is M4, finite maps and patch soundness; its
-[hypothesis and semantic-detour audit](MapAudit.md) is complete, and
-[finite orbit/component laws (M4.2)](Orbits.md) are proved and independently
-checked. [M4.10 structural semantics](StructuralSemantics.md) is also complete:
-dense and indexed witnesses imply raw validity, connectedness and Euler
-planarity. M4.11 is next, completing the structural patch fields. The
-[computational plan](EndToEndPlan.md) records the preceding phase.
-[Current.md](Current.md) is the continuation record; measurements below include
-historical baselines.
-See [current computational coverage](Coverage.md) for the optimized compiler,
-bounded tests, remaining full-replay gates and the scope of the size estimates.
-The [server run guide](ServerRun.md) supplies the portable bundle, exact
-commands, resource controls and bounded-memory streaming optimization.
+## Acknowledgements
 
-## Earlier computational milestones
+- **Jordan curve theorem.** Our proof follows Thomas C. Hales's HOL Light
+  formalization of the Thomassen argument. It uses rectilinear grid separation
+  and rules out a plane drawing of K₃,₃. Micromath uses a finite rectangular
+  grid built from the polygon's own coordinates and tracks the pair of
+  complementary components along its boundary. We prove a crosscut theorem
+  that identifies the two regions split by a new arc. Inserting ears into
+  the original drawing then gives a combinatorial map whose face walks
+  correspond to the complementary regions.
+  [Hales's paper](https://cse-robotics.engr.tamu.edu/dshell/cs625/Hales-Jordan-Curve.pdf)
+  · [Grid argument](../jordan/GridArgument.md)
+  · [From drawings to maps](M9-Sol.md)
+- **Four-color theorem.** The combinatorial proof follows Georges Gonthier and
+  collaborators' Coq development, now maintained for Rocq. It uses their
+  catalog of 633 configurations, discharging rules and unavoidability case
+  splits. Micromath starts from a vertex-coloring problem for graphs drawn by
+  continuous arcs. It builds an Euler-planar map from the drawing, triangulates
+  and dualizes the map, then pulls back a face coloring to the original
+  vertices. Gonthier verifies the finite cases by computational reflection
+  in Coq. Micromath replays explicit coloring and Kempe-chain witnesses and
+  LRAT certificates for SAT refutations as kernel inferences.
+  [Gonthier's proof account](https://www.microsoft.com/en-us/research/wp-content/uploads/2012/10/4colproof.pdf)
+  · [Rocq formalization](https://github.com/rocq-community/fourcolor)
+  · [Reference data and license](data/NOTICE.md)
 
-The pending-run statements in this section describe their original milestones;
-the reported full replay above supersedes those gates, but not the mathematical
-admissions.
+## Check the proof by streaming
 
-The [persistent-table transport pilot](SourceCostRedesign.md#checked-persistent-tuple-transport-pilot-2026-11-24)
-tests a construction-based replacement for repeated graph validation. Run
-`make check-four-color-tuple-patch` for bounded, independently checked pair-tree
-reads and batched updates. It needs no extra assumptions, but is not yet a
-graph-invariant proof or a replacement for the structural checker.
-`make check-four-color-tuple-numbering` additionally checks numeric lookup
-transport and canonical final table views against the existing fixed table
-background. Its [cost breakdown](SourceCostRedesign.md#numbered-reads-and-canonical-final-views-2026-11-24)
-separates shared preparation from concrete graph work.
+The compressed proof takes **about 21 GB** to download. Use a fast, reliable
+connection. The pipeline decompresses and checks the proof as it arrives,
+without saving the proof file. The checker used 2.54 GiB peak RSS in the
+server run. Allow about 4 GiB of available RAM for the pipeline.
 
-The [final assembly and large-run interface](FinalAssembly.md) now connect
-configuration proofs, all seven bounded degree roots and the unbounded degree
-cap to the original challenge. Conditional assembly passes both checkers;
-complete replay of degrees 7–9 and the full theorem is still pending.
-Saved presentation archives avoid repeating long host searches.
-`presentation-replay.py --degree N --from-plan DIR --pipe` checks a complete
-presentation while retaining configuration exclusions as explicit hypotheses.
-It tests presentation coverage without repeating coloring proofs or storing
-the large certificate; this is distinct from a closed degree theorem.
-The experimental prefix can also be built separately with `--prefix-only`,
-then restored using `--load-prefix FILE`; see the linked large-run guide.
+### Get the checker
 
-A complete degree-5 proof now combines the actual cf001/cf002/cf005 coloring
-exclusions with every command of the reference presentation. It concludes that
-a minimal counterexample has no positive-charge degree-5 hub, relative to 429
-fixed mathematical assumptions. Degree 6 also passes, using 20 original
-exclusions and 14 checked mirrors under 430 fixed assumptions. These are two
-completed degrees, not yet full 4CT.
-Degree 11 also passes with live coloring proofs: 348.79M raw steps / 6.13 GB
-streamed, about 1.02 GiB peak exporter memory. See the final-assembly guide for
-the exact scope and counters; this is not an estimate of the full theorem.
-Run both independent checks without keeping large certificates:
+Use a 64-bit system with Git, GNU Make, a C compiler, Bash, curl and xz.
 
 ```sh
-python3 prover/four-color/experiment/degree-replay.py --degree 5 \
-  --output build/four-color/degree5-NEW
+git clone --branch four-color --single-branch https://git.olsak.net/mirek/Micromath.git um-four-color
+cd um-four-color
+make -j4 check-solution print-dump
 ```
 
-The checked canonical certificate is 2,082,984 steps / 28.57 MB. See
-[assembly contracts](AssemblyContracts.md#complete-degree-5--live-catalog-consumer)
-for the interfaces, costs and remaining degree coverage.
+### Get the challenge
 
-For larger degree runs use `--pipe`: raw steps go to both checkers without
-being saved to disk. The report includes measured certificate bytes, SHA-256,
-generation and checker resources. `--raw` instead saves a temporary raw proof
-and removes it after checking. Degree runs generate each coloring only once;
-`diagram-batch.py --shared-exclusions` retains the separate/shared comparison
-mode when explicitly wanted. `--reflect-configurations cf...` reuses the actual
-original exclusions through checked reflection transports. Alternative quiz
-roots use the same source map and are checked by the normal quiz machinery.
-`degree-replay.py --plan-only` lists required sources without generating proofs;
-`--search-seconds` bounds the untrusted presentation search.
-The degree-6 streamed proof measures 55,573,711 steps / 886,259,371 bytes;
-`make check-four-color-degree6-assembly` runs this larger integration separately
-from routine `make check`.
-
-The unbounded-degree part also passes: a checked uniform source-score bound,
-fed by seven live coloring exclusions and one reflection, excludes every
-positive-charge degree below 5 or at least 12. It uses 427 fixed mathematical
-assumptions and 13,928,146 streamed steps / 192,640,538 bytes. Run:
+**Download the challenge.**
 
 ```sh
-python3 prover/four-color/experiment/uniform-replay.py \
-  --output build/four-color/uniform-NEW
-make check-four-color-source-bound
+curl --fail --location --output challenge.umd \
+  https://olsak.net/mirek/micromath-4-color/challenge.umd
 ```
 
-`--score-only` stops before the mathematical charge-cap adapter. The finite
-support, case coverage, DAGs and source premises are checked in either mode.
-See [the uniform-bound contract](AssemblyContracts.md#uniform-source-bound-and-degree-cap).
-
-Latest structural optimization: [sorted-tree queries](OrderedTrees.md), building on [witness-based containment](Membership.md).
-All 633 structure/encoding checks pass both checkers, totaling 102.09M exported
-steps / 1.039 GB, relative to fixed admitted mathematical interfaces. This
-excludes coloring and unavoidability; see [Current.md](Current.md) for status.
-
-Current optimization direction: [direct computational certificates](DirectCertificates.md).
-The first structure/encoding backend cuts cf219 certificate bytes by 71%, with
-unchanged assumptions. Sparse incidence witnesses now save another 10–19% of
-steps on seven tested graphs, using one fixed new soundness interface.
-[Indexed orbit validation](OrbitCertificates.md) saves another 3.25% across the
-batch. [Native quiz/local-bound consumers](NativeConsumers.md) are now the
-default. All 633 original quizzes pass both checkers: their certificates shrink
-from **9.30 GB to 1.97 GB**, and generated calls from 1.18 billion to 220 million.
-These are quiz/structural checks under fixed experimental schemas, not the full
-four-color proof. Hubcap/presentation assembly now also uses native facts and trims temporary
-theorems between hubcaps. The real three-hubcap Similar branch shrinks from
-52.57 million to 14.71 million raw steps (799 MB to 223 MB). [Typed fan refinements](TypedRefinements.md) now cover constructor changes and
-the reference base fallback. All 480 explicit `Reducible` leaves in `present7.v`
-now pass both checkers: 422 direct matches and 58 one-split covers. Grouping
-consumers by source map reduces their raw certificates from 1.190 GB to 716.6 MB
-in bounded fresh batches. [Local-bound pivot selection](GuardedBounds.md#choosing-local-bound-pivots-before-proof-generation)
-now saves 11.5% of generated calls / 12.5% of raw bytes on ten matched hubcaps;
-Eight-case recordings then save 53.6% of calls / 52.4% of bytes on a matched
-sample by sharing actual source/table theorems. 209 hubcap terminals with all
-local premises pass both checkers. [Direct list recipes](ListRecipes.md) then
-remove another 43.5% of generated calls / 43.9% of bytes on 24 matched terminals,
-using seven additional fixed generic equations (mathematical proofs deferred). Remaining work
-includes other hubcap premises and full presentation replay; global mathematics
-remains admitted.
-
-The first [finitary foundations](Foundations.md) now have definitions and twenty-one
-ordinary-theory proofs, including direct extension implying Kempe goodness.
-These require no universes or experimental admissions. They begin the semantic
-replacement work. [Count scans](CountScans.md) are now migrated: defined list
-constructors and proved counter equations replace 5,370 experimental admissions.
-[Flip compilation](FlipScans.md) replaces 13,455 generated assumptions with two
-generic induction interfaces, whose proofs are still pending.
-[Compatibility scans](CompatibilityScans.md) remove another 23,730 assumptions
-with ordinary finitary proofs and no replacement assumptions.
-[Native observation scans](NativeScans.md) remove another 6,720 assumptions
-while preserving the binary SAT-filter interface.
-[Checked matching covers](MatchingCovers.md) now supply all finite coverage
-premises. The [abstract sufficient-flips argument](Closure.md) is also proved;
-the general set-level interpretation of those covers and trace transport
-remain deferred obligations of the fixed global interfaces.
-[Uniform sufficient-flips compilation](SufficientFlips.md) now replaces all
-21,516 original generated rule admissions with 152 fixed schemas, whose concrete
-instances are kernel-proved. The schemas themselves are still admitted.
-[Uniform extension compilation](ExtensionInterfaces.md) now derives the
-graph-specific extension equation. [Uniform observation compilation](ObservationInterfaces.md)
-now removes the remaining 24 concrete observer admissions and parameterizes
-the sufficient-flips schemas by their actual graph/seed model.
-[Matching interval semantics](MatchingSemantics.md) now proves chord-interior
-invariance and mask-complement transport. [Invariant restrictions](MatchingRestrictions.md)
-now preserve the full matching predicate on the original port labels.
-[Finite involution evenness](MatchingEvenness.md) is proved in the cardinal
-library and applied to these carriers. The [first-chord split](MatchingSplit.md)
-now supplies the odd partner and the two restricted matchings. Recursive
-interval handling and the complete Catalan bridge remain pending.
-
-Next: the [step-by-step admission-removal sequence](GeneratedAdmissions.md)
-prioritizes generated scan and matching-cover proofs, with an explicit count
-of the remaining admissions after each stage. Planar-map theory comes last.
-
-Latest computational result: [integrated cf219 with global interfaces only](ObservationInterfaces.md),
-**6.85M exported steps / 99.78 MB**, including seed checks, Kempe derivations,
-theory-input preparation and SAT replay. Both checkers pass relative to explicit
-experimental generic interfaces; their mathematical proofs remain outstanding.
-
-[Admission-removal plan](AdmissionPlan.md): what the opaque symbols should mean,
-which proofs are shared globally or cached per graph/finite object, and how
-the certificate will exclude a shape from a **finitary combinatorial** minimal
-counterexample. Includes the historical baseline inventory. The current experiment has
-403 core fixed global mathematical schemas and **zero generated admissions on the
-default integrated path**. A dependency audit checks for concrete graph, seed
-and color references; the mathematical schemas still need proofs. See [Current.md](Current.md).
-
-[Structural interface proofs](StructuralLaws.md) supply 171 ordinary finitary
-proofs and 8 derivations using admitted bulk-fold laws. The indexed backend
-now has 184 interfaces, of which 5 remain admitted. The foundation conjunction
-passes both checkers without experimental assumptions; the map suite also needs
-no assumptions, as does the summary suite including concatenation. Bulk uses
-two generic fold assumptions. The query suite now needs no experimental assumptions; all four general
-guarded query laws and bit-list transitivity are proved. Both numeric-range
-counting laws are proved for unsorted lists and duplicates as well.
-Sorted-view count and both intersection transports are proved by finite reindexing. Numeric sorted-summary characterization, all irreflexivity,
-natural/edge ordering, name composition and model assembly are proved. The remaining mathematical work
-and the coloring inventory above are still open.
-
-A [ten-configuration smaller-diagram batch](SmallOptimizations.md) also passes
-both checkers: 1.59M exported steps / 22.43 MB in total after the small-case
-optimizations. The driver chooses individual exclusions on rings of size <=12
-and broad families on larger rings, with explicit overrides available.
-
-**Current status:** the finite plane-graph challenge and its definitions exist;
-the theorem is not proved. No configurations or computation results are trusted
-as axioms. The completed Jordan development is available for geometric lemmas.
-An [untrusted computation pilot](Pilot.md) now checks four reference
-configurations and exports independently checked **conditional** Boolean
-obstructions, plus one terminal discharging inequality. Its map/coloring/cover
-computations and graph-theoretic soundness are not yet kernel proofs.
-
-An isolated [assumption-based experiment](Experiment.md) now checks exhaustive
-partition coverage and concrete Kempe witnesses using direct Boolean equality
-reasoning. Its listed generic interfaces are temporarily assumed, as requested,
-to measure computational cost before proving them. It does not change the
-standard axioms or establish reducibility. A newer [set-level sharing
-investigation](Sharing.md) replaces the individual coverage arguments with
-shared chromogram/tree recurrences and measures complete configurations.
-The [symbolic SAT experiments](SymbolicSAT.md) use actual vertex-color variables,
-lexicographic palette symmetry, projected coloring families and symbolic Kempe
-coverage, with [short minimized conflicts](ConflictMinimization.md). The
-[full-diagram experiment](FullDiagram.md) now combines partial-assignment
-separation conflicts with multi-step repair reasoning at complete colorings.
-The offline cf110 baseline now closes: bulk Kempe pruning supplies boundary
-blocks; minimizing them reduces the full vertex-color SAT refutation from about
-1.6 seconds to 3 milliseconds. The checked Boolean certificate shrinks from
-8 million to about 80 thousand kernel steps with minimized blocks and one-hot
-vertex colors.
-Incremental discovery of those theory blocks remains the bottleneck. A
-[bounded catalog survey](Catalog.md) measures all 633 configurations with
-one-hot colors and lex-only palette symmetry. The [cf219 dependency analysis](ConflictDependencies.md)
-identifies which generalized theory blocks its checked LRAT actually needs.
-The [separator classification and SAT rerun](SeparatorClassification.md) replaces
-some bulk obligations with explicit cut witnesses and measures the resulting
-smaller Boolean certificate.
-[Kempe certificate design](KempeCertificates.md) separates graph facts, color
-premises, shared family elimination and the final SAT interface.
-The current [exterior argument experiment](ExteriorArguments.md) records one
-fixed swap argument per conflict, with a three-swap cf219 illustration and
-independently verified shortest distances for its specified exterior.
-[Costed cf219 closure](SwapCosts.md) measures all target colorings under the
-revised convention of one whole permitted matching-family recoloring per step.
-[Target-set SAT coverage](TargetSets.md) isolates the certificates that every
-contracted-diagram coloring belongs to its target set, with no Kempe reasoning.
-[Current.md](Current.md) records the next consumer obligation.
-[Structural certificates](StructuralCertificates.md) and the
-[vertex-encoding adapter](EncodingCertificates.md) certify the concrete map
-and its correspondence with the coloring code, under fixed global schemas.
-[Structural/coloring assembly](StructuralAssembly.md) checks both parts in one
-recording over the actual coloring code and contracts.
-[Unavoidability certificates](UnavoidabilityCertificates.md) records the next
-branch: all terminal hubcap arithmetic in `present7.v` is checked, as are the
-first hubcap's numerical premises. Presentation coverage remains open.
-[Degree-box certificates](PartsCertificates.md) check interval arithmetic,
-containment, intersections, complementary splits and rotations, with explicit
-unbounded ranges and a defined map-observation adapter.
-[Discharge-rule compilation](DischargeCertificates.md) checks the exact multiset,
-mirror/converse transformations, arity specialization and classification.
-[Local bound certificates](LocalBounds.md) check arithmetic/incompatibility
-search DAGs for one or two positions. The guarded extension adds checked matches;
-geometric transport remains a mathematical obligation.
-[Quiz certificates](QuizCertificates.md) check catalog traversals and exact-arity
-neighborhood matches, including the cf001 match needed by the first stronger
-local bound. [Guarded bounds](GuardedBounds.md) integrate those matches and
-checked complementary-range splits into conditional map theorems. All five
-first-hubcap numerical premises are checked, retaining configuration exclusions.
-[Hubcap assembly](HubcapAssembly.md) combines those five premises with the
-weighted cover and obtains nonpositive actual map charge under the part and
-exclusion assumptions. [Presentation subtrees](PresentationCertificates.md)
-now combine the first three reference hubcaps through two checked splits.
-[Scoped presentations](ScopedPresentations.md) now check labelled bases and
-rotation/mirror reuse, including the first actual `Similar to *L6_1[4]`.
-Typed fan refinement and full presentation import remain unfinished.
-[Generated-lemma reuse and size](ReuseAndSize.md) distinguishes global finite-data
-compilation from graph-specific proofs and estimates the current catalog cost.
-[Shared batch interfaces](SharedInterfaces.md) describes cross-graph reuse and
-the checked six-graph comparison (33.23 MB separately, 17.24 MB together).
-[Single-diagram assembly](DiagramAssembly.md) specifies the semantic interfaces.
-The [integrated cf219 experiment](DiagramCertificate.md) now derives seeds,
-runs Kempe closure and replays SAT in one certificate, accepted by both checkers:
-8.23 million exported steps / 117 MB. Generic mathematical interfaces remain
-explicitly admitted; this is not yet ordinary-theory reducibility.
-
-Start with the [statement and commands](../../definitions/four-color/README.md),
-the [implementation plan](Plan.md), and the [reference review](Research.md).
-The target is every **finite loopless simple planar graph**, including empty,
-disconnected graphs and isolated vertices. Colors are the ordinal 4.
+**Or build the challenge from source.**
 
 ```sh
-make -j2 check-four-color-definitions
-make -j2 check-four-color-pilot
-make -j2 check-four-color-experiment
-make -j2 check-four-color-bulk
-make -j2 check-four-color-symbolic  # requires the existing local CaDiCaL build
-./definitions/four-color/build-challenge --list
+make -j4 build-axioms definitions/four-color/build-challenge
+./build-axioms --universes 1 one-universe.umd
+./definitions/four-color/build-challenge four-color \
+  one-universe.umd challenge-from-source.umd
 ```
 
-The proposed route uses a finitary combinatorial-map core modeled after the
-structure of Gonthier's formalization, with independently replayable Micromath
-certificates for the finite computations. The plane-drawing bridge remains an
-explicit obligation. We will not import Coq claims, trust a reducibility program,
-or treat solver success as a kernel theorem.
+If you only built the challenge, use it for the check.
 
-The pilot's next kernel interfaces and measured costs are in [Pilot.md](Pilot.md).
-Phase 0's semantic gate remains open; the existing Boolean certificates alone
-do not establish reducibility. General library work **1.1–1.3 in Plan.md** covers
-graph representation facts, finite relabeling, and coloring transport.
+```sh
+cp challenge-from-source.umd challenge.umd
+```
 
-No bulk external data or prover installation is necessary. Selected data and
-reference hashes are already included with [provenance](data/NOTICE.md).
-Keep the existing 5 GB workspace limit;
-do not retain a certificate or theory dump per configuration.
+If you downloaded and built it, compare them byte for byte. `cmp` prints
+nothing when the files agree.
 
-The [list-flip cost experiment](ListFlips.md) measures full cf219 predecessor replay
-under explicitly admitted generic lemmas, including bounded suffix caching,
-certificate sizes, independent checking, and reproduction commands.
+```sh
+cmp challenge.umd challenge-from-source.umd
+```
 
-[Constraint-family experiments](FamilyBlocks.md) investigate simultaneous Kempe
-consequences on cf219, account for abstraction overhead, and identify a separate
-cover-selection improvement checked through the existing kernel experiment.
+### Print the statement and check the proof
 
-[Further Kempe optimizations](KempeOptimizations.md) compare predecessor reuse,
-cover simplification, terminal-state sharing and XOR edge-label encoding. The
-previous cf219 experiment exports 4.35M kernel steps / 66.9 MB.
-[Derived block recipes and retained dependencies](BlockRecipes.md) reduce this
-further to **2.39M steps / 35.65 MB**, including recipe preparation. Generic
-mathematical interfaces are still admitted. Both checkers pass; streaming and
-pruned export costs are recorded separately.
+Inspect the axioms, definitions and challenge in the dump.
+
+```sh
+./print-dump --math challenge.umd
+```
+
+Run the checker on a streamed binary proof from the Internet.
+The download progress bar goes to the terminal while the proof bytes go to the checker.
+
+```bash
+(
+  set -o pipefail
+  curl --fail --location --progress-bar 'https://ar-1.tailfe8a95.ts.net/~mirek/four-color.ump.xz' |
+    xz -dc |
+    ./check-solution challenge.umd -
+)
+```
+
+A successful run exits with status zero and prints `challenge proven`.
+
+## Build and check the proof
+
+Use a 64-bit Linux server. The extracted proof and compressed checkpoint
+frames occupied **76.09 GiB (81.70 GB)** together in the measured run. Allow
+additional disk space for checkpoint state, prepared inputs and the checkout.
+The example below sets a 100 GiB workspace cap for preparation and generation.
+Adjust it to suit your filesystem.
+
+Plan for around 32 GiB of RAM for proof generation and the two concurrent
+checkers. The measured run gives per-process peaks in the table below.
+Proof generation uses a single thread to share intermediate proofs and keep
+the certificate small. More cores mainly speed up input preparation.
+
+Install Git, curl, GCC/G++, GNU Make, GMP development headers, GNU `timeout`,
+`zstd`, Python 3.10 or newer, and matching Python development headers
+(`python3-dev` on Debian or Ubuntu).
+
+### Clone and build the tools
+
+```sh
+git clone --branch four-color --single-branch https://git.olsak.net/mirek/Micromath.git um-four-color
+cd um-four-color
+python3 prover/four-color/data/fetch-server-dependencies.py
+jobs=$(nproc)
+make -j"$jobs" four-color-topological-replay-tools
+```
+
+The downloader fetches the pinned CaDiCaL 3.0.1 source and verifies the Rocq
+reference files against their SHA-256 manifest. The build compiles the
+challenge builder, proof generator and both checkers.
+[CaDiCaL release](https://github.com/arminbiere/cadical/releases/tag/rel-3.0.1)
+· [Reference hashes](data/reference.sha256)
+
+### Generate the challenge
+
+```sh
+work=build/four-color
+workspace_mib=102400
+mkdir -p "$work/result"
+./build-axioms --universes 1 "$work/one-universe.umd"
+./definitions/four-color/build-challenge four-color \
+  "$work/one-universe.umd" "$work/result/challenge.umd"
+./print-dump --math "$work/result/challenge.umd"
+```
+
+### Prepare the computational witnesses
+
+```sh
+python3 prover/four-color/experiment/server-run.py prepare \
+  --jobs "$jobs" --memory-mib 16384 --workspace-mib "$workspace_mib" \
+  --output "$work/prepared"
+```
+
+This step builds seven degree archives and the witnesses for all 633
+configurations. Use the number of available cores for `--jobs`, as in the
+example, or fewer if RAM is tight. The `--memory-mib` limit applies per child
+process and `--workspace-mib` limits the whole checkout. After an interrupted
+preparation, use a fresh output directory. The runner reuses verified cache
+entries.
+
+### Generate, extract and check the proof
+
+```sh
+python3 prover/four-color/experiment/server-run.py prove --target topological \
+  --challenge "$work/result/challenge.umd" --reuse-inputs "$work/prepared" \
+  --jobs "$jobs" --checkpoints --memory-mib 32768 --workspace-mib "$workspace_mib" \
+  --output "$work/run"
+```
+
+The runner audits the challenge and prepared inputs, records a checkpoint
+journal and streams the certificate through both C checkers. Here `--jobs`
+controls input loading and verification. To reuse previously prepared inputs
+or continue an interrupted proof, see the [resume instructions](ServerRun.md#reuse-existing-inputs-or-resume).
+
+Allow another 46.60 GiB for extraction after generation finishes. Extract the
+standalone proof next to the challenge, then check it with both
+implementations.
+
+```sh
+python3 prover/four-color/experiment/extract-proof.py "$work/run/checkpoints" \
+  --output "$work/result/four-color.ump"
+
+./check-solution "$work/result/challenge.umd" "$work/result/four-color.ump"
+(cd "$work/result" && ../independent-check < four-color.ump)
+```
+
+Both checkers should print `challenge proven`. Keep the result files
+`build/four-color/result/challenge.umd` and `build/four-color/result/four-color.ump`
+for future checks.
+
+### Measured server run
+
+The proof pipeline finished in **3 h 23 min 15 s**. That period covers proof
+generation, overlapping checks and checkpoint journaling. Preparation,
+input loading and extraction are outside that measurement.
+
+| Process | CPU time | Peak RSS |
+| --- | ---: | ---: |
+| Proof generator (`flip-certificate`) | 11,447.5 s | 13.24 GiB |
+| `check-solution` | 770.3 s | 2.54 GiB |
+| Independent C checker | 741.6 s | 2.54 GiB |
+
+The memory figures are per-process peaks. Whole-machine peak RAM and workspace
+usage were unmeasured.
+
+| Proof metric | Measured value |
+| --- | ---: |
+| Generated kernel calls | 3,911,039,530 |
+| Exported proof steps | 2,636,235,353 |
+| Standalone `.ump` | 50,031,235,713 bytes (46.60 GiB) |
+| Compressed checkpoint proof frames | 31,673,502,969 bytes (29.50 GiB) |
+
+The runner records proof counts, hashes and resource figures in
+`build/four-color/run/summary.json` under `shared`.
+
+The SHA-256 of the uncompressed `four-color.ump` from this run is
+`9e103b656c3b6440724dc0a426ae923ecc24fd222857717aa50be8e4a303b9f6`.
+
+## Further reading
+
+- [Micromath foundations and notation](../../Mathematics.md)
+- [Formal graph and plane embedding definitions](../../definitions/four-color/README.md)
+- [Combinatorial proof](M8-Sol.md) and [geometric bridge](M9-Sol.md)
+- [Earlier project milestones](History.md#early-project-overview)

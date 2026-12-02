@@ -13,11 +13,11 @@
   <a class="skip" href="#statement">Skip to the statement</a>
   <header class="site-header">
     <div class="wrap header-inner">
-      <a class="brand" href="https://git.olsak.net/mirek/Micromath/src/branch/four-color"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Micromath</a>
+      <a class="brand" href="https://git.olsak.net/mirek/Micromath/src/branch/main/README.md"><span class="mark" aria-hidden="true">μ</span>Micromath</a>
       <nav aria-label="Main navigation">
         <a href="#statement">Statement</a>
         <a href="#definitions">Definitions</a>
-        <a href="https://git.olsak.net/mirek/Micromath/src/branch/four-color/prover/four-color/ServerRun.md#m98-topological-four-color-theorem">Proof instructions</a>
+        <a href="https://git.olsak.net/mirek/Micromath/src/branch/four-color/prover/four-color/README.md">Proof instructions</a>
       </nav>
     </div>
   </header>
@@ -28,10 +28,9 @@
         <p class="eyebrow">Formal challenge</p>
         <h1>The four-color theorem</h1>
         <p class="lead">Every finite planar graph has a proper vertex coloring using at most four colors.</p>
-        <p class="intro">Micromath (uM) states this for graphs that admit an embedding in the complex plane. Explore the exact statement and its definitions from the ordinary one-universe challenge.</p>
+        <p class="intro">This page displays the formal statement of the four color theorem in Micromath (uM), represented as a Micromath challenge. Its current proof has around 2.6 billion uM steps.</p>
         <div class="source-links">
-          <a class="button" href="https://git.olsak.net/mirek/Micromath/src/branch/four-color/prover/four-color/README.md">Four-color README</a>
-          <a class="text-link" href="https://git.olsak.net/mirek/Micromath/src/branch/four-color">Browse the four-color branch</a>
+          <a class="button" href="https://git.olsak.net/mirek/Micromath/src/branch/four-color/prover/four-color/README.md">Check the proof</a>
         </div>
       </div>
       <figure class="drawing">
@@ -70,7 +69,7 @@
 
     <section id="definitions" class="definitions" aria-labelledby="definitions-title">
       <h2 id="definitions-title">Explore the definitions</h2>
-      <p class="guidance">Hover over or focus a symbol for an explanation. Select it to jump to its definition or declaration. <code>X</code> and <code>Y</code> are inputs. A form such as <code>b0.</code> binds a variable, and suffixes such as <code>_0</code> select pair components.</p>
+      <p class="guidance">Hover over or focus a symbol for an explanation. Select it to jump to its definition or declaration. For Micromath’s foundations and basic notation, see <a href="https://git.olsak.net/mirek/Micromath/src/branch/main/Mathematics.md">Mathematics.md</a>.</p>
 
       <div id="featured"><article class="entry" id="symbol-finitePlanarGraphC" tabindex="-1"><h3><code>finitePlanarGraphC</code></h3><p class="definition-note">A finite graph that admits a drawing in the complex plane.</p><pre class="formula"><code><span class="keyword">def</span> <span class="paren p0">(</span><a class="symbol" href="#symbol-finitePlanarGraphC" aria-describedby="tip-195-23">finitePlanarGraphC</a><span class="symbol-tip" role="tooltip" id="tip-195-23">A finite graph that admits a drawing in the complex plane.</span> X<span class="paren p0">)</span> = <span class="paren p0">(</span><span class="paren p1">(</span><a class="symbol" href="#symbol-finiteGraph" aria-describedby="tip-195-42">finiteGraph</a><span class="symbol-tip" role="tooltip" id="tip-195-42">A simple graph with a finite vertex set.</span> X<span class="paren p1">)</span> <a class="symbol" href="#symbol-26-26" aria-describedby="tip-195-48">&amp;&amp;</a><span class="symbol-tip" role="tooltip" id="tip-195-48">Logical conjunction.</span> <span class="paren p1">(</span><a class="symbol" href="#symbol-planarGraphC" aria-describedby="tip-195-62">planarGraphC</a><span class="symbol-tip" role="tooltip" id="tip-195-62">A graph that has a plane embedding.</span> X<span class="paren p1">)</span><span class="paren p0">)</span></code></pre></article>
 <article class="entry" id="symbol-planarGraphC" tabindex="-1"><h3><code>planarGraphC</code></h3><p class="definition-note">A graph that has a plane embedding.</p><pre class="formula"><code><span class="keyword">def</span> <span class="paren p0">(</span><a class="symbol" href="#symbol-planarGraphC" aria-describedby="tip-194-17">planarGraphC</a><span class="symbol-tip" role="tooltip" id="tip-194-17">A graph that has a plane embedding.</span> X<span class="paren p0">)</span> = <a class="symbol" href="#symbol-exists" aria-describedby="tip-194-29">exists</a><span class="symbol-tip" role="tooltip" id="tip-194-29">Some value of the bound variable satisfies the body.</span> <span class="paren p0">(</span>b0. <a class="symbol" href="#symbol-planeGraphEmbeddingC" aria-describedby="tip-194-55">planeGraphEmbeddingC</a><span class="symbol-tip" role="tooltip" id="tip-194-55">A drawing with distinct vertex positions, arcs for edges, and intersections only at shared endpoints.</span> X b0<span class="paren p0">)</span></code></pre></article>
