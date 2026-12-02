@@ -20,7 +20,7 @@ typedef struct {
   FILE *out;Node *nodes;size_t count,capacity;Node **pending;size_t pending_count;
   PrintOptions options;
   Symbol p0,p1,bvar,lift,let,pair,comp,id,tail,keep;
-  Symbol truth,falsity,two,add,mul,square,neg;
+  Symbol truth,falsity,singleton,two,add,mul,square,neg;
   bool numeral_error;
 } Printer;
 Node *print_node(Printer *,Symbol);

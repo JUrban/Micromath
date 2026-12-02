@@ -78,8 +78,6 @@ static Symbol numeral_id(Printer *p,const TheoremMetadata *m,const char *key) {
   return s>Y && s<=get_last_const() && print_node(p,s)?s:ABSENT;
 }
 bool print_numerals_prepare(Printer *p,const TheoremMetadata *m) {
-  p->truth=m->roles.truth>Y && m->roles.truth<=get_last_const()?m->roles.truth:ABSENT;
-  p->falsity=m->roles.falsity>Y && m->roles.falsity<=get_last_const()?m->roles.falsity:ABSENT;
   p->two=numeral_id(p,m,"set.Two");
   p->add=numeral_id(p,m,"definition.arithmetic.intAdd.v1");
   p->mul=numeral_id(p,m,"definition.arithmetic.intMul.v1");

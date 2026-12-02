@@ -25,6 +25,11 @@ with tempfile.TemporaryDirectory(prefix="mini-logic-dump-") as directory:
     expanded = run("./print-dump", str(dump), '--named', '--names', 'infix', '--terms', 'expanded')
     assert run("./print-dump", str(dump)) == run("./print-dump", str(dump), '--math')
     contextual = run("./print-dump", str(dump)).decode()
+    assert "axiom X = (X ** ctxId)\n" in contextual
+    assert "axiom 1 = singleton 0\n" in contextual
+    assert "axiom (X = X)\n" in contextual
+    named_contextual = run("./print-dump", '--math', '--no-numbers', str(dump)).decode()
+    assert "axiom true = singleton false\n" in named_contextual
     assert "axiom (Y ∈ (upair X0 X1)) = ((Y = X0) || (Y = X1))\n" in contextual
     assert ("axiom (Y ∈ (iunion X0 (b0. X1 b0))) = "
             "existsAnd (b0. b0 ∈ X0) (b0. Y ∈ (X1 b0))\n") in contextual

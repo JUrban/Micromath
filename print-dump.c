@@ -246,14 +246,18 @@ static void warnings(Printer *p, const PrintName *const *names, size_t count) {
 static bool equation(Printer *p,ThmBody h,Theorem t) {
   Node *n=print_node(p,h.out);bool definition=n->defined && n->definition==t;
   if (p->options.terms>=PRINT_TERMS_CLASSIFIED && fputs(definition?"def ":"axiom ",p->out)==EOF) return false;
-  if (p->options.omit_true && !definition && p->truth!=ABSENT && h.out==p->truth)
-    return body(p,h,(Scope){0},TOP);
+  /* Keep the outer composition visible in an axiom about context maps. */
+  Scope rhs={.explicit_maps=!definition && h.f==p->comp};
+  /* The singleton of zero gives the set representation of one. */
+  bool set_one=p->falsity!=ABSENT && h.f==p->singleton && h.x==p->falsity && h.y==p->falsity;
+  if (p->options.omit_true && !definition && p->truth!=ABSENT && h.out==p->truth && !set_one)
+    return body(p,h,rhs,TOP);
   if (p->options.terms>=PRINT_TERMS_ARITY && h.out==h.f && h.x==h.y && h.x<=Y)
     return fputc('(',p->out)!=EOF && print_named_token(p,n) && fprintf(p->out," X Y) doesn't depend on %c",h.x==X?'Y':'X')>=0;
   bool lhs=p->options.terms>=PRINT_TERMS_ARITY && n->name && !n->extra && definition
     ?body(p,(ThmBody){.f=h.out,.x=X,.y=Y},(Scope){0},DEFINITION_HEAD)
     :print_symbol(p,h.out,(Scope){0},TOP);
-  return lhs && fputs(" = ",p->out)!=EOF && body(p,h,(Scope){0},TOP);
+  return lhs && fputs(" = ",p->out)!=EOF && body(p,h,rhs,TOP);
 }
 /* Buffer one equation so its newly exposed names can be declared before it.
  * Both the discovery pass and declarations use the ordinary term renderer. */
@@ -360,6 +364,7 @@ bool print_dump(FILE *out, const TheoremMetadata *m, const PrintOptions *options
   if (!p.pending) goto done;
   if (!kernel) warnings(&p,names,names?m->name_count:0);
   p.truth=m->roles.truth>Y && m->roles.truth<=get_last_const()?m->roles.truth:ABSENT;
+  p.falsity=m->roles.falsity>Y && m->roles.falsity<=get_last_const()?m->roles.falsity:ABSENT;
 #define RESOLVE(field,key,fallback) p.field=print_resolve(&p,m,key,fallback)
   RESOLVE(p0,"bool.P0","p0");RESOLVE(p1,"bool.P1","p1");
   if (p.p0==ABSENT || p.p1==ABSENT) p.p0=p.p1=ABSENT;
@@ -367,6 +372,7 @@ bool print_dump(FILE *out, const TheoremMetadata *m, const PrintOptions *options
   RESOLVE(let,"context.Let","let");RESOLVE(pair,"bool.Pair","pair");
   RESOLVE(comp,"context.Comp","ctxComp");RESOLVE(id,"context.Id","ctxId");
   RESOLVE(tail,"context.Tail","ctxTail");RESOLVE(keep,"context.Keep","ctxKeep");
+  RESOLVE(singleton,"set.Singleton","singleton");
 #undef RESOLVE
   failure="could not allocate numeral presentation";
   if (options->numbers && !print_numerals_prepare(&p,m)) goto done;

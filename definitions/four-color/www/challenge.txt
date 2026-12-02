@@ -22,7 +22,7 @@ axiom (ctxId X Y) doesn't depend on Y
 axiom (ctxId X Y) doesn't depend on X
 declare (X ** Y)
 axiom X = (ctxId ** X)
-axiom X = X
+axiom X = (X ** ctxId)
 axiom ((X0 ** X1) ** Y) = (X0 ** (X1 ** Y))
 axiom ((not X) ** Y) = not (X ** Y)
 axiom ((X0 && X1) ** Y) = ((X0 ** Y) && (X1 ** Y))
@@ -67,7 +67,7 @@ axiom (powerset X Y) doesn't depend on Y
 axiom (X ⊆ Y) = (X ∈ (powerset Y))
 axiom 0 = (X ∈ 0)
 def (singleton X) = upair X X
-axiom singleton 0
+axiom 1 = singleton 0
 def (disjoint X Y) = not (existsAnd (b0. b0 ∈ X) (b0. b0 ∈ Y))
 axiom ((not (X = 0)) => (existsAnd (b0. b0 ∈ X) (b0. disjoint b0 X)))
 def (bigunion X) = iunion X (b0. b0)

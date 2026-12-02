@@ -113,7 +113,8 @@ with tempfile.TemporaryDirectory(prefix='micromath-numerals-') as tmp:
                       ('negativeSquare', 'intSquare -9')]:
         assert f'def {name} = ({rhs})\n' in printed, name
     assert 'def (intSquare X) = intMul X X\n' in printed
-    assert 'axiom (9 = 9)\n' in printed and 'axiom 1 =' not in printed
+    assert 'axiom (9 = 9)\n' in printed
+    assert [line for line in printed.splitlines() if line.startswith('axiom 1 =')] == ['axiom 1 = singleton 0']
     assert 'axiom true = (9 = 9)' not in low.stdout.decode()  # numbers disabled retains the arithmetic terms
     for name, rhs in [('notCanonicalSum', 'intAdd 1 1'), ('notCanonicalZero', 'intAdd 2 0'),
                       ('notCanonicalOne', 'intMul 1 2'), ('notCanonicalProduct', 'intMul 2 2'),
