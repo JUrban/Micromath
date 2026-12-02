@@ -221,8 +221,14 @@ static Theorem sum_negative_cancel_derive(Symbol op,Symbol a,Symbol b,Symbol unu
   return proof_trans(result,known_integer_normalized(un(minus,a)));
 }
 static Theorem sum_negative_cancel(Symbol a,Symbol b) {
-  const ProofRecipe r={.library=true,.name="arithmetic remove negated sum last summand.v1",.arity=2,.equation=true,.parameter=require_integer_add(state),.derive_for=sum_negative_cancel_derive};
-  return proof_recipe_apply(&r,a,b,Y);
+  Symbol add=require_integer_add(state),minus=require_integer_neg(state);
+  const ProofRecipe r={.library=true,.name="arithmetic remove negated sum last summand.v1",.arity=2,.equation=true,.parameter=add,.derive_for=sum_negative_cancel_derive};
+  Theorem result=proof_recipe_apply(&r,a,b,Y);
+  /* The instantiated recipe can expose the negation definition. Preserve the
+   * named endpoint used by guarded arithmetic chains. */
+  Symbol target=un(minus,a),right=get_thm(result)->f;
+  if (right==target) return result;
+  return proof_trans(result,fol_equal(right,target));
 }
 
 /* Expose subtraction without normalizing either summand recursively. */

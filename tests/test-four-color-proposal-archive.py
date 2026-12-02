@@ -105,11 +105,15 @@ with tempfile.TemporaryDirectory(prefix='archive-test-',dir=BASE) as temporary:
         assert presentation_runs[0][key]==presentation_runs[1][key],key
     output=tmp/'checked'
     p=subprocess.run([sys.executable,HERE/'degree-replay.py','--degree','5',
-                      '--from-plan',plan,'--output',output],capture_output=True,timeout=180,env=PROOF_ENV)
+                      '--from-plan',plan,'--output',output,'--pipe'],
+                     capture_output=True,timeout=180,env=PROOF_ENV)
     assert p.returncode==0,(p.stdout[-3000:],p.stderr[-3000:])
     result=json.loads((output/'summary.json').read_text())
     assert result['configuration_sources']==selected, result['configuration_sources']
-    assert result['shared']['admissions']==190, result['shared']['admissions']
+    # This experimental replay has ten fixed presentation assumptions. The
+    # signed production fixture checks the same degree with an empty inventory.
+    assert result['shared']['admissions']==10, result['shared']['admissions']
+    assert result['shared']['streamed']
     for log in ('kernel-check.log','independent-check.log'):
         assert 'challenge proven' in (output/log).read_text()
     assert not list(tmp.rglob('*.ump')) and not list(tmp.rglob('*.umd'))

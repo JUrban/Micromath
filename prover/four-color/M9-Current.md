@@ -283,11 +283,20 @@ search statistics; peak RSS changed from 111,260 to 116,348 KiB.
 [Native preparation regression](../../tests/test-four-color-host-preparation.py)
 
 Both C checkers accepted the degree-5 saved-archive presentation in file
-and streaming modes with identical certificates. The larger live-source
-archive regression still fails at `guarded equality transitivity`; Python
-preparation reproduces the identical failure. The archive test's stale scope
-expectation and proof budget were updated so it reaches this existing failure.
-[Python/native failure comparison](../../build/four-color/host-preparation-integration-baseline.json)
+and streaming modes with identical certificates. The experimental live-source
+replay exposed two arithmetic representation mismatches. Sum cancellation
+now folds the negated endpoint before guarded transitivity. Multiplication
+by a negated argument now uses the proved integer closure of negation to
+remove a redundant `toInt` from the unfolded branch. Both C checkers accepted
+the repaired degree-5 experimental replay with its ten fixed assumptions.
+The archive regression streams this replay to stay within its memory budget.
+
+The signed server profile passed the ordinary degree-5 fixture with both
+the original and repaired arithmetic. Both C checkers accepted the same
+certificate with zero added assumptions, 55,846,311 generated calls,
+25,685,812 exported steps and 363,443,422 bytes. This check covers the degree-5
+consumer and its four live configurations. The full catalog is the next
+server check. [Signed comparison](../../build/four-color/live-source-signed-comparison.json)
 
 ## Crosscut and ear insertion
 

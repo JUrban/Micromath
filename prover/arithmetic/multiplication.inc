@@ -116,7 +116,17 @@ static Theorem multiplication_negative(void) {
   ThmBody choice=app(get_thm(right)->f,conditional.Ite),branches=app(choice.y,boolean.Pair);
   Theorem positive=natural_mul_negation_at(X,un(to_int,Y)),negative=natural_mul_negation_at(X,magnitude);
   negative=proof_congruence(minus,negative,negative);
-  left=group_chain(left,ite_rewrite(proof_refl(choice.x),positive,negative));
+  Theorem distributed=ite_rewrite(proof_refl(choice.x),positive,negative);
+  if (get_thm(left)->f!=get_thm(distributed)->out) {
+    /* A normalization recipe can expose the negation definition and leave a
+     * coercion on that unfolded value. Fold it before joining the branches. */
+    Theorem fold=proof_symm(opened(minus,X,X));
+    Theorem normalized=known_integer_normalized(un(minus,X));
+    Theorem expanded=proof_trans(proof_diagonal_congruence(to_int,fold),normalized);
+    Theorem rules[]={fold,normalized,expanded};
+    left=proof_trans(left,simplify(get_thm(left)->f,3,rules));
+  }
+  left=group_chain(left,distributed);
   left=group_chain(left,proof_symm(named_ite(minus,choice.x,branches.x,branches.y)));
   return eq_introduce(group_chain(left,proof_diagonal_congruence(minus,proof_symm(right))));
 }
