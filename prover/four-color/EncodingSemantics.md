@@ -188,7 +188,7 @@ was not rerun; its ordered catalogue is checked.
 Fresh/native tests found two preparation-order dependencies: a row length can
 be interned as `encodingCrossDegreeRow`, and a general cardinality helper may
 be called under folded function predicates. Explicit proved row conversions
-and local representation scopes fix these cases. `MM4CT_PROFILE=1` enables
+and local representation scopes fix these cases. `UM4CT_PROFILE=1` enables
 bounded named-builder diagnostics in `structure-certificate` for future native
 failures. No normalization budget was raised.
 

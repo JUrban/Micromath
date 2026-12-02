@@ -56,7 +56,7 @@ extern "C" {
 }
 using Clock=std::chrono::steady_clock;
 bool structure_color_sparse_enabled(){
- const char*setting=std::getenv("MM4CT_COLOR_SPARSE");
+ const char*setting=std::getenv("UM4CT_COLOR_SPARSE");
  return !setting||std::string(setting)!="0";
 }
 struct StructureProof {
@@ -235,7 +235,7 @@ struct StructureProof {
   if(must_prove)throw std::runtime_error("required structural proof provider is unavailable: "+name);
   // The checked signed profile uses ordinary providers. Optional rules
   // have no prefix slot, so a consumer requesting one needs a proof.
-  if(std::getenv("MM4CT_STRICT_NATIVE"))return;
+  if(std::getenv("UM4CT_STRICT_NATIVE"))return;
   if(laws_only&&!((reindex_laws_only&&name=="sorted-view-count")||(bulk_laws_only&&(name=="bulk-fold-leaf"||name=="bulk-fold-fork"))||(summary_laws_only&&name=="summary-fold-concat")||(query_laws_only&&(name.rfind("summary-query-",0)==0||name=="bit-order-transitive"||name=="numeric-sorted-summary"))))return;
   if(shared_admission){
    t=shared_admission(lhs,rhs,X,Y,name.c_str());ThmBody h=*get_thm(t);
@@ -264,11 +264,11 @@ struct StructureProof {
   return true;
  }
  Symbol list(const std::vector<Symbol>&a){
-  bool uniform=!std::getenv("MM4CT_MIXED_TABLES");
+  bool uniform=!std::getenv("UM4CT_MIXED_TABLES");
   // The hubcap consumer scans interval vectors against generated cons vectors
   // in lockstep. Keep that separate sequential interface; indexed input tables
   // split down to singleton leaves. The alternate layout is measurable.
-  bool sequential=native_boxes&&!std::getenv("MM4CT_BALANCED_INTERVALS")&&interval_vector(a);
+  bool sequential=native_boxes&&!std::getenv("UM4CT_BALANCED_INTERVALS")&&interval_vector(a);
   if(balanced&&a.size()>(uniform?1:4)&&!sequential){
    size_t mid=a.size()/2;
    Symbol x=list(std::vector<Symbol>(a.begin(),a.begin()+mid));
@@ -289,7 +289,7 @@ struct StructureProof {
  StructureProof(DefinitionState* state,TheoremMetadata& meta,const GroundCheckFamily* input_family=nullptr):
     metadata(meta),s(state),family(input_family),balanced(true),encoding(false),definitions_only(true){
   succ=require_natural_successor(s);cons=require_list_cons(s);concat=require_list_concat(s);
-  native_boxes=family&&family->box_subset&&!std::getenv("MM4CT_BALANCED_BOXES");
+  native_boxes=family&&family->box_subset&&!std::getenv("UM4CT_BALANCED_BOXES");
   if(family&&family->interval_run)run_prefix=family->interval_run(s);
   numerals.push_back(boolean.False);
   numbers[boolean.False]=0;
@@ -298,18 +298,18 @@ struct StructureProof {
   // The standalone encoding already prepares sorted-count queries; on those
   // small inputs their application is cheaper than the orbit adapter. Enable
   // the shortcut by default only on the lightweight source-checking path.
-  orbit_counts=native_mode&&fam&&fam->full_index_count&&!std::getenv("MM4CT_SORTED_INDEX_COUNTS");
-  if(const char*mode=std::getenv("MM4CT_ORBIT_COUNTS"))orbit_counts=std::string(mode)!="0";
+  orbit_counts=native_mode&&fam&&fam->full_index_count&&!std::getenv("UM4CT_SORTED_INDEX_COUNTS");
+  if(const char*mode=std::getenv("UM4CT_ORBIT_COUNTS"))orbit_counts=std::string(mode)!="0";
   color_queries=color_mode;need(!color_mode||(encode&&native_mode&&!fam&&!only_laws&&!orbit_mode),"semantic coloring requires native non-indexed encoding proof");
   palette_queries=palette_mode;need(!palette_mode||color_mode,"palette compilation requires semantic coloring");
   laws_only=only_laws!=0;bulk_laws_only=only_laws==2;map_laws_only=only_laws==3;summary_laws_only=only_laws==4;query_laws_only=only_laws==5;reindex_laws_only=only_laws==6;
-  native_boxes=native_mode&&family&&family->box_subset&&!std::getenv("MM4CT_BALANCED_BOXES");
+  native_boxes=native_mode&&family&&family->box_subset&&!std::getenv("UM4CT_BALANCED_BOXES");
   propose_color_incidence=color_mode&&!sparse_mode&&!orbit_mode&&structure_color_sparse_enabled();
   sparse=sparse_mode||orbit_mode||propose_color_incidence;indexed=orbit_mode;source_mode=native_mode&&fam&&fam->source_check;
   cardinal_euler=native_mode&&(indexed||source_mode);
-  if(const char*mode=std::getenv("MM4CT_CARDINAL_EULER"))cardinal_euler=cardinal_euler&&std::string(mode)!="0";
+  if(const char*mode=std::getenv("UM4CT_CARDINAL_EULER"))cardinal_euler=cardinal_euler&&std::string(mode)!="0";
   if(fam&&fam->source_store)source_store=fam->source_store;
-  if(std::getenv("MM4CT_NO_SHARED_READBACKS"))source_store=nullptr;
+  if(std::getenv("UM4CT_NO_SHARED_READBACKS"))source_store=nullptr;
   if(source_mode)need(fam->source_local&&fam->source_check<fam->count&&fam->source_local<fam->count,"source consumer operation range");
   if(fam&&fam->exclusion){
    need(native_mode,"exclusion assembly requires native proof mode");
@@ -324,7 +324,7 @@ struct StructureProof {
        i==SC_ADJ_ROW||i==SC_ADJ_COUNT||i==SC_PAIR_ROW||i==SC_PAIR_ALL||i==SC_VERTEX_ROW||i==SC_VERTEX_ALL||i==SC_CHECK))continue;
    bool count_library=native_mode&&family&&family->full_index_count&&
      (i==SC_LIST_COUNT||i==SC_COUNT||i==SC_COUNT_ROW||
-      (std::getenv("MM4CT_SORTED_INDEX_COUNTS")&&(i==SC_INTER||i==SC_INTER_ROW)));
+      (std::getenv("UM4CT_SORTED_INDEX_COUNTS")&&(i==SC_INTER||i==SC_INTER_ROW)));
    if(family&&i<SC_OPS&&i!=SC_AT&&i!=SC_LT&&i!=SC_ADD&&i!=SC_SUB&&!count_library)continue;
    op[i]=i<SC_OPS?four_color_structure_require(s,i):family?family->require(s,i-SC_OPS):four_color_encoding_require(s,i-SC_OPS);operation[op[i]]=i;
   }
@@ -571,7 +571,7 @@ struct StructureProof {
    // Exclusion consumers ask for membership, not uniqueness/intersections.
    // Do not eagerly prepare the entire permutation and ordered-key theory for
    // them. The explicit comparison mode measures whether that library pays.
-   if(!family||!family->full_index_count||std::getenv("MM4CT_SORTED_INDEX_COUNTS")){
+   if(!family||!family->full_index_count||std::getenv("UM4CT_SORTED_INDEX_COUNTS")){
    numeric_sorted=four_color_numeric_sorted_require(s);Symbol sorted=numeric_sorted;
    for(unsigned i=0;i<NS_COUNT;++i)sorted_summary[i]=four_color_sorted_summary_require(s,i);
    Symbol generic_fold=four_color_summary_require(s,GS_FOLD),generic_join=four_color_summary_require(s,GS_JOIN);
@@ -621,7 +621,7 @@ struct StructureProof {
     ite(eq(lx,z),sb,ite(eq(ly,z),sa,app(merge,sa,sb))));
    admit("numeric-sorted-summary",u(sorted,X),app(boolean.Or,eq(lx,z),p0(sa)));
    admit("numeric-range-from-sorted",u(r,X),ite(p0(sa),sa,u(r,X)));
-   if(!std::getenv("MM4CT_REARRANGED_VIEWS")&&!std::getenv("MM4CT_INDEXED_COVER")){
+   if(!std::getenv("UM4CT_REARRANGED_VIEWS")&&!std::getenv("UM4CT_INDEXED_COVER")){
     for(unsigned i=0;i<SV_COUNT;++i)sorted_view[i]=four_color_sorted_view_require(s,i);
     Symbol scan=sorted_view[SV_ALL],row=sorted_view[SV_ROW],check=sorted_view[SV_CHECK];
     admit("sorted-view-zero",app(scan,z,Y),t);
@@ -662,19 +662,19 @@ struct StructureProof {
    Symbol forward=app(op[SC_LIST_COUNT],edges,q),backward=app(op[SC_LIST_COUNT],edges,reverse);
    admit("projected-edge-count",app(ordered[OT_EDGE_COUNT],X,Y),ite(eq(p0(Y),p1(Y)),forward,app(op[SC_ADD],forward,backward)));
    Symbol il=app(inter,p0(X),Y),ir=app(inter,Y,p0(X));
-   if(!std::getenv("MM4CT_REARRANGED_VIEWS")&&!std::getenv("MM4CT_INDEXED_COVER")){
+   if(!std::getenv("UM4CT_REARRANGED_VIEWS")&&!std::getenv("UM4CT_INDEXED_COVER")){
     Symbol check=sorted_view[SV_CHECK];
     admit("sorted-view-inter-left",il,ite(u(check,X),app(inter,p0(p1(X)),Y),il));
     admit("sorted-view-inter-right",ir,ite(u(check,X),app(inter,Y,p0(p1(X))),ir));
    }
-   if(std::getenv("MM4CT_REARRANGED_VIEWS")||std::getenv("MM4CT_INDEXED_COVER")){
+   if(std::getenv("UM4CT_REARRANGED_VIEWS")||std::getenv("UM4CT_INDEXED_COVER")){
     count_same=four_color_list_count_same_require(s);
     auto same=[&](Symbol a,Symbol b){return app(count_same,a,b);};
     admit("rearrange-refl",same(X,X),t);
     // Partition a concatenation, preserving both columns' multiplicities.
     // Empty columns are absent in the selected fixed schema, not certified
     // afresh by length/index reasoning. Only mixed children need a premise.
-    if(!std::getenv("MM4CT_INDEXED_COVER")){
+    if(!std::getenv("UM4CT_INDEXED_COVER")){
     Symbol al=p0(p0(Y)),ar=p1(p0(Y)),bl=p0(p1(Y)),br=p1(p1(Y));
     for(unsigned l=1;l<=3;++l)for(unsigned r=1;r<=3;++r){
      if((l==r&&l!=3)||(l==1&&r==2))continue;
@@ -820,13 +820,13 @@ struct StructureProof {
  }
  void enable_direct(){
   DirectGroundConfig cfg{succ,norm,cons,len,concat,listnorm,op[SC_AT],op[SC_LT],op[SC_ADD],op[SC_SUB],laws,{},{family?op[SC_OPS+family->check]:indexed?oc[OC_CHECK]:sparse?sp[SS_CHECK]:op[SC_CHECK]},{},{},{}};
-  if((indexed||source_mode)&&std::getenv("MM4CT_FACE_RADIUS")){
+  if((indexed||source_mode)&&std::getenv("UM4CT_FACE_RADIUS")){
    Symbol radius=oc[OC_DART_ROW];
    for(unsigned i=0;i<5;++i){ThmBody h=*get_thm(theory_node(radius).definition);
     need(h.f==boolean.And,"indexed dart radius conjunction path");radius=h.y;}
    cfg.factorizations[radius]=four_color_indexed_radius_application(s);
   }
-  const char*position_policy=std::getenv("MM4CT_ORBIT_POSITIONS");
+  const char*position_policy=std::getenv("UM4CT_ORBIT_POSITIONS");
   if((indexed||source_mode)&&(!position_policy||std::string(position_policy)!="0")){
    Symbol row=oc[OC_ROW];
    cfg.factorizations[row]=four_color_orbit_position_application(s);
@@ -867,7 +867,7 @@ struct StructureProof {
      uint64_t begin=record_proof_input_steps();
      Theorem result=direct->equation("orbit-count",witness->second,b);
      ++orbit_count_queries;orbit_count_calls+=record_proof_input_steps()-begin;
-     if(std::getenv("MM4CT_VERIFY_ORBIT_COUNTS")){
+     if(std::getenv("UM4CT_VERIFY_ORBIT_COUNTS")){
       orbit_reference=true;Theorem reference=direct->apply(f,a,b);orbit_reference=false;
       need(get_thm(result)->out==get_thm(reference)->out,"orbit count disagrees with constructor counter");
       ++orbit_verified;
@@ -895,51 +895,51 @@ struct StructureProof {
    };
   }
   if(family&&family->semantic_folds){unsigned k=0;for(const auto&f:family->semantic_folds(s))cfg.folds[f.operation]="semantic-fold-"+std::to_string(k++);}
-  if(family&&family->box_subset&&!std::getenv("MM4CT_INDEXED_BOXES")){
+  if(family&&family->box_subset&&!std::getenv("UM4CT_INDEXED_BOXES")){
    cfg.box_subset=op[SC_OPS+family->box_subset];cfg.box_disjoint=op[SC_OPS+family->box_disjoint];
   }
-  if(family&&family->box_meet&&!std::getenv("MM4CT_INDEXED_MEETS")&&!std::getenv("MM4CT_BALANCED_BOXES"))cfg.box_meet=op[SC_OPS+family->box_meet];
-  if(family&&family->index_count&&!std::getenv("MM4CT_INDEXED_COUNTS")){
+  if(family&&family->box_meet&&!std::getenv("UM4CT_INDEXED_MEETS")&&!std::getenv("UM4CT_BALANCED_BOXES"))cfg.box_meet=op[SC_OPS+family->box_meet];
+  if(family&&family->index_count&&!std::getenv("UM4CT_INDEXED_COUNTS")){
    cfg.prefix_counts[op[SC_OPS+family->index_count]]="index-prefix-";
   }
-  if(std::getenv("MM4CT_DROP_INDEX_COUNTS"))cfg.retained_index_counts=0;
-  cfg.verify_list_recipes=std::getenv("MM4CT_VERIFY_LIST_RECIPES");
-  cfg.shared_applications=!std::getenv("MM4CT_LEGACY_APPLICATIONS");
-  cfg.block_naturals=!std::getenv("MM4CT_UNARY_NATURALS");
-  cfg.direct_booleans=!std::getenv("MM4CT_GATED_BOOLEANS");
+  if(std::getenv("UM4CT_DROP_INDEX_COUNTS"))cfg.retained_index_counts=0;
+  cfg.verify_list_recipes=std::getenv("UM4CT_VERIFY_LIST_RECIPES");
+  cfg.shared_applications=!std::getenv("UM4CT_LEGACY_APPLICATIONS");
+  cfg.block_naturals=!std::getenv("UM4CT_UNARY_NATURALS");
+  cfg.direct_booleans=!std::getenv("UM4CT_GATED_BOOLEANS");
   cfg.bulk=bulk;
   cfg.numeric_range=numeric_range;cfg.ordered=ordered;cfg.order_summary=order_summary;cfg.prefix_inter=op[SC_INTER];
   if(encoding){cfg.prefix_group=op[SC_OPS+AD_GROUP_MEMBER_COUNT];cfg.prefix_edge=op[SC_OPS+AD_EDGE_MATCH_COUNT];}
-  cfg.ordered_queries=ordered[OT_BIT_SCAN]&&!std::getenv("MM4CT_SCAN_ORDERED");
-  cfg.absent=absent;cfg.witness_membership=!std::getenv("MM4CT_COUNT_MEMBERSHIP");
-  cfg.prepared_membership=!std::getenv("MM4CT_GENERIC_MEMBERSHIP");
+  cfg.ordered_queries=ordered[OT_BIT_SCAN]&&!std::getenv("UM4CT_SCAN_ORDERED");
+  cfg.absent=absent;cfg.witness_membership=!std::getenv("UM4CT_COUNT_MEMBERSHIP");
+  cfg.prepared_membership=!std::getenv("UM4CT_GENERIC_MEMBERSHIP");
   cfg.numeric_sorted=numeric_sorted;
   cfg.sorted_summary=sorted_summary;
   cfg.sorted_view=sorted_view;
-  cfg.sorted_views=(sorted_view[SV_CHECK]||count_same)&&!std::getenv("MM4CT_NO_SORTED_VIEWS");
+  cfg.sorted_views=(sorted_view[SV_CHECK]||count_same)&&!std::getenv("UM4CT_NO_SORTED_VIEWS");
   if(sorted_view[SV_ALL])cfg.folds[sorted_view[SV_ALL]]="sorted-view";
-  cfg.sorted_counts=numeric_sorted&&!std::getenv("MM4CT_SCAN_SORTED");
-  cfg.range_counts=!std::getenv("MM4CT_SCAN_COUNTS");
-  const char* bulk_mode=std::getenv("MM4CT_BULK_LOOKUPS");
-  cfg.bulk_lookups=(!bulk_mode||std::string(bulk_mode)!="0")&&!std::getenv("MM4CT_PAIR_ADAPTERS")&&!std::getenv("MM4CT_NUMERIC_LOOKUPS");
+  cfg.sorted_counts=numeric_sorted&&!std::getenv("UM4CT_SCAN_SORTED");
+  cfg.range_counts=!std::getenv("UM4CT_SCAN_COUNTS");
+  const char* bulk_mode=std::getenv("UM4CT_BULK_LOOKUPS");
+  cfg.bulk_lookups=(!bulk_mode||std::string(bulk_mode)!="0")&&!std::getenv("UM4CT_PAIR_ADAPTERS")&&!std::getenv("UM4CT_NUMERIC_LOOKUPS");
   cfg.bulk_min_size=bulk_mode&&std::string(bulk_mode)=="1"?2:64;
-  cfg.constructive_lookups=!std::getenv("MM4CT_SUBTRACT_LOOKUPS");
-  cfg.constructor_list_equality=!std::getenv("MM4CT_INDEXED_LIST_EQUALITY");
-  cfg.shared_head_equality=!std::getenv("MM4CT_GENERAL_HEAD_EQUALITY");
-  if(!std::getenv("MM4CT_NUMERIC_LOOKUPS"))cfg.table_view=[this](unsigned n){return four_color_table_view(s,n);};
+  cfg.constructive_lookups=!std::getenv("UM4CT_SUBTRACT_LOOKUPS");
+  cfg.constructor_list_equality=!std::getenv("UM4CT_INDEXED_LIST_EQUALITY");
+  cfg.shared_head_equality=!std::getenv("UM4CT_GENERAL_HEAD_EQUALITY");
+  if(!std::getenv("UM4CT_NUMERIC_LOOKUPS"))cfg.table_view=[this](unsigned n){return four_color_table_view(s,n);};
   cfg.table_length_views=true;cfg.eager_length_min=2;
-  if(const char*mode=std::getenv("MM4CT_TABLE_LENGTHS")){
+  if(const char*mode=std::getenv("UM4CT_TABLE_LENGTHS")){
    cfg.table_length_views=std::string(mode)!="0";
    cfg.eager_length_min=std::string(mode)=="lazy"?0:std::string(mode)=="1"?2:std::stoul(mode);
   }
-  if(op[SC_LIST_COUNT]&&!std::getenv("MM4CT_INDEXED_LIST_COUNTS")){
+  if(op[SC_LIST_COUNT]&&!std::getenv("UM4CT_INDEXED_LIST_COUNTS")){
    cfg.full_count=op[SC_LIST_COUNT];cfg.prefix_count=op[SC_COUNT];
   }
   cfg.natural_keys=natural_keys;cfg.index_full_count=index_full_count;
   if(family&&family->index_count)cfg.index_prefix_count=op[SC_OPS+family->index_count];
-  cfg.normalized_index_counts=cfg.full_count&&!std::getenv("MM4CT_PREFIX_INDEX_COUNTS")&&!std::getenv("MM4CT_INDEXED_COUNTS");
-  cfg.incremental_cache_trim=!std::getenv("MM4CT_FULL_CACHE_TRIM");
-  cfg.verify_cache_trim=std::getenv("MM4CT_VERIFY_CACHE_TRIM");
+  cfg.normalized_index_counts=cfg.full_count&&!std::getenv("UM4CT_PREFIX_INDEX_COUNTS")&&!std::getenv("UM4CT_INDEXED_COUNTS");
+  cfg.incremental_cache_trim=!std::getenv("UM4CT_FULL_CACHE_TRIM");
+  cfg.verify_cache_trim=std::getenv("UM4CT_VERIFY_CACHE_TRIM");
   if(ordered[OT_BIT_SCAN])cfg.folds[ordered[OT_BIT_SCAN]]="bit-scan";
   if(encoding)cfg.roots.push_back(op[SC_OPS+AD_CHECK]);
   if(closed_premise)cfg.roots.push_back(closed_premise);
@@ -986,7 +986,7 @@ struct StructureProof {
    return found->second;
   };
   if(exclusion_operator)cfg.external.insert(exclusion_operator);
-  if(std::getenv("MM4CT_PROFILE_DIRECT")){
+  if(std::getenv("UM4CT_PROFILE_DIRECT")){
    for(unsigned i=0;i<op.size();++i)if(op[i])cfg.profile_names[op[i]]=opname(i);
    for(unsigned i=0;i<sp.size();++i)if(sp[i])cfg.profile_names[sp[i]]="sparse-"+std::to_string(i);
    for(unsigned i=0;i<oc.size();++i)if(oc[i])cfg.profile_names[oc[i]]="orbit-"+std::to_string(i);
@@ -1006,15 +1006,15 @@ struct StructureProof {
    for(size_t i=0;i<metadata.name_count;++i)
     cfg.profile_names.emplace(metadata.names[i].symbol,metadata.names[i].name);
   }
-  if(std::getenv("MM4CT_PROFILE_ROUTING")){
-   need(!cfg.profile_names.empty(),"routing profile requires MM4CT_PROFILE_DIRECT");
+  if(std::getenv("UM4CT_PROFILE_ROUTING")){
+   need(!cfg.profile_names.empty(),"routing profile requires UM4CT_PROFILE_DIRECT");
    cfg.profile_routing=true;
    for(Symbol root:cfg.roots)if(root>Y)cfg.profile_consumers.insert(root);
    for(auto&[f,name]:cfg.profile_names)if(name.size()>=3&&name.substr(name.size()-3)=="Row"&&
       name!="structureCountRow"&&name!="structureIntersectionRow"&&name!="encodingGroupMemberRow"&&name!="encodingEdgeMatchRow"&&name!="encodingListEqualityRow")cfg.profile_consumers.insert(f);
    if(sparse||source_mode)for(unsigned i:{SS_VERTEX_ROW,SS_NEIGHBOR_ROW,SS_SOURCE_ROW,SS_DART_ROW,SS_BASE})cfg.profile_consumers.insert(sp[i]);
    if(indexed||source_mode)for(unsigned i:{OC_ROW,OC_DART_ROW,OC_BASE,OC_TABLE_CHECK})cfg.profile_consumers.insert(oc[i]);
-   if((indexed||source_mode)&&std::getenv("MM4CT_PROFILE_SOURCE_PARTS")){
+   if((indexed||source_mode)&&std::getenv("UM4CT_PROFILE_SOURCE_PARTS")){
     // Inspect the existing expression DAG only: no new definition, rewrite,
     // or proof operation. These disjoint consumer owners expose whether a
     // construction certificate would replace enough work to justify itself.
@@ -1156,7 +1156,7 @@ struct StructureProof {
   Symbol consumer=op[SC_OPS+r->conclusion];
   if(direct?native_components.count({consumer,v}):cache.count(conclusion)){component_facts.insert(conclusion);return;}
   uint64_t before=record_proof_input_steps();
-  if(std::getenv("MM4CT_TRACE_COMPONENTS"))std::cerr<<"Component "<<name
+  if(std::getenv("UM4CT_TRACE_COMPONENTS"))std::cerr<<"Component "<<name
     <<" calls="<<before<<" cache="<<(direct?direct->stats().cache:cache.size())
     <<" reserved="<<theory_reserved_count()<<std::endl;
   ScratchMark mark=theory_scratch_mark();Theorem checked=evaluate(premise);
@@ -1191,10 +1191,10 @@ struct StructureProof {
     bool arithmetic=f==equality_axioms.Eq||f==op[SC_LT]||f==op[SC_ADD]||f==op[SC_SUB]||f==succ||f==norm;
     return f==len||keep.count(f)||(source_mode&&f==oc[OC_CHECK])||(arithmetic&&small_value(a)&&small_value(b));
    },&keep);++cache_trims;
-   if(std::getenv("MM4CT_COLLECT_TEMPORARIES")&&(!shared_admission||collection_boundary)){
+   if(std::getenv("UM4CT_COLLECT_TEMPORARIES")&&(!shared_admission||collection_boundary)){
     direct->collect_temporaries();
    }
-   if(std::getenv("MM4CT_TRACE_COMPONENTS")&&direct->stats().cache>=next_cache_report){
+   if(std::getenv("UM4CT_TRACE_COMPONENTS")&&direct->stats().cache>=next_cache_report){
     std::vector<std::pair<size_t,Symbol>> counts;
     for(auto [f,n]:direct->cache_counts())counts.emplace_back(n,f);
     std::sort(counts.rbegin(),counts.rend());
@@ -1311,7 +1311,7 @@ struct StructureProof {
    auto rows=flatten(table);
    for(unsigned i=0;i<rows.size();++i)if(!orbit_count_witnesses.count(rows[i]))
     orbit_count_witnesses.emplace(rows[i],value_pair(data,number(i)));
-   if(std::getenv("MM4CT_VERIFY_ORBIT_COUNTS")&&!rows.empty()){
+   if(std::getenv("UM4CT_VERIFY_ORBIT_COUNTS")&&!rows.empty()){
     // Exercise the domain guard explicitly, including zero and the first
     // excluded index; the callback checks against the original counter.
     for(unsigned x:{0u,unsigned(rows.size()),unsigned(rows.size()+1)})
@@ -1365,7 +1365,7 @@ struct StructureProof {
  Symbol prepare_encoding(Symbol data,const std::vector<Symbol>&fields){
   Symbol payload;
   if(!encoding_file.empty()){
-   std::ifstream in(encoding_file);std::string magic;need(bool(in>>magic)&&magic=="MM4CT-ENCODING-1","encoding input header");
+   std::ifstream in(encoding_file);std::string magic;need(bool(in>>magic)&&magic=="UM4CT-ENCODING-1","encoding input header");
    payload=read(in);std::string extra;need(!(in>>extra)&&in.eof(),"trailing encoding input");
   }else{
    unsigned nv=flatten(fields[SC_REPS]).size();std::vector<unsigned> ring;
@@ -1394,7 +1394,7 @@ struct StructureProof {
   Symbol previous;
   if(theorem_metadata_symbol_id(&metadata,code_key.c_str(),&previous))need(previous==code,"code metadata agreement");
   else need(theorem_metadata_add_symbol_id(&metadata,code_key.c_str(),code),"code metadata");
-  if(!write_encoding.empty()){std::ofstream out(write_encoding);need(bool(out),"open encoding output");out<<"MM4CT-ENCODING-1\n";write_value(out,payload);out<<'\n';out.close();need(bool(out),"write encoding output");}
+  if(!write_encoding.empty()){std::ofstream out(write_encoding);need(bool(out),"open encoding output");out<<"UM4CT-ENCODING-1\n";write_value(out,payload);out<<'\n';out.close();need(bool(out),"write encoding output");}
   return value_pair(data,payload);
  }
  Symbol tree(size_t lo,size_t hi){if(hi-lo==1)return targets[lo];size_t m=(lo+hi)/2;Symbol a=tree(lo,m),b=tree(m,hi);return and_(a,b);}
@@ -1402,7 +1402,7 @@ struct StructureProof {
   std::ifstream in(input);
   need(bool(in),"cannot open structural data");
   std::string magic;
-  need(bool(in>>magic)&&magic==(indexed?"MM4CT-STRUCTURE-ORBITS-1":sparse&&!propose_color_incidence?"MM4CT-STRUCTURE-SPARSE-1":"MM4CT-STRUCTURE-1"),"structural input header");
+  need(bool(in>>magic)&&magic==(indexed?"UM4CT-STRUCTURE-ORBITS-1":sparse&&!propose_color_incidence?"UM4CT-STRUCTURE-SPARSE-1":"UM4CT-STRUCTURE-1"),"structural input header");
   std::vector<Symbol> fields;
   for(unsigned i=0;i<SC_FIELDS;++i)fields.push_back(read(in));
   if(sparse&&!propose_color_incidence){forwards=read(in);backwards=read(in);}
@@ -1428,7 +1428,7 @@ struct StructureProof {
   else if(sparse){Symbol witnesses=value_pair(forwards,backwards);sparse_data=value_pair(data,witnesses);}
   if(indexed){Symbol positions=value_pair(np,fp);orbit_data=value_pair(sparse_data,positions);}core_challenge=u(op[SC_CONCLUSION],data);challenge=core_challenge;
   if(encoding){encoding_data=prepare_encoding(data,fields);encoding_challenge=u(op[SC_OPS+AD_CONCLUSION],encoding_data);challenge=and_(core_challenge,encoding_challenge);}
-  if(direct&&std::getenv("MM4CT_PROFILE_ROUTING")){
+  if(direct&&std::getenv("UM4CT_PROFILE_ROUTING")){
    const char*names[]={"edge","node","face","ring","contract","ends","node-orbits","face-orbits","parent","rank","radius","center","triad","labels","representatives","neighbors","ring-labels","contract-labels"};
    for(unsigned i=0;i<fields.size();++i)direct->tag_input(fields[i],std::string("input.")+names[i]);
    if(sparse){direct->tag_input(forwards,"input.neighbor-darts");direct->tag_input(backwards,"input.dart-positions");}
@@ -1472,12 +1472,12 @@ struct StructureProof {
   for(Symbol f:{succ,norm,cons,len,concat,listnorm})proof_recipes_add_constructor(f);
   for(Symbol f:{natural_keys,index_full_count})if(f)proof_recipes_add_constructor(f);
   if(!lemma_store_active())lemma_store_begin(&metadata,false);
-  const bool schema_profile=std::getenv("MM4CT_PROFILE_SCHEMAS")!=nullptr;
+  const bool schema_profile=std::getenv("UM4CT_PROFILE_SCHEMAS")!=nullptr;
   if(schema_profile)proof_profile_begin();
   std::ofstream proved(prefix+".proved-laws.tsv");proved<<"name\tcalls\n";
   for(const auto& law:pending_laws){
    ScratchMark mark=theory_scratch_mark();uint64_t before=record_proof_input_steps();
-   if(std::getenv("MM4CT_TRACE_SCHEMAS"))std::cerr<<"Proving schema "<<law.name<<std::endl;
+   if(std::getenv("UM4CT_TRACE_SCHEMAS"))std::cerr<<"Proving schema "<<law.name<<std::endl;
    auto prerequisite=[&](const std::string& name){
     if(name.empty())return Theorem(0);
     auto found=laws.find(name);
@@ -1633,7 +1633,7 @@ struct StructureProof {
     Theorem fact=theory_retain(result);facts.push_back(fact);proven[v]=fact;
     evaluation_calls+=record_proof_input_steps()-before;theory_scratch_reset(mark);
    }
-   if(std::getenv("MM4CT_VERIFY_SOURCE_COLLECTION")){
+   if(std::getenv("UM4CT_VERIFY_SOURCE_COLLECTION")){
     need(direct&&!orbit_count_witnesses.empty(),"collection regression needs orbit witnesses");
     direct->clear();direct->collect_temporaries();
     for(const auto&[row,witness]:orbit_count_witnesses){
@@ -1917,7 +1917,7 @@ void StructureSourceStore::add(Symbol operation,Theorem t,bool indexed){
  Symbol source=indexed?first(first(h.x)):h.x;
  if(!facts.count(source))facts.emplace(source,theory_retain(t));
 }
-void structure_set_source_store(StructureProof*p,StructureSourceStore*store){p->need(!p->recording,"attach source store before proof");p->source_store=std::getenv("MM4CT_NO_SHARED_READBACKS")?nullptr:store;}
+void structure_set_source_store(StructureProof*p,StructureSourceStore*store){p->need(!p->recording,"attach source store before proof");p->source_store=std::getenv("UM4CT_NO_SHARED_READBACKS")?nullptr:store;}
 void structure_destroy(StructureProof*p){delete p;}
 void structure_lookup_benchmark(StructureProof*p,unsigned n){p->need(n>=2&&n<=4096,"lookup benchmark range");p->lookup_benchmark=n;}
 void structure_fold_benchmark(StructureProof*p,unsigned n){p->need(n>=2&&n<=16384,"fold benchmark range");p->fold_benchmark=n;}
@@ -2007,7 +2007,7 @@ void ground_check_prepare_fold(StructureProof*p,unsigned i,Symbol data,unsigned 
   p->need(get_thm(known)->out==boolean.True,"cached incremental component rejected");return;
  }
  uint64_t before=record_proof_input_steps();
- bool trace=std::getenv("MM4CT_TRACE_COMPONENTS")!=nullptr;
+ bool trace=std::getenv("UM4CT_TRACE_COMPONENTS")!=nullptr;
  for(unsigned n=0;;){
   if(trace){auto stats=p->direct->stats();
    std::cerr<<"Incremental "<<p->family->opname(i)<<' '<<n<<'/'<<count

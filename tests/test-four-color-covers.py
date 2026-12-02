@@ -80,7 +80,7 @@ with tempfile.TemporaryDirectory(prefix='matching-covers-',dir=BASE) as temp:
     # Remove one necessary move from the wheel. Range/parity and predecessor
     # checks still pass, so this reaches the new uniform rule's cover compiler.
     missing=d/'missing-move.witness'
-    missing.write_text('MMFLIP1 4 3\n0102 0 0 0 0 0\n0121 0 0 0 0 0\n'
+    missing.write_text('UMFLIP1 4 3\n0102 0 0 0 0 0\n0121 0 0 0 0 0\n'
                        '0123 1 1 2 2 1\n3 108 0121\n')
     prefix=d/'missing-move'
     output=run(BASE/'flip-certificate',missing,prefix,'--edge-traces',
@@ -101,7 +101,7 @@ with tempfile.TemporaryDirectory(prefix='matching-covers-',dir=BASE) as temp:
                 mask^=15
             rows.append(f'{mask} {palette} {target}\n')
         witness=d/f'ordered-{variant}.witness';prefix=d/f'ordered-{variant}'
-        witness.write_text('MMFLIP1 4 3\n0102 0 0 0 0 0\n0121 0 0 0 0 0\n0123 1 1 2 2 2\n'+''.join(rows))
+        witness.write_text('UMFLIP1 4 3\n0102 0 0 0 0 0\n0121 0 0 0 0 0\n0123 1 1 2 2 2\n'+''.join(rows))
         run(BASE/'flip-certificate',witness,prefix,'--edge-traces','--tail-sharing')
         assert b'challenge proven' in run(ROOT/'check-solution',prefix.with_suffix('.umd'),prefix.with_suffix('.ump'))
         (d/'challenge.umd').write_bytes(prefix.with_suffix('.umd').read_bytes())
@@ -114,7 +114,7 @@ with tempfile.TemporaryDirectory(prefix='matching-covers-',dir=BASE) as temp:
            'edges':[[0,1],[1,2],[2,3],[0,3],[4,5],[0,4],[1,4],[2,5],[3,5]],
            'contract':[[4,5]]}
     (d/'graph.json').write_text(json.dumps({'graph':graph}))
-    (d/'seeds.witness').write_text('MMFLIP1 4 4\n'+''.join(
+    (d/'seeds.witness').write_text('UMFLIP1 4 4\n'+''.join(
         f'{w} 0 1 0 0 0\n' for w in ('0101','0102','0121','0123')))
     controls=[]
     for admitted in (False,True):
@@ -143,9 +143,9 @@ with tempfile.TemporaryDirectory(prefix='matching-covers-',dir=BASE) as temp:
     # witness audit. Its boundary masks still accept 0101, but the edge 4--5
     # is monochromatic. Kernel evaluation of the retained check rejects it.
     bundle=d/'bad-seed.bundle'
-    bundle.write_text('MMDIAGRAM1 6 4 9 1 1 1\n0 1 2 3\n'+
+    bundle.write_text('UMDIAGRAM1 6 4 9 1 1 1\n0 1 2 3\n'+
         ''.join(f'{a} {b}\n' for a,b in graph['edges'])+'4 5\n2 2\n0101\n')
-    (d/'bad-seed.witness').write_text('MMFLIP1 4 1\n0101 0 1 0 0 0\n')
+    (d/'bad-seed.witness').write_text('UMFLIP1 4 1\n0101 0 1 0 0 0\n')
     (d/'empty.lrat').write_text('')
     output=run(BASE/'flip-certificate',d/'bad-seed.witness',d/'bad-seed',
                '--edge-traces','--tail-sharing','--diagram',bundle,
@@ -154,9 +154,9 @@ with tempfile.TemporaryDirectory(prefix='matching-covers-',dir=BASE) as temp:
     # Also reject it through the shared semantic witness compiler, including
     # the saturated Boolean-value cache path (the old bundle skips that API).
     native=d/'bad-native.bundle'
-    native.write_text(bundle.read_text().replace('MMDIAGRAM1','MMDIAGRAM5')+'0\n0\n')
+    native.write_text(bundle.read_text().replace('UMDIAGRAM1','UMDIAGRAM5')+'0\n0\n')
     for limit in ('32768','1'):
-        output=run('env','MM4CT_WITNESS_VALUE_CACHE='+limit,BASE/'flip-certificate',
+        output=run('env','UM4CT_WITNESS_VALUE_CACHE='+limit,BASE/'flip-certificate',
                    d/'bad-seed.witness',d/('bad-native-'+limit),
                    '--edge-traces','--tail-sharing','--diagram',native,
                    '--lrat',d/'empty.lrat',success=False)

@@ -23,7 +23,7 @@ runner = module('flip-survey')
 merger = module('merge-exclusions')
 ROOT, BASE = assembly.ROOT, assembly.BASE
 
-WHEEL = '''MMFLIP1 4 4
+WHEEL = '''UMFLIP1 4 4
 0101 0 1 0 0 0
 0102 0 1 0 0 0
 0121 0 1 0 0 0
@@ -33,7 +33,7 @@ WHEEL = '''MMFLIP1 4 4
 '''
 
 def inputs(graph, witness, directory, dag=False, broad=False, keep_covered=False, native=False):
-    tokens = witness.read_text().split();assert tokens[0] == 'MMFLIP1'
+    tokens = witness.read_text().split();assert tokens[0] == 'UMFLIP1'
     width, count = map(int, tokens[1:3]);at = 3;targets = []
     for _ in range(count):
         word, rank, target, direction, k, moves = tokens[at:at+6];at += 6 + 3 * int(moves)
@@ -65,7 +65,7 @@ def inputs(graph, witness, directory, dag=False, broad=False, keep_covered=False
         formula.cs.pop()
     bundle = directory / 'diagram.bundle'
     with bundle.open('w') as f:
-        f.write(f'{"MMDIAGRAM5" if native else "MMDIAGRAM4" if broad else "MMDIAGRAM2"} {graph["vertices"]} {width} {len(graph["edges"])} {len(graph["contract"])} {len(families)} {len(images)}\n')
+        f.write(f'{"UMDIAGRAM5" if native else "UMDIAGRAM4" if broad else "UMDIAGRAM2"} {graph["vertices"]} {width} {len(graph["edges"])} {len(graph["contract"])} {len(families)} {len(images)}\n')
         f.write(' '.join(map(str, graph['ring']))+'\n')
         for a, b in graph['edges'] + graph['contract']:f.write(f'{a} {b}\n')
         for masks, w in sorted(families.items()):f.write(' '.join(map(str, w))+'\n')
@@ -120,7 +120,7 @@ def trim_witness(source, cnf, lrat, graph, output):
         for predecessor in records[word][8::3]:
             if predecessor not in selected:selected.add(predecessor);todo.append(predecessor)
     with output.open('w') as f:
-        f.write(f'MMFLIP1 {width} {len(selected)}\n')
+        f.write(f'UMFLIP1 {width} {len(selected)}\n')
         for word,r in records.items():
             if word not in selected:continue
             r=r.copy();r[2]=str(int(word in roots));f.write(' '.join(r[:6])+'\n')

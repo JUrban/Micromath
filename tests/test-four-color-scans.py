@@ -37,7 +37,7 @@ with tempfile.TemporaryDirectory(prefix='count-scan-', dir=BASE) as temp:
         assert b'challenge proven' in run(ROOT / 'check-solution', prefix.with_suffix('.umd'), proof)
         assert b'challenge proven' in run(BASE / 'independent-check', cwd=d, data=proof.read_bytes())
     wheel = d / 'wheel.witness'
-    wheel.write_text('''MMFLIP1 4 3
+    wheel.write_text('''UMFLIP1 4 3
 0102 0 0 0 0 0
 0121 0 0 0 0 0
 0123 1 1 2 2 2

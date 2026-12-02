@@ -91,14 +91,14 @@ with tempfile.TemporaryDirectory(prefix='four-color-server-setup-') as temporary
     assert preflight.check(root, 'prove', reuse=old, cache=cache) == 633
     folders = [cache / identity / 'cf001' / name for name in ('witness', 'diagram', 'lrat', 'structure')]
     witness, diagram, _, structure = folders
-    witness.write_text('MMFLIP1 6 14\n')
-    diagram.write_text('MMDIAGRAM5 10 6 18 2 3 2\n')
-    structure.write_text('MM4CT-STRUCTURE-1\n')
+    witness.write_text('UMFLIP1 6 14\n')
+    diagram.write_text('UMDIAGRAM5 10 6 18 2 3 2\n')
+    structure.write_text('UM4CT-STRUCTURE-1\n')
     assert preflight.native_layout(folders) == (6, 10, 18, 2)
-    witness.write_text('MMFLIP1 7 14\n')
+    witness.write_text('UMFLIP1 7 14\n')
     rejected(lambda: preflight.native_layout(folders), 'incompatible')
-    witness.write_text('MMFLIP1 6 14\n')
-    structure.write_text('MM4CT-STRUCTURE-ORBITS-1\n')
+    witness.write_text('UMFLIP1 6 14\n')
+    structure.write_text('UM4CT-STRUCTURE-ORBITS-1\n')
     rejected(lambda: preflight.native_layout(folders), 'unsupported native structural layout')
     (cache / identity / 'cf633/lrat').write_text('wrong')
     rejected(lambda: preflight.check(root, 'prove', reuse=old, cache=cache), 'wrong sizes', 'cf633/lrat')
@@ -139,7 +139,7 @@ def main():
     else:raise FileNotFoundError('missing example input: /copied/reference/configurations.v')
 cli.main(main)
 ''')
-    env = dict(os.environ); env.pop('MM4CT_DEBUG', None)
+    env = dict(os.environ); env.pop('UM4CT_DEBUG', None)
     result = subprocess.run([sys.executable, script, HERE / 'cli-errors.py', '3'],
                             capture_output=True, text=True, env=env, timeout=10)
     assert result.returncode == 1
@@ -181,7 +181,7 @@ with tempfile.TemporaryDirectory(prefix='four-color-prepare-') as temporary:
     scripts = root / 'prover/four-color/experiment'
     scripts.mkdir(parents=True)
     for name in ('server-run.py', 'server-preflight.py', 'proposal-archive.py',
-                 'run-inventory.py', 'flip-survey.py', 'cli-errors.py'):
+                 'run-inventory.py', 'flip-survey.py', 'cli-errors.py', 'host-preparation.py'):
         shutil.copyfile(HERE / name, scripts / name)
     reference = root / 'build/four-color/reference/configurations.v'
     reference.parent.mkdir(parents=True)
@@ -211,7 +211,7 @@ if os.environ.get('TEST_PARALLEL') and degree in (5, 6):
     assert peer.exists(), 'two degree proposals must run concurrently'
 path = Path(sys.argv[sys.argv.index('--output')+1])
 path.mkdir()
-data = f'MM4CT-SCOPED-PRESENTATION-1 1\\np n {degree} n 0'.encode()
+data = f'UM4CT-SCOPED-PRESENTATION-1 1\\np n {degree} n 0'.encode()
 (path/'presentation.gz').write_bytes(gzip.compress(data))
 (path/'plan.json').write_text(json.dumps(dict(degree=degree, version=1,
     input_bytes=len(data), input_sha256=hashlib.sha256(data).hexdigest())))

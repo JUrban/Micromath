@@ -103,7 +103,7 @@ def main():
         journal = root / 'journal'
         exporter = BASE / 'flip-certificate'
         env = dict(module('bound-options').signed_environment(integrated=True, native_only=True),
-                   MM4CT_COLLECT_TEMPORARIES='1', MICROMATH_PROOF_WINDOW_STEPS='262144',
+                   UM4CT_COLLECT_TEMPORARIES='1', MICROMATH_PROOF_WINDOW_STEPS='262144',
                    MICROMATH_PROOF_WINDOW_FACTS='262144')
         digest = module('input-cache').digest
         identity = dict(target='topological-fixture', fragment='universes:1', challenge_sha256=digest(conditional),
@@ -117,7 +117,7 @@ def main():
             prefix = output / 'proof'
             command = [exporter, '--batch-exclusions', manifest, prefix, '--raw', '--target', 'topological',
                        '--challenge', conditional, '--exclusion-fixture', inputs / 'structure']
-            settings = env if stop is None else dict(env, MM4CT_STOP_AFTER_CHECKPOINT=str(stop))
+            settings = env if stop is None else dict(env, UM4CT_STOP_AFTER_CHECKPOINT=str(stop))
             try:
                 result = stream.run(command, prefix, output, 4096, 180, env=settings,
                                     checkpoint_dir=journal, resume=resume, identity=identity)

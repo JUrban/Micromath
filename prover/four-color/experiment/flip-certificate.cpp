@@ -469,7 +469,7 @@ Symbol prepare(int argc,char** argv,TheoremMetadata& metadata,bool isBatch){
     require(!semantic_candidate||!structure_path.empty(),"semantic candidate requires structural data");
     require(!batch||(bound_path.empty()&&reflection_path.empty()),"batch consumers are prepared once, outside per-graph compilation");
     require(diagram_path.empty()==lrat_path.empty(),"diagram and LRAT together");require(diagram_path.empty()||edge_traces,"diagram uses XOR edge traces");require(capacity<=1048576,"bounded flip cache");started=Clock::now();
-    std::ifstream input(argv[1]);std::string magic;require(bool(input>>magic>>width>>count)&&magic=="MMFLIP1"&&width>=2&&width<=14&&count&&count<=200000,"witness header");
+    std::ifstream input(argv[1]);std::string magic;require(bool(input>>magic>>width>>count)&&magic=="UMFLIP1"&&width>=2&&width<=14&&count&&count<=200000,"witness header");
     std::map<std::string,unsigned> index;
     for(unsigned i=0;i<count;++i){Boundary b{};unsigned target,n;
         require(bool(input>>b.word>>b.rank>>target>>b.delta>>b.k>>n)&&b.word.size()==width&&target<2&&n<=429,"boundary record");
@@ -575,16 +575,16 @@ Symbol prepare(int argc,char** argv,TheoremMetadata& metadata,bool isBatch){
         if(!bound_path.empty()||!reflection_path.empty())
             exclusion_catalog=new fourcolor::ExclusionCatalog(definition_state);
         if(!reflection_path.empty()){
-            reflection_family={"closed-reflection","MM4CT-REFLECTION-1",RF_OPS,RF_CHECK,RF_CONCLUSION,four_color_reflection_require,four_color_reflection_name,four_color_reflection_fold};
+            reflection_family={"closed-reflection","UM4CT-REFLECTION-1",RF_OPS,RF_CHECK,RF_CONCLUSION,four_color_reflection_require,four_color_reflection_name,four_color_reflection_fold};
             reflection_family.exclusion=fourcolor::ExclusionCatalog::resolve;reflection_family.exclusion_data=exclusion_catalog;
             reflection_proof=ground_check_prepare(definition_state,metadata,reflection_path,prefix+".reflection",&reflection_family,true);
             reflection_schemas=structure_schema_count(reflection_proof);reflection_admissions=structure_admission_count(reflection_proof);
             challenge=structure_challenge(reflection_proof);
         }
         if(!bound_path.empty()){
-            bound_family={"closed-guarded-bound","MM4CT-GUARDED-BOUND-1",GB_OPS,GB_CHECK,GB_MAP_CONCLUSION,four_color_guarded_bound_require,four_color_guarded_bound_name,four_color_guarded_bound_fold};
+            bound_family={"closed-guarded-bound","UM4CT-GUARDED-BOUND-1",GB_OPS,GB_CHECK,GB_MAP_CONCLUSION,four_color_guarded_bound_require,four_color_guarded_bound_name,four_color_guarded_bound_fold};
             bound_family.intermediate=GB_INTERMEDIATE;
-            if(std::getenv("MM4CT_SEMANTIC_BOUNDS"))bound_family=semantic_bound_family(true);
+            if(std::getenv("UM4CT_SEMANTIC_BOUNDS"))bound_family=semantic_bound_family(true);
             bound_family.source_check=GB_QM_BASE+QZ_CHECK;bound_family.source_local=GB_QM_BASE+QZ_LOCAL;
             bound_family.source_store=&source_facts;
             bound_family.exclusion=fourcolor::ExclusionCatalog::resolve;bound_family.exclusion_data=exclusion_catalog;
@@ -635,7 +635,7 @@ Theorem prove(){
         // Own immutable scratch results only for this graph's preparation.
         // Its outgoing structure/candidate/occurrence facts are retained;
         // release the shared intermediates before compiling coloring rules.
-        const char* structure_sharing=getenv("MM4CT_STRUCTURE_SHARING");
+        const char* structure_sharing=getenv("UM4CT_STRUCTURE_SHARING");
         bool share_structure=(!structure_sharing||std::string(structure_sharing)!="0")&&!proof_share_active();
         if(share_structure)proof_share_begin_bounded(262144);
         structural_schemas=structure_schema_count(structure)+bound_schemas+reflection_schemas;structural_admissions=structure_admission_count(structure)+bound_admissions+reflection_admissions;
@@ -786,12 +786,12 @@ Theorem prove(){
                     // carry multiple catalog entries to presentation consumers.
                     Theorem catalog_summary=exclusion_catalog->summary();
                     auto* restored=new fourcolor::ExclusionCatalog(definition_state);
-                    if(std::getenv("MM4CT_TEST_CATALOG")){
+                    if(std::getenv("UM4CT_TEST_CATALOG")){
                         Theorem tt=proof_equation(proof_instantiate(boolean.identity,boolean.True,Y));
                         catalog_summary=proof_trans(tt,proof_congruence(boolean.And,catalog_summary,catalog_summary));
                     }
                     restored->load(catalog_summary);
-                    if(std::getenv("MM4CT_TEST_CATALOG")){
+                    if(std::getenv("UM4CT_TEST_CATALOG")){
                         Theorem duplicate=exclusion_catalog->get(original_source);
                         uint64_t before=record_proof_input_steps();restored->add(duplicate);
                         require(restored->size()==exclusion_catalog->size()&&record_proof_input_steps()==before,"duplicate catalog facts require no proof work");
@@ -978,7 +978,7 @@ static void restore_prefix(const std::string& input,const std::string& expected)
     free_theorem_metadata(&loaded);
 }
 static GroundCheckFamily catalog_reflection_family(){
-    return {"catalog-reflection","MM4CT-REFLECTION-1",RF_OPS,RF_CHECK,RF_CONCLUSION,
+    return {"catalog-reflection","UM4CT-REFLECTION-1",RF_OPS,RF_CHECK,RF_CONCLUSION,
             four_color_reflection_require,four_color_reflection_name,four_color_reflection_fold};
 }
 struct FixtureChallenge {
@@ -1152,7 +1152,7 @@ int main(int argc,char** argv){try{
             (prefix_only||fixture.active()||final_presentations.size()==7),"combinatorial export expects the clean challenge and all seven degree inputs");
         theory_require(prefix_only||(batch_raw&&getenv("MICROMATH_PROOF_WINDOW_STEPS")),
                        "combinatorial export requires a bounded raw proof window");
-        theory_require(setenv("MM4CT_STRICT_NATIVE","1",1)==0&&setenv("MM4CT_SEMANTIC_BOUNDS","1",1)==0,
+        theory_require(setenv("UM4CT_STRICT_NATIVE","1",1)==0&&setenv("UM4CT_SEMANTIC_BOUNDS","1",1)==0,
                        "configure finitary native proof providers");
     }
     if(!load_prefix.empty()){
@@ -1161,12 +1161,12 @@ int main(int argc,char** argv){try{
             (!std::filesystem::exists(dest)||!std::filesystem::equivalent(load_prefix,dest)),
             "supplied prefix must differ from output snapshot path");
     }
-    const char* checkpoint_env=getenv("MM4CT_CHECKPOINT_DIR");
+    const char* checkpoint_env=getenv("UM4CT_CHECKPOINT_DIR");
     theory_require(fixture.bound.empty()||(bounded_exclusion&&!checkpoint_env),
                    "bounded source consumer uses a single uninterrupted finitary fixture");
-    const char* resume_env=getenv("MM4CT_RESUME_STATE");
-    const char* stage_env=getenv("MM4CT_RESUME_STAGE");
-    const char* resume_bytes=getenv("MM4CT_RESUME_BYTES");
+    const char* resume_env=getenv("UM4CT_RESUME_STATE");
+    const char* stage_env=getenv("UM4CT_RESUME_STAGE");
+    const char* resume_bytes=getenv("UM4CT_RESUME_BYTES");
     unsigned resume_stage=resume_env&&stage_env?std::stoul(stage_env):0;
     theory_require(!resume_env||(checkpoint_env&&stage_env&&resume_bytes&&(combinatorial_export||resume_stage>=1)&&resume_stage<=10),
                    "resume checkpoint options");
@@ -1178,7 +1178,7 @@ int main(int argc,char** argv){try{
     auto open_recording=[&](){
         if(checkpoint_env){
             theory_require(semantic_batch&&batch_raw&&getenv("MICROMATH_PROOF_WINDOW_STEPS")&&
-                getenv("MM4CT_COLLECT_TEMPORARIES")&&!getenv("MM4CT_KEEP_COLOR_STATE"),"checkpoint mode needs semantic raw windows and coloring retirement");
+                std::getenv("UM4CT_COLLECT_TEMPORARIES")&&!std::getenv("UM4CT_KEEP_COLOR_STATE"),"checkpoint mode needs semantic raw windows and coloring retirement");
             auto original=std::filesystem::path(checkpoint_env)/"prefix.umd";
             if(std::filesystem::exists(original)){
                 if(combinatorial_export)theory_require(!fclose(matching_prefix(original.string(),prefix+".umd")),"close checkpoint challenge");
@@ -1259,7 +1259,7 @@ int main(int argc,char** argv){try{
     // The closed consumer supplies the challenge independently of coloring
     // witnesses. Only the first graph establishes the fixed coloring schemas.
     // Remaining graphs introduce definitions and proofs inside the recording.
-    const bool lazy_graphs=combinatorial_export||(semantic_batch&&!std::getenv("MM4CT_EAGER_BATCH")&&
+    const bool lazy_graphs=combinatorial_export||(semantic_batch&&!std::getenv("UM4CT_EAGER_BATCH")&&
         (final_assembly||!presentation_path.empty()||!uniform_input.empty()));
     std::vector<std::vector<std::string>> graph_args;
     StructureSourceStore source_facts;
@@ -1314,7 +1314,7 @@ int main(int argc,char** argv){try{
     ClosedPresentationFamily presentation_family;StructureProof* presentation=nullptr;
     presentation_family.family.source_store=&source_facts;
     std::array<StructureProof*,7> degree_proofs{};
-    GroundCheckFamily uniform_family=uniform_bound_family(degree_cap,std::getenv("MM4CT_SEMANTIC_BOUNDS")!=nullptr);
+    GroundCheckFamily uniform_family=uniform_bound_family(degree_cap,std::getenv("UM4CT_SEMANTIC_BOUNDS")!=nullptr);
     StructureProof* uniform=nullptr;
     uniform_family.source_store=&source_facts;
     GroundCheckFamily bound_family{};
@@ -1353,7 +1353,7 @@ int main(int argc,char** argv){try{
             // mathematical obligation are still checked during proving.
             std::ifstream input(final_presentations[i]);std::string magic,p,n;unsigned count=0,degree=0;
             bool header=bool(input>>magic>>count>>p>>n>>degree);
-            if(!header||magic!="MM4CT-SCOPED-PRESENTATION-1"||count!=1||p!="p"||n!="n"||degree!=5+i)
+            if(!header||magic!="UM4CT-SCOPED-PRESENTATION-1"||count!=1||p!="p"||n!="n"||degree!=5+i)
                 throw std::runtime_error("final presentation root has wrong degree, multiple roots or retained hypotheses at degree "+std::to_string(5+i));
             degree_proofs[i]=lazy_graphs?
                 ground_check_prepare_deferred(batch_library.state,metadata,final_presentations[i],
@@ -1471,8 +1471,8 @@ int main(int argc,char** argv){try{
     // their own newly generated temporary terms. Future evaluators have already
     // been prepared; their vocabulary is protected by the same root set.
     std::vector<Symbol> collection_symbols;TheoryRoots* collection_roots=nullptr;
-    if(std::getenv("MM4CT_COLLECT_TEMPORARIES")){
-        if((final_assembly||presentation||uniform||bound||checkpoint)&&!std::getenv("MM4CT_KEEP_COLOR_STATE")){
+    if(std::getenv("UM4CT_COLLECT_TEMPORARIES")){
+        if((final_assembly||presentation||uniform||bound||checkpoint)&&!std::getenv("UM4CT_KEEP_COLOR_STATE")){
             // The remaining consumers use only retained exclusion facts and
             // their already-rooted prepared vocabulary. No coloring callback
             // is called again, so retire its host indexes and theorem caches
@@ -1485,7 +1485,7 @@ int main(int argc,char** argv){try{
             graphs.clear();active_experiment=nullptr;
             size_t before=theory_reserved_count();
             theory_collect_temporary_definitions(true);
-            if(std::getenv("MM4CT_TRACE_COMPONENTS"))
+            if(std::getenv("UM4CT_TRACE_COMPONENTS"))
                 std::cerr<<"Coloring retirement: reserved "<<before<<" -> "<<theory_reserved_count()<<'\n';
         }else{
             for(Symbol s=2;s<=get_last_const();++s)collection_symbols.push_back(s);

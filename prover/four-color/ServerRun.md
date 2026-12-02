@@ -4,7 +4,8 @@
 
 ### Fresh clone through checked proof
 
-Use Linux with Git, curl, Python 3, GCC/G++, GNU Make, GMP development
+Use Linux with Git, curl, Python 3.10 or newer and matching development headers
+(`python3-dev`, providing `python3-config`), GCC/G++, GNU Make, GMP development
 headers, GNU `timeout`, and `zstd`. Run the following from the server.
 
 **1. Clone and download the pinned inputs**
@@ -54,6 +55,17 @@ This generates the seven degree archives and the native witnesses for all
 It records input hashes in
 `prepared/run-inventory.json` and `prepared/prepared-inputs.json`. The
 configuration cache defaults to `build/four-color/server-input-cache`.
+Compiled preparation handles map construction, structural witnesses, interval
+classification, quiz matching/navigation and archive encoding. Python retains
+orchestration and search decisions. Set `UM4CT_PYTHON_HOST_PREPARE=1` to
+compare map, interval and encoding loops with Python, or
+`UM4CT_PYTHON_MATCH_SEARCH=1` for Python quiz matching. Both libraries are
+included in the run inventory. Options and witness headers use `UM`. Regenerate prepared
+inputs made with earlier headers before using this build.
+On the same complete degree-6 proposal, moving the remaining host loops into
+C++ reduced preparation from 5.01 to 2.14 seconds (2.3× faster). Peak RSS was
+109 and 114 MiB respectively. Witness bytes and search statistics matched
+exactly. This measures degree-6 preparation only.
 If preparation stops, rerun with a fresh `--output` directory. Verified
 archives and cache entries from the same build are reused automatically.
 
@@ -85,7 +97,8 @@ Both checkers should report `challenge proven`.
 
 ### Reuse existing inputs or resume
 
-If you already have the prepared M8 inputs, use those in place of step 4.
+If you already have prepared inputs using the current `UM` headers, use
+those in place of step 4. Regenerate older input sets in a fresh checkout.
 The run needs the seven degree archives, the prepared cache, and the old
 run's `prepared-inputs.json` and `run-inventory.json`. Start a fresh
 topological journal using `--reuse-inputs`.
@@ -367,7 +380,7 @@ without a committed checkpoint supports input reuse only.
 
 Failures now print one short error at the failing layer. A native child failure
 includes its log path and a bounded tail. Python details go to
-`error-details.txt` when a run directory already exists; `MM4CT_DEBUG=1` restores
+`error-details.txt` when a run directory already exists; `UM4CT_DEBUG=1` restores
 full tracebacks. Parent wrappers do not repeat giant subprocess argument lists.
 Use a fresh output directory for each actual attempt; a successful preflight
 does not create it.
@@ -507,7 +520,7 @@ current graph, and the current degree proof still require storage. Full-catalog
 peak memory is not yet measured through completion. The next server run reached
 all 633 coloring exclusions at about 6 GiB exporter RSS, with each checker near
 1 GiB, before the runtime-witness failure described below.
-`MM4CT_EAGER_BATCH=1` retains the old schedule
+`UM4CT_EAGER_BATCH=1` retains the old schedule
 for matched small comparisons, not as the recommended server path.
 
 After updating sources and rebuilding, reuse the existing inputs, for example:
@@ -578,7 +591,7 @@ Defaults, adjustable on `server-run.py`:
 
 Temporary-theorem collection is enabled. The optimized signed profile now
 preserves workspace, collection and diagnostic controls instead of clearing
-them. An inherited `MM4CT_KERNEL_CALL_BUDGET` still limits proof generation;
+them. An inherited `UM4CT_KERNEL_CALL_BUDGET` still limits proof generation;
 unset a local 6M development limit before a full run.
 
 Proof bytes are streamed to **both checkers**. Without `--checkpoints` they
@@ -643,8 +656,8 @@ by both kernels. At length 128 the old/new runs both use 5,640 benchmark calls,
 2,928,285 total raw steps and 36,338,782 bytes. At length 4,096 the recursive
 control exceeds depth 512; the iterative path passes that limit on an 8 MiB
 stack (3,102,877 total raw steps). These are bounded regressions, not a completed
-degree-7/server proof. `MM4CT_RECURSIVE_FOLDS=1` exists only as a regression
-control; leave it unset on the server. `MM4CT_NATIVE_DEPTH_LIMIT` is now retained
+degree-7/server proof. `UM4CT_RECURSIVE_FOLDS=1` exists only as a regression
+control; leave it unset on the server. `UM4CT_NATIVE_DEPTH_LIMIT` is now retained
 by the signed diagnostic profile.
 
 After updating and rebuilding `build/four-color/flip-certificate`, use

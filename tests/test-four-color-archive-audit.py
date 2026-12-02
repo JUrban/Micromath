@@ -11,11 +11,11 @@ def module(name):
     s=importlib.util.spec_from_file_location(name,HERE/(name+'.py'));m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
 a=module('archive-coverage');reader=module('analyze-charge-cancellation');g=reader.gb
 with gzip.open(BASE/'degree5-archive/presentation.gz','rt') as f:
-    r=reader.ArchiveReader(f);r.expect('MM4CT-SCOPED-PRESENTATION-1');r.expect('1');case=r.value()
+    r=reader.ArchiveReader(f);r.expect('UM4CT-SCOPED-PRESENTATION-1');r.expect('1');case=r.value()
 with tempfile.TemporaryDirectory(dir=BASE,prefix='audit-test-') as tmp:
     tables=Path(tmp)/'tables';tables.write_text(g.p.encode(a.table_data(g.lb)))
     def run(c,good):
-        data='MM4CT-SCOPED-PRESENTATION-1 1\n'+g.p.encode(c)+'\n'
+        data='UM4CT-SCOPED-PRESENTATION-1 1\n'+g.p.encode(c)+'\n'
         r=subprocess.run([BASE/'archive-audit',tables],input=data.encode(),capture_output=True,timeout=20)
         assert (r.returncode==0)==good,r.stderr
     run(case,True)

@@ -43,7 +43,7 @@ def main():
         usage=runner.timed([BASE/'guarded-bound-certificate']+(['--direct'] if a.direct else ['--legacy'])+(['--raw'] if a.raw else [])+(['--vector'] if a.vector else [])+[d/'input',prefix],out/'export',1536,30)
         r=json.loads(prefix.with_suffix('.json').read_text())
         r['raw_export']=a.raw;r['direct']=a.direct
-        r['native_options']={k:v for k,v in sorted(os.environ.items()) if k.startswith('MM4CT_')}
+        r['native_options']={k:v for k,v in sorted(os.environ.items()) if k.startswith('UM4CT_')}
         if a.direct:
             r['sources']=json.loads(prefix.with_suffix('.sources.json').read_text())
             r['recipes']=json.loads(prefix.with_suffix('.direct.json').read_text())

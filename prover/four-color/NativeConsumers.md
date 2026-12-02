@@ -28,8 +28,8 @@ operand classifications. `clear()` resets checkpoint state. No theorem survives
 without its existing retention/ownership mechanism, and no fact is obtained
 from the journal itself.
 
-`MM4CT_FULL_CACHE_TRIM=1` selects the exhaustive control.
-`MM4CT_VERIFY_CACHE_TRIM=1` exhaustively verifies after every checkpoint that
+`UM4CT_FULL_CACHE_TRIM=1` selects the exhaustive control.
+`UM4CT_VERIFY_CACHE_TRIM=1` exhaustively verifies after every checkpoint that
 all retained facts satisfy the same pre-scan predicate. The optional policy
 key is a contract: callers must change it whenever their predicate can reject
 a previously accepted entry. `StructureProof` supplies the exact set of retained
@@ -97,11 +97,11 @@ Cache eviction drops intermediate applications, not the prepared interfaces.
 
 The index family prepares only the count/map/range and membership library.
 It does not prepare the permutation, uniqueness, intersection, or nonnumeric
-order theory. `MM4CT_SORTED_INDEX_COUNTS=1` is an explicit comparison with
-that heavier library; it is not the default. `MM4CT_PREFIX_INDEX_COUNTS=1`
+order theory. `UM4CT_SORTED_INDEX_COUNTS=1` is an explicit comparison with
+that heavier library; it is not the default. `UM4CT_PREFIX_INDEX_COUNTS=1`
 selects the old indexed query path while retaining the same declared schemas.
-`MM4CT_INDEXED_COUNTS=1` additionally selects the indexed recurrence itself.
-`MM4CT_VERIFY_LIST_RECIPES=1` compares the new count recipes against that
+`UM4CT_INDEXED_COUNTS=1` additionally selects the indexed recurrence itself.
+`UM4CT_VERIFY_LIST_RECIPES=1` compares the new count recipes against that
 recurrence, including duplicates, unordered keys, empty lists, proper prefixes,
 and zero-padded reads. Kernel endpoint checks remain unconditional.
 
@@ -164,9 +164,9 @@ input-independent experimental mathematical assumptions, declared before any
 instance data; proving them from list recursion remains background work. They
 do not assume any concrete intersection or row check. Each cons step evaluates
 one interval intersection and reuses the checked tail result. The production
-path requires these constructor shapes; `MM4CT_INDEXED_MEETS=1` explicitly
-selects the old indexed comparison, also used with `MM4CT_BALANCED_BOXES`.
-`MM4CT_VERIFY_LIST_RECIPES=1` compares the recipes with the original definition
+path requires these constructor shapes; `UM4CT_INDEXED_MEETS=1` explicitly
+selects the old indexed comparison, also used with `UM4CT_BALANCED_BOXES`.
+`UM4CT_VERIFY_LIST_RECIPES=1` compares the recipes with the original definition
 on empty, unequal-length, padded and truncated boxes and during actual replay.
 
 Matched complete fifth first-hubcap bound, identical input and snapshot:
@@ -193,7 +193,7 @@ Meet facts are bounded at 65,536 entries between checkpoints, including when a
 consumer requests retaining the whole operation. Reports:
 `build/four-color/native-meet-degree6-{before,after}/summary.json`.
 
-With `MM4CT_PROFILE_DIRECT=1 MM4CT_PROFILE_ROUTING=1`, `consumers.tsv` attributes
+With `UM4CT_PROFILE_DIRECT=1 UM4CT_PROFILE_ROUTING=1`, `consumers.tsv` attributes
 each kernel call to the nearest logical row/root consumer. Its own costs are
 disjoint and sum to the operation profile's own costs. Nested row checks are
 separate entries; scalar helpers remain attributed to their consumer. This

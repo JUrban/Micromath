@@ -32,9 +32,9 @@ with tempfile.TemporaryDirectory(prefix='fold-stack-',dir=BASE) as temporary:
     source.write(d/'input',source.orbit_witnesses(source.sparse_witnesses(source.witnesses(graph))))
     baseline=None
     for length,recursive in ((128,True),(128,False),(4096,True),(4096,False)):
-        env={k:v for k,v in os.environ.items() if not k.startswith(('MM4CT_','MICROMATH_PROOF_WINDOW_'))}
-        if recursive:env['MM4CT_RECURSIVE_FOLDS']='1'
-        if length==4096:env['MM4CT_NATIVE_DEPTH_LIMIT']='512'
+        env={k:v for k,v in os.environ.items() if not k.startswith(('UM4CT_','MICROMATH_PROOF_WINDOW_'))}
+        if recursive:env['UM4CT_RECURSIVE_FOLDS']='1'
+        if length==4096:env['UM4CT_NATIVE_DEPTH_LIMIT']='512'
         prefix=d/'case'
         started=time.monotonic()
         process=run([BASE/'structure-certificate',d/'input',prefix,'--indexed-orbits',

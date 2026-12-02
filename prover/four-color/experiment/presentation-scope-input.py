@@ -50,7 +50,7 @@ def reuse_case():
     return tup(*c)
 
 def write(path,cases):
-    path.write_text('MM4CT-SCOPED-PRESENTATION-1 '+str(len(cases))+'\n'+'\n'.join(p.g.p.encode(c) for c in cases)+'\n')
+    path.write_text('UM4CT-SCOPED-PRESENTATION-1 '+str(len(cases))+'\n'+'\n'.join(p.g.p.encode(c) for c in cases)+'\n')
 
 def mirror_case():
     c=f(reuse_case());row=f(c[2][1])

@@ -842,7 +842,7 @@ check-four-color-semantic-bound: build/four-color/local-bound-certificate build/
 	python3 tests/test-four-color-semantic-bound.py --batch --compare
 	python3 tests/test-four-color-semantic-bound.py --guarded range --compare
 	python3 tests/test-four-color-semantic-bound.py --presentation --compare
-	MM4CT_VERIFY_ALIGNMENT=1 python3 tests/test-four-color-semantic-bound.py --case 2
+	UM4CT_VERIFY_ALIGNMENT=1 python3 tests/test-four-color-semantic-bound.py --case 2
 	python3 tests/test-four-color-semantic-bound.py --guarded match --reuse-sources
 
 .PHONY: check-four-color-shared-source
@@ -851,20 +851,20 @@ check-four-color-shared-source: build/four-color/flip-certificate build/four-col
 
 .PHONY: check-four-color-lazy-boxes
 check-four-color-lazy-boxes: build/four-color/local-bound-certificate build/four-color/guarded-bound-certificate build/four-color/presentation-certificate build/four-color/flip-certificate build/four-color/independent-check check-solution
-	MM4CT_LAZY_BOXES=1 python3 tests/test-four-color-semantic-bound.py --case 0
-	MM4CT_LAZY_BOXES=1 MM4CT_VERIFY_ALIGNMENT=1 python3 tests/test-four-color-semantic-bound.py --case 2
-	MM4CT_LAZY_BOXES=1 python3 tests/test-four-color-semantic-bound.py --empty-branch
-	MM4CT_LAZY_BOXES=1 python3 tests/test-four-color-semantic-bound.py --guarded range
-	MM4CT_LAZY_BOXES=1 python3 tests/test-four-color-semantic-bound.py --presentation
-	MM4CT_LAZY_BOXES=1 python3 tests/test-four-color-semantic-bound.py --guarded match --reuse-distinct
-	MM4CT_LAZY_BOXES=1 python3 tests/test-four-color-shared-source.py
+	UM4CT_LAZY_BOXES=1 python3 tests/test-four-color-semantic-bound.py --case 0
+	UM4CT_LAZY_BOXES=1 UM4CT_VERIFY_ALIGNMENT=1 python3 tests/test-four-color-semantic-bound.py --case 2
+	UM4CT_LAZY_BOXES=1 python3 tests/test-four-color-semantic-bound.py --empty-branch
+	UM4CT_LAZY_BOXES=1 python3 tests/test-four-color-semantic-bound.py --guarded range
+	UM4CT_LAZY_BOXES=1 python3 tests/test-four-color-semantic-bound.py --presentation
+	UM4CT_LAZY_BOXES=1 python3 tests/test-four-color-semantic-bound.py --guarded match --reuse-distinct
+	UM4CT_LAZY_BOXES=1 python3 tests/test-four-color-shared-source.py
 
 .PHONY: check-four-color-symbolic-bounds
 check-four-color-symbolic-bounds: build/four-color/quiz-match-certificate
-	MM4CT_RESIDUAL_COUNTS=1 MM4CT_SYMBOLIC_STATES=1 MM4CT_SPARSE_MATCHES=1 MM4CT_SHARED_EMPTY_CONSTRAINTS=1 MM4CT_SKIP_CONSTRAINT_RUNS=1 MM4CT_EXCLUDED_TARGETS=1 $(MAKE) check-four-color-lazy-boxes
-	MM4CT_LAZY_BOXES=1 MM4CT_RESIDUAL_COUNTS=1 MM4CT_SYMBOLIC_STATES=1 python3 tests/test-four-color-semantic-bound.py --shared-state range
-	MM4CT_LAZY_BOXES=1 MM4CT_RESIDUAL_COUNTS=1 MM4CT_SYMBOLIC_STATES=1 python3 tests/test-four-color-semantic-bound.py --shared-state exclusions
-	MM4CT_SPARSE_MATCHES=1 python3 tests/test-four-color-quiz-match.py
+	UM4CT_RESIDUAL_COUNTS=1 UM4CT_SYMBOLIC_STATES=1 UM4CT_SPARSE_MATCHES=1 UM4CT_SHARED_EMPTY_CONSTRAINTS=1 UM4CT_SKIP_CONSTRAINT_RUNS=1 UM4CT_EXCLUDED_TARGETS=1 $(MAKE) check-four-color-lazy-boxes
+	UM4CT_LAZY_BOXES=1 UM4CT_RESIDUAL_COUNTS=1 UM4CT_SYMBOLIC_STATES=1 python3 tests/test-four-color-semantic-bound.py --shared-state range
+	UM4CT_LAZY_BOXES=1 UM4CT_RESIDUAL_COUNTS=1 UM4CT_SYMBOLIC_STATES=1 python3 tests/test-four-color-semantic-bound.py --shared-state exclusions
+	UM4CT_SPARSE_MATCHES=1 python3 tests/test-four-color-quiz-match.py
 
 build/four-color/quiz-certificate: $(COMMON) $(FOUR_COLOR_FINITARY_BASE) $(FOUR_COLOR_FINITARY_DEFINITIONS) build/definitions/four-color/structure.o build/definitions/four-color/bulk-tables.o build/definitions/four-color/ordered-trees.o build/definitions/four-color/encoding.o build/definitions/four-color/bit-tuple.o build/definitions/four-color/extension-code.o build/prover/four-color/experiment/quiz-certificate.o build/definitions/four-color/quiz.o $(FOUR_COLOR_STRUCTURAL_PROOFS) build/prover/four-color/experiment/structure-proof.o build/prover/four-color/experiment/direct-ground.o build/proof-stream.o build/proof-file.o build/prover/core/export.o build/prover/core/record.o
 	$(CXX) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
@@ -881,7 +881,7 @@ build/four-color/quiz-match-certificate: $(COMMON) $(FOUR_COLOR_FINITARY_BASE) $
 	$(CXX) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
 
 .PHONY: check-four-color-quiz-match
-check-four-color-quiz-match: build/four-color/quiz-match-certificate build/four-color/independent-check check-solution
+check-four-color-quiz-match: build/four-color/quiz-search.so build/four-color/quiz-match-certificate build/four-color/independent-check check-solution
 	python3 tests/test-four-color-quiz-match.py
 check: check-four-color-quiz-match
 
@@ -923,7 +923,25 @@ sat/cadical/build/cadical: sat/cadical/configure
 	$(MAKE) -C sat/cadical/build cadical
 
 # Build the witness generators, proof exporter and both checkers.
-four-color-replay-tools: build/four-color/bulk build/four-color/swap-cost build/four-color/family-blocks build/four-color/flip-certificate build/four-color/independent-check check-solution definitions/build-four-color-finitary-challenge sat/cadical/build/cadical
+build/four-color/quiz-search.so: prover/four-color/experiment/quiz-search.cpp build/.compile-flags
+	@mkdir -p $(@D)
+	$(CXX) $(CPPFLAGS) $(CFLAGS) -std=c++17 -fPIC -shared $< -o $@
+
+build/four-color/host-preparation.so: prover/four-color/experiment/host-preparation.cpp build/.compile-flags
+	@mkdir -p $(@D)
+	$(CXX) $(CPPFLAGS) $(CFLAGS) -std=c++17 -fPIC -shared $$(python3-config --includes) $< -o $@
+
+check-four-color-host-preparation: build/four-color/host-preparation.so
+	python3 tests/test-four-color-host-preparation.py
+.PHONY: check-four-color-host-preparation
+check: check-four-color-host-preparation
+
+four-color-replay-tools: build/four-color/host-preparation.so build/four-color/quiz-search.so build/four-color/bulk build/four-color/swap-cost build/four-color/family-blocks build/four-color/flip-certificate build/four-color/independent-check check-solution definitions/build-four-color-finitary-challenge sat/cadical/build/cadical
+
+check-four-color-quiz-search: build/four-color/quiz-search.so build/four-color/host-preparation.so
+	python3 tests/test-four-color-quiz-search.py
+.PHONY: check-four-color-quiz-search
+check: check-four-color-quiz-search
 four-color-topological-replay-tools: four-color-replay-tools definitions/four-color/build-challenge build-axioms print-dump
 check-four-color-topological-export: four-color-topological-replay-tools definitions/build-jordan-challenge
 	python3 tests/test-four-color-topological-export.py
@@ -950,7 +968,7 @@ check-four-color-final-live check-four-color-final-multi: four-color-replay-tool
 check-four-color-final-live:
 	python3 tests/test-four-color-final-live.py
 check-four-color-final-multi:
-	MM4CT_COLLECT_TEMPORARIES=1 python3 tests/test-four-color-final-live.py --degree-count 2
+	UM4CT_COLLECT_TEMPORARIES=1 python3 tests/test-four-color-final-live.py --degree-count 2
 
 build/four-color/hubcap-assembly-certificate: $(COMMON) $(FOUR_COLOR_FINITARY_BASE) $(FOUR_COLOR_FINITARY_DEFINITIONS) build/definitions/four-color/structure.o build/definitions/four-color/bulk-tables.o build/definitions/four-color/ordered-trees.o build/definitions/four-color/encoding.o build/definitions/four-color/bit-tuple.o build/definitions/four-color/extension-code.o build/prover/four-color/experiment/hubcap-assembly-certificate.o build/definitions/four-color/local-bound.o build/definitions/four-color/guarded-bound.o build/definitions/four-color/quiz.o build/definitions/four-color/quiz-match.o build/definitions/four-color/discharge.o build/definitions/four-color/discharge-catalog.o build/definitions/four-color/discharge-fit.o build/definitions/four-color/part-map.o build/definitions/four-color/parts.o build/definitions/four-color/hubcap.o build/definitions/four-color/hubcap-assembly.o build/definitions/four-color/discharge-score.o $(FOUR_COLOR_STRUCTURAL_PROOFS) build/prover/four-color/experiment/structure-proof.o build/prover/four-color/experiment/direct-ground.o build/proof-stream.o build/proof-file.o build/prover/core/export.o build/prover/core/record.o
 	$(CXX) $(CFLAGS) $(LDFLAGS) $(RECORD_FLAGS) $^ -o $@
@@ -1169,8 +1187,8 @@ check-four-color-orbit-counts: build/four-color/structure-certificate build/four
 	python3 tests/test-four-color-orbit-counts.py
 
 check-four-color-table-lengths: build/four-color/structure-certificate build/four-color/guarded-bound-certificate build/four-color/independent-check check-solution
-	MM4CT_TABLE_LENGTHS=2 MM4CT_TEST_REPORT=build/four-color/table-length-structure.json python3 tests/test-four-color-rearrangement.py
-	MM4CT_TABLE_LENGTHS=2 python3 tests/test-four-color-catalog-extraction.py > build/four-color/table-length-catalog.json
+	UM4CT_TABLE_LENGTHS=2 UM4CT_TEST_REPORT=build/four-color/table-length-structure.json python3 tests/test-four-color-rearrangement.py
+	UM4CT_TABLE_LENGTHS=2 python3 tests/test-four-color-catalog-extraction.py > build/four-color/table-length-catalog.json
 
 check-four-color-signed-counts: build/four-color/guarded-bound-certificate build/four-color/independent-check check-solution
 	python3 tests/test-four-color-signed-counts.py
@@ -1207,6 +1225,6 @@ check-four-color-archive-audit: build/four-color/archive-audit
 check-four-color-semantic-integration: build/four-color/hubcap-assembly-certificate build/four-color/presentation-certificate build/four-color/independent-check check-solution
 	python3 tests/test-four-color-semantic-integration.py
 check-four-color-signed-live: build/four-color/flip-certificate build/four-color/independent-check check-solution
-	MM4CT_KERNEL_CALL_BUDGET=6000000 python3 tests/test-four-color-shared-source.py --signed-bounds
+	UM4CT_KERNEL_CALL_BUDGET=6000000 python3 tests/test-four-color-shared-source.py --signed-bounds
 check-four-color-signed-prefix: four-color-replay-tools
-	MM4CT_KERNEL_CALL_BUDGET=6000000 python3 tests/test-four-color-prefix.py --signed-bounds
+	UM4CT_KERNEL_CALL_BUDGET=6000000 python3 tests/test-four-color-prefix.py --signed-bounds

@@ -42,12 +42,12 @@ struct SharedInterfaces {
     void native_configure(){
         if(native_configured)return;
         native_configured=true;size_t capacity=131072;
-        if(const char* value=std::getenv("MM4CT_SHARED_NATIVE")){
+        if(const char* value=std::getenv("UM4CT_SHARED_NATIVE")){
             char* end;errno=0;unsigned long long n=std::strtoull(value,&end,10);
             theory_require(!errno&&*value&&*value!='-'&&!*end&&n<=262144,"shared native cache limit");
             capacity=static_cast<size_t>(n);
         }
-        if(!capacity&&std::getenv("MM4CT_PROFILE_NATIVE_SHARING")){
+        if(!capacity&&std::getenv("UM4CT_PROFILE_NATIVE_SHARING")){
             capacity=32768;native_shadow=true;
         }
         native.resize(capacity);

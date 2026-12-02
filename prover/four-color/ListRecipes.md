@@ -106,14 +106,14 @@ kernel terms representing those lists deliberately differ.
 python3 prover/four-color/experiment/hubcap-survey.py \
   --limit 8 --output build/four-color/NEW-LIST-RECIPES
 # Indexed baseline, same mathematical interfaces:
-MM4CT_BALANCED_BOXES=1 MM4CT_INDEXED_BOXES=1 MM4CT_INDEXED_COUNTS=1 \
+UM4CT_BALANCED_BOXES=1 UM4CT_INDEXED_BOXES=1 UM4CT_INDEXED_COUNTS=1 \
 python3 prover/four-color/experiment/hubcap-survey.py \
   --limit 8 --output build/four-color/NEW-INDEXED
 # Detailed operation profile:
-MM4CT_PROFILE_DIRECT=1 python3 prover/four-color/experiment/presentation-replay.py \
+UM4CT_PROFILE_DIRECT=1 python3 prover/four-color/experiment/presentation-replay.py \
   --fan-line 32 --output build/four-color/NEW-PROFILE
 # Compare fast recipe results with the original indexed computations:
-MM4CT_VERIFY_LIST_RECIPES=1 python3 tests/test-four-color-presentation-scope.py
+UM4CT_VERIFY_LIST_RECIPES=1 python3 tests/test-four-color-presentation-scope.py
 ```
 
 `native-costs.tsv` contains misses, exclusive calls and overlapping inclusive

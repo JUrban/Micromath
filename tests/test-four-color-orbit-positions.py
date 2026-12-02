@@ -25,8 +25,8 @@ def main():
             'PARAMETRIC_COUNTS ROOT_CREDIT SPARSE_SUBSETS SIGNED_COUNTS '
             'GUARDED_SCALAR FACE_RADIUS ALIGNMENT_READERS FUSED_PRUNING '
             'PROFILE_DIRECT PROFILE_ROUTING PROFILE_SOURCE_PARTS').split()):
-        env['MM4CT_'+name]='1'
-    env['MM4CT_KERNEL_CALL_BUDGET']='6000000'
+        env['UM4CT_'+name]='1'
+    env['UM4CT_KERNEL_CALL_BUDGET']='6000000'
     cases=[catalog.read(n) for n in ('scalar-degree7-branch-credit.txt','scalar-degree7-table-second.txt')]
     report={}
     with tempfile.TemporaryDirectory(prefix='orbit-positions-',dir=BASE) as tmp:
@@ -44,7 +44,7 @@ def main():
             proof.unlink();dump.unlink()
             return row
         for mode in ('control','positions'):
-            env['MM4CT_ORBIT_POSITIONS']='1' if mode=='positions' else '0'
+            env['UM4CT_ORBIT_POSITIONS']='1' if mode=='positions' else '0'
             for count in (1,2):
                 probe.gb.write(d/'input',cases[:count]);prefix=d/(mode+str(count))
                 row=checked(prefix,[BASE/'guarded-bound-certificate','--semantic','--indexed-sources'])
@@ -55,7 +55,7 @@ def main():
                     assert 'structureOrbitPositionRow' in row['consumers'], 'candidate binary did not execute position rows'
                 report[mode+str(count)]=row
                 (BASE/'orbit-positions-regression.json').write_text(json.dumps(report,indent=2)+'\n')
-        env.pop('MM4CT_ORBIT_POSITIONS')
+        env.pop('UM4CT_ORBIT_POSITIONS')
         probe.gb.write(d/'input',[cases[0]])
         report['default']=checked(d/'default',[BASE/'guarded-bound-certificate','--semantic','--indexed-sources'])
         for metric in ('generated','exported','bytes'):

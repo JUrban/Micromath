@@ -137,7 +137,7 @@ python3 prover/four-color/experiment/diagram-replay.py \
   --wheel --output build/four-color/NEW-WHEEL-RUN
 ```
 
-For cf219, supply an optimized `MMFLIP1` witness from the
+For cf219, supply an optimized `UMFLIP1` witness from the
 [block-recipe experiment](BlockRecipes.md). The current recommended witness is generated
 from the retained cf219 inputs with:
 

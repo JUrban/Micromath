@@ -68,7 +68,7 @@ Native primitive application now supplies `proof_app_with` with the native
 application cache. Its internally requested projection and constant facts reuse
 actual retained kernel theorems, instead of rebuilding them through a separate
 application path. Cache lifetimes and endpoint validation are unchanged. No new
-schema is introduced. `MM4CT_LEGACY_APPLICATIONS=1` selects the comparison path.
+schema is introduced. `UM4CT_LEGACY_APPLICATIONS=1` selects the comparison path.
 
 On identical first-eight-terminal inputs, schema dump and prover binary:
 

@@ -495,7 +495,7 @@ with tempfile.TemporaryDirectory(prefix='four-color-finitary-', dir=ROOT / 'buil
     assert '(b1. (traceFlip X1 (Y, b1)) ∈ (diagramBadFamily X0 X1))' in text
     assert 'def (mapContractSparse X Y) = mapSparse X (mapContractDarts X Y)' in text
     assert '(injectiveFun (functionGraph (listLength (toList Y)) (b0. mapNodeOrbit X (graphApply (toList Y) b0))))' in text
-    assert '(((listLength Y) = fourColors) => (mapContractTriadExists X Y))' in text
+    assert '(((listLength Y) = (succ (succ 2))) => (mapContractTriadExists X Y))' in text
     assert '(b0. mapContractTriad (X0, (mapContractDarts X0 Y)) b0)' in text
     assert '(b0. mapFaceAdjacent X0 (Y, b0))' in text
     # Occurrence has the exact source/target/region layout and does not assume

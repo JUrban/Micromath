@@ -66,12 +66,12 @@ conditions must be derived; they have not been assumed in this definition.
 
 [`words.c`](words.c) defines:
 
-* `toColor(x)` keeps x in ordinal fourColors and otherwise returns zero.
+* `toColor(x)` keeps x in the ordinal 4 and otherwise returns zero.
 * `colorXor(x,y)` clamps both arguments and performs the two-bit XOR table.
-* `isColorWord(x)` means a list with values in fourColors. `toColorWord(x)`
+* `isColorWord(x)` means a list with values in the ordinal 4. `toColorWord(x)`
   keeps such a list, otherwise returning the empty list. This preserves the
   established whole-object guard convention.
-* `colorWords(n)` is the set of function graphs from `toNat(n)` to fourColors,
+* `colorWords(n)` is the set of function graphs from `toNat(n)` to the ordinal 4,
   constructed by selection from a powerset of a Cartesian product.
 * `colorTrace(w)` takes XOR differences between cyclic neighbors of
   `toColorWord(w)`. The last neighbor wraps to index zero; the empty word

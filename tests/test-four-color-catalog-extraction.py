@@ -25,21 +25,21 @@ probe = archive.sat
 def read(name):
     with (ROOT/'tests/fixtures/four-color'/name).open() as stream:
         r = probe.analysis.ArchiveReader(stream)
-        r.expect('MM4CT-GUARDED-BOUND-1')
+        r.expect('UM4CT-GUARDED-BOUND-1')
         r.expect('1')
         return r.value()
 
 
 def main():
     env = dict(os.environ)
-    for key in ('MM4CT_INDEXED_CATALOG', 'MM4CT_VERIFY_CATALOG'):
+    for key in ('UM4CT_INDEXED_CATALOG', 'UM4CT_VERIFY_CATALOG'):
         env.pop(key, None)
     for name in (*archive.FLAGS, *('INTERVAL_FACTS QUIZ_KEYS PREDICATE_GUARDS '
             'RUN_BOXES ROOT_FACTS BLOCK_PRUNING MODEL_GEOMETRY REFLEXIVE_BOXES '
             'PARAMETRIC_COUNTS ROOT_CREDIT SPARSE_SUBSETS SIGNED_COUNTS '
             'GUARDED_SCALAR FACE_RADIUS ALIGNMENT_READERS FUSED_PRUNING').split()):
-        env['MM4CT_'+name] = '1'
-    env['MM4CT_KERNEL_CALL_BUDGET'] = '6000000'
+        env['UM4CT_'+name] = '1'
+    env['UM4CT_KERNEL_CALL_BUDGET'] = '6000000'
     case = read('scalar-degree7-branch-credit.txt')
     other = read('scalar-degree7-table-second.txt')
     assert case[0] != other[0]
@@ -83,10 +83,10 @@ def main():
             dump.unlink()
             return result
 
-        env['MM4CT_INDEXED_CATALOG'] = '1'
+        env['UM4CT_INDEXED_CATALOG'] = '1'
         before = check('indexed-single', [case])
         pair_before = check('indexed-two', [case, other])
-        del env['MM4CT_INDEXED_CATALOG']
+        del env['UM4CT_INDEXED_CATALOG']
         after = check('constructor-single', [case])
         pair_after = check('constructor-two', [case, other])
         for a, b in ((before, after), (pair_before, pair_after)):
@@ -96,10 +96,10 @@ def main():
         assert pair_after['components']['catalog-sym'][0] == 1
         reused = check('new-evaluator', [other], prime=case)
         assert 'catalog-sym' not in reused['components']
-        env['MM4CT_VERIFY_CATALOG'] = '1'
+        env['UM4CT_VERIFY_CATALOG'] = '1'
         verified = check('indexed-reference', [case])
         assert verified['components']['catalog-reference-checks'][0] == 1
-        del env['MM4CT_VERIFY_CATALOG']
+        del env['UM4CT_VERIFY_CATALOG']
         # Keep the search witnesses, but demand a false stronger inequality.
         fields = probe.gb.qm.fields(case[0])
         fields[4] += 1

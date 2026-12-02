@@ -19,7 +19,7 @@ extern "C" {
 int main(int argc,char**argv){try{
  bool sample=argc==4&&std::string(argv[1])=="--sample";
  if(argc!=3&&!sample){std::cerr<<"Usage: parts-certificate [--sample] INPUT PREFIX\n";return 2;}
- GroundCheckFamily family={"parts","MM4CT-PARTS-1",PT_OPS,PT_CHECK,PT_CONCLUSION,four_color_parts_require,four_color_parts_name,four_color_parts_fold};
+ GroundCheckFamily family={"parts","UM4CT-PARTS-1",PT_OPS,PT_CHECK,PT_CONCLUSION,four_color_parts_require,four_color_parts_name,four_color_parts_fold};
  if(sample){family.check=PT_SAMPLE;family.conclusion=PT_SAMPLE;}
  const char*input=argv[sample?2:1];const char*output=argv[sample?3:2];
  if(!init())throw std::runtime_error("kernel initialization");

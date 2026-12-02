@@ -26,7 +26,7 @@ parser.add_argument('--checkpoints',action='store_true',help='interrupt at the c
 args=parser.parse_args()
 seconds=args.seconds or (300 if args.degree_count==1 else 900)
 memory=args.memory_mib or (1536 if args.degree_count==1 else 2048)
-debug_dir=os.environ.get('MM4CT_CHECKPOINT_TEST_DIR')
+debug_dir=os.environ.get('UM4CT_CHECKPOINT_TEST_DIR')
 if debug_dir:Path(debug_dir).mkdir(parents=True,exist_ok=False)
 with (contextlib.nullcontext(debug_dir) if debug_dir else tempfile.TemporaryDirectory(prefix='final-live-test-',dir=BASE)) as temporary:
     tmp=Path(temporary);typed=module('typed-presentation-input');scope=module('presentation-scope-input')
@@ -61,7 +61,7 @@ with (contextlib.nullcontext(debug_dir) if debug_dir else tempfile.TemporaryDire
         for stage in (3,4):
             command[command.index('--output')+1]=tmp/f'interrupted-{stage}'
             stopped=subprocess.run(list(map(str,command)),capture_output=True,timeout=seconds+156,
-                env=dict(os.environ,MM4CT_STOP_AFTER_CHECKPOINT=str(stage),MICROMATH_PROOF_WINDOW_FACTS='4096'))
+                env=dict(os.environ,UM4CT_STOP_AFTER_CHECKPOINT=str(stage),MICROMATH_PROOF_WINDOW_FACTS='4096'))
             stopped_out=Path(command[command.index('--output')+1])
             log=(stopped_out/'batch.log').read_text() if (stopped_out/'batch.log').exists() else ''
             assert stopped.returncode and 'Checkpoint committed stage '+str(stage) in log,(stopped.stderr[-2000:],log[-4000:])
@@ -98,8 +98,8 @@ with (contextlib.nullcontext(debug_dir) if debug_dir else tempfile.TemporaryDire
     assert len(assumptions)==6 and all(not row.startswith('minimality-reduction ') for row in assumptions)
     assert not list(tmp.rglob('*.ump'))
     report['test_options']={key:os.environ.get(key) for key in
-                            ('MM4CT_COLLECT_TEMPORARIES','MM4CT_KEEP_COLOR_STATE')}
+                            ('UM4CT_COLLECT_TEMPORARIES','UM4CT_KEEP_COLOR_STATE')}
     report['test_degree_count']=args.degree_count
     name='final-live-results.json' if args.degree_count==1 else 'final-live-two-degrees-results.json'
-    Path(os.environ.get('MM4CT_TEST_REPORT',BASE/name)).write_text(json.dumps(report,indent=2)+'\n')
+    Path(os.environ.get('UM4CT_TEST_REPORT',BASE/name)).write_text(json.dumps(report,indent=2)+'\n')
 print(f'Live final assembly: actual coloring/reflection, {args.degree_count} degree roots and uniform cap; both checkers; degrees {5+args.degree_count}..11 retained explicitly')

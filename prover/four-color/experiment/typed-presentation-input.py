@@ -156,7 +156,7 @@ def fan_case(catalog,reference,line,*,reference_base=False,quizzes=None,flat_ran
 def build_case(root,quizzes,*,reference_base=False,flat_ranges=True,ranges=None,pivot_strategy="terminal"):
     """Assemble a parsed node with reusable host search, no assumed leaves."""
     if ranges is None:ranges=RangeMatchSearch(quizzes)
-    full=None
+    full=None;rule_tables=None;aligned_tables={}
     nodes=[];caps=[];matches=[];stats=[]
     def emit_match(plan,part,base,labels):
         if plan[0]=='match':
@@ -179,7 +179,7 @@ def build_case(root,quizzes,*,reference_base=False,flat_ranges=True,ranges=None,
                     pivot=tup(5*j+loc,cut,high,otherbase);k=1
         i=len(nodes);nodes.append(tup(g.lb.box(part),k,pivot,left,right,g.lb.box(base),labels));return i
     def visit(n,base,labels,bindings):
-        nonlocal full
+        nonlocal full,rule_tables
         part=n['part'];kind=n['kind'];box=g.lb.box(part)
         if kind=='split':
             j,loc,cut,high=n['spec'];fb=split(base,j,loc,cut,high) if good(base,j,loc,cut) else n['left']['part']
@@ -201,9 +201,14 @@ def build_case(root,quizzes,*,reference_base=False,flat_ranges=True,ranges=None,
             if full is None:
                 rules,names=d.load_catalog(p.ROOT/'definitions/four-color/discharge-catalog.c')
                 full=d.symmetrize([rules[name] for name in names])
+                hub=len(part)
+                rule_tables=d.target(full,hub),d.source(full,hub)
             rows=hubcap.weighted_rows(n['rows']);bounds=[];bs=[]
             for sites,b in n['rows']:
-                try:c,info=g.search(part,sites,b,full,quizzes,split_ranges=True,pivot_strategy=pivot_strategy)
+                key=tuple(sites)
+                if key not in aligned_tables:
+                    aligned_tables[key]=tuple(g.lb.aligned(rs,len(part),sites) for rs in rule_tables)
+                try:c,info=g.search(part,sites,b,full,quizzes,split_ranges=True,pivot_strategy=pivot_strategy,tables=aligned_tables[key])
                 except g.lb.OpenBranch as e:
                     detail=dict(line=n['line'],sites=[x+1 for x in sites],bound=b,box=e.box,excluded=e.excluded)
                     raise ValueError('open reference hubcap bound: '+json.dumps(detail,separators=(',',':'))) from e

@@ -54,7 +54,7 @@ needed to guarantee logarithmic queries on arbitrary lists; its construction
 and transport must be included in any comparison.
 
 Use the shortcut from subtree size four. Below that, the existing small scan
-avoids summary overhead. `MM4CT_SCAN_COUNTS=1` restores scanning while retaining
+avoids summary overhead. `UM4CT_SCAN_COUNTS=1` restores scanning while retaining
 the same fixed schema inventory for comparison. Exact repeated queries take
 zero kernel calls while their fact remains retained.
 

@@ -78,12 +78,12 @@ std::vector<GroundEquation> guarded_scalar_equations(DefinitionState*s){
  Symbol table=P0(Y),bound=P1(Y),fixed=unary(require_to_nat(s),bound);
  Symbol obs=A(z.witness,X,Y);
  law("guard-count-close",A(z.local,X,Y),A(boolean.Impl,A(z.allows,X,obs),A(z.upper,A(z.total,table,obs),fixed)));
- if(std::getenv("MM4CT_SIGNED_COUNTS")){
+ if(std::getenv("UM4CT_SIGNED_COUNTS")){
   Symbol mixed=require_local_mixed_pattern_count(s),local=require_local_mixed_count_upper(s);
   Symbol witness=A(require_local_mixed_pattern_witness(s),X,Y);
   law("guard-mixed-close",A(local,X,Y),A(boolean.Impl,A(z.allows,X,witness),A(z.upper,A(mixed,table,witness),bound)));
  }
- if(std::getenv("MM4CT_SEPARATION_TREES")){
+ if(std::getenv("UM4CT_SEPARATION_TREES")){
   Symbol within=require_local_range_within(s),at=four_color_structure_require(s,SC_AT);
   Symbol has=four_color_parts_require(s,PT_CONTAINS),apart=four_color_parts_require(s,PT_DISJOINT);
   Symbol box=P0(X),constraint=P1(X),i=P0(constraint),range=P1(constraint);
@@ -92,7 +92,7 @@ std::vector<GroundEquation> guarded_scalar_equations(DefinitionState*s){
   law("scalar-pattern-band",premise,B(premise,literal));
   when("scalar-bands-apart",B(A(has,P0(X),Y),A(has,P1(X),Y)),boolean.False,A(apart,P0(X),P1(X)));
  }
- if(std::getenv("MM4CT_PREDICATE_GUARDS")){auto v=predicate_guard_equations(s);out.insert(out.end(),v.begin(),v.end());}
+ if(std::getenv("UM4CT_PREDICATE_GUARDS")){auto v=predicate_guard_equations(s);out.insert(out.end(),v.begin(),v.end());}
  return out;
 }
 struct GuardedScalar::Impl {
@@ -130,7 +130,7 @@ struct GuardedScalar::Impl {
  std::vector<Theorem>owned;
  Theorem band_union=0,band_cross=0,band_leaf=0;
  std::map<std::tuple<int,unsigned,Symbol>,Theorem>band_support;
- bool parametric=std::getenv("MM4CT_PARAMETRIC_COUNTS");
+ bool parametric=std::getenv("UM4CT_PARAMETRIC_COUNTS");
  std::function<int(Symbol,Symbol)> separating_coordinate;
  struct Cut {int left,right;unsigned index,position;};
  std::map<int,Cut> deferred_cuts;
@@ -151,7 +151,7 @@ struct GuardedScalar::Impl {
  Impl(StructureProof*p,Symbol table,Symbol root,unsigned limit,const std::function<int(Symbol,Symbol)>&separating,const PredicateSupport&support,const PatternRanges&ranges,Symbol sources,const std::function<bool(Symbol,Symbol)>&source_fits):p(p),z(ground_check_definitions(p)),count(scalar_count_load_laws(p),cubes),table(table),root(root),sources(sources),table_data(sources?P(table,sources):table),limit(limit),source_fits(source_fits){
   separating_coordinate=separating;
   if(sources){
-   theory_require(std::getenv("MM4CT_SIGNED_COUNTS")&&std::getenv("MM4CT_PREDICATE_GUARDS")&&bool(source_fits),"signed count interface options");
+   theory_require(std::getenv("UM4CT_SIGNED_COUNTS")&&std::getenv("UM4CT_PREDICATE_GUARDS")&&bool(source_fits),"signed count interface options");
    auto*s=ground_check_definitions(p);z.total=require_local_mixed_pattern_count(s);
    z.local=require_local_mixed_count_upper(s);z.witness=require_local_mixed_pattern_witness(s);parametric=true;
   }
@@ -159,7 +159,7 @@ struct GuardedScalar::Impl {
   for(Symbol f:{z.allows,z.upper,z.total,z.fit,z.witness,z.local,z.cons,z.cat,z.meet,z.apart,z.excluded,z.listed,z.empty,z.banned,z.cover})proof_recipes_add_constructor(f);
   if(sources)for(Symbol f:{require_local_pattern_count(ground_check_definitions(p)),require_local_pattern_miss_count(ground_check_definitions(p))})proof_recipes_add_constructor(f);
   num=count.number(limit);obs=parametric?Symbol(Y):A(z.witness,root,P(table_data,num));
-  if(std::getenv("MM4CT_PREDICATE_GUARDS"))predicates.reset(new PredicateGuards(p,root,obs,separating,support));
+  if(std::getenv("UM4CT_PREDICATE_GUARDS"))predicates.reset(new PredicateGuards(p,root,obs,separating,support));
   Symbol a=P0(X),b=P1(X);std::vector<Symbol>atoms{a,b,Y};
   lift=boolean_schema("lemma.fourcolor.guard.lift.v1",X,B(X,boolean.True),{X});
   refine=boolean_schema("lemma.fourcolor.guard.refine.v1",B(a,B(b,Y)),B(B(a,b),Y),atoms);
@@ -199,7 +199,7 @@ struct GuardedScalar::Impl {
    std::vector<int>grouped;
    for(const auto&group:groups){std::vector<int>v;
     int node;
-    if(std::getenv("MM4CT_SEPARATION_TREES"))node=separated_group(group,active,bits,ranges,separating);
+    if(std::getenv("UM4CT_SEPARATION_TREES"))node=separated_group(group,active,bits,ranges,separating);
     else{
     for(unsigned i=0;i<group.size();++i){unsigned ai=group[i];v.push_back(bits[ai]);
      for(unsigned j=0;!parametric&&j<i;++j){unsigned bi=group[j];Symbol pair=P(active[ai],active[bi]),index=ground_check_number(p,apart[ai][bi]);
@@ -622,7 +622,7 @@ struct GuardedScalar::Impl {
   if(solved.count(state))return true;
   if(potential(state,tree,impossible)>limit)return false;
   uint64_t start=record_proof_input_steps();
-  if(!std::getenv("MM4CT_FULL_GROUP_SUMS")&&capacity(tree)==limit+1&&group_nodes.size()>1){
+  if(!std::getenv("UM4CT_FULL_GROUP_SUMS")&&capacity(tree)==limit+1&&group_nodes.size()>1){
    // One missing exclusive group suffices. Derive its contribution only;
    // all other groups' bounds and arithmetic are in a reusable implication.
    auto weight=[&](auto&&self,int node)->unsigned{

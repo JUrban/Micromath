@@ -40,7 +40,7 @@ with tempfile.TemporaryDirectory(prefix='flip-schema-', dir=BASE) as temp:
         check(prefix, d)
         print(f'mask_bits={bits} {output.strip()} bytes={prefix.with_suffix(".ump").stat().st_size}')
     wheel = d/'wheel.witness'
-    wheel.write_text('''MMFLIP1 4 3
+    wheel.write_text('''UMFLIP1 4 3
 0102 0 0 0 0 0
 0121 0 0 0 0 0
 0123 1 1 2 2 2

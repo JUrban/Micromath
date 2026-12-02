@@ -371,7 +371,7 @@ static void export_singletons(const std::string& path){
             if(blocks[j].seed)seeds.insert(word);else{require(word==blocks[j].source,"singleton predecessor palette");visit(j);}}
     };
     for(const auto& s:inputs)if(s.target){targets.insert(s.word);unsigned id=families[best[code(s.word)]].block;if(blocks[id].seed)seeds.insert(s.word);else visit(id);}
-    std::ofstream out(path);out<<"MMFLIP1 "<<n<<' '<<seeds.size()+selected.size()<<'\n';
+    std::ofstream out(path);out<<"UMFLIP1 "<<n<<' '<<seeds.size()+selected.size()<<'\n';
     for(const auto& w:seeds)out<<w<<" 0 "<<targets.count(w)<<" 0 0 0\n";
     unsigned rank=0;for(unsigned id:selected){const auto& b=blocks[id];out<<b.source<<' '<<++rank<<' '<<targets.count(b.source)<<' '<<b.d<<' '<<b.k<<' '<<b.parents.size()<<'\n';
         for(auto p:b.parents){unsigned compact=0,at=0;for(unsigned i=0;i<n;++i)if(unsigned((b.source[i]-'0')^(b.source[(i+1)%n]-'0'))!=b.d){if(p.mask>>i&1)compact|=1u<<at;++at;}
@@ -403,7 +403,7 @@ int main(int argc,char** argv){try{
     for(unsigned i=0;i<n;++i)for(unsigned v:adjacency[ring[i]])if(on_ring[v])require(v==ring[(i+1)%n]||v==ring[(i+n-1)%n],"boundary chord requires richer family guard");
     unsigned p=1;for(unsigned i=0;i<n;++i){power[i]=p;p*=3;}best.assign(p,-1);is_target.resize(p);
     std::array<unsigned,4> palette={0,1,2,3};unsigned pi=0;do{palettes[pi++]=palette;}while(std::next_permutation(palette.begin()+1,palette.end()));
-    std::ifstream witness(argv[2]);std::string magic;unsigned width,count;require(bool(witness>>magic>>width>>count)&&magic=="MMFLIP1"&&width==n,"witness header");
+    std::ifstream witness(argv[2]);std::string magic;unsigned width,count;require(bool(witness>>magic>>width>>count)&&magic=="UMFLIP1"&&width==n,"witness header");
     for(unsigned i=0;i<count;++i){Input s{};unsigned target,nm;require(bool(witness>>s.word>>s.rank>>target>>s.d>>s.k>>nm)&&s.word.size()==n,"witness source");s.target=target;(void)code(s.word);require(!s.rank||(s.d>=1&&s.d<=3&&s.k>0&&2*s.k<=n),"direction/arity");
         for(unsigned j=0;j<nm;++j){Move m{};require(bool(witness>>m.mask>>m.perm>>m.target),"witness move");(void)code(m.target);unsigned seen=0;for(unsigned c=0;c<4;++c)seen|=1u<<((m.perm>>(2*c))&3);require(seen==15&&(m.perm&3)==0&&m.perm<256,"invalid palette");s.moves.push_back(m);}if(target&&!is_target[code(s.word)]){is_target[code(s.word)]=1;++remaining;}if(!s.rank)witness_seeds.insert(code(canonical(s.word)));inputs.push_back(s);}
     initial(singleton_seed);merge_pending();unsigned initial_targets=0;for(const auto& s:inputs)if(s.target&&best[code(s.word)]>=0)++initial_targets;

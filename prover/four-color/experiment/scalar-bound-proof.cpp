@@ -71,7 +71,7 @@ std::vector<GroundEquation> scalar_bound_equations(DefinitionState*s){
  law("scalar-table-cat",z.count(A(z.cat,a,b),Y),A(z.add,z.count(a,Y),z.count(b,Y)));
  law("scalar-table-cat-empty-left",z.count(A(z.cat,zero,X),Y),z.count(X,Y));
  law("scalar-table-cat-empty-right",z.count(A(z.cat,X,zero),Y),z.count(X,Y));
- if(std::getenv("MM4CT_SIGNED_COUNTS")){
+ if(std::getenv("UM4CT_SIGNED_COUNTS")){
   Symbol miss=require_local_pattern_miss_count(s),mixed=require_local_mixed_pattern_count(s);
   auto m=[&](Symbol table){return A(miss,table,Y);};
   auto bit=[&](Symbol box){return R(unary(boolean.Not,z.pattern(box,Y)));};
@@ -138,7 +138,7 @@ Theorem scalar_bound_prove(StructureProof*p,Symbol state,Symbol table,unsigned l
  for(unsigned i=0;i<n;++i)for(unsigned j=0;j<i;++j)indices[i][j]=indices[j][i]=separating(rows[i],rows[j]);
  auto groups=partition(indices,limit);if(groups.empty())return 0;
  uint64_t begin=record_proof_input_steps();ScratchMark mark=theory_scratch_mark();
- auto trace=[&](const char*stage){if(std::getenv("MM4CT_SCALAR_TRACE"))std::fprintf(stderr,"scalar %s at %llu\n",stage,(unsigned long long)record_proof_input_steps());};
+ auto trace=[&](const char*stage){if(std::getenv("UM4CT_SCALAR_TRACE"))std::fprintf(stderr,"scalar %s at %llu\n",stage,(unsigned long long)record_proof_input_steps());};
  trace("schemas");
  DefinitionState*s=ground_check_definitions(p);Syntax z(s);
  auto law=[&](const char*name){return ground_check_symbolic_law(p,name);};

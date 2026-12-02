@@ -92,7 +92,7 @@ def run_case(task):
     if args.reflect:
         reflection=d/'reflection'
         pair=(structural.source_tuple(structural.witnesses(graph)),structural.source_tuple(structural.witnesses(module('quiz-input').reflect_graph(graph))))
-        reflection.write_text('MM4CT-REFLECTION-1 1\n'+structural.encode(pair)+'\n')
+        reflection.write_text('UM4CT-REFLECTION-1 1\n'+structural.encode(pair)+'\n')
     if args.shared_only:
         retained=(selected,bundle,lrat,structure)
         entry=dict(configuration=name,cache_identity=cache_key,inputs=inventory.files(
@@ -219,7 +219,7 @@ def main():
         ap.error('--resume-stage2-provider-fix requires a combinatorial checkpoint resume')
     if args.checkpoint_dir:
         if not args.pipe or not args.proof_window_steps:ap.error('checkpoints require --pipe and --proof-window-steps')
-        os.environ['MM4CT_COLLECT_TEMPORARIES']='1'
+        os.environ['UM4CT_COLLECT_TEMPORARIES']='1'
     if args.proof_window_steps is not None:
         if args.proof_window_steps<=0:ap.error('positive proof window required')
         if not (args.pipe or args.raw or args.prefix_only):ap.error('proof windows require --pipe or --raw')
@@ -318,7 +318,7 @@ def main():
         if args.degree_cap:command+=['--degree-cap']
         if args.four_color:command+=(['--four-color'] if prefix_count==7 else ['--four-color-prefix',str(prefix_count)])+args.four_color
         if reflections:
-            rf=tmp/'reflections';rf.write_text(f'MM4CT-REFLECTION-1 {len(reflections)}\n'+'\n'.join(reflections)+'\n')
+            rf=tmp/'reflections';rf.write_text(f'UM4CT-REFLECTION-1 {len(reflections)}\n'+'\n'.join(reflections)+'\n')
             command+=['--reflections',rf]
         if args.raw:command+=['--raw']
         if args.load_prefix:command+=['--load-prefix',args.load_prefix]

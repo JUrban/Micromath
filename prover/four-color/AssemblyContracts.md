@@ -14,7 +14,7 @@ The established mathematical definitions remain authoritative.
 | Closed degree root | `PR_CONCLUSION(P)` | The same actual source exclusions imply `excludedPositiveChargeArity(hub)` |
 | Degree exclusion | `PR_EXCLUDED_ARITY(n)` | All map/anchor pairs fail PS_VALID(n,...) |
 | Combinatorial core | `mapEligible`, `mapColorable`, `minimalMapCounterexample` | Existing finitary map conventions, not a new notion of planar drawing |
-| Final challenge | `challenge.fourcolor.four-color.v1` | Existing finite simple plane-graph vertex coloring statement |
+| Geometric challenge | `challenge.fourcolor.four-color.v2` | Finite simple plane graphs have chromatic number at most four |
 
 Configuration consumers receive the actual structural data. Reflected maps
 keep separate data and use the proved reflection transport with checked concrete
@@ -474,7 +474,7 @@ Required pieces, in dependency order:
    reassociation or new assumptions are needed. The expanded clauses still
    have quadratically many literals; the repeated arithmetic/interval proofs
    are shared preparation rather than repeated for each graph. Set
-   `MM4CT_PALETTE_COMPILE=0` for the previous direct-interval control.
+   `UM4CT_PALETTE_COMPILE=0` for the previous direct-interval control.
    `candidate.json`'s `palette_compilation` reports preparation, applications,
    built prefixes, shared hits and instances. Its call counts are subcounts of
    `palette`, not extra work to add to that total.

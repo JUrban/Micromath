@@ -12,7 +12,7 @@ extern "C" {
 }
 inline std::vector<GroundEquation> presentation_equations(DefinitionState*s){
  GroundCheckFamily inner{};
- bool native=std::getenv("MM4CT_SEMANTIC_BOUNDS")!=nullptr;
+ bool native=std::getenv("UM4CT_SEMANTIC_BOUNDS")!=nullptr;
  if(native)semantic_bound_configure(inner);
  auto laws=inner.equations?inner.equations(s):std::vector<GroundEquation>{};
  auto op=[&](unsigned i){return four_color_presentation_scope_require(s,i);};
@@ -25,7 +25,7 @@ inline std::vector<GroundEquation> presentation_equations(DefinitionState*s){
 }
 inline std::vector<Symbol> presentation_semantic_operations(DefinitionState*s){
  GroundCheckFamily inner{};
- if(std::getenv("MM4CT_SEMANTIC_BOUNDS"))semantic_bound_configure(inner);
+ if(std::getenv("UM4CT_SEMANTIC_BOUNDS"))semantic_bound_configure(inner);
  auto ops=inner.semantic_operations?inner.semantic_operations(s):std::vector<Symbol>{};
  ops.push_back(four_color_presentation_scope_require(s,PS_PROVED_CLAIM));
  ops.push_back(four_color_presentation_scope_require(s,PS_CONCLUSION));
@@ -87,17 +87,17 @@ struct ClosedPresentationFamily {
  std::vector<GroundCheckRule> rules;
  GroundCheckFamily family;
  ClosedPresentationFamily():rules(hubcap_component_rules,hubcap_component_rules+5),
-   family{"presentation-root","MM4CT-SCOPED-PRESENTATION-1",PR_OPS,PR_PREMISE,PR_CONCLUSION,four_color_presentation_root_require,four_color_presentation_root_name,four_color_presentation_root_fold}{
+   family{"presentation-root","UM4CT-SCOPED-PRESENTATION-1",PR_OPS,PR_PREMISE,PR_CONCLUSION,four_color_presentation_root_require,four_color_presentation_root_name,four_color_presentation_root_fold}{
 
-  if(std::getenv("MM4CT_SEMANTIC_BOUNDS")){
-   if(std::getenv("MM4CT_PRESENTATION_TABLE"))throw std::runtime_error("signed bounds require native presentation steps");
+  if(std::getenv("UM4CT_SEMANTIC_BOUNDS")){
+   if(std::getenv("UM4CT_PRESENTATION_TABLE"))throw std::runtime_error("signed bounds require native presentation steps");
    rules.erase(rules.begin(),rules.begin()+2);semantic_bound_configure(family);
   }
-  if(std::getenv("MM4CT_PRESENTATION_TABLE"))
+  if(std::getenv("UM4CT_PRESENTATION_TABLE"))
    rules.push_back({"scoped-presentation-induction",PS_PREMISE,PS_CONCLUSION});
   else presentation_semantic_configure(family);
   family.rules=rules.data();family.rule_count=rules.size();
-  family.prepare_case=+[](StructureProof*p,Symbol data){prove_presentation_components(p,data,true,true,true,!std::getenv("MM4CT_PRESENTATION_TABLE"));};
+  family.prepare_case=+[](StructureProof*p,Symbol data){prove_presentation_components(p,data,true,true,true,!std::getenv("UM4CT_PRESENTATION_TABLE"));};
   family.source_check=GB_QM_BASE+QZ_CHECK;family.source_local=GB_QM_BASE+QZ_LOCAL;
   family.normalize_lists=true;native_bound_recipes(family);
   family.closed_result=+[](DefinitionState*s,StructureProof*p,Symbol data){

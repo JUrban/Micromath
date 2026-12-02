@@ -52,15 +52,15 @@ struct ExtensionInterface::Impl {
     std::vector<Symbol> vocabulary;
     std::map<Symbol,std::pair<FourColorInterpreter,unsigned>> empty_operations;
     std::vector<Theorem> ordinary_interfaces;
-    bool profile=std::getenv("MM4CT_PROFILE_GOODNESS")!=nullptr;
-    bool sharingProfile=std::getenv("MM4CT_PROFILE_EXTENSION_SHARING")!=nullptr;
+    bool profile=std::getenv("UM4CT_PROFILE_GOODNESS")!=nullptr;
+    bool sharingProfile=std::getenv("UM4CT_PROFILE_EXTENSION_SHARING")!=nullptr;
     uint64_t profileOwner=0,crossApplications=0,crossOwnCalls=0,profileUntracked=0;
     std::map<std::string,std::array<uint64_t,2>> crossCosts;
     // Equal compiled outputs do NOT permit reusing their different input
     // equations. This only measures candidates for a proved mask factorization.
     std::set<Symbol> compatibilityOutputs;
     uint64_t compatibilityCalls=0,compatibilityOwn=0,compatibilityDuplicateOwn=0;
-    bool compileWitness=!(std::getenv("MM4CT_WITNESS_COMPILE")&&std::string(std::getenv("MM4CT_WITNESS_COMPILE"))=="0");
+    bool compileWitness=!(std::getenv("UM4CT_WITNESS_COMPILE")&&std::string(std::getenv("UM4CT_WITNESS_COMPILE"))=="0");
     uint64_t accounted=0,rebasing_calls=0,freezing_calls=0;
     uint64_t semantic_preparation_calls=0,semantic_interface_calls=0;
     std::map<std::string,std::array<uint64_t,2>> costs;
@@ -78,7 +78,7 @@ struct ExtensionInterface::Impl {
     }
     explicit Impl(ExtensionCode& c,Symbol b,DiagramAdmission admission):code(c),boundary(b),admit(admission){
         if(sharingProfile){profile=true;profileOwner=++shared_interfaces.extension_profile_owner;}
-        if(const char* setting=std::getenv("MM4CT_WITNESS_VALUE_CACHE")){
+        if(const char* setting=std::getenv("UM4CT_WITNESS_VALUE_CACHE")){
             char* end;errno=0;unsigned long long limit=std::strtoull(setting,&end,10);
             theory_require(!errno&&*setting&&*setting!='-'&&!*end&&limit<=32768,"witness Boolean cache limit (0..32768)");
             closedValueLimit=static_cast<size_t>(limit);
@@ -391,7 +391,7 @@ struct ExtensionInterface::Impl {
         // Compile fixed paths and graph rows once, leaving the coloring in X.
         // Repeated colorings then use unary native templates rather than
         // repeatedly projecting the same closed row from an argument tuple.
-        if(!std::getenv("MM4CT_RUNTIME_SHAPES")){
+        if(!std::getenv("UM4CT_RUNTIME_SHAPES")){
             selectLaw[1].freezePrefix=selectLaw[2].freezePrefix=1;
             checkLaw[1].freezePrefix=checkLaw[2].freezePrefix=2;
             checkLaw[3].freezePrefix=1;
@@ -441,7 +441,7 @@ struct ExtensionInterface::Impl {
                 for(unsigned e=0;e<3;++e)branches[e]=trace_case(e,t(compat[c^(e+1)],a[1],pair(a[2],next)),tr);
                 Symbol weight=Not(t(has[c],p1(a[0]),a[2]));
                 return std::make_pair(t(compat[c],cell(a[0],a[1]),pair(a[2],tr)),And(weight,cases(branches)));});
-            compatLaw[c][1].freezePrefix=std::getenv("MM4CT_COMPAT_HEAD_ONLY")?1:2;
+            compatLaw[c][1].freezePrefix=std::getenv("UM4CT_COMPAT_HEAD_ONLY")?1:2;
             compatLaw[c][1].shortCircuit=true;
         }
         seedLaw[0]=schema(3,"observation seeds empty (global)",[&](auto a){return std::make_pair(t(seedOp,boolean.False,args3(a[0],a[1],a[2])),boolean.False);});

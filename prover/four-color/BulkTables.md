@@ -73,9 +73,9 @@ lookup remained 2,047 calls. A second distinct table reused preparation entirely
 This is a lookup stress measurement, not an extrapolation to the catalog.
 
 - Default: bulk for sizes at least 64.
-- `MM4CT_BULK_LOOKUPS=1`: force bulk from size 2 for comparison/testing.
-- `MM4CT_BULK_LOOKUPS=0` or `MM4CT_PAIR_ADAPTERS=1`: per-index preparation.
-- `MM4CT_NUMERIC_LOOKUPS=1`: original numeric lookup path.
+- `UM4CT_BULK_LOOKUPS=1`: force bulk from size 2 for comparison/testing.
+- `UM4CT_BULK_LOOKUPS=0` or `UM4CT_PAIR_ADAPTERS=1`: per-index preparation.
+- `UM4CT_NUMERIC_LOOKUPS=1`: original numeric lookup path.
 
 The fixed admission inventory is unchanged by these switches. Tests cover
 empty/singleton/uneven/power-of-two shapes, pair-valued leaves, a second table,

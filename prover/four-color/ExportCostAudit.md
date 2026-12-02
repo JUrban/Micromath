@@ -135,8 +135,8 @@ experiments.
 Regression: `make check-four-color-template-sharing` checks disabled, default,
 and one-entry saturated caches on repeated graph instances, full/windowed
 export, exact challenge hashes, and both proof checkers. Controls for focused
-comparisons are `MM4CT_MODEL_APPLICATION_CACHE=0` (or a cap up to 262144) and
-`MM4CT_RULE_SHARING=0`; the normal signed server profile uses the defaults.
+comparisons are `UM4CT_MODEL_APPLICATION_CACHE=0` (or a cap up to 262144) and
+`UM4CT_RULE_SHARING=0`; the normal signed server profile uses the defaults.
 The six-graph eager/sequential/reload regression and corrupt-late-witness
 rejection also pass.
 
@@ -209,7 +209,7 @@ calls) as follows. Entries count cache misses; own calls exclude nested rows.
 | Goodness root | 1 | 9 |
 
 Compiling the closed templates costs 3,172 calls, included above. Trace
-rebasing costs 28,784, also included. `MM4CT_PROFILE_GOODNESS=1` prints this
+rebasing costs 28,784, also included. `UM4CT_PROFILE_GOODNESS=1` prints this
 exclusive breakdown without changing proof steps. This replaces speculation
 that one giant substitution or rebasing operation caused the whole cost.
 
@@ -239,8 +239,8 @@ is 2.8 GB.
 Reports: `build/four-color/compiled-shapes-final/results.json`,
 `build/four-color/compiled-shapes-lazy-{before,after}.json`,
 `build/four-color/compiled-shapes-final-live.json`.
-Comparison controls: `MM4CT_STRUCTURE_SHARING=0`,
-`MM4CT_RUNTIME_SHAPES=1`, `MM4CT_COMPAT_HEAD_ONLY=1`.
+Comparison controls: `UM4CT_STRUCTURE_SHARING=0`,
+`UM4CT_RUNTIME_SHAPES=1`, `UM4CT_COMPAT_HEAD_ONLY=1`.
 The normal signed profile uses the new defaults. Update archive for a later
 server build: `build/four-color/compiled-shapes-update.tar.gz`; the running
 server job need not be interrupted.

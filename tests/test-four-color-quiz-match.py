@@ -120,7 +120,7 @@ with tempfile.TemporaryDirectory(prefix='quiz-match-test-',dir=BASE) as tmp:
         m.write(d/'input',[c]);run(tool+[d/'input',prefix])
         actual=json.loads(prefix.with_suffix('.json').read_text())['schema_count']
         # Native source reuse also has the fixed SC_CHECK -> quiz adapter.
-        assert actual==(80 if direct else 65), ('fixed quiz schema inventory',actual)
+        assert actual==(81 if direct else 65), ('fixed quiz schema inventory',actual)
         inv=prefix.with_suffix('.assumptions').read_bytes();assert b'checker-soundness' not in inv
         if inventory is None:inventory=inv
         assert inventory==inv

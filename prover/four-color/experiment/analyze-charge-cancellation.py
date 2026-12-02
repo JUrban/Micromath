@@ -153,7 +153,7 @@ class CanonicalTables(tuple):
 
 def archive_hubcap(path, cap):
     with gzip.open(path,'rt') as stream:
-        r=ArchiveReader(stream);r.expect('MM4CT-SCOPED-PRESENTATION-1');r.expect('1')
+        r=ArchiveReader(stream);r.expect('UM4CT-SCOPED-PRESENTATION-1');r.expect('1')
         for _ in range(3):r.expect('p');r.value(False)  # hub, part, node table
         r.expect('p');r.expect('l');n=int(r.token())
         if not 0<=cap<n:raise ValueError('hubcap index')

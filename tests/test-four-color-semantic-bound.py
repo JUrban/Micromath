@@ -113,7 +113,7 @@ with tempfile.TemporaryDirectory(prefix='semantic-bound-',dir=BASE) as tmp:
     for mode in modes:
         prefix=d/mode[2:];start=time.monotonic()
         env=dict(os.environ)
-        if args.presentation and mode=='--semantic':env['MM4CT_SEMANTIC_BOUNDS']='1'
+        if args.presentation and mode=='--semantic':env['UM4CT_SEMANTIC_BOUNDS']='1'
         command=[binary,'--direct' if args.presentation else mode]
         if args.guarded:command.append('--indexed-sources')
         if args.reuse_sources:
@@ -129,7 +129,7 @@ with tempfile.TemporaryDirectory(prefix='semantic-bound-',dir=BASE) as tmp:
             assert b'challenge proven' in run([BASE/'independent-check'],stdin=f,cwd=d).stdout
         report=json.loads(prefix.with_suffix('.json').read_text())
         report['measured_generation_seconds']=elapsed
-        report['options']={k:env.get(k) for k in ('MM4CT_LAZY_BOXES','MM4CT_RESIDUAL_COUNTS','MM4CT_SYMBOLIC_STATES','MM4CT_SPARSE_MATCHES','MM4CT_SHARED_EMPTY_CONSTRAINTS','MM4CT_SKIP_CONSTRAINT_RUNS','MM4CT_EXCLUDED_TARGETS','MM4CT_REPROVE_SHARED_STATES','MM4CT_VERIFY_ALIGNMENT','MM4CT_INDEXED_ALIGNMENT','MM4CT_NO_SHARED_READBACKS')}
+        report['options']={k:env.get(k) for k in ('UM4CT_LAZY_BOXES','UM4CT_RESIDUAL_COUNTS','UM4CT_SYMBOLIC_STATES','UM4CT_SPARSE_MATCHES','UM4CT_SHARED_EMPTY_CONSTRAINTS','UM4CT_SKIP_CONSTRAINT_RUNS','UM4CT_EXCLUDED_TARGETS','UM4CT_REPROVE_SHARED_STATES','UM4CT_VERIFY_ALIGNMENT','UM4CT_INDEXED_ALIGNMENT','UM4CT_NO_SHARED_READBACKS')}
         report['certificate_bytes']=prefix.with_suffix('.ump').stat().st_size
         sources=prefix.with_suffix('.sources.json')
         if sources.exists():report['source_costs']=json.loads(sources.read_text())
@@ -144,18 +144,18 @@ with tempfile.TemporaryDirectory(prefix='semantic-bound-',dir=BASE) as tmp:
         if costs.exists():report['native_costs']=[line.split('\t') for line in costs.read_text().splitlines()]
         components=prefix.with_suffix('.components.tsv')
         if components.exists():report['components']=[line.split('\t') for line in components.read_text().splitlines()]
-        if args.shared_state and not env.get('MM4CT_REPROVE_SHARED_STATES'):
+        if args.shared_state and not env.get('UM4CT_REPROVE_SHARED_STATES'):
             assert any(row[0]=='semantic-charge-refine' and int(row[1]) for row in report['components']), 'shared-state transport was not exercised'
             if args.shared_state=='exclusions':
                 assert any(row[0]=='semantic-exclusions-cons' and int(row[1]) for row in report['components'])
-        if args.guarded=='last' and env.get('MM4CT_EXCLUDED_TARGETS'):
+        if args.guarded=='last' and env.get('UM4CT_EXCLUDED_TARGETS'):
             assert any(row[0]=='semantic-charge-skip-excluded' and int(row[1]) for row in report['components']), 'excluded-target pruning was not exercised'
         reports[mode[2:]]=report
     # Changing only the allowance cannot be discharged by host classifications.
     if args.presentation:
         bad=fields(copy.deepcopy(case));bad[3][0][1][1].clear()
         write(input,[lb.p.tup(*bad)])
-        r=subprocess.run([binary,'--direct',input,d/'bad'],capture_output=True,timeout=25,preexec_fn=limits,env=dict(os.environ,MM4CT_SEMANTIC_BOUNDS='1'))
+        r=subprocess.run([binary,'--direct',input,d/'bad'],capture_output=True,timeout=25,preexec_fn=limits,env=dict(os.environ,UM4CT_SEMANTIC_BOUNDS='1'))
         assert r.returncode, 'missing bound accepted'
     elif not args.guarded:
         bad=fields(copy.deepcopy(case));bad[4]=100

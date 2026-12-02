@@ -23,7 +23,7 @@ inline void prove_uniform_source_components(StructureProof*p,Symbol data,bool se
  }
 }
 inline GroundCheckFamily uniform_bound_family(bool degree_cap=false,bool semantic=false){
- GroundCheckFamily f={"uniform-bound","MM4CT-UNIFORM-BOUND-1",UB_OPS,UB_PREMISE,UB_CONCLUSION,four_color_uniform_bound_require,four_color_uniform_bound_name,four_color_uniform_bound_fold};
+ GroundCheckFamily f={"uniform-bound","UM4CT-UNIFORM-BOUND-1",UB_OPS,UB_PREMISE,UB_CONCLUSION,four_color_uniform_bound_require,four_color_uniform_bound_name,four_color_uniform_bound_fold};
  f.rules=uniform_bound_rules;f.rule_count=2;
  f.prepare_case=+[](StructureProof*p,Symbol data){prove_uniform_source_components(p,data,false);};
  if(degree_cap){

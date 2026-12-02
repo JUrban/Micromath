@@ -1,7 +1,7 @@
 # Semantic bound certificates: replacement contract
 
 The direct generator is connected to presentation and combined replay through
-`MM4CT_SEMANTIC_BOUNDS=1`. M7 replaces its fixed experimental equations with
+`UM4CT_SEMANTIC_BOUNDS=1`. M7 replaces its fixed experimental equations with
 ordinary finitary theorems. The checked providers and the remaining
 obligations are recorded in [the M7 continuation](M7-Current.md).
 
@@ -214,7 +214,7 @@ The preceding table is the baseline before the following changes.
   `localBoxSplice` is an ordinary definition; its fixed native equations skip
   prefixes and share suffixes instead of performing modular arithmetic and
   indexed lookup independently at every output cell. The optional
-  `MM4CT_VERIFY_ALIGNMENT=1` checks the result against the original construction.
+  `UM4CT_VERIFY_ALIGNMENT=1` checks the result against the original construction.
 
 The 79-node cold run now uses **3,419,680 generated calls, 2,665,876 exported
 steps, 36,725,010 bytes**. It still pays for graph/catalog preparation. Its
@@ -266,7 +266,7 @@ to conceal these remaining costs in a larger total.
 
 ## Demand-driven box proofs (2026-11-23)
 
-`MM4CT_LAZY_BOXES=1` now changes representation, rather than caching more eager
+`UM4CT_LAZY_BOXES=1` now changes representation, rather than caching more eager
 evaluations. It is currently opt-in within the semantic backend.
 
 An aligned box stays the closed defined term `align(decode(rule), (hub,site))`.
@@ -346,18 +346,18 @@ remains opt-in; its substantial overall savings do not excuse those overheads.
 Both kernels checked these certificates. The bounded suite additionally checked
 arithmetic branches, impossible intersections, coordinate splits, presentation
 assembly, missing-premise rejection and evaluator destruction. The explicit
-`MM4CT_VERIFY_ALIGNMENT=1` test materializes both the slice construction and
+`UM4CT_VERIFY_ALIGNMENT=1` test materializes both the slice construction and
 the original indexed construction and compares their actual outputs, even
 when the main proof uses deferred boxes.
 
 ```
 make check-four-color-lazy-boxes
-MM4CT_LAZY_BOXES=1 python3 tests/test-four-color-semantic-bound.py --guarded match --reuse-distinct
+UM4CT_LAZY_BOXES=1 python3 tests/test-four-color-semantic-bound.py --guarded match --reuse-distinct
 ```
 
 For a bounded reproduction outside the runner, `--input-only PATH` writes only
-the selected witness. `MM4CT_NATIVE_DEPTH_LIMIT=N` gives an optional evaluator
-depth guard; with `MM4CT_PROFILE_DIRECT=1`, exhaustion includes the recent named
+the selected witness. `UM4CT_NATIVE_DEPTH_LIMIT=N` gives an optional evaluator
+depth guard; with `UM4CT_PROFILE_DIRECT=1`, exhaustion includes the recent named
 consumers. It is a debugging guard, not a bound on mathematical validity.
 
 Remaining work: apply the same demand-driven design to the surrounding
@@ -369,12 +369,12 @@ schema costs, and obtain an all-non-coloring budget. These bounded savings do
 
 These are opt-in, measured replacements, not additional validators:
 
-- `MM4CT_RESIDUAL_COUNTS=1`: `localCountEquivalent(S,(original,residual))`
+- `UM4CT_RESIDUAL_COUNTS=1`: `localCountEquivalent(S,(original,residual))`
   preserves the count **with multiplicity** on every observation allowed by S.
   Refined states filter only their parent's surviving targets. One fused
   refinement law relates the result back to the original table. An unchanged
   suffix has an identity fact; duplicate zero-contribution witnesses are reused.
-- `MM4CT_SYMBOLIC_STATES=1` (requires lazy boxes): construct child states from
+- `UM4CT_SYMBOLIC_STATES=1` (requires lazy boxes): construct child states from
   the parent's actual term using `localMeet`. Do not reconstruct every coordinate
   or use the search file's child-box/exclusion snapshots as evidence. Coordinate
   cuts use `localRangeBox` masks and one cover law. The proof memo is keyed by
@@ -385,7 +385,7 @@ These are opt-in, measured replacements, not additional validators:
   a box view; universal intervals skip the observation lookup. The first trial
   used the ordinary indexed subset fold and regressed to 2,459,586 exported
   steps. That regression was repaired, not adopted as an unavoidable cost.
-- `MM4CT_SPARSE_MATCHES=1` affects the **untrusted witness producer**. Re-run
+- `UM4CT_SPARSE_MATCHES=1` affects the **untrusted witness producer**. Re-run
   the successful quiz at the same roots while recording the coordinates it
   actually reads, including inner-root dependencies. Replace unread coordinates
   by universal intervals. Then replay the proposal and check it in Micromath.
@@ -445,8 +445,8 @@ make -j2 check-four-color-symbolic-bounds
 The optional 79-node measurement uses the same resource limits described above:
 
 ```
-MM4CT_LAZY_BOXES=1 MM4CT_RESIDUAL_COUNTS=1 MM4CT_SYMBOLIC_STATES=1 \
-MM4CT_SPARSE_MATCHES=1 timeout --kill-after=2s 55s \
+UM4CT_LAZY_BOXES=1 UM4CT_RESIDUAL_COUNTS=1 UM4CT_SYMBOLIC_STATES=1 \
+UM4CT_SPARSE_MATCHES=1 timeout --kill-after=2s 55s \
   python3 tests/test-four-color-semantic-bound.py --guarded last
 ```
 
@@ -469,17 +469,17 @@ histories; the latter requires a new exclusion-membership proof, not merely
 the identity/empty cases. Both checkers accept them. This is an interface
 correctness test, not a claim that a tiny empty leaf benefits from transport.
 
-`MM4CT_SHARED_EMPTY_CONSTRAINTS=1` derives and remembers
+`UM4CT_SHARED_EMPTY_CONSTRAINTS=1` derives and remembers
 `true = localSubsetOffset(X, tail)` for a completely unconstrained tail. This
 has **no new admission**: the recursive construction uses offset-empty and
-offset-any, with X still symbolic. `MM4CT_SKIP_CONSTRAINT_RUNS=1` adds an
+offset-any, with X still symbolic. `UM4CT_SKIP_CONSTRAINT_RUNS=1` adds an
 ordinary definition for an unconstrained prefix and three fixed equations
 (empty, cons, offset-skip). Its actual constructor readback is shared across
 states. A run costs a checked prefix construction once, then one skip rule
 and scalar addition at each use, instead of replaying every empty coordinate.
 All these equations concern arbitrary inputs, not a particular box or graph.
 
-The larger change, `MM4CT_EXCLUDED_TARGETS=1`, avoids proving impossible
+The larger change, `UM4CT_EXCLUDED_TARGETS=1`, avoids proving impossible
 positive branches. If `meet(state.box,target)` is contained in an excluded box,
 the corresponding target contributes zero. The generic rule checks the
 exclusion index, the required length bound, and containment. A second rule

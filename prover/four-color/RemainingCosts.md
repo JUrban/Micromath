@@ -451,7 +451,7 @@ certificates pass both checkers. The maintained regression is
 `make check-four-color-covers`.
 
 Controls for reproducing the legacy generator:
-`MM4CT_DIRECT_COVER_CONCAT=0 MM4CT_DIRECT_PRED_CONCAT=0 MM4CT_DIRECT_SOUND=0`.
+`UM4CT_DIRECT_COVER_CONCAT=0 UM4CT_DIRECT_PRED_CONCAT=0 UM4CT_DIRECT_SOUND=0`.
 Each can be disabled separately for attribution. The direct implementations
 are default; export fact sharing remains independently opt-in. No server job
 needs interruption.
@@ -504,10 +504,10 @@ final structural assembly. Retaining the theorem also roots its argument and
 result definitions through graph retirement. The cache is bounded across the
 whole batch, not separately per graph, and never crosses kernel sessions.
 
-The default is **131,072 entries**. `MM4CT_SHARED_NATIVE=0` disables it;
+The default is **131,072 entries**. `UM4CT_SHARED_NATIVE=0` disables it;
 values up to 262,144 are supported. The dictionary itself is about 6 MiB at
 the default; retained theorem/term dependencies add memory. A zero limit with
-`MM4CT_PROFILE_NATIVE_SHARING=1` instead tracks 32k keys without retaining or
+`UM4CT_PROFILE_NATIVE_SHARING=1` instead tracks 32k keys without retaining or
 reusing proofs. This shadow mode preserves certificate hashes. Reports include
 occupancy, cross-compiler hits, evictions, and per-operation builds/own calls.
 `reference_own_calls` describes the original exclusive work of cache hits;
@@ -554,7 +554,7 @@ Reports: `build/four-color/shared-native-comparison.json`,
 `shared-native-{default-first,default-larger,reordered-128k,six-before,six-32k,six-128k,six-256k}/results.json`
 under the same build directory, and `template-sharing-results.json`.
 Certificates/dumps were removed after checking. Use `phase-audit.py` with
-`MM4CT_SHARED_NATIVE=0` versus the default to reproduce.
+`UM4CT_SHARED_NATIVE=0` versus the default to reproduce.
 
 This closes the bounded native-application sharing experiment. It does not add
 another cache for derived width/direction templates: their direct preparation
@@ -604,14 +604,14 @@ False values remain false, and the seed consumer rejects them.
 
 The DAG cache retains at most 32,768 facts, releases them with the graph, and
 stops retaining new facts when full; uncached results use ordinary scratch
-lifetimes. `MM4CT_WITNESS_VALUE_CACHE=1` tests saturation. The older explicit
+lifetimes. `UM4CT_WITNESS_VALUE_CACHE=1` tests saturation. The older explicit
 admitted-observation/clause comparison modes do not prepare this interface and
 keep their former Boolean validation. The ordinary compiled path requires the
 prepared interface and validates exact endpoints; there is no silent fallback
 on a failed semantic match.
 
-Controls: `MM4CT_WITNESS_COMPILE=0` disables symbolic graph compilation;
-`MM4CT_WITNESS_FACTS=0` restores the separate seed evaluator. Disable both for
+Controls: `UM4CT_WITNESS_COMPILE=0` disables symbolic graph compilation;
+`UM4CT_WITNESS_FACTS=0` restores the separate seed evaluator. Disable both for
 the experiment-3 control. That control is byte-identical to the saved baseline.
 All comparisons below include optimizations 1–3, identical cached inputs,
 262,144-step export windows and 262,144 window facts:
@@ -724,8 +724,8 @@ The retained implementation also:
   order, once-used unit inputs and conflict-only inputs are preserved.
 * Bounds each new graph-local cache to 32,768 entries. When full, it stops
   retaining entries and uses ordinary scratch derivations. All references are
-  released before SAT replay. `MM4CT_NATIVE_CACHE=1` tests saturation;
-  `MM4CT_NATIVE_TRANSITIONS=0` disables the new sharing.
+  released before SAT replay. `UM4CT_NATIVE_CACHE=1` tests saturation;
+  `UM4CT_NATIVE_TRANSITIONS=0` disables the new sharing.
 * Releases block recipe laws and their owned first-step facts before SAT.
   Subsequent steps borrow child recipes and are not released twice. Previously
   those references survived graph retirement; enabling blocks throughout a
@@ -799,7 +799,7 @@ Both checkers pass full/window, reordered/repeated-graph, single-label/block,
 sharing-disabled, saturated-cache, and malformed/corrupted-witness tests.
 The exact/DAG/family diagram regression also checks the partition of evaluation
 costs. Challenge hashes and 414 shared admissions are unchanged. Setting
-`MICROMATH_DIAGRAM_BLOCKS=0 MM4CT_NATIVE_TRANSITIONS=0` reproduces the old
+`MICROMATH_DIAGRAM_BLOCKS=0 UM4CT_NATIVE_TRANSITIONS=0` reproduces the old
 first-pair certificate hash exactly. The tiny template-sharing regression
 keeps its generated/exported/byte gates after the final wrapper simplification.
 
@@ -933,8 +933,8 @@ Instrumentation changes no proof operations: the mixed and small profiled runs
 have byte-identical challenge and window proof hashes to their controls.
 `phase-audit.py` now preserves compact structural consumer/operation reports
 before deleting temporary certificates. For the additional profiles set
-`MM4CT_PROFILE_DIRECT=1 MM4CT_PROFILE_ROUTING=1
-MM4CT_PROFILE_EXTENSION_SHARING=1`. The latter records no proof handles and
+`UM4CT_PROFILE_DIRECT=1 UM4CT_PROFILE_ROUTING=1
+UM4CT_PROFILE_EXTENSION_SHARING=1`. The latter records no proof handles and
 does no actual sharing; its global dictionary is bounded and reset with the
 kernel session. Compatibility output statistics are graph-local.
 
@@ -947,8 +947,8 @@ and inclusive counters, and must not be added to the consumer totals.
 ### Experiment 8 — sparse incidence validation retained
 
 The coloring entry point now defaults to the existing sparse structural
-interface. `MM4CT_COLOR_SPARSE=0` restores dense checking. It continues to read
-the existing `MM4CT-STRUCTURE-1` files: the host proposes a dart for each stored
+interface. `UM4CT_COLOR_SPARSE=0` restores dense checking. It continues to read
+the existing `UM4CT-STRUCTURE-1` files: the host proposes a dart for each stored
 neighbor and a neighbor-list position for each dart. Kernel proofs check lengths,
 bounds, source/target labels, and both incidence inclusions. The existing global
 `sparse-structure-soundness` theorem then yields the *original* dense checker
@@ -1145,7 +1145,7 @@ The retained batch version also saves 394 mixed-window steps versus that
 prototype. This small tradeoff is recorded rather than presenting every
 component of the refinement as a certificate saving.
 
-`MM4CT_PALETTE_COMPILE=0` selects the old implementation. The repeated-graph
+`UM4CT_PALETTE_COMPILE=0` selects the old implementation. The repeated-graph
 regression requires the default to improve generated calls, exported steps
 and bytes versus that control. It also verifies that repeated compilers build
 no new prefixes after their predecessors have been destroyed. Completed tests:

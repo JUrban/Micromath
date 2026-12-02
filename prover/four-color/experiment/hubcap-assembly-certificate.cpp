@@ -24,9 +24,9 @@ int main(int argc,char**argv){try{
  bool raw=argc>1&&std::string(argv[1])=="--raw";
  if(raw){--argc;++argv;}
  if(argc!=3){std::cerr<<"Usage: hubcap-assembly-certificate [--legacy|--direct] [--raw] INPUT PREFIX\n";return 2;}
- GroundCheckFamily family={"hubcap-assembly","MM4CT-HUBCAP-ASSEMBLY-1",HA_OPS,HA_PREMISE,HA_CONCLUSION,four_color_hubcap_assembly_require,four_color_hubcap_assembly_name,four_color_hubcap_assembly_fold};
+ GroundCheckFamily family={"hubcap-assembly","UM4CT-HUBCAP-ASSEMBLY-1",HA_OPS,HA_PREMISE,HA_CONCLUSION,four_color_hubcap_assembly_require,four_color_hubcap_assembly_name,four_color_hubcap_assembly_fold};
  family.intermediate=HA_SCORE_STAGE;family.rules=hubcap_component_rules;family.rule_count=3;family.prepare_case=+[](StructureProof*p,Symbol v){prove_hubcap_components(p,v);};
- if(std::getenv("MM4CT_SEMANTIC_BOUNDS")){
+ if(std::getenv("UM4CT_SEMANTIC_BOUNDS")){
   family.rules+=2;family.rule_count=1;
   native_bound_recipes(family);semantic_bound_configure(family);
  }

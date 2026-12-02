@@ -23,8 +23,8 @@ FLAGS=('LAZY_BOXES','RESIDUAL_COUNTS','SYMBOLIC_STATES','SPARSE_MATCHES',
 
 def main():
     fixtures=ROOT/'tests/fixtures/four-color'
-    env=dict(os.environ,**{'MM4CT_'+name:'1' for name in FLAGS})
-    env['MM4CT_KERNEL_CALL_BUDGET']='6000000'
+    env=dict(os.environ,**{'UM4CT_'+name:'1' for name in FLAGS})
+    env['UM4CT_KERNEL_CALL_BUDGET']='6000000'
     reports=[]
     with tempfile.TemporaryDirectory(prefix='scalar-bound-',dir=ROOT/'build/four-color') as tmp:
         d=Path(tmp)
@@ -52,7 +52,7 @@ def main():
         # the scalar route: it must reject, rather than reuse their conclusion.
         with (fixtures/'scalar-bound5.txt').open() as stream:
             reader=probe.analysis.ArchiveReader(stream)
-            reader.expect('MM4CT-GUARDED-BOUND-1');reader.expect('1')
+            reader.expect('UM4CT-GUARDED-BOUND-1');reader.expect('1')
             data,matches=reader.value()
         fields=probe.gb.qm.fields(data);fields[3]=0
         bad=d/'bad-input';probe.gb.write(bad,[(probe.gb.p.tup(*fields),matches)])

@@ -19,7 +19,7 @@ BASE = ROOT / 'build/four-color'
 
 
 def workspace_limit():
-    limit=int(os.environ.get('MM4CT_WORKSPACE_MIB','4096'))*1024**2
+    limit=int(os.environ.get('UM4CT_WORKSPACE_MIB','4096'))*1024**2
     if limit<=0:raise ValueError('positive workspace limit required')
     return limit
 
@@ -55,7 +55,7 @@ def workspace_guard(directory=ROOT, *, limit_bytes=None, interval=1.0):
 
     The default 4 GiB stop leaves 1 GiB below the local workspace ceiling for
     writes between polls. This is a watchdog, not a filesystem quota. A server
-    run can set MM4CT_WORKSPACE_MIB explicitly. Interrupted child wrappers must
+    run can set UM4CT_WORKSPACE_MIB explicitly. Interrupted child wrappers must
     reap their process groups; the surrounding TemporaryDirectory then cleans
     the run's files. Sources are never removed by this guard.
     """
@@ -164,10 +164,11 @@ def write(output, command, *, reference=False):
     binaries = [BASE / 'flip-certificate', BASE / 'bulk', BASE / 'swap-cost', BASE / 'family-blocks',
                 ROOT / 'sat/cadical/build/cadical', ROOT / 'check-solution',
                 BASE / 'independent-check']
+    binaries += [BASE/name for name in ('quiz-search.so','host-preparation.so') if (BASE/name).is_file()]
     result = dict(command=list(map(str, command)), cwd=str(ROOT), python=sys.version,
                   binaries=files({str(p.relative_to(ROOT)): p for p in binaries}),
                   native_environment={key:value for key,value in sorted(os.environ.items())
-                                      if key.startswith('MM4CT_') or key.startswith('MICROMATH_PROOF_WINDOW_')},
+                                      if key.startswith('UM4CT_') or key.startswith('MICROMATH_PROOF_WINDOW_')},
                   scope='Run provenance only; not proof evidence')
     if reference:
         result['reference'] = verify_reference()

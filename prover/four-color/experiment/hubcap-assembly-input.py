@@ -31,7 +31,7 @@ def sample_case():
     return ((7,rows),(data[1],bounds))
 
 def write(path,cases):
-    path.write_text('MM4CT-HUBCAP-ASSEMBLY-1 '+str(len(cases))+'\n'+'\n'.join(g.p.encode(c) for c in cases)+'\n')
+    path.write_text('UM4CT-HUBCAP-ASSEMBLY-1 '+str(len(cases))+'\n'+'\n'.join(g.p.encode(c) for c in cases)+'\n')
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('output',type=Path)

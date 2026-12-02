@@ -38,10 +38,10 @@ def main():
             source.write(d / 'input', fields)
             assumptions = None
             for factored in (False, True):
-                env = dict(os.environ, MM4CT_KERNEL_CALL_BUDGET='6000000')
-                env.pop('MM4CT_FACE_RADIUS', None)
+                env = dict(os.environ, UM4CT_KERNEL_CALL_BUDGET='6000000')
+                env.pop('UM4CT_FACE_RADIUS', None)
                 if factored:
-                    env['MM4CT_FACE_RADIUS'] = '1'
+                    env['UM4CT_FACE_RADIUS'] = '1'
                 prefix = d / 'case'
                 args = [ROOT / 'build/four-color/structure-certificate',
                         d / 'input', prefix, '--indexed-orbits']

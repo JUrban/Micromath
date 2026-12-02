@@ -39,7 +39,7 @@ def value(x):
     return 'l '+str(len(x))+' '+' '.join(map(value,x))
 
 def write(path,cases):
-    path.write_text('MM4CT-HUBCAP-1 '+str(len(cases))+'\n'+''.join(value((c['hub'],c['rows']))+'\n' for c in cases))
+    path.write_text('UM4CT-HUBCAP-1 '+str(len(cases))+'\n'+''.join(value((c['hub'],c['rows']))+'\n' for c in cases))
 
 def canonical(case):
     # Row order carries no external binding. Preserve multiplicity, including

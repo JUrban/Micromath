@@ -15,7 +15,7 @@ extern "C" {
 // the caller's recording. Neither entry point initializes or resets the kernel.
 struct StructureProof;
 // Coloring keeps the existing dense input format and checks proposed sparse
-// incidence witnesses. MM4CT_COLOR_SPARSE=0 selects the comparison path.
+// incidence witnesses. UM4CT_COLOR_SPARSE=0 selects the comparison path.
 bool structure_color_sparse_enabled();
 // A local certificate compiler may select a native proof using its own host
 // witness index. The evaluator still validates/caches the returned theorem's

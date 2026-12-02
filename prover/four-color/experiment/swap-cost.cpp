@@ -247,7 +247,7 @@ static void case_report(const std::vector<State>& states,const std::vector<bool>
         std::vector<unsigned> order;for(unsigned i=0;i<states.size();++i)if(seen[i])order.push_back(i);
         std::sort(order.begin(),order.end(),[&](unsigned a,unsigned b){return std::tie(states[a].rank,states[a].word)<std::tie(states[b].rank,states[b].word);});
         std::ofstream witness(prefix+".witness");if(!witness)throw std::runtime_error("cannot open witness output");
-        witness<<"MMFLIP1 "<<engine.n<<' '<<order.size()<<'\n';
+        witness<<"UMFLIP1 "<<engine.n<<' '<<order.size()<<'\n';
         for(unsigned i:order){const auto& s=states[i];unsigned d=directions[i];
             witness<<s.word<<' '<<s.rank<<' '<<targets[i]<<' '<<d<<' '<<arities[i]<<' '<<moves[i].size()<<'\n';
             for(auto [mask,p]:moves[i]){

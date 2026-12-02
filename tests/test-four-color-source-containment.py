@@ -24,17 +24,17 @@ def main():
     source = ROOT/'tests/fixtures/four-color/scalar-degree7-source-roots.txt'
     with source.open() as stream:
         reader = probe.analysis.ArchiveReader(stream)
-        reader.expect('MM4CT-GUARDED-BOUND-1')
+        reader.expect('UM4CT-GUARDED-BOUND-1')
         cases = [reader.value() for _ in range(int(reader.token()))]
     assert len(cases) == 6
     assert len({repr(probe.gb.qm.fields(c[0])[1]) for c in cases}) == 6
-    env = dict(os.environ, **{'MM4CT_'+name: '1' for name in archive.FLAGS})
+    env = dict(os.environ, **{'UM4CT_'+name: '1' for name in archive.FLAGS})
     for name in ('INTERVAL_FACTS', 'QUIZ_KEYS', 'PREDICATE_GUARDS', 'RUN_BOXES',
                  'ROOT_FACTS', 'BLOCK_PRUNING', 'MODEL_GEOMETRY',
                  'REFLEXIVE_BOXES', 'PARAMETRIC_COUNTS', 'ROOT_CREDIT',
                  'GUARDED_SCALAR', 'PROFILE_SOURCE_CREDIT'):
-        env['MM4CT_'+name] = '1'
-    env['MM4CT_KERNEL_CALL_BUDGET'] = '6000000'
+        env['UM4CT_'+name] = '1'
+    env['UM4CT_KERNEL_CALL_BUDGET'] = '6000000'
     reports = {}
     with tempfile.TemporaryDirectory(prefix='source-containment-',
                                      dir=ROOT/'build/four-color') as tmp:
@@ -76,9 +76,9 @@ def main():
             dump.unlink()
             return result
 
-        env.pop('MM4CT_SPARSE_SUBSETS', None)
+        env.pop('UM4CT_SPARSE_SUBSETS', None)
         before = check('control', source)
-        env['MM4CT_SPARSE_SUBSETS'] = '1'
+        env['UM4CT_SPARSE_SUBSETS'] = '1'
         after = check('sparse', source)
         assert before['dump_sha256'] == after['dump_sha256']
         for key in ('generated', 'exported', 'bytes'):

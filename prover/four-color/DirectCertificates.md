@@ -123,7 +123,7 @@ The input is `W=(D,(neighborDarts,dartPositions))`. `D` is the original data;
 neighborDarts parallels its neighbor lists, and dartPositions has one entry per
 dart. Exact table/row lengths are checked. Bounds matter even for zero: an
 out-of-range lookup returning zero must not manufacture an edge to vertex zero.
-The text input header is `MM4CT-STRUCTURE-SPARSE-1`, followed by the original 18
+The text input header is `UM4CT-STRUCTURE-SPARSE-1`, followed by the original 18
 fields and the two witness tables. `structure-input.py --sparse` proposes these
 witnesses; replay does not trust its audit or host dictionaries.
 

@@ -20,7 +20,7 @@ def verify(prefix,d):
     assert b'challenge proven' in run([ROOT/'check-solution',prefix.with_suffix('.umd'),prefix.with_suffix('.ump')])
     shutil.copyfile(prefix.with_suffix('.umd'),d/'challenge.umd')
     with prefix.with_suffix('.ump').open('rb') as f:assert b'challenge proven' in run([BASE/'independent-check'],stdin=f,cwd=d)
-def write(path,cases):path.write_text('MM4CT-TYPED-SPLIT-1 '+str(len(cases))+'\n'+'\n'.join(t.g.p.encode(c) for c in cases)+'\n')
+def write(path,cases):path.write_text('UM4CT-TYPED-SPLIT-1 '+str(len(cases))+'\n'+'\n'.join(t.g.p.encode(c) for c in cases)+'\n')
 cases=[]
 # Each explicit fan count, every supported location, both orders and all cuts.
 # Expected constructor/interval update below is independent of the proposer.

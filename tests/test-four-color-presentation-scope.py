@@ -12,7 +12,7 @@ import shutil
 import subprocess
 import tempfile
 ROOT=Path(__file__).resolve().parents[1];BASE=ROOT/'build/four-color'
-BINARY=Path(os.environ.get('MM4CT_PRESENTATION_BINARY',BASE/'presentation-certificate')).resolve()
+BINARY=Path(os.environ.get('UM4CT_PRESENTATION_BINARY',BASE/'presentation-certificate')).resolve()
 spec=importlib.util.spec_from_file_location('scope',ROOT/'prover/four-color/experiment/presentation-scope-input.py');p=importlib.util.module_from_spec(spec);spec.loader.exec_module(p)
 f=p.f;tup=p.tup
 
@@ -76,12 +76,12 @@ with tempfile.TemporaryDirectory(prefix='presentation-scope-test-',dir=BASE) as 
            ('long-fold',long_fold,False)]
     for name,c,raw in cases:
         p.write(d/'input',[c,c]);run([BINARY]+BACKEND+['--scoped']+(['--raw'] if raw else [])+[d/'input',prefix])
-        r=json.loads(prefix.with_suffix('.json').read_text());assert r['schema_count']==(190 if LEGACY else (239 if os.environ.get('MM4CT_PRESENTATION_TABLE') else 240)+(34 if os.environ.get('MM4CT_SEMANTIC_BOUNDS') else 0)), r['schema_count']
+        r=json.loads(prefix.with_suffix('.json').read_text());assert r['schema_count']==(190 if LEGACY else (239 if os.environ.get('UM4CT_PRESENTATION_TABLE') else 240)+(34 if os.environ.get('UM4CT_SEMANTIC_BOUNDS') else 0)), r['schema_count']
         expected_schemas=r['schema_count']
         inv=prefix.with_suffix('.assumptions').read_bytes()
         if inventory is None:inventory=inv
         assert inv==inventory
-        if not LEGACY and not os.environ.get('MM4CT_PRESENTATION_TABLE'):
+        if not LEGACY and not os.environ.get('UM4CT_PRESENTATION_TABLE'):
             assert b'scoped-presentation-induction' not in inv
             assert b'presentation semantic step' not in inv
             assert b'presentation-step-native\t' in prefix.with_suffix('.proved-laws.tsv').read_bytes()

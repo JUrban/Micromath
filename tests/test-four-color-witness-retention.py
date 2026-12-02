@@ -21,7 +21,7 @@ def main():
         directory=Path(tmp);source=directory/'input';prefix=directory/'proof'
         guarded.write(source,[case])
         env=options.signed_environment()
-        env['MM4CT_VERIFY_SOURCE_COLLECTION']='1'
+        env['UM4CT_VERIFY_SOURCE_COLLECTION']='1'
         try:
             checked=stream.run([BASE/'guarded-bound-certificate','--semantic',
                 '--indexed-sources','--raw',source,prefix],prefix,directory,1024,20,env=env)

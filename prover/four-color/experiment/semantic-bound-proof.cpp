@@ -26,10 +26,10 @@ extern "C" {
 #include "prover/logic/ite.h"
 }
 namespace {
-bool direct_ranges(){return std::getenv("MM4CT_DIRECT_RANGES")||std::getenv("MM4CT_GUARDED_SCALAR");}
-bool constructor_catalog(){return std::getenv("MM4CT_LAZY_BOXES")&&!std::getenv("MM4CT_INDEXED_CATALOG");}
-bool balanced_catalog(){const char*v=std::getenv("MM4CT_BALANCED_CATALOG");return constructor_catalog()&&(!v||std::string(v)!="0");}
-const char *disjoint_rule(){return std::getenv("MM4CT_BOUNDED_DISJOINT")?"semantic-upper-disjoint-bounded":"semantic-upper-disjoint";}
+bool direct_ranges(){return std::getenv("UM4CT_DIRECT_RANGES")||std::getenv("UM4CT_GUARDED_SCALAR");}
+bool constructor_catalog(){return std::getenv("UM4CT_LAZY_BOXES")&&!std::getenv("UM4CT_INDEXED_CATALOG");}
+bool balanced_catalog(){const char*v=std::getenv("UM4CT_BALANCED_CATALOG");return constructor_catalog()&&(!v||std::string(v)!="0");}
+const char *disjoint_rule(){return std::getenv("UM4CT_BOUNDED_DISJOINT")?"semantic-upper-disjoint-bounded":"semantic-upper-disjoint";}
 void verify_catalog_queries(StructureProof*);
 struct Syntax {
  DefinitionState*s;
@@ -97,7 +97,7 @@ struct Syntax {
     a(cons,a(align,u(decode,head),Y),a(table,tail,Y))});
    laws.push_back({"catalog-table-concat",a(table,a(cat,head,tail),Y),a(cat,a(table,head,Y),a(table,tail,Y))});
   }
-  if(!std::getenv("MM4CT_INDEXED_ALIGNMENT")){
+  if(!std::getenv("UM4CT_INDEXED_ALIGNMENT")){
    Symbol splice=require_local_box_splice(s),succ=require_natural_successor(s),normal=require_to_list(s),minus=four_color_structure_require(s,SC_SUB);
    auto sp=[&](Symbol n,Symbol b,Symbol k,Symbol tail){return a(splice,n,p(b,p(k,tail)));};
    laws.push_back({"box-splice-zero",a(splice,z,Y),u(normal,p1(p1(Y)))});
@@ -119,7 +119,7 @@ struct Syntax {
    Symbol width=five(hub),cut=a(minus,width,five(shift));
    Symbol lhs=a(align,X,Y),rhs=sp(a(minus,width,cut),X,cut,sp(cut,X,z,z));
    laws.push_back({"box-align-slices",lhs,a(conditional.Ite,both(le(two,hub),a(lt,site,hub)),p(rhs,lhs))});
-   if(std::getenv("MM4CT_LAZY_BOXES")){
+   if(std::getenv("UM4CT_LAZY_BOXES")){
     Symbol nat=require_to_nat(s),env=p0(Y),index=u(nat,p1(Y));
     Symbol h=u(nat,p0(env)),k=u(nat,p1(env)),w=five(h);
     Symbol sh=a(minus,a(conditional.Ite,a(lt,k,two),p(a(add,h,k),k)),two);
@@ -159,7 +159,7 @@ struct Syntax {
   // makes separation sufficient by itself, including an empty interval on
   // one side; extra index-bound hypotheses only obstruct native consumers.
   Symbol read=four_color_parts_require(s,PT_AT);
-  Symbol witness=std::getenv("MM4CT_BOUNDED_DISJOINT")?
+  Symbol witness=std::getenv("UM4CT_BOUNDED_DISJOINT")?
    both(a(lt,j,u(len,box)),both(a(lt,j,u(len,d)),a(dis,a(at,box,j),a(at,d,j)))):
    a(dis,a(read,box,j),a(read,d,j));
   rule(disjoint_rule(),a(up,X,p(one(d),z)),witness);
@@ -175,10 +175,10 @@ struct Syntax {
   for(auto f:{up,low})rule(f==up?"semantic-upper-exclusions":"semantic-lower-exclusions",
    a(f,X,Y),a(f,p(p0(X),z),Y));
   Symbol refines=require_local_state_refines(s);
-  if(std::getenv("MM4CT_EXCLUDED_TARGETS"))rule("semantic-refine-transitive",a(refines,X,p1(Y)),
+  if(std::getenv("UM4CT_EXCLUDED_TARGETS"))rule("semantic-refine-transitive",a(refines,X,p1(Y)),
    both(a(refines,X,p0(Y)),a(refines,p0(Y),p1(Y))));
   Symbol meet=four_color_local_bound_require(s,LB_MEET);
-  if(std::getenv("MM4CT_EXCLUDED_TARGETS")){
+  if(std::getenv("UM4CT_EXCLUDED_TARGETS")){
    Symbol forbidden=a(at,p1(X),p1(Y)),target=p0(Y);
    rule("semantic-upper-intersection-excluded",a(up,X,p(one(target),z)),
     both(a(lt,p1(Y),u(len,p1(X))),both(le(u(len,forbidden),u(len,p0(X))),
@@ -187,7 +187,7 @@ struct Syntax {
    rule("semantic-charge-skip-excluded",a(bound,m,nd),
     both(a(up,st,p(one(Y),z)),b(m,child,lim)));
   }
-  if(source_bound||std::getenv("MM4CT_SYMBOLIC_STATES")){
+  if(source_bound||std::getenv("UM4CT_SYMBOLIC_STATES")){
    Symbol covers=require_local_exclusions_cover(s);
    laws.push_back({"semantic-exclusions-empty",a(covers,X,z),t});
    laws.push_back({"semantic-exclusions-same",a(covers,X,X),t});
@@ -199,7 +199,7 @@ struct Syntax {
    Symbol model=p0(X),old=p1(X),next=p0(Y),limits=p1(Y);
    rule("semantic-charge-refine",b(model,next,limits),both(a(refines,old,next),b(model,old,limits)));
   }
-  if(std::getenv("MM4CT_SYMBOLIC_STATES")){
+  if(std::getenv("UM4CT_SYMBOLIC_STATES")){
    Symbol read=four_color_parts_require(s,PT_AT),range=four_color_parts_require(s,PT_MEET);
    Symbol mask=require_local_range_box(s),nat=require_to_nat(s),succ=require_natural_successor(s);
    // localRangeBox recurses on its actual argument. A coordinate supplied
@@ -233,7 +233,7 @@ struct Syntax {
     p(value,a(conditional.Ite,a(lt,u(nat,Y),u(nat,index)),p(p(z,z),z)))),index);
    Symbol offset=require_local_subset_offset(s),source=p0(X),start=p1(X),head=p0(Y),tail=p1(Y);
    Symbol next=p(source,u(succ,start)),included=four_color_parts_require(s,PT_SUBSET);
-   Symbol within=std::getenv("MM4CT_INTERVAL_FACTS")?require_local_range_within(s):0;
+   Symbol within=std::getenv("UM4CT_INTERVAL_FACTS")?require_local_range_within(s):0;
    if(within){
     Symbol result=a(within,a(meet,p0(X),p1(X)),Y);
     rule("box-within-meet-left",result,a(within,p0(X),Y));
@@ -246,13 +246,13 @@ struct Syntax {
     both(within?a(within,source,p(start,head)):a(included,a(read,source,start),head),a(offset,next,tail))});
    laws.push_back({"box-offset-concat",a(offset,X,a(cat,head,tail)),
     both(a(offset,X,head),a(offset,p(source,a(add,u(nat,start),u(len,head))),tail))});
-   if(std::getenv("MM4CT_SKIP_CONSTRAINT_RUNS")){
+   if(std::getenv("UM4CT_SKIP_CONSTRAINT_RUNS")){
     Symbol prefix=require_local_universal_prefix(s);
     laws.push_back({"box-prefix-empty",a(prefix,z,Y),u(require_to_list(s),Y)});
     laws.push_back({"box-prefix-cons",a(prefix,u(succ,X),Y),a(cons,p(z,z),a(prefix,X,Y))});
     laws.push_back({"box-offset-prefix",a(offset,X,a(prefix,p0(Y),p1(Y))),
      a(offset,p(source,a(add,u(nat,p0(Y)),start)),p1(Y))});
-    if(std::getenv("MM4CT_RUN_BOXES")){
+    if(std::getenv("UM4CT_RUN_BOXES")){
      laws.push_back({"box-prefix-length",u(len,a(prefix,X,Y)),a(add,u(nat,X),u(len,Y))});
      laws.push_back({"box-prefix-list",u(require_to_list(s),a(prefix,X,Y)),a(prefix,X,Y)});
      Symbol ix=u(nat,Y),n=u(nat,p0(X)),tail=p1(X),inside=a(lt,ix,n),rest=a(four_color_structure_require(s,SC_SUB),ix,n);
@@ -267,9 +267,9 @@ struct Syntax {
   laws.push_back({"semantic-refine-exclusion",a(refines,X,p(p0(X),a(cons,Y,p1(X)))),t});
   for(auto f:{up,low})rule(f==up?"semantic-upper-refine":"semantic-lower-refine",
    a(f,p0(Y),p1(Y)),both(a(refines,X,p0(Y)),a(f,X,p1(Y))));
-  if(std::getenv("MM4CT_RESIDUAL_COUNTS")){
+  if(std::getenv("UM4CT_RESIDUAL_COUNTS")){
    Symbol same=require_local_count_equivalent(s),parts=p0(Y),result=p1(Y),head=p0(parts),tail=p1(parts);
-   if(std::getenv("MM4CT_BLOCK_PRUNING")){
+   if(std::getenv("UM4CT_BLOCK_PRUNING")){
     Symbol band=require_local_table_within(s),within=require_local_range_within(s);
     laws.push_back({"table-band-empty",a(band,z,Y),t});
     laws.push_back({"table-band-cons",a(band,a(cons,p0(X),p1(X)),Y),both(a(within,p0(X),Y),a(band,p1(X),Y))});
@@ -283,7 +283,7 @@ struct Syntax {
    laws.push_back({"semantic-count-identity",a(same,X,p(Y,Y)),t});
    rule("semantic-count-drop",a(same,X,p(a(cons,head,tail),result)),
     both(a(up,X,p(one(head),z)),a(same,X,p(tail,result))));
-   if(std::getenv("MM4CT_FUSED_PRUNING")){
+   if(std::getenv("UM4CT_FUSED_PRUNING")){
     // A fixed pointwise count law: an interval-separated target contributes
     // zero. Consume that witness at the list fold, without manufacturing an
     // intermediate singleton upper-bound proposition.
@@ -301,7 +301,7 @@ struct Syntax {
    rule("semantic-count-refine",a(same,next,p(original,after)),both(a(refines,old,next),
     both(a(same,old,p(original,before)),a(same,next,p(before,after)))));
    rule("semantic-count-upper",a(up,X,p(p0(Y),u(len,p1(Y)))),a(same,X,Y));
-   if(std::getenv("MM4CT_SCALAR_BOUNDS")||std::getenv("MM4CT_GUARDED_SCALAR")){
+   if(std::getenv("UM4CT_SCALAR_BOUNDS")||std::getenv("UM4CT_GUARDED_SCALAR")){
     Symbol original=p0(Y),residual=p0(p1(Y)),limit=p1(p1(Y));
     rule("semantic-upper-equivalent",a(up,X,p(original,limit)),
      both(a(same,X,p(original,residual)),a(up,X,p(residual,limit))));
@@ -314,7 +314,7 @@ struct Syntax {
    both(a(low,state,p(u(sources,model),lval)),le(a(add,u(norm,uval),p1(limits)),a(add,u(norm,lval),p0(limits))))));
   rule("semantic-charge-upper-only",a(bound,model,node),both(a(up,state,p(u(targets,model),Y)),
    le(a(add,u(norm,Y),p1(limits)),u(norm,p0(limits)))));
-  if(std::getenv("MM4CT_SIGNED_COUNTS")){
+  if(std::getenv("UM4CT_SIGNED_COUNTS")){
    Symbol residual=p0(Y),selected=p0(p1(Y)),k=u(norm,p1(p1(Y))),src=u(sources,model);
    Symbol mixed=require_local_mixed_count_upper(s),same=require_local_count_equivalent(s);
    Symbol below=require_local_pattern_count_below(s);
@@ -355,11 +355,11 @@ struct Syntax {
   Symbol root=u(decode,field(X,1)),hub=u(norm,field(X,0));
   Symbol five=a(add,hub,a(add,a(add,hub,hub),a(add,hub,hub)));
   Symbol same=four_color_local_bound_require(s,LB_BOX_EQ);
-  if(std::getenv("MM4CT_REFLEXIVE_BOXES"))laws.push_back({"semantic-box-same",a(same,X,X),t});
+  if(std::getenv("UM4CT_REFLEXIVE_BOXES"))laws.push_back({"semantic-box-same",a(same,X,X),t});
   rule("semantic-root",u(conclusion,X),both(eq(u(len,Y),five),both(a(same,Y,root),
    b(X,p(Y,z),p(field(X,3),field(X,4))))));
   if(!guarded)return laws;
-  if(std::getenv("MM4CT_QUIZ_KEYS")){
+  if(std::getenv("UM4CT_QUIZ_KEYS")){
    Symbol count=four_color_structure_require(s,SC_LIST_COUNT);
    Symbol natural=eq(u(norm,X),X);
    Symbol parents=a(four_color_quiz_require(s,QZ_PARENT_COUNT),X,Y);
@@ -417,11 +417,11 @@ struct Syntax {
 std::vector<Symbol> operations(DefinitionState*s,bool guarded){
  std::vector<Symbol>v{require_local_count_upper(s),require_local_count_lower(s),require_local_data_bound(s),require_local_box_cover(s),require_local_state_refines(s),four_color_local_bound_require(s,LB_CONCLUSION)};
  if(guarded){v.push_back(four_color_guarded_bound_require(s,GB_VECTOR_CONCLUSION));v.push_back(four_color_guarded_bound_require(s,GB_MAP_CONCLUSION));}
- if(std::getenv("MM4CT_RESIDUAL_COUNTS"))v.push_back(require_local_count_equivalent(s));
- if(std::getenv("MM4CT_SIGNED_COUNTS")){
+ if(std::getenv("UM4CT_RESIDUAL_COUNTS"))v.push_back(require_local_count_equivalent(s));
+ if(std::getenv("UM4CT_SIGNED_COUNTS")){
   v.push_back(require_local_mixed_count_upper(s));v.push_back(require_local_pattern_count_below(s));
  }
- if(std::getenv("MM4CT_SYMBOLIC_STATES"))v.push_back(require_local_exclusions_cover(s));
+ if(std::getenv("UM4CT_SYMBOLIC_STATES"))v.push_back(require_local_exclusions_cover(s));
  return v;
 }
 
@@ -445,7 +445,7 @@ struct Compiler {
  std::map<std::pair<Symbol,Symbol>,int> excluded_intersections;
  std::set<std::pair<Symbol,Symbol>> ancestor_refinements;
  std::set<Symbol> discovered;
- bool symbolic=std::getenv("MM4CT_SYMBOLIC_STATES")!=nullptr;
+ bool symbolic=std::getenv("UM4CT_SYMBOLIC_STATES")!=nullptr;
  std::set<std::pair<Symbol,Symbol>> within_proved;
  Symbol pair(Symbol a,Symbol b){return ground_check_make_pair(p,a,b);}
  Symbol n(unsigned a){return ground_check_number(p,a);}
@@ -478,7 +478,7 @@ struct Compiler {
  }
  static bool empty(Range a){return a.hi&&a.hi<=a.lo;}
  Theorem sparse_subset(Symbol f,Symbol root,Symbol source){
-  if(!std::getenv("MM4CT_SPARSE_SUBSETS")||!within)return 0;
+  if(!std::getenv("UM4CT_SPARSE_SUBSETS")||!within)return 0;
   auto*s=ground_check_definitions(p);Symbol sub=four_color_local_bound_require(s,LB_SUB);
   if(f!=sub)return 0;
   auto d=theory_node(source).definition;
@@ -627,7 +627,7 @@ struct Compiler {
   return contained_cache[key]=ok;
  }
  int excluded_intersection(Symbol state,Symbol target){
-  if(!std::getenv("MM4CT_EXCLUDED_TARGETS"))return -1;
+  if(!std::getenv("UM4CT_EXCLUDED_TARGETS"))return -1;
   auto key=std::make_pair(state,target);auto old=excluded_intersections.find(key);
   if(old!=excluded_intersections.end())return old->second;
   const auto&a=box(first(state));const auto&b=box(target);
@@ -643,7 +643,7 @@ struct Compiler {
  }
  std::vector<Symbol> predicate_support(std::vector<Symbol> sources,Symbol target,Symbol excluded){
   const auto&t=box(target);const auto&e=box(excluded);
-  if(std::getenv("MM4CT_PROFILE_COORDINATE_SUPPORT"))for(unsigned j=0;j<e.size();++j){
+  if(std::getenv("UM4CT_PROFILE_COORDINATE_SUPPORT"))for(unsigned j=0;j<e.size();++j){
    if(!e[j].lo&&!e[j].hi)continue;
    auto included=[&](Range r){return empty(r)||(r.lo>=e[j].lo&&(!e[j].hi||(r.hi&&r.hi<=e[j].hi)));};
    auto intersection=[](Range a,Range b){return Range{std::max(a.lo,b.lo),!a.hi?b.hi:!b.hi?a.hi:std::min(a.hi,b.hi)};};
@@ -686,7 +686,7 @@ struct Compiler {
  }
  void prove_zero(Symbol state,Symbol target){
   if(zero_rows.count({state,target}))return;
-  if(std::getenv("MM4CT_EXCLUDED_TARGETS")){
+  if(std::getenv("UM4CT_EXCLUDED_TARGETS")){
    Symbol ancestor=state;
    for(auto parent=parents.find(ancestor);parent!=parents.end()&&impossible_target(parent->second,target);parent=parents.find(ancestor))ancestor=parent->second;
    if(ancestor!=state){prove_zero(ancestor,target);refine_from(ancestor,state);
@@ -738,7 +738,7 @@ struct Compiler {
   targets=apply(ground_check_operation(p,LB_TARGETS),model,model);
   ground_check_note_cost(p,"semantic-target-table",record_proof_input_steps()-start);
   target_rows=list(targets);
-  if(std::getenv("MM4CT_MODEL_GEOMETRY")){
+  if(std::getenv("UM4CT_MODEL_GEOMETRY")){
    std::vector<Symbol>inputs=target_rows;std::set<Symbol>seen;
    auto visit=[&](auto&&self,Symbol table)->void{
     if(table==boolean.False||!seen.insert(table).second)return;
@@ -763,7 +763,7 @@ struct Compiler {
  // the search DAG. Entire irrelevant/unchanged subtrees take one fact.
  Symbol selected_sources(const std::vector<Symbol>&nodes,Symbol root){
   uint64_t start=record_proof_input_steps();
-  if(std::getenv("MM4CT_FULL_SIGNED_SOURCES")){
+  if(std::getenv("UM4CT_FULL_SIGNED_SOURCES")){
    rule("source-subtable-identity",sources,boolean.False);return sources;
   }
   std::set<Symbol>useful;
@@ -832,7 +832,7 @@ struct Compiler {
  Symbol filter(Symbol state,Symbol table){
   auto key=std::make_pair(state,table);auto old=filtered.find(key);if(old!=filtered.end())return old->second;
   Symbol result=table;
-  if(std::getenv("MM4CT_BLOCK_PRUNING")&&list(table).size()>1){
+  if(std::getenv("UM4CT_BLOCK_PRUNING")&&list(table).size()>1){
    const auto&root=box(first(state));const auto&rows=list(table);
    for(unsigned j=0;j<root.size();++j){Range hull{0,0};bool initial=true;
     for(Symbol row:rows){const auto&r=box(row);Range v=j<r.size()?r[j]:Range{0,0};
@@ -849,7 +849,7 @@ struct Compiler {
   else {
    ThmBody h=*get_thm(theory_node(table).definition);
    if(h.f==cons){Symbol rest=filter(state,h.y);bool drop=impossible_target(state,h.x);
-    int coordinate=drop&&std::getenv("MM4CT_FUSED_PRUNING")?disjoint(first(state),h.x):-1;
+    int coordinate=drop&&std::getenv("UM4CT_FUSED_PRUNING")?disjoint(first(state),h.x):-1;
     Theorem fact;
     if(coordinate>=0){
      Symbol selected=pair(h.x,n(unsigned(coordinate)));
@@ -877,7 +877,7 @@ struct Compiler {
   residuals[state]=result;return result;
  }
  std::pair<Symbol,unsigned> upper_count(Symbol state){
-  if(!std::getenv("MM4CT_RESIDUAL_COUNTS"))return count(state,targets,true);
+  if(!std::getenv("UM4CT_RESIDUAL_COUNTS"))return count(state,targets,true);
   Symbol remaining=residual(state);rule("semantic-count-upper",state,pair(targets,remaining));
   return {targets,length(remaining)};
  }
@@ -893,7 +893,7 @@ struct Compiler {
    rule(upper?"semantic-upper-refine":"semantic-lower-refine",parent->second,pair(state,pair(table,n(old.second))));
    return save(old.second);
   }
-  if(parent==parents.end()&&e!=boolean.False&&(!upper||(!std::getenv("MM4CT_EXCLUDED_TARGETS")&&!affected(state,table)))){
+  if(parent==parents.end()&&e!=boolean.False&&(!upper||(!std::getenv("UM4CT_EXCLUDED_TARGETS")&&!affected(state,table)))){
    auto base=count(pair(v,boolean.False),table,upper);
    rule(upper?"semantic-upper-exclusions":"semantic-lower-exclusions",state,pair(table,n(base.second)));
    return save(base.second);
@@ -902,7 +902,7 @@ struct Compiler {
   ThmBody shape=*get_thm(theory_node(table).definition);
   if(shape.f==cons&&shape.y==boolean.False){Symbol r=shape.x;
    if(!upper){
-    if(std::getenv("MM4CT_PROFILE_SOURCE_CREDIT")){
+    if(std::getenv("UM4CT_PROFILE_SOURCE_CREDIT")){
      uint64_t begin=record_proof_input_steps();
      Theorem contained=ground_check_apply(p,four_color_local_bound_require(ground_check_definitions(p),LB_SUB),v,r);
      theory_require(get_thm(contained)->out==boolean.True,"source-credit containment diagnostic");
@@ -1016,7 +1016,7 @@ struct Compiler {
   auto visit=[&](auto&&visit,unsigned i,Symbol supplied)->void{
    if(i>=nodes.size()||done[i]==1)throw std::runtime_error("invalid semantic dependency");
    if(symbolic?proved.count({i,supplied}):done[i]==2)return;
-   if(symbolic&&!std::getenv("MM4CT_REPROVE_SHARED_STATES"))for(Symbol old:node_states[i])if(can_refine(old,supplied)){
+   if(symbolic&&!std::getenv("UM4CT_REPROVE_SHARED_STATES"))for(Symbol old:node_states[i])if(can_refine(old,supplied)){
     prove_exclusions(second(supplied),second(old));
     rule("semantic-refine-contained",old,supplied);
     rule("semantic-charge-refine",pair(model,old),pair(supplied,limits));
@@ -1041,7 +1041,7 @@ struct Compiler {
     if(witness>=0)rule("semantic-charge-empty",input,n(witness));
     else {const auto&es=list(e);unsigned k=0;while(k<es.size()&&!contained(v,es[k]))++k;if(k==es.size())throw std::runtime_error("no impossible-state witness");rule("semantic-charge-excluded",input,n(k));}
    }else if(kind==2){unsigned a=integer(field(row,4)),b=integer(field(row,5)),pivot=integer(field(row,3));if(pivot>=target_rows.size())throw std::runtime_error("invalid split box");
-    if(std::getenv("MM4CT_EXCLUDED_TARGETS")&&impossible_target(state,target_rows[pivot])){
+    if(std::getenv("UM4CT_EXCLUDED_TARGETS")&&impossible_target(state,target_rows[pivot])){
      prove_zero(state,target_rows[pivot]);
      ThmBody fact=*get_thm(rule("semantic-refine-exclusion",state,target_rows[pivot]));
      if(discovered.insert(fact.y).second)parents.emplace(fact.y,state);
@@ -1068,7 +1068,7 @@ struct Compiler {
   // with no source credit. Close it before choosing a natural-number scalar
   // allowance; count preparation cannot represent a negative allowance.
   bool root_closed=false;
-  if(std::getenv("MM4CT_GUARDED_SCALAR")||std::getenv("MM4CT_SCALAR_BOUNDS")){
+  if(std::getenv("UM4CT_GUARDED_SCALAR")||std::getenv("UM4CT_SCALAR_BOUNDS")){
    const auto&rs=box(root);Symbol input=pair(model,pair(root_state,limits));
    for(unsigned i=0;i<rs.size();++i)if(empty(rs[i])){
     rule("semantic-charge-empty",input,n(i));root_closed=true;break;
@@ -1080,13 +1080,13 @@ struct Compiler {
    }
    if(root_closed)ground_check_note_cost(p,"scalar-impossible-root",0);
   }
-  if(!root_closed&&std::getenv("MM4CT_GUARDED_SCALAR")){
-   if(!std::getenv("MM4CT_RESIDUAL_COUNTS"))throw std::runtime_error("guarded scalar bounds require root residual certificate");
+  if(!root_closed&&std::getenv("UM4CT_GUARDED_SCALAR")){
+   if(!std::getenv("UM4CT_RESIDUAL_COUNTS"))throw std::runtime_error("guarded scalar bounds require root residual certificate");
    unsigned positive=integer(first(limits)),negative=integer(second(limits));
-   bool mixed=std::getenv("MM4CT_SIGNED_COUNTS");Symbol selected=boolean.False;
+   bool mixed=std::getenv("UM4CT_SIGNED_COUNTS");Symbol selected=boolean.False;
    if(mixed){source_table();selected=selected_sources(nodes,root_state);mixed=!list(selected).empty();}
    unsigned credit=0;
-   if(!mixed&&std::getenv("MM4CT_ROOT_CREDIT")){
+   if(!mixed&&std::getenv("UM4CT_ROOT_CREDIT")){
     source_table();uint64_t begin=record_proof_input_steps();
     if(useful(root_state,sources,false))credit=count(root_state,sources,false).second;
     ground_check_note_cost(p,"scalar-source-credit",record_proof_input_steps()-begin);
@@ -1145,12 +1145,12 @@ struct Compiler {
      if(kind==2){unsigned pivot=integer(field(row,3)),a=integer(field(row,4)),b=integer(field(row,5));
       if(pivot>=target_rows.size())throw std::runtime_error("guarded scalar target index");
       Symbol t=target_rows[pivot];
-      if(!std::getenv("MM4CT_REPLAY_REDUNDANT_SPLITS")&&impossible_target(state,t)){
+      if(!std::getenv("UM4CT_REPLAY_REDUNDANT_SPLITS")&&impossible_target(state,t)){
        // The archive is only a source of hints. Continue searching under
        // EXACTLY the same state/guard; no asserted negative literal and no
        // semantic skip theorem. The child must prove the original bound.
        ground_check_note_cost(p,"guard-scalar-hint-skip-negative",0);self(self,b,state);
-      }else if(!std::getenv("MM4CT_REPLAY_REDUNDANT_SPLITS")&&contained(v,t)){
+      }else if(!std::getenv("UM4CT_REPLAY_REDUNDANT_SPLITS")&&contained(v,t)){
        ground_check_note_cost(p,"guard-scalar-hint-skip-positive",0);self(self,a,state);
       }else{
        Symbol yes=pair(apply(ground_check_operation(p,LB_MEET),v,t),e),no=pair(v,apply(cons,t,e));
@@ -1176,8 +1176,8 @@ struct Compiler {
     close_charge(target_limit);
    }
    }
-  }else if(!root_closed&&std::getenv("MM4CT_SCALAR_BOUNDS")){
-   if(!std::getenv("MM4CT_RESIDUAL_COUNTS"))throw std::runtime_error("scalar bounds require root residual certificate");
+  }else if(!root_closed&&std::getenv("UM4CT_SCALAR_BOUNDS")){
+   if(!std::getenv("UM4CT_RESIDUAL_COUNTS"))throw std::runtime_error("scalar bounds require root residual certificate");
    unsigned positive=integer(first(limits)),negative=integer(second(limits));
    if(negative>positive)throw std::runtime_error("scalar bound has no nonnegative allowance");
    target_table();uint64_t start=record_proof_input_steps();Symbol remaining=residual(root_state);
@@ -1190,8 +1190,8 @@ struct Compiler {
   rule(guarded?"semantic-guarded-root":"semantic-root",input_data,root);
   if(guarded)rule("semantic-map-root",input_data,input_data);
   ground_check_release_semantic(p,{up,low,bound,require_local_box_cover(s),require_local_state_refines(s)});
-  if(std::getenv("MM4CT_SIGNED_COUNTS"))ground_check_release_semantic(p,{require_local_mixed_count_upper(s),require_local_pattern_count_below(s)});
-  if(std::getenv("MM4CT_RESIDUAL_COUNTS"))ground_check_release_semantic(p,{require_local_count_equivalent(s)});
+  if(std::getenv("UM4CT_SIGNED_COUNTS"))ground_check_release_semantic(p,{require_local_mixed_count_upper(s),require_local_pattern_count_below(s)});
+  if(std::getenv("UM4CT_RESIDUAL_COUNTS"))ground_check_release_semantic(p,{require_local_count_equivalent(s)});
   if(symbolic)ground_check_release_semantic(p,{require_local_exclusions_cover(s)});
  }
 };
@@ -1258,7 +1258,7 @@ void verify_table_bands(StructureProof*p){
   Theorem result=ground_check_apply(p,band,list(rows),pair(n(i),range));
   theory_require(get_thm(result)->out==(expected?boolean.True:boolean.False),"table band differs from padded coordinate semantics");
  }
- if(std::getenv("MM4CT_REFLEXIVE_BOXES")){
+ if(std::getenv("UM4CT_REFLEXIVE_BOXES")){
   Symbol same=four_color_local_bound_require(s,LB_BOX_EQ);
   for(Symbol box:{boolean.False,list({ranges[0]}),list({ranges[1],ranges[2]})})
    theory_require(get_thm(ground_check_apply(p,same,box,box))->out==boolean.True,"box reflexivity");
@@ -1299,7 +1299,7 @@ void verify_predicate_queries(StructureProof*p){
   if(j>=ground_check_list(p,a).size()||j>=ground_check_list(p,b).size())++padded;
   for(Symbol o:observations)
    theory_require(value(fit,a,o)!=boolean.True||value(fit,b,o)!=boolean.True,"padded separation forbids simultaneous fit");
-  if(!std::getenv("MM4CT_BOUNDED_DISJOINT")){
+  if(!std::getenv("UM4CT_BOUNDED_DISJOINT")){
    Symbol state=ground_check_make_pair(p,a,boolean.False),data=ground_check_make_pair(p,b,n(j));
    Theorem fact=ground_check_equation(p,"semantic-upper-disjoint",state,data);
    theory_require(get_thm(fact)->out==boolean.True,"padded separation semantic consumer");
@@ -1359,15 +1359,15 @@ void verify_quiz_key_queries(StructureProof*p){
  ground_check_note_cost(p,"quiz-key-regression",record_proof_input_steps()-start);
 }
 void prepare(StructureProof*p,Symbol data,bool guarded,bool source=false){
- if(direct_ranges()&&std::getenv("MM4CT_VERIFY_RANGES"))verify_range_queries(p);
- if(std::getenv("MM4CT_BLOCK_PRUNING")&&std::getenv("MM4CT_VERIFY_TABLE_BANDS"))verify_table_bands(p);
+ if(direct_ranges()&&std::getenv("UM4CT_VERIFY_RANGES"))verify_range_queries(p);
+ if(std::getenv("UM4CT_BLOCK_PRUNING")&&std::getenv("UM4CT_VERIFY_TABLE_BANDS"))verify_table_bands(p);
  Compiler c{};c.p=p;
  // cons is fixed globally, but the unary table access below is not used to
  // infer it. Pass the standard constructor explicitly through the callback.
  c.cons=require_list_cons(ground_check_definitions(p));
  c.cat=require_list_concat(ground_check_definitions(p));
- if(std::getenv("MM4CT_INTERVAL_FACTS"))c.within=require_local_range_within(ground_check_definitions(p));
- if(guarded&&std::getenv("MM4CT_QUIZ_KEYS")){
+ if(std::getenv("UM4CT_INTERVAL_FACTS"))c.within=require_local_range_within(ground_check_definitions(p));
+ if(guarded&&std::getenv("UM4CT_QUIZ_KEYS")){
   c.parent_count=four_color_quiz_require(ground_check_definitions(p),QZ_PARENT_COUNT);
   c.face_count=four_color_quiz_require(ground_check_definitions(p),QZ_FACE_COUNT);
  }
@@ -1381,18 +1381,18 @@ void prepare(StructureProof*p,Symbol data,bool guarded,bool source=false){
   }
   return c.within?c.interval_query(f,a,b):Theorem(0);
  });
- if(c.within&&std::getenv("MM4CT_VERIFY_INTERVAL_FACTS"))verify_interval_queries(p);
- if(std::getenv("MM4CT_VERIFY_PREDICATE_GUARDS"))verify_predicate_queries(p);
- if(std::getenv("MM4CT_VERIFY_RUN_BOXES"))verify_run_queries(p);
- if(c.parent_count&&std::getenv("MM4CT_VERIFY_QUIZ_KEYS"))verify_quiz_key_queries(p);
- if(constructor_catalog()&&std::getenv("MM4CT_VERIFY_CATALOG"))verify_catalog_queries(p);
+ if(c.within&&std::getenv("UM4CT_VERIFY_INTERVAL_FACTS"))verify_interval_queries(p);
+ if(std::getenv("UM4CT_VERIFY_PREDICATE_GUARDS"))verify_predicate_queries(p);
+ if(std::getenv("UM4CT_VERIFY_RUN_BOXES"))verify_run_queries(p);
+ if(c.parent_count&&std::getenv("UM4CT_VERIFY_QUIZ_KEYS"))verify_quiz_key_queries(p);
+ if(constructor_catalog()&&std::getenv("UM4CT_VERIFY_CATALOG"))verify_catalog_queries(p);
  if(source){
   Symbol active=c.run_source(data);
   c.rule("semantic-source-map",data,active);
   auto*s=ground_check_definitions(p);
   ground_check_release_semantic(p,{c.up,require_local_box_cover(s),require_local_state_refines(s),
    require_local_exclusions_cover(s),four_color_source_bound_require(s,SB_ACTIVE_VECTOR)});
-  if(std::getenv("MM4CT_RESIDUAL_COUNTS"))
+  if(std::getenv("UM4CT_RESIDUAL_COUNTS"))
    ground_check_release_semantic(p,{require_local_count_equivalent(s)});
  }else c.run(data,guarded);
 }
@@ -1481,7 +1481,7 @@ Theorem native_box(StructureProof*p,Symbol f,Symbol a,Symbol b){
    return result;
   }
  }
- if(std::getenv("MM4CT_BLOCK_PRUNING")&&f==require_local_table_within(ground_check_definitions(p))){
+ if(std::getenv("UM4CT_BLOCK_PRUNING")&&f==require_local_table_within(ground_check_definitions(p))){
   if(a==boolean.False)return ground_check_native_rule(p,"table-band-empty",X,b);
   auto*s=ground_check_definitions(p);ThmBody h=*get_thm(theory_node(a).definition);
   bool cons=h.f==require_list_cons(s),cat=h.f==require_list_concat(s);
@@ -1489,19 +1489,19 @@ Theorem native_box(StructureProof*p,Symbol f,Symbol a,Symbol b){
   return ground_check_native_rule(p,cons?"table-band-cons":"table-band-cat",ground_check_make_pair(p,h.x,h.y),b);
  }
  auto*s=ground_check_definitions(p);Symbol splice=require_local_box_splice(s),align=four_color_local_bound_require(s,LB_ALIGN);
- if(std::getenv("MM4CT_SKIP_CONSTRAINT_RUNS")&&f==require_local_universal_prefix(s)){
-  if(std::getenv("MM4CT_RUN_BOXES"))return ground_check_deferred_value(p,f,a,b);
+ if(std::getenv("UM4CT_SKIP_CONSTRAINT_RUNS")&&f==require_local_universal_prefix(s)){
+  if(std::getenv("UM4CT_RUN_BOXES"))return ground_check_deferred_value(p,f,a,b);
   unsigned count=ground_check_natural(p,a);
   return ground_check_native_rule(p,count?"box-prefix-cons":"box-prefix-empty",count?ground_check_number(p,count-1):Symbol(X),b);
  }
- if(std::getenv("MM4CT_LAZY_BOXES")&&f==four_color_discharge_require(s,DR_BOX))return ground_check_deferred_value(p,f,a,b);
- if(std::getenv("MM4CT_LAZY_BOXES")&&f==require_local_table_onto(s)){
+ if(std::getenv("UM4CT_LAZY_BOXES")&&f==four_color_discharge_require(s,DR_BOX))return ground_check_deferred_value(p,f,a,b);
+ if(std::getenv("UM4CT_LAZY_BOXES")&&f==require_local_table_onto(s)){
   if(a==boolean.False)return ground_check_native_rule(p,"box-table-onto-empty",X,b);
   ThmBody h=*get_thm(theory_node(a).definition);
   if(h.f!=require_list_cons(s)&&h.f!=require_list_concat(s))throw std::runtime_error("table onto requires constructors");
   return ground_check_native_rule(p,h.f==require_list_cons(s)?"box-table-onto-cons":"box-table-onto-concat",ground_check_make_pair(p,h.x,h.y),b);
  }
- if(std::getenv("MM4CT_LAZY_BOXES")&&f==four_color_local_bound_require(s,LB_TABLE)){
+ if(std::getenv("UM4CT_LAZY_BOXES")&&f==four_color_local_bound_require(s,LB_TABLE)){
   return ground_check_native_rule(p,"box-table-onto",a,b);
  }
  if(f!=splice&&f!=align)return 0;
@@ -1512,9 +1512,9 @@ Theorem native_box(StructureProof*p,Symbol f,Symbol a,Symbol b){
  if(f==align){
   unsigned n=ground_check_natural(p,fst(b)),k=ground_check_natural(p,snd(b));
   if(n<2||k>=n)throw std::runtime_error("native alignment requires valid hub/site");
-  bool lazy=std::getenv("MM4CT_LAZY_BOXES")!=nullptr;
+  bool lazy=std::getenv("UM4CT_LAZY_BOXES")!=nullptr;
   Theorem result=lazy?ground_check_deferred_value(p,f,a,b):ground_check_native_rule(p,"box-align-slices",a,b);
-  if(std::getenv("MM4CT_VERIFY_ALIGNMENT")){
+  if(std::getenv("UM4CT_VERIFY_ALIGNMENT")){
    Symbol value=lazy?get_thm(ground_check_native_rule(p,"box-align-slices",a,b))->out:get_thm(result)->out;
    Theorem reference=ground_check_apply(p,four_color_local_bound_require(s,LB_ALIGN_ALL),num(5*n),pair(a,b));
    if(value!=get_thm(reference)->out)throw std::runtime_error("native rotation differs from indexed definition");
@@ -1650,25 +1650,25 @@ Theorem aligned_read(StructureProof*p,Symbol read,Symbol box,Symbol env,Symbol i
 }
 Theorem box_query(StructureProof*p,Symbol f,Symbol a,Symbol b){
  auto*s=ground_check_definitions(p);Symbol align=four_color_local_bound_require(s,LB_ALIGN),decode=four_color_discharge_require(s,DR_BOX);
- if(std::getenv("MM4CT_REFLEXIVE_BOXES")&&a==b&&f==four_color_local_bound_require(s,LB_BOX_EQ))
+ if(std::getenv("UM4CT_REFLEXIVE_BOXES")&&a==b&&f==four_color_local_bound_require(s,LB_BOX_EQ))
   return ground_check_native_rule(p,"semantic-box-same",a,Y);
- Symbol run=std::getenv("MM4CT_RUN_BOXES")?require_local_universal_prefix(s):0;
+ Symbol run=std::getenv("UM4CT_RUN_BOXES")?require_local_universal_prefix(s):0;
  if(run){auto d=theory_node(a).definition;if(d){ThmBody h=*get_thm(d);if(h.f==run){
    if(f==require_list_length(s)&&a==b)return ground_check_native_rule(p,"box-prefix-length",h.x,h.y);
    if(f==require_to_list(s)&&a==b)return ground_check_native_rule(p,"box-prefix-list",h.x,h.y);
    if(f==four_color_structure_require(s,SC_AT)||f==four_color_parts_require(s,PT_AT))
     return ground_check_native_rule(p,f==four_color_structure_require(s,SC_AT)?"box-prefix-at":"box-prefix-range",ground_check_make_pair(p,h.x,h.y),b);
   }}}
- bool symbolic=std::getenv("MM4CT_SYMBOLIC_STATES")!=nullptr;
+ bool symbolic=std::getenv("UM4CT_SYMBOLIC_STATES")!=nullptr;
  Symbol meet=four_color_local_bound_require(s,LB_MEET),mask=symbolic?require_local_range_box(s):0;
  if(symbolic&&(f==meet||f==mask))return ground_check_deferred_value(p,f,a,b);
  if(symbolic&&f==require_local_subset_offset(s)){
-  if(std::getenv("MM4CT_SHARED_EMPTY_CONSTRAINTS")){
+  if(std::getenv("UM4CT_SHARED_EMPTY_CONSTRAINTS")){
    Theorem result=ground_check_unconstrained_offset(p,f,a,b);if(result)return result;
   }
   if(run){auto d=theory_node(b).definition;if(d){ThmBody h=*get_thm(d);if(h.f==run)
    return ground_check_native_rule(p,"box-offset-prefix",a,ground_check_make_pair(p,h.x,h.y));}}
-  if(std::getenv("MM4CT_SKIP_CONSTRAINT_RUNS")&&!run){
+  if(std::getenv("UM4CT_SKIP_CONSTRAINT_RUNS")&&!run){
    Symbol tail=b,universal=ground_check_make_pair(p,boolean.False,boolean.False);unsigned count=0;
    while(tail!=boolean.False){auto d=theory_node(tail).definition;if(!d)break;ThmBody h=*get_thm(d);
     if(h.f!=require_list_cons(s)||h.x!=universal)break;
@@ -1699,11 +1699,11 @@ Theorem box_query(StructureProof*p,Symbol f,Symbol a,Symbol b){
   }
   if(ah.f==meet||ah.f==mask)return ground_check_native_rule(p,
    ah.f==meet?"box-meet-range":"box-mask-range",ground_check_make_pair(p,ah.x,ah.y),b);
-  if(ah.f==align)return std::getenv("MM4CT_ALIGNMENT_READERS")?aligned_read(p,f,ah.x,ah.y,b):ground_check_native_rule(p,"box-align-range",ah.x,ground_check_make_pair(p,ah.y,b));
+  if(ah.f==align)return std::getenv("UM4CT_ALIGNMENT_READERS")?aligned_read(p,f,ah.x,ah.y,b):ground_check_native_rule(p,"box-align-range",ah.x,ground_check_make_pair(p,ah.y,b));
  }
  if(av&&f==len&&a==b)return ground_check_native_rule(p,ah.f==align?"box-align-length":ah.f==meet?"box-meet-length":ah.f==mask?"box-mask-length":"box-decode-length",ah.x,ah.y);
  if(av&&f==at){if(ah.f==meet||ah.f==mask)return ground_check_native_rule(p,ah.f==meet?"box-meet-at":"box-mask-at",ground_check_make_pair(p,ah.x,ah.y),b);
-  if(ah.f==align)return std::getenv("MM4CT_ALIGNMENT_READERS")?aligned_read(p,f,ah.x,ah.y,b):ground_check_native_rule(p,"box-align-at",ah.x,ground_check_make_pair(p,ah.y,b));
+  if(ah.f==align)return std::getenv("UM4CT_ALIGNMENT_READERS")?aligned_read(p,f,ah.x,ah.y,b):ground_check_native_rule(p,"box-align-at",ah.x,ground_check_make_pair(p,ah.y,b));
   unsigned index=ground_check_natural(p,b);
   Symbol sector=ground_check_number(p,index/5),digit=ground_check_number(p,index%5);
   Symbol width=get_thm(ground_check_apply(p,len,ah.x,ah.x))->out;
@@ -1745,31 +1745,31 @@ Theorem box_query(StructureProof*p,Symbol f,Symbol a,Symbol b){
 static std::vector<Symbol> bound_reference_roots(DefinitionState*s,bool source){
  std::vector<Symbol> roots;
  if(source)roots.push_back(four_color_source_bound_require(s,SB_CHECK));
- bool scalar=std::getenv("MM4CT_SCALAR_BOUNDS")||std::getenv("MM4CT_GUARDED_SCALAR");
- if(std::getenv("MM4CT_LAZY_BOXES")&&(!std::getenv("MM4CT_INDEXED_ALIGNMENT")||scalar)){
+ bool scalar=std::getenv("UM4CT_SCALAR_BOUNDS")||std::getenv("UM4CT_GUARDED_SCALAR");
+ if(std::getenv("UM4CT_LAZY_BOXES")&&(!std::getenv("UM4CT_INDEXED_ALIGNMENT")||scalar)){
   roots.push_back(four_color_discharge_require(s,DR_BOX_ALL));
   roots.push_back(four_color_local_bound_require(s,LB_ALIGN_ALL));
- }else if(!std::getenv("MM4CT_INDEXED_ALIGNMENT")&&std::getenv("MM4CT_VERIFY_ALIGNMENT"))
+ }else if(!std::getenv("UM4CT_INDEXED_ALIGNMENT")&&std::getenv("UM4CT_VERIFY_ALIGNMENT"))
   roots.push_back(four_color_local_bound_require(s,LB_ALIGN_ALL));
  if(scalar&&!source){
   roots.push_back(require_local_pattern_apart(s));
-  if(std::getenv("MM4CT_VERIFY_CATALOG"))
+  if(std::getenv("UM4CT_VERIFY_CATALOG"))
    for(unsigned i:std::array<unsigned,4>{DR_SOURCE_ALL,DR_TARGET_ALL,DR_SYM_ALL,LB_TABLE_ALL})
     roots.push_back(four_color_local_bound_require(s,i));
-  if(std::getenv("MM4CT_VERIFY_PREDICATE_GUARDS"))roots.push_back(four_color_parts_require(s,PT_FIT));
-  if(std::getenv("MM4CT_GUARDED_SCALAR")){
+  if(std::getenv("UM4CT_VERIFY_PREDICATE_GUARDS"))roots.push_back(four_color_parts_require(s,PT_FIT));
+  if(std::getenv("UM4CT_GUARDED_SCALAR")){
    auto extra=guarded_scalar_ground_roots(s);roots.insert(roots.end(),extra.begin(),extra.end());
   }
  }
  return roots;
 }
 GroundCheckFamily semantic_bound_family(bool guarded){
- GroundCheckFamily f={"semantic-bound","MM4CT-LOCAL-BOUND-1",LB_OPS,LB_CONCLUSION,LB_CONCLUSION,four_color_local_bound_require,four_color_local_bound_name,four_color_local_bound_fold};
+ GroundCheckFamily f={"semantic-bound","UM4CT-LOCAL-BOUND-1",LB_OPS,LB_CONCLUSION,LB_CONCLUSION,four_color_local_bound_require,four_color_local_bound_name,four_color_local_bound_fold};
  f.normalize_lists=true;native_bound_recipes(f);
  // Local semantic bounds have box exclusions, not an index-count validator.
  // Source-graph consumers still use the general numeric-count library.
  if(!guarded){f.index_count=0;f.full_index_count=nullptr;}
- if(guarded){f.header="MM4CT-GUARDED-BOUND-1";f.count=GB_OPS;f.require=four_color_guarded_bound_require;f.opname=four_color_guarded_bound_name;f.fold=four_color_guarded_bound_fold;f.check=f.conclusion=GB_MAP_CONCLUSION;
+ if(guarded){f.header="UM4CT-GUARDED-BOUND-1";f.count=GB_OPS;f.require=four_color_guarded_bound_require;f.opname=four_color_guarded_bound_name;f.fold=four_color_guarded_bound_fold;f.check=f.conclusion=GB_MAP_CONCLUSION;
   f.source_check=GB_QM_BASE+QZ_CHECK;f.source_local=GB_QM_BASE+QZ_LOCAL;
  }
  semantic_bound_configure(f,guarded);
@@ -1782,58 +1782,58 @@ static void configure_bound_family(GroundCheckFamily&f,bool guarded,bool source)
  // Native box slices/prefixes return ordinary totalized list constructors.
  // Their readback needs the constructor normalization laws in every consumer.
  f.normalize_lists=true;
- if(std::getenv("MM4CT_MODEL_GEOMETRY"))f.shared_model_readbacks=+[](DefinitionState*s){
+ if(std::getenv("UM4CT_MODEL_GEOMETRY"))f.shared_model_readbacks=+[](DefinitionState*s){
   std::vector<Symbol>v{four_color_parts_require(s,PT_AT),require_local_range_within(s),require_local_table_within(s)};
   return v;
  };
- if(std::getenv("MM4CT_RUN_BOXES")){
-  if(!std::getenv("MM4CT_SYMBOLIC_STATES")||!std::getenv("MM4CT_SKIP_CONSTRAINT_RUNS"))
+ if(std::getenv("UM4CT_RUN_BOXES")){
+  if(!std::getenv("UM4CT_SYMBOLIC_STATES")||!std::getenv("UM4CT_SKIP_CONSTRAINT_RUNS"))
    throw std::runtime_error("run boxes require symbolic states and constraint-run rules");
   f.interval_run=require_local_universal_prefix;
  }
- if(std::getenv("MM4CT_EXCLUDED_TARGETS")&&!std::getenv("MM4CT_SYMBOLIC_STATES"))
+ if(std::getenv("UM4CT_EXCLUDED_TARGETS")&&!std::getenv("UM4CT_SYMBOLIC_STATES"))
   throw std::runtime_error("excluded target elimination requires symbolic states");
- if(std::getenv("MM4CT_SYMBOLIC_STATES")&&(!std::getenv("MM4CT_LAZY_BOXES")||std::getenv("MM4CT_INDEXED_ALIGNMENT")))
+ if(std::getenv("UM4CT_SYMBOLIC_STATES")&&(!std::getenv("UM4CT_LAZY_BOXES")||std::getenv("UM4CT_INDEXED_ALIGNMENT")))
   throw std::runtime_error("symbolic states require lazy boxes and native alignment");
  f.shared_readbacks=+[](DefinitionState*s){std::vector<Symbol>ops;
   const unsigned ids[]={DR_SYM,DR_CONVERSE,DR_BOX,DR_SOURCE,DR_TARGET,LB_ALIGN,LB_TABLE};
   for(unsigned i:ids)ops.push_back(four_color_local_bound_require(s,i));
-  if(std::getenv("MM4CT_SCALAR_BOUNDS")||std::getenv("MM4CT_GUARDED_SCALAR"))ops.push_back(require_local_pattern_apart(s));
+  if(std::getenv("UM4CT_SCALAR_BOUNDS")||std::getenv("UM4CT_GUARDED_SCALAR"))ops.push_back(require_local_pattern_apart(s));
   return ops;};
  if(guarded)f.shared_readbacks=+[](DefinitionState*s){std::vector<Symbol>ops;
   const unsigned ids[]={DR_SYM,DR_CONVERSE,DR_BOX,DR_SOURCE,DR_TARGET,LB_ALIGN,LB_TABLE,GB_QM_BASE+QZ_LOCAL,GB_QM_BASE+QZ_CHECK,GB_QM_BASE+QM_CHECK};
   for(unsigned i:ids)ops.push_back(four_color_guarded_bound_require(s,i));
-  if(std::getenv("MM4CT_QUIZ_KEYS")){
+  if(std::getenv("UM4CT_QUIZ_KEYS")){
    ops.push_back(require_quiz_parent_keys(s));ops.push_back(require_quiz_face_keys(s));
   }
-  if(std::getenv("MM4CT_SCALAR_BOUNDS")||std::getenv("MM4CT_GUARDED_SCALAR"))ops.push_back(require_local_pattern_apart(s));
+  if(std::getenv("UM4CT_SCALAR_BOUNDS")||std::getenv("UM4CT_GUARDED_SCALAR"))ops.push_back(require_local_pattern_apart(s));
   return ops;};
- if(!std::getenv("MM4CT_INDEXED_ALIGNMENT")){
+ if(!std::getenv("UM4CT_INDEXED_ALIGNMENT")){
   f.native_operations=+[](DefinitionState*s){return std::vector<Symbol>{require_local_box_splice(s),four_color_local_bound_require(s,LB_ALIGN)};};
   f.native_apply=native_box;
-  if(std::getenv("MM4CT_LAZY_BOXES")){
+  if(std::getenv("UM4CT_LAZY_BOXES")){
    f.native_operations=+[](DefinitionState*s){std::vector<Symbol>v{require_local_box_splice(s),four_color_local_bound_require(s,LB_ALIGN),four_color_discharge_require(s,DR_BOX),four_color_local_bound_require(s,LB_TABLE),require_local_table_onto(s)};
     if(constructor_catalog())for(unsigned i:{DR_SOURCE,DR_TARGET,DR_SYM})v.push_back(four_color_discharge_require(s,i));
-    if(std::getenv("MM4CT_BLOCK_PRUNING"))v.push_back(require_local_table_within(s));
-    if(std::getenv("MM4CT_SYMBOLIC_STATES")){v.push_back(four_color_local_bound_require(s,LB_MEET));v.push_back(four_color_local_bound_require(s,LB_SUB));v.push_back(require_local_range_box(s));v.push_back(require_local_subset_offset(s));
-     if(std::getenv("MM4CT_SKIP_CONSTRAINT_RUNS"))v.push_back(require_local_universal_prefix(s));}return v;};
+    if(std::getenv("UM4CT_BLOCK_PRUNING"))v.push_back(require_local_table_within(s));
+    if(std::getenv("UM4CT_SYMBOLIC_STATES")){v.push_back(four_color_local_bound_require(s,LB_MEET));v.push_back(four_color_local_bound_require(s,LB_SUB));v.push_back(require_local_range_box(s));v.push_back(require_local_subset_offset(s));
+     if(std::getenv("UM4CT_SKIP_CONSTRAINT_RUNS"))v.push_back(require_local_universal_prefix(s));}return v;};
    f.query=box_query;
-   if(direct_ranges()||std::getenv("MM4CT_REFLEXIVE_BOXES")||std::getenv("MM4CT_INTERVAL_FACTS")||std::getenv("MM4CT_QUIZ_KEYS"))f.query_operations=+[](DefinitionState*s){
+   if(direct_ranges()||std::getenv("UM4CT_REFLEXIVE_BOXES")||std::getenv("UM4CT_INTERVAL_FACTS")||std::getenv("UM4CT_QUIZ_KEYS"))f.query_operations=+[](DefinitionState*s){
     std::vector<Symbol>v;if(direct_ranges())v.push_back(four_color_parts_require(s,PT_AT));
-    if(std::getenv("MM4CT_REFLEXIVE_BOXES"))v.push_back(four_color_local_bound_require(s,LB_BOX_EQ));
-    if(std::getenv("MM4CT_INTERVAL_FACTS"))v.push_back(require_local_range_within(s));
-    if(std::getenv("MM4CT_QUIZ_KEYS")){
+    if(std::getenv("UM4CT_REFLEXIVE_BOXES"))v.push_back(four_color_local_bound_require(s,LB_BOX_EQ));
+    if(std::getenv("UM4CT_INTERVAL_FACTS"))v.push_back(require_local_range_within(s));
+    if(std::getenv("UM4CT_QUIZ_KEYS")){
      v.push_back(four_color_quiz_require(s,QZ_PARENT_COUNT));v.push_back(four_color_quiz_require(s,QZ_FACE_COUNT));
     }
     return v;};
    f.deferred_value=+[](DefinitionState*s,Symbol f){return f==four_color_local_bound_require(s,LB_ALIGN)||f==four_color_discharge_require(s,DR_BOX)||
-    (std::getenv("MM4CT_RUN_BOXES")&&f==require_local_universal_prefix(s))||
-    (std::getenv("MM4CT_SYMBOLIC_STATES")&&(f==four_color_local_bound_require(s,LB_MEET)||f==require_local_range_box(s)));};
+    (std::getenv("UM4CT_RUN_BOXES")&&f==require_local_universal_prefix(s))||
+    (std::getenv("UM4CT_SYMBOLIC_STATES")&&(f==four_color_local_bound_require(s,LB_MEET)||f==require_local_range_box(s)));};
   }
  }
- if(!source&&(std::getenv("MM4CT_SCALAR_BOUNDS")||std::getenv("MM4CT_GUARDED_SCALAR"))){
-  if(!std::getenv("MM4CT_LAZY_BOXES"))throw std::runtime_error("scalar bounds require lazy box import");
-  f.symbolic_equations=+[](DefinitionState*s){auto v=scalar_bound_equations(s);if(std::getenv("MM4CT_GUARDED_SCALAR")){auto w=guarded_scalar_equations(s);v.insert(v.end(),w.begin(),w.end());}return v;};
+ if(!source&&(std::getenv("UM4CT_SCALAR_BOUNDS")||std::getenv("UM4CT_GUARDED_SCALAR"))){
+  if(!std::getenv("UM4CT_LAZY_BOXES"))throw std::runtime_error("scalar bounds require lazy box import");
+  f.symbolic_equations=+[](DefinitionState*s){auto v=scalar_bound_equations(s);if(std::getenv("UM4CT_GUARDED_SCALAR")){auto w=guarded_scalar_equations(s);v.insert(v.end(),w.begin(),w.end());}return v;};
  }
  if(!guarded){
   f.equations=+[](DefinitionState*s){return Syntax(s).build(false);};
@@ -1844,7 +1844,7 @@ static void configure_bound_family(GroundCheckFamily&f,bool guarded,bool source)
  f.semantic_folds=+[](DefinitionState*s){std::vector<GroundFold>v{
   {four_color_semantic_bound_require(s,NB_MATCH_BOX_ALL),four_color_semantic_bound_require(s,NB_MATCH_BOX_ROW),4},
   {four_color_semantic_bound_require(s,NB_MATCH_HUB_ALL),four_color_semantic_bound_require(s,NB_MATCH_HUB_ROW),0}};
-  if(std::getenv("MM4CT_QUIZ_KEYS")){
+  if(std::getenv("UM4CT_QUIZ_KEYS")){
    v.push_back({require_quiz_parent_keys(s),require_quiz_parent_keys_row(s),3});
    v.push_back({require_quiz_face_keys(s),require_quiz_face_keys_row(s),3});
   }

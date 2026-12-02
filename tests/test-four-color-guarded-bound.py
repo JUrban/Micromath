@@ -65,15 +65,15 @@ with tempfile.TemporaryDirectory(prefix='guarded-bound-test-',dir=BASE) as tmp:
     if direct:
         # The normalized/absence path and the original prefix recurrence use
         # the same mathematical prefix, and both must prove the same cases.
-        os.environ['MM4CT_PREFIX_INDEX_COUNTS']='1'
+        os.environ['UM4CT_PREFIX_INDEX_COUNTS']='1'
         assert inventory==verify([case])
-        del os.environ['MM4CT_PREFIX_INDEX_COUNTS']
+        del os.environ['UM4CT_PREFIX_INDEX_COUNTS']
         # Also exercise unequal/empty boxes against the original indexed
         # recurrence, then check the complete consumer in both kernels.
-        os.environ['MM4CT_VERIFY_LIST_RECIPES']='1'
+        os.environ['UM4CT_VERIFY_LIST_RECIPES']='1'
         assert inventory==verify([case])
         assert json.loads(prefix.with_suffix('.direct.json').read_text())['verified_list_recipes']>16
-        del os.environ['MM4CT_VERIFY_LIST_RECIPES']
+        del os.environ['UM4CT_VERIFY_LIST_RECIPES']
     assert inventory==verify([baseline])
     verify([case],'--vector',154)
     ranged,_=g.range_case();assert inventory==verify([ranged])

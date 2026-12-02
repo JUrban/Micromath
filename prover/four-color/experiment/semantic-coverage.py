@@ -41,9 +41,9 @@ def main():
     if a.hubcap and a.bounds:p.error('--hubcap requires all its bounds')
     a.output.mkdir(parents=True,exist_ok=False)
     env=options.signed_environment(integrated=a.hubcap)
-    env['MM4CT_KERNEL_CALL_BUDGET']='6000000'
+    env['UM4CT_KERNEL_CALL_BUDGET']='6000000'
     binary=BASE/('hubcap-assembly-certificate' if a.hubcap else 'guarded-bound-certificate')
-    result=dict(scope=__doc__,options=env.keys() & {'MM4CT_'+k for k in FLAGS},
+    result=dict(scope=__doc__,options=env.keys() & {'UM4CT_'+k for k in FLAGS},
                 binary_sha256=hashlib.sha256(binary.read_bytes()).hexdigest(),cases=[],complete=False)
     result['options']=sorted(result['options'])
     def save():
@@ -66,7 +66,7 @@ def main():
             if not a.select_only:
                 with tempfile.TemporaryDirectory(prefix='semantic-coverage-',dir=BASE) as tmp:
                     d=Path(tmp);source=d/'input';prefix=d/'proof'
-                    if a.hubcap:source.write_text('MM4CT-HUBCAP-ASSEMBLY-1 1\n'+probe.gb.p.encode(case)+'\n')
+                    if a.hubcap:source.write_text('UM4CT-HUBCAP-ASSEMBLY-1 1\n'+probe.gb.p.encode(case)+'\n')
                     else:probe.gb.write(source,[case])
                     row['input_sha256']=hashlib.sha256(source.read_bytes()).hexdigest()
                     start=time.monotonic()

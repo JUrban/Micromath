@@ -35,17 +35,16 @@ all finite coverage obligations; the historical milestones below are context.
 
 ## Fixed target and dependency spine
 
-The unchanged public target throughout development is:
+The public geometric target is:
 
 ```
-finitePlanarGraphC(G) => exists c. fourColoring(G,c)
+finitePlanarGraphC(G) => chromaticNumber(G) ≤ⁱ 4
 ```
 
 G=(V,E), with unordered two-element edges, arbitrary finite vertex labels,
 and a genuine noncrossing continuous drawing in C. The exact hypotheses and
 binder scopes are documented in [definitions](../../definitions/four-color/README.md).
-The supplied-embedding variant is a convenient consumer interface, not an extra
-hypothesis of the final theorem.
+The drawing-to-map proof can take an embedding witness from `planarGraphC`.
 
 The intended proof dependencies are:
 
@@ -167,18 +166,16 @@ Euler is v-e+f=2; any disconnected formulation needs its own proved convention.
 
 ## 3. Bridge the geometric statement to the finite core
 
-3.1. From a finite `planeGraphEmbeddingC` witness, construct a finite combinatorial
-map representing the same abstract incidence graph, after separating isolated
-vertices and components. Arbitrary edge curves have no tangent or polygonality
-hypothesis. Use compact separation and the existing finite arc/grid infrastructure
-to obtain controlled polygonal representatives or a directly justified rotation
-system. Preserve all original incidences simultaneously.
+The [M9 handoff](M9-Sol.md) builds rotations, face walks and Euler's theorem
+for drawn graphs directly, using Jordan separation and the Jordan crosscut theorem.
 
-3.2. Prove the resulting map is planar in the combinatorial sense. JCT can
-justify separation and the relevant Euler induction, but JCT alone is not an
-algorithm producing the finite map. General arbitrary-degree vertex neighborhoods
-are a genuine additional obligation; the existing K3,3 three-arm construction
-cannot simply be called with a larger degree.
+3.1. Take incidences as darts. Grow a 2-connected block from a drawn cycle
+by inserting paths along its original arcs. Identify the two resulting face
+boundaries and insert the new darts into the two endpoint corners.
+
+3.2. Count the new vertices, edges and faces at each insertion. Glue maps
+at cut vertices, use the single-edge base for bridges and obtain the Euler
+identity componentwise.
 
 3.3. Prove the duality and coloring transport needed by the reference's
 **face-coloring** theorem. Deal explicitly with bridges, cut vertices, components,
@@ -187,12 +184,11 @@ reference bridgelessness condition visible rather than assuming it for every
 map. Reassemble isolated vertices and disconnected components at the end.
 
 **Gate:** a checked implication from the finite combinatorial core theorem to
-our `four-color-embedded` statement, with no extra geometric hypotheses.
+the geometric `four-color` statement. Use the transported coloring to bound
+the least ordinal palette, and show that this minimum is a natural number
+before applying the integer order.
 
-**Important trap:** subdividing into grid edges and coloring that grid graph is
-not enough. A subdivision can destroy an original adjacency requirement between
-its endpoints. Preserve a contraction/rotation-map representation of the
-original edges and prove the coloring transport through the chosen representation.
+Each original edge retains its two darts all the way to coloring readback.
 
 ## 4. Minimal counterexamples and local color changes
 

@@ -9,6 +9,9 @@ HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[2]
 spec=importlib.util.spec_from_file_location('structure_data',HERE/'structure-data.py')
 source=importlib.util.module_from_spec(spec);spec.loader.exec_module(source)
+_host_spec=importlib.util.spec_from_file_location('structure_host',HERE/'host-preparation.py')
+_host=importlib.util.module_from_spec(_host_spec);_host_spec.loader.exec_module(_host)
+_native=_host.load()
 
 
 def orbits(p):
@@ -24,6 +27,7 @@ def orbits(p):
 
 
 def witnesses(g):
+    if _native is not None:return _native.structure_witnesses(g)
     m=g['dart_map'];audit=source.audit(m)
     e,n,f,r,c=(m[k] for k in ('edge','node','face','ring','contract'))
     nn=len(e);no,fo=orbits(n),orbits(f)
@@ -91,7 +95,7 @@ def orbit_witnesses(fields):
 
 
 def write(path,fields):
-    header = 'MM4CT-STRUCTURE-ORBITS-1' if len(fields)==22 else 'MM4CT-STRUCTURE-SPARSE-1' if len(fields)==20 else 'MM4CT-STRUCTURE-1'
+    header = 'UM4CT-STRUCTURE-ORBITS-1' if len(fields)==22 else 'UM4CT-STRUCTURE-SPARSE-1' if len(fields)==20 else 'UM4CT-STRUCTURE-1'
     path.write_text(header+'\n'+'\n'.join(map(encode,fields))+'\n')
 
 

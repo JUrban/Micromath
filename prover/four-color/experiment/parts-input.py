@@ -49,7 +49,7 @@ def encode(v):
     if isinstance(v,tuple) and len(v)==2:return 'p '+encode(v[0])+' '+encode(v[1])
     raise ValueError(f'bad constructor data: {v!r}')
 def write(path,cases):
-    path.write_text(f'MM4CT-PARTS-1 {len(cases)}\n'+'\n'.join(map(encode,cases))+'\n')
+    path.write_text(f'UM4CT-PARTS-1 {len(cases)}\n'+'\n'.join(map(encode,cases))+'\n')
 
 def reference_cases():
     """Every reference interval pair; plus empty/padded and multi-sector cases.

@@ -751,7 +751,7 @@ struct DirectGround::Impl {
   uint64_t root_done=record_proof_input_steps();
   split_reader(z.reader,z.root,X,z.view);
   for(unsigned i=0;i<n;++i){auto f=cache.find({c.at,z.view,number(i)});need(f!=cache.end(),"bulk prepared leaf");table_accessors[{n,i}]=own(f->second);}
-  if(std::getenv("MM4CT_BULK_PROFILE"))std::fprintf(stderr,"bulk n=%u build=%llu valid=%llu root=%llu split=%llu\n",n,(unsigned long long)(built-before),(unsigned long long)(validated-built),(unsigned long long)(root_done-validated),(unsigned long long)(record_proof_input_steps()-root_done));
+  if(std::getenv("UM4CT_BULK_PROFILE"))std::fprintf(stderr,"bulk n=%u build=%llu valid=%llu root=%llu split=%llu\n",n,(unsigned long long)(built-before),(unsigned long long)(validated-built),(unsigned long long)(root_done-validated),(unsigned long long)(record_proof_input_steps()-root_done));
   lookup_phase("bulk-shape",n,record_proof_input_steps()-before);
   counts.lookup_preparation+=record_proof_input_steps()-before;
   tag_input(z.view,"generic-shape");
@@ -1321,7 +1321,7 @@ struct DirectGround::Impl {
     auto y=lists.at(b);Symbol py=out(run(boolean.Pair,y.first,y.second));
     return verify_box(use("box-meet-cons",px,py),f,a,b);
    }
-   need(false,"native meet needs cons/empty boxes; use MM4CT_INDEXED_MEETS for other shapes");
+   need(false,"native meet needs cons/empty boxes; use UM4CT_INDEXED_MEETS for other shapes");
    return 0;
   }
   if(c.box_subset&&(f==c.box_subset||f==c.box_disjoint)){
@@ -1632,7 +1632,7 @@ struct DirectGround::Impl {
    // longer grows with the number of rows. Small folds retain their old order.
    // The bit-comparison scan can terminate without its preceding prefix;
    // eagerly scheduling those prefixes would defeat its short-circuit rule.
-   static const bool recursive=std::getenv("MM4CT_RECURSIVE_FOLDS")!=nullptr;
+   static const bool recursive=std::getenv("UM4CT_RECURSIVE_FOLDS")!=nullptr;
    if(n>32&&f!=c.ordered[OT_BIT_SCAN]&&!recursive){
     unsigned first=n-1;
     while(first&&!cache.count({f,number(first),b}))--first;
@@ -1660,7 +1660,7 @@ struct DirectGround::Impl {
  }
  Theorem run(Symbol f,Symbol a,Symbol b){
   struct Scope {unsigned&n;Scope(unsigned&v):n(v){++n;}~Scope(){--n;}} scope(active);
-  static const unsigned depth_limit=[](){const char*v=std::getenv("MM4CT_NATIVE_DEPTH_LIMIT");return v?unsigned(std::stoul(v)):0;}();
+  static const unsigned depth_limit=[](){const char*v=std::getenv("UM4CT_NATIVE_DEPTH_LIMIT");return v?unsigned(std::stoul(v)):0;}();
   if(depth_limit&&active>depth_limit){
    std::string trace="native depth budget at "+std::to_string(f)+"("+std::to_string(a)+","+std::to_string(b)+")";
    for(size_t i=frames.size()>16?frames.size()-16:0;i<frames.size();++i){auto name=c.profile_names.find(frames[i].owner);trace+=" -> "+(name==c.profile_names.end()?std::to_string(frames[i].owner):name->second);}
@@ -1829,7 +1829,7 @@ struct DirectGround::Impl {
   TheoryRoots*hold=theory_roots(roots.data(),roots.size());
   size_t before=theory_reserved_count();
   theory_collect_temporary_definitions(true);
-  if(std::getenv("MM4CT_TRACE_COMPONENTS"))
+  if(std::getenv("UM4CT_TRACE_COMPONENTS"))
    std::fprintf(stderr,"temporary collection: reserved %zu -> %zu, explicit roots %zu, symbols %zu\n",
                 before,theory_reserved_count(),roots.size(),theory_symbol_count());
   theory_roots_end(hold);

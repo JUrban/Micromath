@@ -17,8 +17,8 @@ def analyze(path):
     seen = set()
     with path.open() as stream:
         magic, width, count = stream.readline().split()
-        if magic != 'MMFLIP1':
-            raise ValueError('expected MMFLIP1 witness')
+        if magic != 'UMFLIP1':
+            raise ValueError('expected UMFLIP1 witness')
         for _ in range(int(count)):
             word, rank, target, delta, segments, moves = stream.readline().split()
             predecessors = []

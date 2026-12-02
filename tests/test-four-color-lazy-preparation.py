@@ -21,8 +21,8 @@ def module(name):
 
 def main():
     stream=module('stream-check');typed=module('typed-presentation-input');scope=module('presentation-scope-input')
-    env=dict(os.environ,MM4CT_KERNEL_CALL_BUDGET='6000000',MM4CT_COLLECT_TEMPORARIES='1')
-    env.pop('MM4CT_EAGER_BATCH',None);env.pop('MICROMATH_PROOF_WINDOW_STEPS',None)
+    env=dict(os.environ,UM4CT_KERNEL_CALL_BUDGET='6000000',UM4CT_COLLECT_TEMPORARIES='1')
+    env.pop('UM4CT_EAGER_BATCH',None);env.pop('MICROMATH_PROOF_WINDOW_STEPS',None)
     with tempfile.TemporaryDirectory(prefix='lazy-preparation-',dir=BASE) as temporary:
         root=Path(temporary);cache=root/'cache';prepared=root/'prepared'
         command=[sys.executable,HERE/'diagram-batch.py','--shared-only','--prefix-only',
@@ -46,7 +46,7 @@ def main():
             cmd=[BASE/'flip-certificate','--batch-exclusions',manifest,prefix,presentation,'--raw']
             if name=='reload':cmd+=['--load-prefix',root/'lazy/batch.umd']
             options=dict(env)
-            if name=='eager':options['MM4CT_EAGER_BATCH']='1'
+            if name=='eager':options['UM4CT_EAGER_BATCH']='1'
             try:checked=stream.run(cmd,prefix,d,1024,20,env=options)
             except Exception as error:
                 raise AssertionError((name,(d/'batch.log').read_text()[-4000:])) from error

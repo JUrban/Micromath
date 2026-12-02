@@ -1001,7 +1001,7 @@ cache entries before search/replay. It checks presence/sizes, not proof validity
 normal hash verification is unchanged. `--input-cache` can use the old checkout
 without copying it; `--checkpoint-dir` relocates a saved journal. CLI wrappers
 report the cause once with a bounded native log tail; full Python diagnostics
-are saved in an existing run's `error-details.txt` or enabled by `MM4CT_DEBUG=1`.
+are saved in an existing run's `error-details.txt` or enabled by `UM4CT_DEBUG=1`.
 Exact copy/rebuild commands and reusable-file inventory are in ServerRun.md.
 Regression: `make check-four-color-server-setup`, input-cache and FIFO lifecycle
 tests. No full-server proof launched or certificate-cost change claimed.
@@ -1036,7 +1036,7 @@ implementations and axioms unchanged.
 free order/coloring, shared across graphs, and instantiated together with
 checked vertex reads. Only complete prefix theorems survive; temporary interval
 proofs are released. No new assumptions/definitions; exact SAT clauses, prepared
-inputs, LRAT IDs and challenge hashes unchanged. `MM4CT_PALETTE_COMPILE=0` is the
+inputs, LRAT IDs and challenge hashes unchanged. `UM4CT_PALETTE_COMPILE=0` is the
 old direct-interval control. Fifteen small graphs: 5,636,932 → 5,415,584 window
 steps (3.93% saved), 78,430,664 → 75,447,065 bytes; full pruning 4,557,291 →
 4,391,097 steps. Mixed six: 8,172,476 → 8,071,948 window steps (1.23%),
@@ -1064,7 +1064,7 @@ The coloring path now proposes and kernel-checks both sparse incidence
 directions, then applies the pre-existing sparse-to-dense soundness interface.
 Existing prepared inputs and final semantic exclusion are unchanged; the
 experimental prefix gains that one existing fixed mathematical assumption
-(415 total, no generated admissions). `MM4CT_COLOR_SPARSE=0` is the dense control.
+(415 total, no generated admissions). `UM4CT_COLOR_SPARSE=0` is the dense control.
 Fifteen small graphs: 6,149,780 → 5,636,932 window steps (8.34% saved),
 85,800,243 → 78,430,664 bytes. Full: 5,020,867 → 4,557,291 steps.
 Mixed six graphs: 8,449,086 → 8,172,476 steps; 120,478,234 → 116,493,331 bytes.
@@ -1134,7 +1134,7 @@ fewer reserved slots. Full pruning saves 2.75–4.95% on the two-graph samples.
 Both checkers, repeated/reordered graphs, saturated caches and corrupted
 interior rejection through the new semantic path pass. Timings are mixed;
 the benefit is actual certificate reduction, not just discarded generation.
-Controls: `MM4CT_WITNESS_COMPILE=0 MM4CT_WITNESS_FACTS=0` restores the
+Controls: `UM4CT_WITNESS_COMPILE=0 UM4CT_WITNESS_FACTS=0` restores the
 byte-identical experiment-3 baseline. See RemainingCosts.md for the ablation,
 cost attribution and initialization fixes in legacy comparison modes.
 Report: `build/four-color/witness-compilation-comparison.json`.
@@ -1143,7 +1143,7 @@ is already included. No full-catalog forecast or server restart is justified
 by these samples.
 
 2026-11-25 experiment 3 retained as default: bounded native-application sharing
-across graph compilers (`MM4CT_SHARED_NATIVE=131072`; 0 disables it).
+across graph compilers (`UM4CT_SHARED_NATIVE=131072`; 0 disables it).
 Reuse covers graph-independent coverage/matching/code/flip computations and
 model-parametric predecessor facts, with actual retained kernel theorems.
 Against experiment 2, windowed exported steps fall 0.73–0.90% on the two-graph
@@ -1347,7 +1347,7 @@ bytes / 1,339,277 slots. Source checking is 800,188 calls (was 818,075).
 This is a modest saving, not the 10% goal. One-root bytes increase slightly.
 `make check-four-color-orbit-positions` passes both checkers, fresh-evaluator
 reuse, three standalone graphs and twelve bad-position rejections.
-`MM4CT_ORBIT_POSITIONS=0` is the control. Full report and tradeoffs:
+`UM4CT_ORBIT_POSITIONS=0` is the control. Full report and tradeoffs:
 SourceCostRedesign.md, shared cyclic-position section.
 
 Cycle-cover and per-model compiler trials were implemented, checked, measured,
@@ -1434,7 +1434,7 @@ definition, order and duplicates are unchanged; a kernel equality precedes
 symmetrization and constructor-based extraction. Three fixed experimental
 concat identities remain admitted. Empty concat outputs use those same
 checked identities. The default is scoped to constructor catalog extraction;
-`MM4CT_BALANCED_CATALOG=0` is the control. Complete one-root export saves only
+`UM4CT_BALANCED_CATALOG=0` is the control. Complete one-root export saves only
 339 steps (1,484,614 total); two roots save 4,582 (2,108,287 total). This is a
 useful representation refactor, **not** a substantial total reduction. Root
 pruning itself does not improve. See the first audit section in
@@ -1460,7 +1460,7 @@ instead of traversing all darts three more times to count node, face and edge
 heads. All other structural conditions are shared with the original checker;
 one fixed experimental mathematical implication returns its original conclusion.
 That global implication remains admitted, not proved. No instance admissions.
-`MM4CT_CARDINAL_EULER=0` selects the comparison implementation.
+`UM4CT_CARDINAL_EULER=0` selects the comparison implementation.
 
 One-root export: 1,494,644→1,484,953 steps / 16,594,691 bytes; two roots:
 2,140,798→2,112,869 / 29,221,958 bytes. Source work falls
@@ -1479,7 +1479,7 @@ proves its two existing orbit-table certificates first; the original full
 structural conclusion is unchanged. No instance admissions or ordinary-axiom
 changes. Enabled by default for lightweight source checks; full sorted
 encodings keep their existing count queries, which are cheaper there.
-`MM4CT_ORBIT_COUNTS=0` is the control; `=1` forces the experimental comparison.
+`UM4CT_ORBIT_COUNTS=0` is the control; `=1` forces the experimental comparison.
 
 One-root export: 1,517,206→1,494,644 steps / 16,724,669 bytes; two roots:
 2,174,791→2,140,798 / 29,650,116 bytes. Source structural work:
@@ -1508,7 +1508,7 @@ goal stopping condition is met.
 **Shared table lengths are now the default.** Prove length of each generic
 balanced table shape once, then instantiate through the same concrete view
 needed by indexed reads. No new mathematical operations or assumptions; no per-table traversal
-to count its elements after its view has been established. `MM4CT_TABLE_LENGTHS=0`
+to count its elements after its view has been established. `UM4CT_TABLE_LENGTHS=0`
 is the old control. Complete cap6/b4 export falls 1,550,362→1,517,206 steps;
 two distinct roots 2,273,811→2,174,791 steps / 30,096,096 bytes. Source checking
 on the single bound falls 356,687→324,034 generated calls. All preparation and
@@ -1521,7 +1521,7 @@ fresh-evaluator reuse and false-bound rejection. Workspace remains 2.6 GB.
 See [the length audit](SourceCostRedesign.md#shared-table-lengths-2026-11-24)
 and `build/four-color/table-length-{default,catalog,structure}.json`.
 
-**Opt-in sorted-view experiment:** `MM4CT_REARRANGED_VIEWS=1` proves preservation
+**Opt-in sorted-view experiment:** `UM4CT_REARRANGED_VIEWS=1` proves preservation
 of all occurrence counts by structural partitions, avoiding forward/inverse
 index arrays. It adds eleven fixed generic experimental schemas; these are
 not yet ordinary-theory proofs. cf001/cf110/cf328 and raw multiplicity/layout
@@ -1532,7 +1532,7 @@ even the improved sorted path is still larger than that default on one cold
 cap6/b4 bound. See [the comparison](SourceCostRedesign.md#structural-rearrangement-experiment-2026-11-24).
 
 User's indexed-containment alternative is now implemented and checked with
-`MM4CT_INDEXED_COVER=1`: prove **enumerate(l) in ll**, equal lengths, then
+`UM4CT_INDEXED_COVER=1`: prove **enumerate(l) in ll**, equal lengths, then
 project second components. Reverse containment alone is insufficient. The
 native cover traverses the original tree, uses shared containment witnesses,
 and avoids generating unused concrete indexed-access theorems. On these small
@@ -1561,10 +1561,10 @@ archive needed). Both checkers, reference indexed folds, reuse, and negative
 bound tests pass; existing signed-count regressions pass. See
 [the extraction audit](SourceCostRedesign.md#constructor-catalog-extraction-2026-11-24)
 and `build/four-color/catalog-extraction-regression.json`. Set
-`MM4CT_INDEXED_CATALOG=1` only for the control. Next investigate source
+`UM4CT_INDEXED_CATALOG=1` only for the control. Next investigate source
 structural preparation before changing the bound-search algorithm.
 
-`MM4CT_SIGNED_COUNTS=1` handles source credit gained below a split. It keeps
+`UM4CT_SIGNED_COUNTS=1` handles source credit gained below a split. It keeps
 target indicators plus complemented selected-source indicators in one fixed
 sum, with observation Y free until closure. A checked pointwise count inequality
 allows omitting irrelevant source-table occurrences. The isolated experiment
@@ -1573,7 +1573,7 @@ admitted. See ScalarCounts.md for exact semantics and outstanding mathematics.
 
 Do not replay redundant archived splits: follow child hints under the EXACT
 same state/guard and prove the original bound. No host fact enters the proof.
-`MM4CT_REPLAY_REDUNDANT_SPLITS=1` is the control; `MM4CT_FULL_SIGNED_SOURCES=1`
+`UM4CT_REPLAY_REDUNDANT_SPLITS=1` is the control; `UM4CT_FULL_SIGNED_SOURCES=1`
 retains all sources. Both new choices are compared on identical dumps.
 
 Degree-7 cap 0/bound 4, cold cost including all preparation:
@@ -1611,7 +1611,7 @@ and reports are in ScalarCounts.md; do not resurrect them as untried ideas.
 Retained padded-coordinate separation: missing coordinates are universal
 intervals, so the fixed experimental upper-zero lemma needs only range
 disjointness, not two extra index-bound premises. Ordinary axioms unchanged.
-`MM4CT_BOUNDED_DISJOINT=1` selects the prior interface for comparison.
+`UM4CT_BOUNDED_DISJOINT=1` selects the prior interface for comparison.
 Signed/unsigned regressions (including new padding/empty-range boundary cases)
 and the joint cap-0/6 bound-4 challenge pass both checkers.
 Latest joint cost: **3,103,638 generated / 2,327,938 exported / 32,140,192 bytes**,
@@ -1628,7 +1628,7 @@ passed both checkers; none is retained. The complete table-count view and
 per-target count consequences outweighed the saved geometric filtering.
 Do not repeat this as an untried design. Details: ScalarCounts.md.
 
-Retained **opt-in** `MM4CT_ALIGNMENT_READERS=1`: compile the rotated-coordinate
+Retained **opt-in** `UM4CT_ALIGNMENT_READERS=1`: compile the rotated-coordinate
 reader once per hub/site/index, leaving the source box free. Applications use
 three explicit kernel substitutions plus cached arguments. No new schema.
 Same-binary joint cap-0/6 b4: 3,103,638 → 3,103,309 generated;
@@ -1660,8 +1660,8 @@ do not justify these costs as necessary. Do not optimize the 312-call merge.
 
 The Boolean coordinate representation above did not remove enough count-side
 overhead. Latest source/pruning audit: [SourceCostRedesign.md](SourceCostRedesign.md).
-`MM4CT_FACE_RADIUS=1` factors a face test with a checked definitional equation;
-`MM4CT_FUSED_PRUNING=1` adds one fixed separated-target removal schema and
+`UM4CT_FACE_RADIUS=1` factors a face test with a checked definitional equation;
+`UM4CT_FUSED_PRUNING=1` adds one fixed separated-target removal schema and
 avoids intermediate singleton upper bounds. The full cap-6/b4 certificate saves
 only 7,081 exported steps together. Neither is a fundamental total reduction.
 Do not retry the removed per-cell specialized pruning compiler: its preparation
@@ -1693,12 +1693,12 @@ bounded host-only selector; it neither proves bounds nor measures proof cost.
 
 ## Reusable pieces and cautions
 
-- `MM4CT_PARAMETRIC_COUNTS=1`: count formulas retain the SAME free observation;
+- `UM4CT_PARAMETRIC_COUNTS=1`: count formulas retain the SAME free observation;
   only final closure substitutes a witness. Table/count/group-deficit facts are
   reusable across roots. Geometry is prepared lazily when consumed.
-- `MM4CT_ROOT_CREDIT=1`: checked lower source count at the root and existing
+- `UM4CT_ROOT_CREDIT=1`: checked lower source count at the root and existing
   signed arithmetic closure. Degree-7 cap 0 / bound 1 is the small signed fixture.
-- `MM4CT_SPARSE_SUBSETS=1`: checked native containment templates, no extra
+- `UM4CT_SPARSE_SUBSETS=1`: checked native containment templates, no extra
   assumptions. Six-root regression remains checked; see ScalarCounts.md.
 - `ground_check_model_fact` validates all four actual theorem fields. Its bounded
   store and the source store own retained theorem slots. No metadata is evidence.

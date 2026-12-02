@@ -42,15 +42,15 @@ int main(int argc,char**argv){try{
  if(uniform){--argc;++argv;}
  bool vector=argc==4&&std::string(argv[1])=="--vector";
  bool sample=argc==4&&std::string(argv[1])=="--sample";
- if((source||uniform)&&std::getenv("MM4CT_SEMANTIC_BOUNDS"))semantic=true;
+ if((source||uniform)&&std::getenv("UM4CT_SEMANTIC_BOUNDS"))semantic=true;
  if((argc!=3&&!sample&&!vector)||((source||uniform)&&(sample||vector))||(source&&uniform)){std::cerr<<"Usage: guarded-bound-certificate [--semantic] [--legacy|--direct] [--indexed-sources] [--reuse-sources|--reuse-source FILE|--reuse-bound FILE] [--raw] [--source|--uniform|--degree-cap|--sample|--vector] INPUT PREFIX\n";return 2;}
- GroundCheckFamily family={"guarded-bound","MM4CT-GUARDED-BOUND-1",GB_OPS,GB_CHECK,GB_MAP_CONCLUSION,four_color_guarded_bound_require,four_color_guarded_bound_name,four_color_guarded_bound_fold};
+ GroundCheckFamily family={"guarded-bound","UM4CT-GUARDED-BOUND-1",GB_OPS,GB_CHECK,GB_MAP_CONCLUSION,four_color_guarded_bound_require,four_color_guarded_bound_name,four_color_guarded_bound_fold};
  family.source_check=GB_QM_BASE+QZ_CHECK;family.source_local=GB_QM_BASE+QZ_LOCAL;
  family.intermediate=GB_INTERMEDIATE;
  family.normalize_lists=true;
  native_bound_recipes(family);
  if(source){
-  family={"source-bound","MM4CT-SOURCE-BOUND-1",SB_OPS,SB_CHECK,SB_MAP_CONCLUSION,four_color_source_bound_require,four_color_source_bound_name,four_color_source_bound_fold};
+  family={"source-bound","UM4CT-SOURCE-BOUND-1",SB_OPS,SB_CHECK,SB_MAP_CONCLUSION,four_color_source_bound_require,four_color_source_bound_name,four_color_source_bound_fold};
   family.source_check=GB_QM_BASE+QZ_CHECK;family.source_local=GB_QM_BASE+QZ_LOCAL;
   family.intermediate=SB_INTERMEDIATE;family.normalize_lists=true;
   native_bound_recipes(family);

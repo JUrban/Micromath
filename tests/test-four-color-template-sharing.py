@@ -24,18 +24,18 @@ def module(name):
 
 
 runner, batch = module('flip-survey'), module('diagram-batch')
-env = dict(os.environ, MM4CT_KERNEL_CALL_BUDGET='6000000',
-           MM4CT_COLLECT_TEMPORARIES='1')
-for name in ('MM4CT_RULE_SHARING', 'MM4CT_MODEL_APPLICATION_CACHE',
-             'MM4CT_COLOR_SPARSE',
-             'MM4CT_PALETTE_COMPILE',
-             'MM4CT_STRUCTURE_SHARING', 'MM4CT_RUNTIME_SHAPES', 'MM4CT_COMPAT_HEAD_ONLY',
-             'MM4CT_PROFILE_GOODNESS',
-             'MM4CT_SHARED_NATIVE', 'MM4CT_PROFILE_NATIVE_SHARING',
-             'MM4CT_WITNESS_COMPILE', 'MM4CT_WITNESS_FACTS',
-             'MM4CT_WITNESS_VALUE_CACHE',
-             'MM4CT_NATIVE_TRANSITIONS', 'MM4CT_NATIVE_CACHE', 'MICROMATH_DIAGRAM_BLOCKS',
-             'MM4CT_DIRECT_COVER_CONCAT', 'MM4CT_DIRECT_PRED_CONCAT', 'MM4CT_DIRECT_SOUND',
+env = dict(os.environ, UM4CT_KERNEL_CALL_BUDGET='6000000',
+           UM4CT_COLLECT_TEMPORARIES='1')
+for name in ('UM4CT_RULE_SHARING', 'UM4CT_MODEL_APPLICATION_CACHE',
+             'UM4CT_COLOR_SPARSE',
+             'UM4CT_PALETTE_COMPILE',
+             'UM4CT_STRUCTURE_SHARING', 'UM4CT_RUNTIME_SHAPES', 'UM4CT_COMPAT_HEAD_ONLY',
+             'UM4CT_PROFILE_GOODNESS',
+             'UM4CT_SHARED_NATIVE', 'UM4CT_PROFILE_NATIVE_SHARING',
+             'UM4CT_WITNESS_COMPILE', 'UM4CT_WITNESS_FACTS',
+             'UM4CT_WITNESS_VALUE_CACHE',
+             'UM4CT_NATIVE_TRANSITIONS', 'UM4CT_NATIVE_CACHE', 'MICROMATH_DIAGRAM_BLOCKS',
+             'UM4CT_DIRECT_COVER_CONCAT', 'UM4CT_DIRECT_PRED_CONCAT', 'UM4CT_DIRECT_SOUND',
              'MICROMATH_PROOF_WINDOW_STEPS', 'MICROMATH_PROOF_WINDOW_FACTS'):
     env.pop(name, None)
 results = {}
@@ -63,41 +63,41 @@ with tempfile.TemporaryDirectory(prefix='template-sharing-', dir=BASE) as tmp:
         prefix = directory / 'batch'
         options = dict(env)
         if mode == 'structure-dense':
-            options['MM4CT_COLOR_SPARSE'] = '0'
+            options['UM4CT_COLOR_SPARSE'] = '0'
         if mode == 'palette-legacy':
-            options['MM4CT_PALETTE_COMPILE'] = '0'
+            options['UM4CT_PALETTE_COMPILE'] = '0'
         command = [BASE / 'flip-certificate', '--batch-exclusions', manifest, prefix]
         if mode not in ('full','native-disabled-full'):
             options['MICROMATH_PROOF_WINDOW_STEPS'] = '262144'
             command += ['--raw']
         if mode in ('disabled', 'tiny'):
-            options['MM4CT_MODEL_APPLICATION_CACHE'] = '0' if mode == 'disabled' else '1'
+            options['UM4CT_MODEL_APPLICATION_CACHE'] = '0' if mode == 'disabled' else '1'
         if mode == 'disabled':
-            options['MM4CT_RULE_SHARING'] = '0'
-            options['MM4CT_STRUCTURE_SHARING'] = '0'
+            options['UM4CT_RULE_SHARING'] = '0'
+            options['UM4CT_STRUCTURE_SHARING'] = '0'
         if mode == 'runtime-shapes':
-            options['MM4CT_RUNTIME_SHAPES'] = '1'
-            options['MM4CT_COMPAT_HEAD_ONLY'] = '1'
+            options['UM4CT_RUNTIME_SHAPES'] = '1'
+            options['UM4CT_COMPAT_HEAD_ONLY'] = '1'
         if mode == 'legacy-composition':
-            for key in ('MM4CT_DIRECT_COVER_CONCAT','MM4CT_DIRECT_PRED_CONCAT','MM4CT_DIRECT_SOUND'):
+            for key in ('UM4CT_DIRECT_COVER_CONCAT','UM4CT_DIRECT_PRED_CONCAT','UM4CT_DIRECT_SOUND'):
                 options[key]='0'
-            options['MM4CT_WITNESS_COMPILE'] = options['MM4CT_WITNESS_FACTS'] = '0'
+            options['UM4CT_WITNESS_COMPILE'] = options['UM4CT_WITNESS_FACTS'] = '0'
         if mode.startswith('native-'):
-            options['MM4CT_SHARED_NATIVE'] = '1' if mode == 'native-tiny' else '0'
+            options['UM4CT_SHARED_NATIVE'] = '1' if mode == 'native-tiny' else '0'
         if mode == 'native-shadow':
-            options['MM4CT_PROFILE_NATIVE_SHARING'] = '1'
+            options['UM4CT_PROFILE_NATIVE_SHARING'] = '1'
         if mode in ('witness-legacy', 'witness-compile'):
-            options['MM4CT_WITNESS_FACTS'] = '0'
+            options['UM4CT_WITNESS_FACTS'] = '0'
         if mode == 'witness-legacy':
-            options['MM4CT_WITNESS_COMPILE'] = '0'
+            options['UM4CT_WITNESS_COMPILE'] = '0'
         if mode == 'witness-values-tiny':
-            options['MM4CT_WITNESS_VALUE_CACHE'] = '1'
+            options['UM4CT_WITNESS_VALUE_CACHE'] = '1'
         if mode == 'transition-legacy':
-            options['MM4CT_NATIVE_TRANSITIONS'] = '0'
+            options['UM4CT_NATIVE_TRANSITIONS'] = '0'
         if mode == 'transition-single':
             options['MICROMATH_DIAGRAM_BLOCKS'] = '0'
         if mode == 'transition-tiny':
-            options['MM4CT_NATIVE_CACHE'] = '1'
+            options['UM4CT_NATIVE_CACHE'] = '1'
         # Full dependency pruning keeps the entire proof recording. Its fixed
         # M3 theorem preparation now exceeds the 1 GiB comparison cap; windowed
         # modes retain that cap. This is a resource limit, not a step allowance.

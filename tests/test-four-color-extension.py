@@ -28,7 +28,7 @@ def replay(output, *args):
 with tempfile.TemporaryDirectory(prefix='extension-', dir=BASE) as tmp:
     d = Path(tmp)
     witness = d / 'seeds.witness'
-    witness.write_text('MMFLIP1 4 4\n' + ''.join(
+    witness.write_text('UMFLIP1 4 4\n' + ''.join(
         f'{w} 0 1 0 0 0\n' for w in ('0101', '0102', '0121', '0123')))
     unused_lrat=d/'unused.lrat';unused_lrat.write_text('')
     # The descriptor has an implicit cycle, not an arbitrary boundary graph.
@@ -36,13 +36,13 @@ with tempfile.TemporaryDirectory(prefix='extension-', dir=BASE) as tmp:
     for name, es in [('chord', [(0,1),(1,2),(2,3),(0,3),(0,2)]),
                      ('missing-cycle-edge', [(0,1),(1,2),(2,3)])]:
         bundle=d/(name+'.bundle')
-        bundle.write_text(f'MMDIAGRAM1 4 4 {len(es)} 0 0 0\n0 1 2 3\n'+
+        bundle.write_text(f'UMDIAGRAM1 4 4 {len(es)} 0 0 0\n0 1 2 3\n'+
                           ''.join(f'{a} {b}\n' for a,b in es))
         rejected=subprocess.run([BASE/'flip-certificate',witness,d/name,
             '--edge-traces','--diagram',bundle,'--lrat',unused_lrat],capture_output=True,timeout=10)
         assert rejected.returncode != 0 and b'exactly the boundary cycle' in rejected.stderr, rejected.stderr.decode()
-    short=d/'short.witness';short.write_text('MMFLIP1 2 1\n01 0 1 0 0 0\n')
-    bundle=d/'short.bundle';bundle.write_text('MMDIAGRAM1 2 2 1 0 0 0\n0 1\n0 1\n')
+    short=d/'short.witness';short.write_text('UMFLIP1 2 1\n01 0 1 0 0 0\n')
+    bundle=d/'short.bundle';bundle.write_text('UMDIAGRAM1 2 2 1 0 0 0\n0 1\n0 1\n')
     rejected=subprocess.run([BASE/'flip-certificate',short,d/'short',
         '--edge-traces','--diagram',bundle,'--lrat',unused_lrat],capture_output=True,timeout=10)
     assert rejected.returncode != 0 and b'at least three vertices' in rejected.stderr, rejected.stderr.decode()
@@ -66,7 +66,7 @@ with tempfile.TemporaryDirectory(prefix='extension-', dir=BASE) as tmp:
         mapping={};norm=[]
         for c in w:norm.append(mapping.setdefault(c,len(mapping)))
         if tuple(norm)==w:words.append(''.join(map(str,w)))
-    five=d/'five.witness';five.write_text(f'MMFLIP1 5 {len(words)}\n'+''.join(f'{w} 0 1 0 0 0\n' for w in words))
+    five=d/'five.witness';five.write_text(f'UMFLIP1 5 {len(words)}\n'+''.join(f'{w} 0 1 0 0 0\n' for w in words))
     cases.append(('pentagon',['--graph',graph,'--witness',five,'--no-trim']))
     fingerprints=set()
     for name, args in cases:

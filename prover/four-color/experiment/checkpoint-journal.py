@@ -180,11 +180,11 @@ class Journal:
             raise ValueError(f'checkpoint artifact missing or changed: {name}')
 
     def environment(self):
-        result = {'MM4CT_CHECKPOINT_DIR': str(self.directory)}
+        result = {'UM4CT_CHECKPOINT_DIR': str(self.directory)}
         if self.latest:
-            result.update(MM4CT_RESUME_STATE=str(self.directory / self.latest['directory']),
-                          MM4CT_RESUME_STAGE=str(self.latest['stage']),
-                          MM4CT_RESUME_BYTES=str(self.latest['bytes']))
+            result.update(UM4CT_RESUME_STATE=str(self.directory / self.latest['directory']),
+                          UM4CT_RESUME_STAGE=str(self.latest['stage']),
+                          UM4CT_RESUME_BYTES=str(self.latest['bytes']))
         return result
 
     def replay(self):

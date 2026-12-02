@@ -64,8 +64,8 @@ def main():
         if b'challenge proven' not in run(label,args,stdin,cwd):raise RuntimeError(f'{label} did not prove challenge')
     report=json.loads(prefix.with_suffix('.json').read_text())
     report['lookup_options']={key:bool(os.getenv(key)) for key in
-                             ('MM4CT_NUMERIC_LOOKUPS','MM4CT_MIXED_TABLES','MM4CT_PAIR_ADAPTERS','MM4CT_SCAN_COUNTS','MM4CT_COUNT_MEMBERSHIP', 'MM4CT_GENERIC_MEMBERSHIP', 'MM4CT_SCAN_SORTED','MM4CT_NO_SORTED_VIEWS','MM4CT_SCAN_ORDERED')}
-    report['lookup_options']['MM4CT_BULK_LOOKUPS']=os.getenv('MM4CT_BULK_LOOKUPS', 'auto')
+                             ('UM4CT_NUMERIC_LOOKUPS','UM4CT_MIXED_TABLES','UM4CT_PAIR_ADAPTERS','UM4CT_SCAN_COUNTS','UM4CT_COUNT_MEMBERSHIP', 'UM4CT_GENERIC_MEMBERSHIP', 'UM4CT_SCAN_SORTED','UM4CT_NO_SORTED_VIEWS','UM4CT_SCAN_ORDERED')}
+    report['lookup_options']['UM4CT_BULK_LOOKUPS']=os.getenv('UM4CT_BULK_LOOKUPS', 'auto')
     report.update(name=a.name,direct=a.direct,sparse=a.sparse,indexed_orbits=a.indexed_orbits,balanced_tables=not a.linear_tables,with_encoding=a.with_encoding,commands=commands,
                   binary_sha256=hashlib.sha256(binary.read_bytes()).hexdigest(),
                   input_sha256=hashlib.sha256((out/'structure.input').read_bytes()).hexdigest(),

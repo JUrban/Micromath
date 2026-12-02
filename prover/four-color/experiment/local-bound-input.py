@@ -6,6 +6,9 @@ from pathlib import Path
 HERE=Path(__file__).resolve().parent
 spec=importlib.util.spec_from_file_location('di',HERE/'discharge-input.py');d=importlib.util.module_from_spec(spec);spec.loader.exec_module(d)
 p=d.p
+_host_spec=importlib.util.spec_from_file_location('bound_host',HERE/'host-preparation.py')
+_host=importlib.util.module_from_spec(_host_spec);_host_spec.loader.exec_module(_host)
+_native=_host.load()
 class OpenBranch(ValueError):
     def __init__(self,message,*,box=None,excluded=None):
         super().__init__(message)
@@ -32,6 +35,7 @@ def search(part,sites,bound,full,node_limit=2048,*,match=None,split=None,probe_m
     n=len(part)
     if n<2 or len(sites) not in (1,2) or any(not 0<=j<n for j in sites):raise ValueError('hub/sites')
     targets,sources=tables if tables is not None else (aligned(d.target(full,n),n,sites),aligned(d.source(full,n),n,sites))
+    classifier=_native.bound_tables(targets,sources) if _native is not None else None
     if pivot_strategy not in ('first','terminal'):raise ValueError('unknown pivot strategy')
     nodes=[];memo={};visited=0;boxes=OrderedDict();pivot_probes=0;box_probes=0
     def state(v,excluded):
@@ -42,10 +46,13 @@ def search(part,sites,bound,full,node_limit=2048,*,match=None,split=None,probe_m
         key=tuple(v)
         if key not in boxes:
             box_probes+=1
-            empty=any(p.empty(r) for r in v)
-            contained=set() if empty else {i for i,r in enumerate(targets) if subset(v,r)}
-            possible=() if empty else tuple(i for i,r in enumerate(targets) if not disjoint(v,r))
-            forced=0 if empty else sum(subset(v,r) for r in sources)
+            if classifier is not None:
+                empty,contained,possible,forced=_native.classify(classifier,v)
+            else:
+                empty=any(p.empty(r) for r in v)
+                contained=set() if empty else {i for i,r in enumerate(targets) if subset(v,r)}
+                possible=() if empty else tuple(i for i,r in enumerate(targets) if not disjoint(v,r))
+                forced=0 if empty else sum(subset(v,r) for r in sources)
             boxes[key]=empty,contained,possible,forced
             if len(boxes)>max(1,4*node_limit):boxes.popitem(last=False)
         else:boxes.move_to_end(key)
@@ -120,4 +127,4 @@ def reference_cases(path):
         value,info=search(part,sites,bound,full);cases.append(value);stats.append(info)
     return cases,stats
 
-def write(path,cases):path.write_text('MM4CT-LOCAL-BOUND-1 '+str(len(cases))+'\n'+'\n'.join(p.encode(c) for c in cases)+'\n')
+def write(path,cases):path.write_text('UM4CT-LOCAL-BOUND-1 '+str(len(cases))+'\n'+'\n'.join(p.encode(c) for c in cases)+'\n')

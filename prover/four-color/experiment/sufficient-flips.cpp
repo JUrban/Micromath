@@ -42,7 +42,7 @@ constexpr size_t ruleSharingLimit=262144;
 struct RuleSharing {
     bool owns=false;
     RuleSharing(){
-        const char* control=std::getenv("MM4CT_RULE_SHARING");
+        const char* control=std::getenv("UM4CT_RULE_SHARING");
         if(!proof_share_active()&&(!control||std::string(control)!="0")){
             proof_share_begin_bounded(ruleSharingLimit);owns=true;
         }
@@ -98,10 +98,10 @@ struct SufficientFlips::Impl {
     Impl(DefinitionState*s,FourColorScans*c,FourColorFlips*f,CoverDefinitions*v,Symbol g,DiagramAdmission a,ExtensionInterface* iface)
         :state(s),scans(c),flips(f),covers(v),interfaces(iface),admit(a),good(g){
         nativeOwner=++shared_interfaces.native_owner;
-        if(const char* mode=std::getenv("MM4CT_DIRECT_COVER_CONCAT"))directCoverage=std::string(mode)!="0";
-        if(const char* mode=std::getenv("MM4CT_DIRECT_PRED_CONCAT"))directPredecessors=std::string(mode)!="0";
-        if(const char* mode=std::getenv("MM4CT_DIRECT_SOUND"))directSound=std::string(mode)!="0";
-        if(const char* setting=std::getenv("MM4CT_MODEL_APPLICATION_CACHE")){
+        if(const char* mode=std::getenv("UM4CT_DIRECT_COVER_CONCAT"))directCoverage=std::string(mode)!="0";
+        if(const char* mode=std::getenv("UM4CT_DIRECT_PRED_CONCAT"))directPredecessors=std::string(mode)!="0";
+        if(const char* mode=std::getenv("UM4CT_DIRECT_SOUND"))directSound=std::string(mode)!="0";
+        if(const char* setting=std::getenv("UM4CT_MODEL_APPLICATION_CACHE")){
             char* end;errno=0;unsigned long long limit=std::strtoull(setting,&end,10);
             need(!errno&&*setting&&*setting!='-'&&!*end&&limit<=262144,"model application cache limit (0..262144)");
             modelApplicationLimit=static_cast<size_t>(limit);

@@ -2,7 +2,7 @@
 
 ## Construct wildcard runs directly
 
-`MM4CT_RUN_BOXES=1` constructs runs of two or more `(0,0)` intervals with
+`UM4CT_RUN_BOXES=1` constructs runs of two or more `(0,0)` intervals with
 the existing, ordinarily defined `localUniversalPrefix(n,tail)`. This is an
 alternative constructor encoding of the same input lists, not an equality
 asserted between independently built nodes. It avoids constructing dense runs
@@ -40,7 +40,7 @@ checks that disabling the new constructor preserves the preceding certificate.
 Reports and commands use the same managed 20-second, 1-GiB, 32-MiB limits as
 the other semantic probes; temporary certificates are deleted.
 
-The optional host-only `MM4CT_PROFILE_COORDINATE_SUPPORT=1` diagnostic counts
+The optional host-only `UM4CT_PROFILE_COORDINATE_SUPPORT=1` diagnostic counts
 the support needed separately for each constrained coordinate of an exclusion.
 For bound 4 there are 35 such coordinate obligations: 14 follow from the target
 alone, 21 from the target plus **one** positive branch box, none needs two.
@@ -63,7 +63,7 @@ conversion. Do not restore the rejected general fixed-predicate compiler.
 
 ## Direct Boolean branch guards
 
-`MM4CT_PREDICATE_GUARDS=1` replaces descendant `localStateAllows` guards
+`UM4CT_PREDICATE_GUARDS=1` replaces descendant `localStateAllows` guards
 by actual Boolean conjunctions. The root and final count/map statement stay
 unchanged. A target split is simply `G && fit(T)` / `G && !fit(T)` and a
 prepared Boolean partition equation. Ten fixed mathematical schemas connect
@@ -125,12 +125,12 @@ solely on generation counts (`predicate-cubes-bound4.json`).
 Two further opt-in changes remove repeated interpretation, without changing the
 guarded/map conclusion:
 
-- `MM4CT_INTERVAL_FACTS=1` keeps `localRangeWithin(box,(index,range))` folded.
+- `UM4CT_INTERVAL_FACTS=1` keeps `localRangeWithin(box,(index,range))` folded.
   A symbolic intersection inherits a proved interval consequence from either
   operand; the right rule explicitly checks the left length. If both operands
   are needed, the ordinary, already compiled interval definition is evaluated.
   Two fixed mathematical implications are admitted globally, not per box.
-- `MM4CT_QUIZ_KEYS=1` constructs parent and face key lists once per quiz.
+- `UM4CT_QUIZ_KEYS=1` constructs parent and face key lists once per quiz.
   Subsequent queries count occurrences in those lists, using the existing
   list-count machinery. Parent keys omit the second copy of an equal LR child;
   face keys omit tag-zero questions. Two global count equalities and four
@@ -163,7 +163,7 @@ Reproduction and reports:
 
 ```
 make -j2 build/four-color/guarded-bound-certificate
-MM4CT_INTERVAL_FACTS=1 MM4CT_QUIZ_KEYS=1 \
+UM4CT_INTERVAL_FACTS=1 UM4CT_QUIZ_KEYS=1 \
   python3 tests/test-four-color-guarded-scalar.py
 ```
 
@@ -314,7 +314,7 @@ top-down shared projections reduced its first sample's conflict phase from
 
 ## Checked original-bound integration
 
-`experiment/scalar-bound-proof.cpp`, selected by `MM4CT_SCALAR_BOUNDS=1`, now
+`experiment/scalar-bound-proof.cpp`, selected by `UM4CT_SCALAR_BOUNDS=1`, now
 proves the unchanged degree-10 bounds 5 and 6. It fails explicitly when its
 bounded host grouping proposal finds no supported cover; it never falls back
 to the old search proof. A host partition only selects witnesses. All selected
@@ -430,7 +430,7 @@ The compiler:
 Coordinate splits, shared child DAGs under different guards, empty residuals,
 and explicit failure when a nonnegative upper-only proof cannot close are
 handled. Negative allowances still need the signed backend; this is not full
-catalog coverage. `MM4CT_GUARDED_SCALAR=1` remains opt-in. Root-only `--scalar`
+catalog coverage. `UM4CT_GUARDED_SCALAR=1` remains opt-in. Root-only `--scalar`
 is still cheaper where its single cover suffices.
 
 Matched bound-4 measurements (cold, including preparation and source checks):
@@ -484,7 +484,7 @@ root (bound 0), it reduces leaf work 33,788 -> 26,553; complete cold certificate
 change 2,382,044 -> 2,374,818 generated, 1,619,389 -> 1,615,046 exported, and
 18,847,222 -> 18,784,439 bytes. These comparisons use the same new interval and
 native transport interfaces, changing only the counting strategy. Set
-`MM4CT_FULL_GROUP_SUMS=1` to reproduce the full-count-tree comparison.
+`UM4CT_FULL_GROUP_SUMS=1` to reproduce the full-count-tree comparison.
 
 Checked fixed geometry readbacks now survive evaluator destruction in the
 existing bounded source store. Same-input continuation falls from 91,994 to
@@ -571,7 +571,7 @@ its extra definition and schemas. Reports: `coordinate-root-shared-0-4.json`
 and `root-facts-shared-0-4.json`. Do not repeat this experiment as an untried idea.
 
 Root facts can instead be transported along the shared root-refinement theorem,
-not independently through every branch edge. `MM4CT_ROOT_FACTS=1` retains this
+not independently through every branch edge. `UM4CT_ROOT_FACTS=1` retains this
 change: bound 4 saves 641 generated / 452 exported calls and 9,023 bytes.
 The nine-case suite and corrupt-input checks pass (`root-facts-check.json`).
 
@@ -590,7 +590,7 @@ use `--also-bound` when measuring the certificate for both results.
 
 New opt-in algorithms:
 
-* `MM4CT_SEPARATION_TREES=1`: propose coordinate cuts separating entire groups
+* `UM4CT_SEPARATION_TREES=1`: propose coordinate cuts separating entire groups
   of target boxes. Kernel-checked leaf band implications are combined through
   disjunction; a fixed range-separation interface proves subgroup conflicts.
   Small blocks (at most three members), or groups with no usable cut, retain
@@ -600,18 +600,18 @@ New opt-in algorithms:
   The joint challenge for original roots 0 and 4 improves 2,584,634 -> 2,584,010
   generated, 1,816,888 -> 1,815,302 exported, 24,209,525 -> 24,207,518 bytes
   (`separation-batch-{control,trees}.json`). This is modest, not the full redesign.
-* `MM4CT_BLOCK_PRUNING=1`: `localTableWithin(table,(index,range))` is an ordinary
+* `UM4CT_BLOCK_PRUNING=1`: `localTableWithin(table,(index,range))` is an ordinary
   definition asserting the same coordinate band for every table entry. Three
   fixed constructor equations check it, and one fixed semantic theorem drops
   a whole table subtree when the root interval excludes that band. No count or
   list conversion is needed for each discarded target. Padded reads, empty
   tables/boxes, empty/unbounded intervals, duplicates and unequal widths are
   included in `table-band-regression`.
-* `MM4CT_MODEL_GEOMETRY=1`: retain actual coordinate/band facts only for explicitly
+* `UM4CT_MODEL_GEOMETRY=1`: retain actual coordinate/band facts only for explicitly
   registered original model boxes and table subtrees. Branch intersections and
   residual tables are not registered. The model input set and readback store
   are bounded at 16,384 entries. This is proof reuse, not an identity assumption.
-* `MM4CT_REFLEXIVE_BOXES=1`: when both `localBoxSame` arguments are the same kernel
+* `UM4CT_REFLEXIVE_BOXES=1`: when both `localBoxSame` arguments are the same kernel
   node, apply its fixed reflexivity theorem instead of scanning every coordinate.
   Nonidentical operands still take the ordinary checked path.
 
@@ -669,7 +669,7 @@ The existing band and separation interfaces remain checked groundwork.
 
 ## Free-observation count proofs
 
-`MM4CT_PARAMETRIC_COUNTS=1` keeps observation `Y` free throughout a root proof.
+`UM4CT_PARAMETRIC_COUNTS=1` keeps observation `Y` free throughout a root proof.
 Only final closure instantiates the counterexample witness. Count-expression
 nodes therefore remain identical across roots with the same subexpressions;
 there is no per-root expansion of a previously shared group theorem.
@@ -736,7 +736,7 @@ budget must account for source/catalog sharing and signed bounds explicitly.
 
 ### Root source credit and the next direct consumer
 
-`MM4CT_ROOT_CREDIT=1` proves a lower bound `m` on source contributions at the
+`UM4CT_ROOT_CREDIT=1` proves a lower bound `m` on source contributions at the
 root, then proves the target upper bound `positive + m - negative`. The final
 consumer is the existing `semantic-charge-arithmetic` theorem. It admits no
 new schema and never treats the host's containment checks as evidence. Inputs
@@ -755,7 +755,7 @@ Cold totals: 1,899,878 generated / 631,052 exported / 6,411,990 bytes / 419,917
 slots / 1.39 seconds. Source and target table import cost 108,110 and 25,560;
 root filtering costs 12,285. Source credit costs 5,961, of which 5,598 are the
 two positive subset proofs and 90 are their lower-count closures. Final signed
-arithmetic costs 49. `MM4CT_PROFILE_SOURCE_CREDIT=1` exposes the subset/closure
+arithmetic costs 49. `UM4CT_PROFILE_SOURCE_CREDIT=1` exposes the subset/closure
 split without changing total steps or certificate bytes. Reports:
 `root-credit-negative.json`, `root-credit-containment.json`, `root-credit-routes.json`.
 
@@ -766,7 +766,7 @@ source traversal. Neither trial establishes the full-budget target.
 
 ### Compiled source containment
 
-`MM4CT_SPARSE_SUBSETS=1` prepares a native theorem
+`UM4CT_SPARSE_SUBSETS=1` prepares a native theorem
 `C(X) = localSubset(X, alignedSource)`, where C is the conjunction of the
 source's non-universal `localRangeWithin(X,(index,range))` conditions. The
 source's alignment is materialized once with the existing checked slice law.
@@ -848,7 +848,7 @@ rejected experiment. It is not an available runtime option.
 
 ## Signed counts and direct use of search hints
 
-`MM4CT_SIGNED_COUNTS=1`, with predicate guards, enables a mixed count of
+`UM4CT_SIGNED_COUNTS=1`, with predicate guards, enables a mixed count of
 target-fit indicators and complemented source-fit indicators. If `t` targets
 and `s` sources fit, among `m` selected sources, the same expression throughout
 the proof is `t + (m-s)`. Its bound is `m + positive - negative`. Final closure
@@ -882,7 +882,7 @@ child's hints without changing the state. These are proof-search choices:
 the eventual tally still must prove the original bound from its actual premises.
 No host classification is imported as a theorem. Cycles remain rejected.
 This removes the branch, both transports, and its merge entirely. The control
-option `MM4CT_REPLAY_REDUNDANT_SPLITS=1` restores explicit branches, including
+option `UM4CT_REPLAY_REDUNDANT_SPLITS=1` restores explicit branches, including
 for tests of the impossible-guard conversion.
 
 ### Matched checks
@@ -978,7 +978,7 @@ readbacks. Missing coordinates are universal intervals, so two redundant
 in-range hypotheses are unnecessary. An empty interval on the other side
 still correctly proves disjointness. The ordinary axioms are unchanged; this
 is a revised input-independent mathematical interface whose proof remains
-deferred. `MM4CT_BOUNDED_DISJOINT=1` selects the preceding interface for control.
+deferred. `UM4CT_BOUNDED_DISJOINT=1` selects the preceding interface for control.
 
 Cap 6/bound 4, all cold preparation included:
 2,346,838 → **2,345,652 generated**, 1,595,430 → **1,594,303 exported**,
@@ -1061,7 +1061,7 @@ proof searches. Report: `match-support-diagnostic.json`.
 
 ### Reusable rotation readers (opt-in)
 
-`MM4CT_ALIGNMENT_READERS=1` specializes the existing alignment read equation
+`UM4CT_ALIGNMENT_READERS=1` specializes the existing alignment read equation
 once for `(hub,site,index)`, leaving the source box free. Its actual theorem is
 `read(X,j') = read(align(X,env),j)` (or the proper padded output). Numeric
 index selection is proved from the existing equations, never trusted from the

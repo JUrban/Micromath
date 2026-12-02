@@ -33,19 +33,23 @@ def require_rejection(check, text):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--inputs', type=Path, help='existing cache entry for cf001')
-    parser.add_argument('--degree-inputs', type=Path, help='cache directory containing cf001, cf002 and cf005')
+    parser.add_argument('--degree-inputs', type=Path, help='cache directory containing cf001, cf002, cf003 and cf005')
+    parser.add_argument('--uniform-inputs', type=Path, help='check the uniform cap using the prepared cache for its seven configurations')
     args = parser.parse_args()
     stream, journal = module('stream-check'), module('checkpoint-journal')
     signed = module('bound-options').signed_environment(integrated=True, native_only=True)
     exporter = BASE / 'flip-certificate'
     with tempfile.TemporaryDirectory(prefix='m8-export-', dir=BASE) as temp:
         root = Path(temp)
+        if args.uniform_inputs:
+            uniform_cap(root, exporter, stream, journal, signed, args.uniform_inputs.resolve())
+            return
         if args.inputs:
             inputs = args.inputs.resolve()
         else:
             cache = root / 'inputs'
             subprocess.run([sys.executable, EXPERIMENT / 'diagram-batch.py', '--shared-only',
-                            '--prefix-only', '--configurations', 'cf001', 'cf002', 'cf005', '--input-cache', cache,
+                            '--prefix-only', '--configurations', 'cf001', 'cf002', 'cf003', 'cf005', '--input-cache', cache,
                             '--output', root / 'prepare'], check=True, timeout=90)
             inputs = next(cache.glob('*/cf001'))
         degree_inputs = args.degree_inputs or inputs.parent
@@ -60,7 +64,7 @@ def main():
         real = structural.source_tuple(structural.witnesses(graph))
         mirrored = structural.source_tuple(structural.witnesses(quiz.reflect_graph(graph)))
         reflection = root / 'reflection'
-        reflection.write_text('MM4CT-REFLECTION-1 1\n' + structural.encode((real, mirrored)) + '\n')
+        reflection.write_text('UM4CT-REFLECTION-1 1\n' + structural.encode((real, mirrored)) + '\n')
         subprocess.run([exporter, '--build-exclusion-challenge', structure, challenge, '--reflections', reflection],
                        check=True, env=signed)
         identity = dict(target='configuration-exclusion', fragment='finitary',
@@ -73,10 +77,10 @@ def main():
             output = root / label
             output.mkdir()
             prefix = output / 'proof'
-            env = dict(signed, MM4CT_COLLECT_TEMPORARIES='1',
+            env = dict(signed, UM4CT_COLLECT_TEMPORARIES='1',
                        MICROMATH_PROOF_WINDOW_STEPS='8192', MICROMATH_PROOF_WINDOW_FACTS='4096')
             if stop is not None:
-                env['MM4CT_STOP_AFTER_CHECKPOINT'] = str(stop)
+                env['UM4CT_STOP_AFTER_CHECKPOINT'] = str(stop)
             use_manifest = manifest
             if missing:
                 use_manifest = root / 'no-sources'
@@ -143,11 +147,11 @@ def main():
 
         # A previous stage's offset must fail against the restored recorder state
         # even if the outer journal has already supplied a valid state directory.
-        resume_env = dict(signed, MM4CT_COLLECT_TEMPORARIES='1', MICROMATH_PROOF_WINDOW_STEPS='8192',
-                          MICROMATH_PROOF_WINDOW_FACTS='4096', MM4CT_CHECKPOINT_DIR=str(checkpoint),
-                          MM4CT_RESUME_STATE=str(checkpoint / latest['directory']),
-                          MM4CT_RESUME_STAGE=str(latest['stage']),
-                          MM4CT_RESUME_BYTES=str(json.loads((checkpoint / 'previous.json').read_text())['bytes']))
+        resume_env = dict(signed, UM4CT_COLLECT_TEMPORARIES='1', MICROMATH_PROOF_WINDOW_STEPS='8192',
+                          MICROMATH_PROOF_WINDOW_FACTS='4096', UM4CT_CHECKPOINT_DIR=str(checkpoint),
+                          UM4CT_RESUME_STATE=str(checkpoint / latest['directory']),
+                          UM4CT_RESUME_STAGE=str(latest['stage']),
+                          UM4CT_RESUME_BYTES=str(json.loads((checkpoint / 'previous.json').read_text())['bytes']))
         stale = subprocess.run([exporter, '--batch-exclusions', manifest, root / 'stale', '--raw',
                                 '--challenge', challenge, '--exclusion-fixture', structure,
                                 '--reflections', reflection], env=resume_env, capture_output=True, timeout=90)
@@ -186,10 +190,12 @@ def degree_five(root, exporter, stream, signed, inputs):
     archive = module('proposal-archive')
     plan = archive.load(BASE / 'degree5-archive', 5, presentation)
     assert plan['configuration_sources'] == ['cf001', 'cf002', 'cf005']
+    # cf003 needs a mixed-argument unary bulk child after cf002 is retired.
+    cases = ['cf001', 'cf002', 'cf003', 'cf005']
     manifest.write_text(''.join(' '.join(str(inputs / case / part)
                                        for part in ('witness', 'diagram', 'lrat', 'structure')) + '\n'
-                                for case in plan['configuration_sources']))
-    env = dict(signed, MM4CT_COLLECT_TEMPORARIES='1',
+                                for case in cases))
+    env = dict(signed, UM4CT_COLLECT_TEMPORARIES='1',
                MICROMATH_PROOF_WINDOW_STEPS='65536', MICROMATH_PROOF_WINDOW_FACTS='262144')
     subprocess.run([exporter, '--build-degree-challenge', presentation, challenge], check=True, env=env)
     command = [exporter, '--batch-exclusions', manifest, prefix, '--raw',
@@ -201,15 +207,64 @@ def degree_five(root, exporter, stream, signed, inputs):
         raise
     assert prefix.with_suffix('.umd').read_bytes() == challenge.read_bytes()
     proof = json.loads(prefix.with_suffix('.json').read_text())
-    assert proof['graphs'] == 3 and proof['admissions'] == 0
+    assert proof['graphs'] == len(cases) and proof['admissions'] == 0
     assembly = json.loads(prefix.with_suffix('.assembly.json').read_text())
-    assert assembly['catalog_sources'] == 3 and assembly['fixed_assumptions'] == 0
+    assert assembly['catalog_sources'] == len(cases) and assembly['fixed_assumptions'] == 0
     assert not (output / 'proof.presentation.assumptions').read_text()
     closure = json.loads((output / 'proof.presentation.exclusions.json').read_text())
     assert closure['queries'] >= 3
     result.update(producer=proof, assembly=assembly, closure=closure)
     print('Finitary degree 5 checked from three live configuration exclusions.')
     return result
+
+
+def uniform_cap(root, exporter, stream, journal, signed, inputs):
+    source = module('source-bound-input')
+    cases, search = source.cases(BASE / 'reference/configurations.v')
+    names = {name for row in search for name in row['source_configs']}
+    configurations = sorted({name.split('/')[0] for name in names})
+    mirrors = {name.split('/')[0] for name in names if name.endswith('/mirror')}
+    assert configurations == ['cf001', 'cf003', 'cf006', 'cf009', 'cf025', 'cf139', 'cf182']
+    assert mirrors == {'cf006'}
+    uniform, manifest, reflection, challenge = (root / name for name in ('uniform', 'manifest', 'reflection', 'clean.umd'))
+    source.write_uniform(uniform, source.g.p.tup(5, 9, 5, cases))
+    manifest.write_text(''.join(' '.join(str(inputs / name / part) for part in ('witness', 'diagram', 'lrat', 'structure')) + '\n'
+                                for name in configurations))
+    structural, quiz = module('structure-input'), module('quiz-input')
+    _, program, indices = next(row for row in structural.source.inputs.read_catalog(BASE / 'reference/configurations.v')
+                               if row[0] == 'cf006')
+    graph = structural.source.maps.configuration(program, indices, with_map=True)
+    original = structural.source_tuple(structural.witnesses(graph))
+    mirrored = structural.source_tuple(structural.witnesses(quiz.reflect_graph(graph)))
+    reflection.write_text('UM4CT-REFLECTION-1 1\n' + structural.encode((original, mirrored)) + '\n')
+    env = dict(signed, UM4CT_COLLECT_TEMPORARIES='1', MICROMATH_PROOF_WINDOW_STEPS='65536',
+               MICROMATH_PROOF_WINDOW_FACTS='262144')
+    subprocess.run([exporter, '--build-uniform-challenge', uniform, challenge], check=True, env=env)
+    identity = dict(target='uniform-fixture', fragment='finitary', challenge_sha256=journal.digest(challenge),
+                    producer_sha256=journal.digest(exporter))
+    checkpoint = root / 'journal'
+
+    def run(label, *, resume=False):
+        output = root / label
+        output.mkdir()
+        prefix = output / 'proof'
+        command = [exporter, '--batch-exclusions', manifest, prefix, '--raw', '--challenge', challenge,
+                   '--uniform-fixture', uniform, '--reflections', reflection]
+        result = stream.run(command, prefix, output, 2500, 180, checkpoint_dir=checkpoint,
+                            resume=resume, identity=identity,
+                            env=env if resume else dict(env, UM4CT_STOP_AFTER_CHECKPOINT='2'))
+        assert prefix.with_suffix('.umd').read_bytes() == challenge.read_bytes()
+        result.update(producer=json.loads(prefix.with_suffix('.json').read_text()),
+                      closure=json.loads((output / 'proof.uniform.exclusions.json').read_text()))
+        return result
+
+    require_rejection(lambda: run('stop-after-reflection'), 'batch failed (75)')
+    result = run('resume-uniform', resume=True)
+    assert result['resumed_stage'] == 2 and result['producer']['admissions'] == 0
+    assert result['closure']['queries'] == 8
+    assert json.loads((checkpoint / 'latest.json').read_text())['stage'] == 3
+    (BASE / 'm8-uniform-checks.json').write_text(json.dumps(result, indent=2) + '\n')
+    print('Finitary uniform cap checked with both C checkers after restarting at stage 2.')
 
 
 if __name__ == '__main__':

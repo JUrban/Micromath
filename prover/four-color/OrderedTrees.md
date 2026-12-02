@@ -89,7 +89,7 @@ now use **129 / 161** fixed schemas, versus 89 / 121 before this extension.
 The 40 added schemas cover orders, summaries, intersection constructors and
 transport, and projected-key counts. The mathematical proofs remain outstanding.
 
-`MM4CT_SCAN_ORDERED=1` selects the previous execution path while keeping exactly
+`UM4CT_SCAN_ORDERED=1` selects the previous execution path while keeping exactly
 the same definitions, compiled vocabulary, schema inventory and challenge dump.
 It does not disable the earlier numeric sorted-count or containment optimizations.
 

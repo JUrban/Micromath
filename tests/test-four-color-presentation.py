@@ -64,7 +64,7 @@ with tempfile.TemporaryDirectory(prefix='presentation-test-',dir=BASE) as tmp:
             command=[BASE/'presentation-certificate']+BACKEND+['--raw',d/'input',prefix]
             if not LEGACY:
                 base_stats=json.loads(prefix.with_suffix('.direct.json').read_text())
-                for option in ('MM4CT_VERIFY_CACHE_TRIM','MM4CT_FULL_CACHE_TRIM'):
+                for option in ('UM4CT_VERIFY_CACHE_TRIM','UM4CT_FULL_CACHE_TRIM'):
                     run(command,env=dict(os.environ,**{option:'1'}))
                     measured=json.loads(prefix.with_suffix('.json').read_text())
                     stats=json.loads(prefix.with_suffix('.direct.json').read_text())
@@ -74,15 +74,15 @@ with tempfile.TemporaryDirectory(prefix='presentation-test-',dir=BASE) as tmp:
                     header,values=prefix.with_suffix('.cache-trim.tsv').read_text().splitlines()
                     scans=dict(zip(header.split('\t'),map(int,values.split('\t'))))
                     assert scans['full_scans']>0
-                    assert (scans['incremental_scans']==0)==(option=='MM4CT_FULL_CACHE_TRIM')
+                    assert (scans['incremental_scans']==0)==(option=='UM4CT_FULL_CACHE_TRIM')
                     assert b'challenge proven' in run([ROOT/'check-solution',prefix.with_suffix('.umd'),prefix.with_suffix('.ump')])
                     shutil.copyfile(prefix.with_suffix('.umd'),d/'challenge.umd')
                     with prefix.with_suffix('.ump').open('rb') as proof:
                         assert b'challenge proven' in run([BASE/'independent-check'],stdin=proof,cwd=d)
-            env=dict(os.environ,MM4CT_KERNEL_CALL_BUDGET='100000000')
+            env=dict(os.environ,UM4CT_KERNEL_CALL_BUDGET='100000000')
             run(command,env=env)
             assert prefix.with_suffix('.ump').read_bytes()==certificate
-            env['MM4CT_KERNEL_CALL_BUDGET']='1'
+            env['UM4CT_KERNEL_CALL_BUDGET']='1'
             stopped=subprocess.run(list(map(str,command)),capture_output=True,
                 timeout=30,preexec_fn=limits,env=env)
             assert stopped.returncode and b'Proof budget exhausted' in stopped.stderr
@@ -90,7 +90,7 @@ with tempfile.TemporaryDirectory(prefix='presentation-test-',dir=BASE) as tmp:
                 str(prefix.with_suffix('.ump'))],capture_output=True,timeout=30,preexec_fn=limits)
             assert b'challenge proven' not in rejected.stdout and rejected.returncode
             for invalid in ('0','-1','1oops','18446744073709551616'):
-                env['MM4CT_KERNEL_CALL_BUDGET']=invalid
+                env['UM4CT_KERNEL_CALL_BUDGET']=invalid
                 stopped=subprocess.run([str(BASE/'presentation-certificate')],capture_output=True,
                     timeout=30,preexec_fn=limits,env=env)
                 assert stopped.returncode and b'must be a positive integer' in stopped.stderr

@@ -27,7 +27,7 @@ def verify(d,cubes,groups):
     source=d/'input';prefix=d/'result'
     def write(pairs,groups):
         with source.open('w') as f:
-            f.write(f'MM4CT-COUNT-GROUPS-1 {len(cubes)} {len(pairs)} {len(groups)}\n')
+            f.write(f'UM4CT-COUNT-GROUPS-1 {len(cubes)} {len(pairs)} {len(groups)}\n')
             for cube in cubes:f.write(str(len(cube))+' '+' '.join(map(str,cube))+'\n')
             for row in pairs:f.write(' '.join(map(str,row))+'\n')
             for group in groups:f.write(str(len(group))+' '+' '.join(map(str,group))+'\n')

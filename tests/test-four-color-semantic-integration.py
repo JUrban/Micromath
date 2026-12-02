@@ -24,11 +24,11 @@ audit=load('certificate-imports')
 
 def main():
     env=options.signed_environment(integrated=True,native_only=True)
-    memory=int(env.get('MM4CT_PROOF_MEMORY_MIB','2800'))
-    seconds=int(env.get('MM4CT_PROOF_SECONDS','180'))
-    assert options.signed_environment({'MM4CT_PROOF_SECONDS':'3','MM4CT_SCALAR_BOUNDS':'1'})['MM4CT_PROOF_SECONDS']=='3'
-    assert 'MM4CT_SCALAR_BOUNDS' not in options.signed_environment({'MM4CT_SCALAR_BOUNDS':'1'})
-    assert options.signed_environment({'MM4CT_WORKSPACE_MIB':'32768','MM4CT_COLLECT_TEMPORARIES':'1'})['MM4CT_WORKSPACE_MIB']=='32768'
+    memory=int(env.get('UM4CT_PROOF_MEMORY_MIB','2800'))
+    seconds=int(env.get('UM4CT_PROOF_SECONDS','180'))
+    assert options.signed_environment({'UM4CT_PROOF_SECONDS':'3','UM4CT_SCALAR_BOUNDS':'1'})['UM4CT_PROOF_SECONDS']=='3'
+    assert 'UM4CT_SCALAR_BOUNDS' not in options.signed_environment({'UM4CT_SCALAR_BOUNDS':'1'})
+    assert options.signed_environment({'UM4CT_WORKSPACE_MIB':'32768','UM4CT_COLLECT_TEMPORARIES':'1'})['UM4CT_WORKSPACE_MIB']=='32768'
     rows=[]
 
     def limits():

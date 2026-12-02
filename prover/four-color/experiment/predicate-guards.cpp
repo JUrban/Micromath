@@ -58,7 +58,7 @@ std::vector<GroundEquation> predicate_guard_equations(DefinitionState*s){
  implies("predicate-exclusion-zero",B(B(z.fits(box,Y),N(z.fits(third,Y))),condition),z.zero(other,Y));
  Symbol v=H(X),e=T(X),both=B(z.fits(v,Y),N(z.fits(e,Y)));
  when("predicate-subset-impossible",both,boolean.False,A(z.sub,v,e));
- if(std::getenv("MM4CT_SIGNED_COUNTS")){
+ if(std::getenv("UM4CT_SIGNED_COUNTS")){
   Symbol fit=z.fits(v,Y),missing=A(z.upper,R(N(z.fits(e,Y))),boolean.False);
   implies("predicate-source-missing-zero",B(fit,A(z.sub,v,e)),missing);
  }
@@ -184,7 +184,7 @@ struct PredicateGuards::Impl {
   Theorem t;
   if(st==root){theory_require(wanted==box(root),"missing root positive predicate");t=native(apply("predicate-root-positive",root,obs),guard(root),z.fits(wanted,obs));}
   else{auto e=edges.at(st);if(!e.negative&&e.box==wanted)t=literal(st);
-   else if(std::getenv("MM4CT_ROOT_FACTS")&&wanted==box(root))t=transport(refinement(st,root),positive(root,wanted));
+   else if(std::getenv("UM4CT_ROOT_FACTS")&&wanted==box(root))t=transport(refinement(st,root),positive(root,wanted));
    else t=inherit(st,positive(e.parent,wanted));}
   return positives[key]=own(t);
  }
@@ -199,7 +199,7 @@ struct PredicateGuards::Impl {
    t=native(apply("predicate-root-negative",P(root,P(wanted,index)),obs,{w,lift_true(guard(root))}),guard(root),N(z.fits(wanted,obs)));
    ground_check_note_cost(p,"predicate-negative-root-close",record_proof_input_steps()-begin);
   }else{auto e=edges.at(st);if(e.negative&&e.box==wanted)t=literal(st);
-   else if(std::getenv("MM4CT_ROOT_FACTS")&&root_exclusions.count(wanted))t=transport(refinement(st,root),negative(root,wanted));
+   else if(std::getenv("UM4CT_ROOT_FACTS")&&root_exclusions.count(wanted))t=transport(refinement(st,root),negative(root,wanted));
    else {Theorem previous=negative(e.parent,wanted);uint64_t begin=record_proof_input_steps();t=inherit(st,previous);
     ground_check_note_cost(p,"predicate-negative-inherit",record_proof_input_steps()-begin);}}
   return negatives[key]=own(t);
@@ -227,7 +227,7 @@ struct PredicateGuards::Impl {
   ground_check_note_cost(p,"predicate-target-split",record_proof_input_steps()-start);return t;
  }
  std::pair<Symbol,Theorem> supported_box(Symbol st,Symbol target,Symbol excluded){
-  if(std::getenv("MM4CT_FULL_PREDICATE_SUPPORT"))return {box(st),positive_box(st)};
+  if(std::getenv("UM4CT_FULL_PREDICATE_SUPPORT"))return {box(st),positive_box(st)};
   std::vector<Symbol> candidates;
   for(Symbol s=st;s!=root;){auto e=edges.at(s);if(!e.negative)candidates.push_back(e.box);s=e.parent;}
   candidates.push_back(box(root));std::reverse(candidates.begin(),candidates.end());

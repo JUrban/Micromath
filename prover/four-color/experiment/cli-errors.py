@@ -26,7 +26,7 @@ def main(callback):
     except ReportedFailure:
         raise SystemExit(1) from None
     except Exception as error:
-        if os.environ.get('MM4CT_DEBUG') == '1':
+        if os.environ.get('UM4CT_DEBUG') == '1':
             raise
         # Detailed tracebacks can contain enormous argv lists. Keep them out of
         # the terminal, but retain one in an existing run directory for debugging.
@@ -63,5 +63,5 @@ def main(callback):
         if saved:
             print(f'Details: {saved}', file=sys.stderr)
         else:
-            print('Set MM4CT_DEBUG=1 for a Python traceback.', file=sys.stderr)
+            print('Set UM4CT_DEBUG=1 for a Python traceback.', file=sys.stderr)
         raise SystemExit(1) from None

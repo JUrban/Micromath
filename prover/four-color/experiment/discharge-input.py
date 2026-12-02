@@ -130,7 +130,7 @@ def cases(path):
             for r in rs[:3]:out.append(case(5,r,rs,classify(r,rs)))
     return out
 
-def write(path,cases):path.write_text('MM4CT-DISCHARGE-1 '+str(len(cases))+'\n'+'\n'.join(p.encode(c) for c in cases)+'\n')
+def write(path,cases):path.write_text('UM4CT-DISCHARGE-1 '+str(len(cases))+'\n'+'\n'.join(p.encode(c) for c in cases)+'\n')
 
 
 def load_catalog(path):

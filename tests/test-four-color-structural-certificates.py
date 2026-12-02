@@ -11,7 +11,7 @@ import sys
 
 ROOT=Path(__file__).resolve().parents[1]
 BASE=ROOT/'build/four-color'
-BINARY=Path(os.environ.get('MM4CT_TEST_BINARY', str(BASE/'structure-certificate')))
+BINARY=Path(os.environ.get('UM4CT_TEST_BINARY', str(BASE/'structure-certificate')))
 indexed='--indexed-orbits' in sys.argv
 sparse='--sparse' in sys.argv or indexed
 options=['--indexed-orbits'] if indexed else ['--sparse'] if sparse else ['--direct'] if '--direct' in sys.argv else []
@@ -49,7 +49,7 @@ with tempfile.TemporaryDirectory(prefix='structure-replay-',dir=BASE) as tmp:
     if options:
         # Comparison switches change proof execution, not the challenge prefix.
         expected = (d/'case.umd').read_bytes()
-        for flag in ('MM4CT_COUNT_MEMBERSHIP', 'MM4CT_SCAN_ORDERED'):
+        for flag in ('UM4CT_COUNT_MEMBERSHIP', 'UM4CT_SCAN_ORDERED'):
             env = os.environ.copy(); env[flag] = '1'
             run([BINARY, path, d/'count-baseline'] + options, env=env)
             assert (d/'count-baseline.umd').read_bytes() == expected

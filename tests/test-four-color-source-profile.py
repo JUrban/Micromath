@@ -23,8 +23,8 @@ def main():
             'PARAMETRIC_COUNTS ROOT_CREDIT SPARSE_SUBSETS SIGNED_COUNTS '
             'GUARDED_SCALAR FACE_RADIUS ALIGNMENT_READERS FUSED_PRUNING '
             'PROFILE_DIRECT PROFILE_ROUTING').split()):
-        env['MM4CT_'+name] = '1'
-    env['MM4CT_KERNEL_CALL_BUDGET'] = '6000000'
+        env['UM4CT_'+name] = '1'
+    env['UM4CT_KERNEL_CALL_BUDGET'] = '6000000'
     cases = [catalog.read(n) for n in ('scalar-degree7-branch-credit.txt',
                                      'scalar-degree7-table-second.txt')]
     report = {}
@@ -32,8 +32,8 @@ def main():
         d = Path(tmp)
         probe.gb.write(d/'input', cases)
         for label in ('control', 'parts'):
-            env.pop('MM4CT_PROFILE_SOURCE_PARTS', None)
-            if label == 'parts': env['MM4CT_PROFILE_SOURCE_PARTS'] = '1'
+            env.pop('UM4CT_PROFILE_SOURCE_PARTS', None)
+            if label == 'parts': env['UM4CT_PROFILE_SOURCE_PARTS'] = '1'
             prefix = d/label
             probe.run([BASE/'guarded-bound-certificate', '--semantic', '--indexed-sources', d/'input', prefix], env=env)
             dump, proof = prefix.with_suffix('.umd'), prefix.with_suffix('.ump')

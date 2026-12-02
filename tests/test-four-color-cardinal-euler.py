@@ -25,8 +25,8 @@ def main():
             'PARAMETRIC_COUNTS ROOT_CREDIT SPARSE_SUBSETS SIGNED_COUNTS '
             'GUARDED_SCALAR FACE_RADIUS ALIGNMENT_READERS FUSED_PRUNING '
             'PROFILE_DIRECT PROFILE_ROUTING').split()):
-        env['MM4CT_'+name] = '1'
-    env['MM4CT_KERNEL_CALL_BUDGET'] = '6000000'
+        env['UM4CT_'+name] = '1'
+    env['UM4CT_KERNEL_CALL_BUDGET'] = '6000000'
     first = catalog.read('scalar-degree7-branch-credit.txt')
     second = catalog.read('scalar-degree7-table-second.txt')
     reports = {}
@@ -58,9 +58,9 @@ def main():
         command = [BASE/'guarded-bound-certificate', '--semantic', '--indexed-sources']
         for name, cases in (('single', [first]), ('two', [first, second])):
             probe.gb.write(d/'input', cases)
-            env['MM4CT_CARDINAL_EULER'] = '0'
+            env['UM4CT_CARDINAL_EULER'] = '0'
             before = check('count-'+name, command)
-            env['MM4CT_CARDINAL_EULER'] = '1'
+            env['UM4CT_CARDINAL_EULER'] = '1'
             after = check('cardinal-'+name, command)
             before_calls=before['generated']-before['schema_preparation']
             after_calls=after['generated']-after['schema_preparation']
@@ -68,12 +68,12 @@ def main():
             assert before['euler_count_rows'] > 0 and after['euler_count_rows'] == 0
             assert after['admissions'] == before['admissions']
             assert after['proved_schemas'] == before['proved_schemas'] + 1
-        del env['MM4CT_CARDINAL_EULER']
+        del env['UM4CT_CARDINAL_EULER']
         probe.gb.write(d/'input', [first])
         default = check('default-single', command)
         for key in ('generated', 'exported', 'bytes'):
             assert default[key] == reports['cardinal-single'][key]
-        env['MM4CT_CARDINAL_EULER'] = '1'
+        env['UM4CT_CARDINAL_EULER'] = '1'
         probe.gb.write(d/'prime', [first])
         probe.gb.write(d/'input', [second])
         check('new-evaluator', [*command, '--reuse-bound', d/'prime'])
@@ -107,7 +107,7 @@ def main():
         for bad in (bad_reps, bad_ring, bad_positions):
             source.write(d/'bad', bad)
             for enabled in ('0', '1'):
-                env['MM4CT_CARDINAL_EULER'] = enabled
+                env['UM4CT_CARDINAL_EULER'] = enabled
                 rejected = subprocess.run([BASE/'structure-certificate', d/'bad', d/'rejected',
                     '--indexed-orbits'], env=env, capture_output=True, timeout=orbit.SECONDS, preexec_fn=orbit.limits)
                 assert rejected.returncode and b'certificate rejected' in rejected.stderr

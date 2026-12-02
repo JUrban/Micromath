@@ -25,7 +25,7 @@ struct PaletteCompiler::Impl {
  std::vector<Theorem> owned,rows;
  uint64_t prep=0,calls=0;
  PaletteCompilationStats compilation;
- bool compile=!std::getenv("MM4CT_PALETTE_COMPILE")||std::string(std::getenv("MM4CT_PALETTE_COMPILE"))!="0";
+ bool compile=!std::getenv("UM4CT_PALETTE_COMPILE")||std::string(std::getenv("UM4CT_PALETTE_COMPILE"))!="0";
  Theorem keep(Theorem t){t=theory_retain(t);owned.push_back(t);return t;}
  Theorem query(Symbol f,Symbol a,Symbol b){return structure_color_query(structure,f,a,b);}
  Symbol number(unsigned n){return structure_color_number(structure,n);}

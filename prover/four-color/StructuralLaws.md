@@ -2449,7 +2449,7 @@ The nine conditional interfaces are eight bulk specializations and right
 sorted-view intersection. The isolated 29-equation query suite now has no
 experimental assumptions.
 
-Added optional `MM4CT_PROFILE_SCHEMAS=1`, which writes
+Added optional `UM4CT_PROFILE_SCHEMAS=1`, which writes
 `PREFIX.schema-profile.log` for fixed preparation. It exposed accidental
 unfolding in the empty-right helper: keeping comparison/list operations folded
 reduced its own calls from **85,728 to 2,782**. The full transitivity preparation

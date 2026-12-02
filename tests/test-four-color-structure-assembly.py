@@ -48,7 +48,7 @@ with tempfile.TemporaryDirectory(prefix='structure-assembly-',dir=BASE) as temp:
         command=[BASE/'flip-certificate',witness,prefix,'--edge-traces','--tail-sharing','--adaptive-blocks','--cache','256','--count-cache','256','--diagram',bundle,'--lrat',lrat]
         baseline=None
         for assembled,semantic,exclude in ((False,False,False),(True,False,False),(True,True,False),(True,True,True)):
-            env=dict(os.environ,MM4CT_COLOR_SPARSE='1',MICROMATH_DIAGRAM_SEMANTIC=str(int(semantic)),MICROMATH_DIAGRAM_EXCLUSION=str(int(exclude)),MICROMATH_DIAGRAM_BOUND='',MICROMATH_DIAGRAM_REFLECTION='')
+            env=dict(os.environ,UM4CT_COLOR_SPARSE='1',MICROMATH_DIAGRAM_SEMANTIC=str(int(semantic)),MICROMATH_DIAGRAM_EXCLUSION=str(int(exclude)),MICROMATH_DIAGRAM_BOUND='',MICROMATH_DIAGRAM_REFLECTION='')
             run(command+(['--structure',structure] if assembled else []),env=env)
             assert b'challenge proven' in run([ROOT/'check-solution',prefix.with_suffix('.umd'),prefix.with_suffix('.ump')]).stdout
             link=d/'challenge.umd';link.unlink(missing_ok=True);link.symlink_to(prefix.with_suffix('.umd'))
@@ -87,9 +87,9 @@ with tempfile.TemporaryDirectory(prefix='structure-assembly-',dir=BASE) as temp:
         reflection=d/'reflection';base=source.witnesses(graph)
         mirror=source.witnesses(quiz.reflect_graph(graph))
         def write_reflection(a,b):
-            reflection.write_text('MM4CT-REFLECTION-1 1\n'+source.encode((quiz.tup(*a),quiz.tup(*b)))+'\n')
+            reflection.write_text('UM4CT-REFLECTION-1 1\n'+source.encode((quiz.tup(*a),quiz.tup(*b)))+'\n')
         write_reflection(base,mirror)
-        reflection_env=dict(env,MICROMATH_DIAGRAM_REFLECTION=str(reflection),MM4CT_TEST_CATALOG='1')
+        reflection_env=dict(env,MICROMATH_DIAGRAM_REFLECTION=str(reflection),UM4CT_TEST_CATALOG='1')
         run(command+['--structure',structure],env=reflection_env)
         assert b'challenge proven' in run([ROOT/'check-solution',prefix.with_suffix('.umd'),prefix.with_suffix('.ump')]).stdout
         with prefix.with_suffix('.ump').open('rb') as proof:
@@ -126,7 +126,7 @@ with tempfile.TemporaryDirectory(prefix='structure-assembly-',dir=BASE) as temp:
         # Consume the live exclusion in a real guarded discharging bound.
         # cf001 supplies the exact source; cf004 must not substitute for it.
         bound_input=d/'bound';bound.write(bound_input,[bound.first_case()[0]])
-        bound_env=dict(env,MICROMATH_DIAGRAM_BOUND=str(bound_input),MM4CT_TEST_CATALOG='1')
+        bound_env=dict(env,MICROMATH_DIAGRAM_BOUND=str(bound_input),UM4CT_TEST_CATALOG='1')
         r=subprocess.run(list(map(str,command+['--structure',structure])),capture_output=True,timeout=45,env=bound_env)
         if name=='cf001':
             assert not r.returncode,r.stderr[-5000:]

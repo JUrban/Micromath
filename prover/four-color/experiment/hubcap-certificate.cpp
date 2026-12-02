@@ -17,7 +17,7 @@ extern "C" {
 }
 int main(int argc,char**argv){try{
  if(argc!=3){std::cerr<<"Usage: hubcap-certificate INPUT PREFIX\n";return 2;}
- static const GroundCheckFamily family={"hubcap","MM4CT-HUBCAP-1",HC_OPS,HC_CHECK,HC_CONCLUSION,four_color_hubcap_require,four_color_hubcap_name,four_color_hubcap_fold};
+ static const GroundCheckFamily family={"hubcap","UM4CT-HUBCAP-1",HC_OPS,HC_CHECK,HC_CONCLUSION,four_color_hubcap_require,four_color_hubcap_name,four_color_hubcap_fold};
  if(!init())throw std::runtime_error("kernel initialization");
  axioms_init();TheoremMetadata metadata{};
  size_t n;const AxiomIdentifier*ids=axiom_identifiers(&n);

@@ -22,8 +22,8 @@ def main():
             'RUN_BOXES ROOT_FACTS BLOCK_PRUNING MODEL_GEOMETRY REFLEXIVE_BOXES '
             'PARAMETRIC_COUNTS ROOT_CREDIT SPARSE_SUBSETS SIGNED_COUNTS '
             'GUARDED_SCALAR FACE_RADIUS ALIGNMENT_READERS FUSED_PRUNING').split()):
-        env['MM4CT_'+name] = '1'
-    env['MM4CT_KERNEL_CALL_BUDGET'] = '6000000'
+        env['UM4CT_'+name] = '1'
+    env['UM4CT_KERNEL_CALL_BUDGET'] = '6000000'
     first = catalog.read('scalar-degree7-branch-credit.txt')
     second = catalog.read('scalar-degree7-table-second.txt')
     reports = {}
@@ -53,22 +53,22 @@ def main():
             (BASE/'balanced-catalog-regression.json').write_text(json.dumps(reports, indent=2)+'\n')
             return result
         for mode in ('control', 'balanced'):
-            if mode == 'balanced': env['MM4CT_BALANCED_CATALOG'] = '1'
-            else: env['MM4CT_BALANCED_CATALOG'] = '0'
+            if mode == 'balanced': env['UM4CT_BALANCED_CATALOG'] = '1'
+            else: env['UM4CT_BALANCED_CATALOG'] = '0'
             check(mode+'-single', [first])
             check(mode+'-two', [first, second])
         for n in ('single', 'two'):
             for metric in ('generated', 'exported', 'bytes'):
                 assert reports['balanced-'+n][metric] < reports['control-'+n][metric]
             assert reports['balanced-'+n]['components']['catalog-balance-preparation'][0] == 1
-        env.pop('MM4CT_BALANCED_CATALOG')
+        env.pop('UM4CT_BALANCED_CATALOG')
         default = check('default', [first])
         for metric in ('generated', 'exported', 'bytes'):
             assert default[metric] == reports['balanced-single'][metric]
         check('new-evaluator', [second], first)
-        env['MM4CT_VERIFY_CATALOG'] = '1'
+        env['UM4CT_VERIFY_CATALOG'] = '1'
         check('reference-fold', [first])
-        del env['MM4CT_VERIFY_CATALOG']
+        del env['UM4CT_VERIFY_CATALOG']
         fields = probe.gb.qm.fields(first[0])
         fields[4] += 1
         probe.gb.write(d/'bad', [(probe.gb.p.tup(*fields), first[1])])

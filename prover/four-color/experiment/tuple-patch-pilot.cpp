@@ -1,7 +1,7 @@
 /* Pair-tree transport pilot, NOT a graph-invariant or 4CT proof.
  * Raw pair mode has no new admissions. Numbered mode explicitly supplies
  * the same 23 fixed table/arithmetic background rules as StructureProof.
- * Input: MM4CT-TUPLE-PATCH-1, record count; each record is
+ * Input: UM4CT-TUPLE-PATCH-1, record count; each record is
  * R depth [2^depth source values] index expectedValue, or
  * W depth [source values] count [index value]* [2^depth expected values].
  * P depth [source] length index expected reads a logical prefix (numbered).
@@ -67,7 +67,7 @@ int main(int argc,char**argv){try{
   else need(false,"unknown option");
  }
  std::ifstream in(argv[1]);need(bool(in),"cannot open tuple input");std::string magic;in>>magic;
- need(magic=="MM4CT-TUPLE-PATCH-1","wrong tuple input header");
+ need(magic=="UM4CT-TUPLE-PATCH-1","wrong tuple input header");
  unsigned count=integer(in);need(count&&count<=8192,"tuple record count");
  need(init(),"kernel init");axioms_init();TheoremMetadata metadata{};
  size_t n;const AxiomIdentifier*ids=axiom_identifiers(&n);

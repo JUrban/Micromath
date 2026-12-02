@@ -8,7 +8,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / 'build/four-color'
-WHEEL = '''MMFLIP1 4 3
+WHEEL = '''UMFLIP1 4 3
 0102 0 0 0 0 0
 0121 0 0 0 0 0
 0123 1 1 2 2 2

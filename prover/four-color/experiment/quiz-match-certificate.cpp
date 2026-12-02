@@ -19,7 +19,7 @@ int main(int argc,char**argv){try{
  bool direct=true;
  if(argc>1&&(std::string(argv[1])=="--direct"||std::string(argv[1])=="--legacy")){direct=std::string(argv[1])!="--legacy";--argc;++argv;}
  if(argc!=3){std::cerr<<"Usage: quiz-match-certificate [--legacy|--direct] INPUT PREFIX\n";return 2;}
- GroundCheckFamily family={"quiz-match","MM4CT-QUIZ-MATCH-1",QM_OPS,QM_CHECK,QM_CHECK,four_color_quiz_match_require,four_color_quiz_match_name,four_color_quiz_match_fold};
+ GroundCheckFamily family={"quiz-match","UM4CT-QUIZ-MATCH-1",QM_OPS,QM_CHECK,QM_CHECK,four_color_quiz_match_require,four_color_quiz_match_name,four_color_quiz_match_fold};
  family.source_check=QZ_CHECK;family.source_local=QZ_LOCAL;
  const char*input=argv[1];const char*output=argv[2];
  if(!init())throw std::runtime_error("kernel initialization");

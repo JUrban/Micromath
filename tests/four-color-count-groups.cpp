@@ -28,7 +28,7 @@ int main(int argc,char**argv){
  prover_library_attach(&metadata);DefinitionState*s=prover_definitions_begin(&metadata);
  fourcolor::CubeFacts cubes;
  std::ifstream input(argv[1]);std::string header;unsigned n,m,g;
- input>>header>>n>>m>>g;theory_require(input&&header=="MM4CT-COUNT-GROUPS-1"&&n&&n<=1024&&m<=16384&&g&&g<=1024,"count group header");
+ input>>header>>n>>m>>g;theory_require(input&&header=="UM4CT-COUNT-GROUPS-1"&&n&&n<=1024&&m<=16384&&g&&g<=1024,"count group header");
  std::map<int,Symbol> atoms;auto atom=[&](int i){auto it=atoms.find(i);if(it!=atoms.end())return it->second;
   theory_require(i>0&&i<=4096,"group variable range");Symbol v=X;for(unsigned j=unsigned(i);j>1;j>>=1)v=unary((j&1)?boolean.P1:boolean.P0,v);
   v=unary(boolean.P1,v);atoms[i]=v;return v;};

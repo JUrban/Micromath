@@ -186,14 +186,14 @@ row-local applications are discarded. Concrete table/view equations are kept
 once per table. Element lookup and box-comparison memo tables are retained while
 small, then cleared at safe block boundaries above 65,536 entries; none of those
 entries is a missing mathematical premise. This prevents large root replays
-from retaining millions of single-use facts. `MM4CT_TRACE_COMPONENTS=1` reports
+from retaining millions of single-use facts. `UM4CT_TRACE_COMPONENTS=1` reports
 phase progress and retained-operation counts without adding proof steps. It also
 separates each fold block's generated calls and CPU time in evaluation, scratch
 cleanup and cache trimming. The trace-enabled degree-5 run is byte-identical to
 its trace-disabled control (`phase-timing-comparison.json`).
 
 For a bounded diagnostic of the standalone presentation exporter, set
-`MM4CT_KERNEL_CALL_BUDGET` to a positive decimal count. Exhaustion exits with a
+`UM4CT_KERNEL_CALL_BUDGET` to a positive decimal count. Exhaustion exits with a
 budget diagnostic; the resulting stream is incomplete and must not be treated
 as a certificate. The limit starts at recording, excluding input preparation.
 Tests check byte identity below the limit, rejection of the interrupted stream,
@@ -301,7 +301,7 @@ computations in an unconditional proof.
 To test a complete presentation independently of the coloring cost, use:
 
 ```sh
-MM4CT_PROOF_MEMORY_MIB=1536 MM4CT_PROOF_SECONDS=1800 \
+UM4CT_PROOF_MEMORY_MIB=1536 UM4CT_PROOF_SECONDS=1800 \
 python3 prover/four-color/experiment/presentation-replay.py \
   --degree 6 --from-plan build/four-color/degree6-archive --pipe \
   --output build/four-color/degree6-presentation-NEW
@@ -326,7 +326,7 @@ The resulting profile exposed repeated normalized-index count applications.
 The direct backend now retains a bounded set of completed count theorems at
 row checkpoints, alongside the existing bounded table/box queries. This adds
 no mathematical assumptions. On the first actual degree-10 hubcap, identical
-input and prefix with the same binary (`MM4CT_DROP_INDEX_COUNTS=1` disables
+input and prefix with the same binary (`UM4CT_DROP_INDEX_COUNTS=1` disables
 the change) measured 21,405,829 → 18,657,507 generated calls and
 302,681,387 → 264,898,068 raw bytes. Generation CPU time was 38.12 → 29.71 s,
 RSS 423,860 → 427,972 KiB, slots 2,599,717 → 2,649,534. Both checks pass.
@@ -336,12 +336,12 @@ savings have not been measured; do not extrapolate these percentages.
 Use `make build/four-color/presentation-candidate` and
 `presentation-replay.py --binary build/four-color/presentation-candidate ...`
 to compare changes without replacing an exporter used by an active run.
-`MM4CT_PRESENTATION_BINARY=build/four-color/presentation-candidate` selects
+`UM4CT_PRESENTATION_BINARY=build/four-color/presentation-candidate` selects
 that binary for `tests/test-four-color-presentation-scope.py` as well.
 
 ## Optional temporary-definition collection
 
-`MM4CT_COLLECT_TEMPORARIES=1` enables collection at audited evaluator
+`UM4CT_COLLECT_TEMPORARIES=1` enables collection at audited evaluator
 checkpoints. Cached constancy/unary laws no longer keep otherwise unused
 definitions alive. Actual retained facts, explicit C symbol roots and imported
 definitions remain protected. Dead syntax indexes are pruned; later recreation
@@ -396,7 +396,7 @@ limits and requires UNSAT (exit 20). A workspace watchdog stops the batch at
 4 GiB, leaving 1 GiB of local headroom for writes between polls. It is a
 watchdog, not a filesystem quota. Process groups are terminated on interruption
 and run-owned temporary inputs are cleaned; sources are untouched. On a larger
-server, `MM4CT_WORKSPACE_MIB` sets the budget explicitly and is recorded in
+server, `UM4CT_WORKSPACE_MIB` sets the budget explicitly and is recorded in
 provenance. The archive preflight uses the same limit. `make
 check-four-color-resources` tests preflight, growth during preparation, cleanup,
 and unexpected SAT status. Sharing and final-assembly regressions also pass.
@@ -418,7 +418,7 @@ clients, on the same binary and prepared prefix: 15,280,037 / 15,281,118 calls,
 211,951,878 / 211,036,418 bytes, 3,174,238 / 2,907,202 slots, and
 514,384 / 481,164 KiB RSS. Both checks and prefix reload pass. The small increase
 comes from rebuilding some discarded terms; freeing slots reduces encoded
-indices. `MM4CT_KEEP_COLOR_STATE=1` retains the old lifetime for comparisons.
+indices. `UM4CT_KEEP_COLOR_STATE=1` retains the old lifetime for comparisons.
 Report: `color-retirement-comparison.json`. The closed degree-10 run
 started before this change.
 

@@ -42,7 +42,7 @@ int main(int argc,char**argv){try{
  need(argc==2,"usage: archive-audit TABLES < expanded-presentation");
  std::ifstream tablefile(argv[1]);V encoded=read(tablefile);std::map<unsigned,Tables>all;
  for(auto&t:list(encoded))all.emplace(num(field(t,0,3)),Tables{tables(field(t,1,3)),tables(field(t,2,3))});
- token(std::cin,"MM4CT-SCOPED-PRESENTATION-1");token(std::cin,"1");token(std::cin,"p");unsigned degree=num(read(std::cin));
+ token(std::cin,"UM4CT-SCOPED-PRESENTATION-1");token(std::cin,"1");token(std::cin,"p");unsigned degree=num(read(std::cin));
  need(all.count(degree),"missing degree tables");const auto&tab=all.at(degree);
  token(std::cin,"p");read(std::cin);token(std::cin,"p");V presentation=read(std::cin);
  token(std::cin,"p");token(std::cin,"l");size_t cap_count;need(bool(std::cin>>cap_count)&&cap_count<100000,"hubcap count");

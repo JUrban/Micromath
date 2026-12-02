@@ -196,7 +196,7 @@ std::vector<unsigned> native_starts;
 std::vector<Theorem> native_observations;
 Theorem diagonal_cons[4],diagonal_good;
 std::map<std::tuple<unsigned,Symbol,unsigned>,Theorem> native_cache;
-bool native_direct_transitions=!(getenv("MM4CT_NATIVE_TRANSITIONS")&&std::string(getenv("MM4CT_NATIVE_TRANSITIONS"))=="0");
+bool native_direct_transitions=!(getenv("UM4CT_NATIVE_TRANSITIONS")&&std::string(getenv("UM4CT_NATIVE_TRANSITIONS"))=="0");
 bool native_use_blocks=!(getenv("MICROMATH_DIAGRAM_BLOCKS")&&std::string(getenv("MICROMATH_DIAGRAM_BLOCKS"))=="0");
 struct NativeArguments {Theorem head,mask;};
 std::map<std::array<Symbol,3>,NativeArguments> native_heads;
@@ -228,7 +228,7 @@ Theorem native_law(unsigned id,unsigned mode){
     native_repeat_steps+=record_proof_input_steps()-before;return saved;
 }
 void prepare_native(){
-    if(const char* setting=getenv("MM4CT_NATIVE_CACHE")){
+    if(const char* setting=getenv("UM4CT_NATIVE_CACHE")){
         char* end;errno=0;unsigned long long n=std::strtoull(setting,&end,10);
         need(!errno&&*setting&&*setting!='-'&&!*end&&n<=32768,"native transition cache limit (0..32768)");native_transition_limit=n;
     }
@@ -450,7 +450,7 @@ uint64_t seed_check_size(Symbol s){
     seed_check_visits.emplace(s,count);return count;
 }
 Theorem truth_of_check(Symbol check){
-    if(getenv("MM4CT_PROFILE_GOODNESS")){
+    if(getenv("UM4CT_PROFILE_GOODNESS")){
         ++seed_check_requests;seed_check_roots.insert(check);seed_check_occurrences+=seed_check_size(check);
     }
     Theorem ev=bool_evaluate(check);return proof_symm(ev);
@@ -544,8 +544,8 @@ void diagram_setup(const std::string& path,Symbol goodness,const Symbol* constru
         need(std::string(setting)=="0"||std::string(setting)=="1","diagram selection option is 0 or 1");select_input=*setting=='1';
     }
     good=goodness;admit=admission;uncons=view;std::copy(constructors,constructors+4,cons);
-    std::ifstream f(path);std::string magic;unsigned ne,nc,nf,ni;need(bool(f>>magic>>nv>>width>>ne>>nc>>nf>>ni)&&(magic=="MMDIAGRAM1"||magic=="MMDIAGRAM2"||magic=="MMDIAGRAM4"||magic=="MMDIAGRAM5")&&nv<=100&&width>=2&&width<=14&&nf<=1000&&ni<=100000,"diagram bundle header");
-    native_inputs=magic=="MMDIAGRAM5";
+    std::ifstream f(path);std::string magic;unsigned ne,nc,nf,ni;need(bool(f>>magic>>nv>>width>>ne>>nc>>nf>>ni)&&(magic=="UMDIAGRAM1"||magic=="UMDIAGRAM2"||magic=="UMDIAGRAM4"||magic=="UMDIAGRAM5")&&nv<=100&&width>=2&&width<=14&&nf<=1000&&ni<=100000,"diagram bundle header");
+    native_inputs=magic=="UMDIAGRAM5";
     ring.resize(width);for(auto&v:ring)need(bool(f>>v)&&v<nv,"ring vertex");need(std::set<unsigned>(ring.begin(),ring.end()).size()==width,"distinct ring vertices");
     for(unsigned i=0;i<ne;++i){unsigned a,b;need(bool(f>>a>>b)&&a<nv&&b<nv&&a!=b,"diagram edge");if(a>b)std::swap(a,b);edges.emplace_back(a,b);}
     for(unsigned i=0;i<nc;++i){unsigned a,b;need(bool(f>>a>>b)&&a<nv&&b<nv&&a!=b,"contract edge");if(a>b)std::swap(a,b);need(std::find(edges.begin(),edges.end(),std::make_pair(a,b))!=edges.end(),"contraction is an edge");contracts.emplace_back(a,b);}
@@ -593,7 +593,7 @@ void diagram_setup(const std::string& path,Symbol goodness,const Symbol* constru
                 else if((values[a]>=0)!=(values[b]>=0)){unsigned v=values[a]<0?a:b,c=values[a]<0?values[b]:values[a];auto it=std::find(ring.begin(),ring.end(),v);family.masks[it-ring.begin()]&=~(1u<<c);}}
             family.check=checks.empty()?boolean.True:balanced(boolean.And,checks,0,checks.size());constant(family.check);family.state=UINT32_MAX;families.push_back(family);}}
     for(unsigned i=0;i<ni;++i){std::string w;need(bool(f>>w)&&w.size()==width,"target image");std::string canon=canonical(w);unsigned p=0;for(;p<24;++p){bool ok=true;for(unsigned j=0;j<width;++j)ok&=palettes[p][canon[j]-'0']==unsigned(w[j]-'0');if(ok)break;}need(p<24,"target palette");images.push_back({canon,p,w});std::vector<int64_t> row;for(unsigned j=0;j<width;++j)row.push_back(-atom(ring[j],w[j]-'0'));image_clauses.push_back({row,clause_node(row),0});add(row);}
-    if(magic=="MMDIAGRAM2"||magic=="MMDIAGRAM4"||magic=="MMDIAGRAM5"){
+    if(magic=="UMDIAGRAM2"||magic=="UMDIAGRAM4"||magic=="UMDIAGRAM5"){
         unsigned count;need(bool(f>>count)&&count<=100000,"DAG size");std::vector<Symbol> nodes{boolean.False,boolean.True};
         for(unsigned i=0;i<count;++i){unsigned level;std::array<unsigned,4> children;need(bool(f>>level)&&level<width,"DAG level");
             for(auto&c:children)need(bool(f>>c)&&c<i+2,"earlier DAG child");
@@ -607,7 +607,7 @@ void diagram_setup(const std::string& path,Symbol goodness,const Symbol* constru
                     gate_clauses.push_back({clauses.size(),c,3,args});add({-selected,v,-child_var});}}
         }
     }
-    if(magic=="MMDIAGRAM4"||native_inputs){unsigned n;need(bool(f>>n)&&n<=families.size(),"broad family count");for(unsigned k=0;k<n;++k){unsigned id;need(bool(f>>id)&&id<families.size(),"broad family id");
+    if(magic=="UMDIAGRAM4"||native_inputs){unsigned n;need(bool(f>>n)&&n<=families.size(),"broad family count");for(unsigned k=0;k<n;++k){unsigned id;need(bool(f>>id)&&id<families.size(),"broad family id");
         std::vector<int64_t> row;for(unsigned j=0;j<width;++j)for(unsigned c=0;c<4;++c)if(!(families[id].masks[j]>>c&1))row.push_back(atom(ring[j],c));
         broad_clauses.emplace_back(clauses.size(),id);add(row);}}
     std::string extra;need(!(f>>extra)&&f.eof(),"end diagram bundle");
@@ -742,7 +742,7 @@ Theorem diagram_seed(const std::string&w,Symbol l,Theorem g){uint64_t before=rec
     seed_interfaces();
     uint64_t repeated=record_proof_input_steps();seed_interfaces();seed_interface_repeat_calls+=record_proof_input_steps()-repeated;
     if(!family.check_fact){uint64_t start=record_proof_input_steps();Theorem checked;
-        const char* mode=getenv("MM4CT_WITNESS_FACTS");
+        const char* mode=getenv("UM4CT_WITNESS_FACTS");
         if(extension_interface&&native_inputs&&native_definitions&&!admitted_observations&&(!mode||std::string(mode)!="0")){
             std::vector<Symbol> bits;for(unsigned c:family.colors){bits.push_back(c&1?boolean.True:boolean.False);bits.push_back(c&2?boolean.True:boolean.False);}
             Symbol tuple=pack_bits(bits,0,bits.size());checked=extension_interface->witness_check(tuple,family.check);
@@ -861,7 +861,7 @@ Theorem diagram_replay(const std::string& path){for(auto [key,t]:mask_cache){(vo
     for(auto [key,t]:native_transitions){(void)key;theory_release(t);}native_transitions.clear();
     for(auto [key,t]:native_diagonals){(void)key;theory_release(t);}native_diagonals.clear();
     theory_release(native_left_unit);native_left_unit=0;
-    if(getenv("MM4CT_PROFILE_GOODNESS"))fprintf(stderr,"Seed check DAG: requests=%llu roots=%zu operator_visits=%llu distinct_operator_nodes=%zu kernel_calls=%llu\n",(unsigned long long)seed_check_requests,seed_check_roots.size(),(unsigned long long)seed_check_occurrences,seed_check_visits.size(),(unsigned long long)seed_check_calls);
+    if(getenv("UM4CT_PROFILE_GOODNESS"))fprintf(stderr,"Seed check DAG: requests=%llu roots=%zu operator_visits=%llu distinct_operator_nodes=%zu kernel_calls=%llu\n",(unsigned long long)seed_check_requests,seed_check_roots.size(),(unsigned long long)seed_check_occurrences,seed_check_visits.size(),(unsigned long long)seed_check_calls);
     sat_lrat_end();signed_end();fclose(input);theory_roots_end(challenge_root);challenge_root=nullptr;return answer;}
 std::string diagram_report(){unsigned used=0;for(const auto& f:families)used+=f.state!=UINT32_MAX;std::ostringstream s;s<<"{\"selected_input\":"<<(selected_input?"true":"false")<<",\"selection_prepare_calls\":"<<selection_prepare_calls<<",\"selection_evaluate_calls\":"<<selection_evaluate_calls<<",\"selection_close_calls\":"<<selection_close_calls<<",\"compiled_observations\":"<<(!admitted_observations&&native_definitions?"true":"false")<<",\"goodness_compile_calls\":"<<goodness_compile_calls<<",\"observation_compile_calls\":"<<observation_compile_calls<<",\"observation_compile_repeat\":"<<observation_compile_repeat<<",\"compiled_extension\":"<<(admitted_extension?"false":"true")<<",\"extension_calls\":"<<extension_calls<<",\"extension_repeat_calls\":"<<extension_repeat_calls<<",\"extension_applications\":"<<extension_applications<<",\"admitted_seed_families\":"<<(admitted_seed_families?"true":"false")<<",\"seed_interface_calls\":"<<seed_interface_calls<<",\"seed_interface_library_calls\":"<<seed_interface_library_calls<<",\"seed_interface_repeat_calls\":"<<seed_interface_repeat_calls<<",\"proved_native\":"<<(native_definitions?"true":"false")<<",\"native_library_steps\":"<<native_library_steps<<",\"native_schema_steps\":"<<native_schema_steps<<",\"native_repeat_steps\":"<<native_repeat_steps<<",\"native_states\":"<<native_states.size()<<",\"proved_compatibility\":"<<(compatibility_definitions?"true":"false")<<",\"compatibility_states\":"<<masks.size()<<",\"compatibility_nodes\":"<<compatibility_nodes<<",\"compatibility_suffixes\":"<<compatibility_suffixes<<",\"compatibility_schema_steps\":"<<compatibility_schema_steps<<",\"compatibility_repeat_steps\":"<<compatibility_repeat_steps<<",\"scope\":\"Experimental generic semantic interfaces; one checked seed/Kempe/SAT proof, not ordinary-theory reducibility\",\"seed_calls\":"<<seed_calls<<",\"direct_seed_recipes\":"<<(direct_seeds?"true":"false")<<",\"seed_recipe_preparation\":"<<seed_recipe_preparation<<",\"used_seed_families\":"<<used<<",\"interior_check_calls\":"<<seed_check_calls<<",\"mask_evaluations\":"<<mask_evaluations<<",\"observation_calls\":"<<observation_calls<<",\"match_evaluations\":"<<match_evaluations<<",\"native_eval_calls\":"<<native_eval_calls<<",\"native_input_calls\":"<<native_input_calls<<",\"native_block_preparation\":"<<native_block_preparation<<",\"native_block_uses\":"<<native_block_uses<<",\"native_blocks_enabled\":"<<(native_use_blocks?"true":"false")<<",\"native_sharing_enabled\":"<<(native_direct_transitions?"true":"false")<<",\"native_cache_limit\":"<<native_transition_limit<<",\"native_head_entries\":"<<native_head_entries<<",\"native_value_entries\":"<<native_value_entries<<",\"native_head_hits\":"<<native_head_hits<<",\"native_value_hits\":"<<native_value_hits<<",\"native_head_preparation\":"<<native_head_preparation<<",\"native_value_preparation\":"<<native_value_preparation<<",\"native_cells\":"<<native_cells<<",\"native_hits\":"<<native_hits<<",\"native_observations\":"<<native_observe_count<<",\"native_uncons_calls\":"<<native_uncons_calls<<",\"native_compose_calls\":"<<native_compose_calls<<",\"native_transition_calls\":"<<native_transition_calls<<",\"native_good_calls\":"<<native_good_calls<<",\"native_finish_calls\":"<<native_finish_calls<<",\"native_order_calls\":"<<native_order_calls<<",\"native_order_preparation\":"<<native_order_preparation<<",\"native_ordered\":"<<native_ordered<<",\"native_once\":"<<native_once<<",\"native_multiple\":"<<native_multiple<<",\"native_unused\":"<<native_unused<<",\"native_use_total\":"<<native_use_total<<",\"native_use_max\":"<<native_use_max<<",\"native_unit_inputs\":"<<native_unit_inputs<<",\"native_conflict_only\":"<<native_conflict_only<<",\"family_calls\":"<<family_calls<<",\"family_clauses\":"<<broad_clauses.size()<<",\"family_proofs\":"<<family_proofs<<",\"dag_definition_calls\":"<<gate_calls<<",\"sat_input_calls\":"<<base_calls<<",\"sat_replay_calls\":"<<sat_calls<<",\"input_clauses\":"<<clauses.size()<<",\"witness_compilation\":"<<(extension_interface?extension_interface->witness_report():witness_compilation_report)<<"}";return s.str();}
 

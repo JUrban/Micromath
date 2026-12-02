@@ -33,7 +33,7 @@ def main():
     bounds=nodes=matches=0
     with gzip.open(args.archive,'rt') as stream:
         reader=analysis.ArchiveReader(stream,args.max_mib*1024**2)
-        reader.expect('MM4CT-SCOPED-PRESENTATION-1');reader.expect('1')
+        reader.expect('UM4CT-SCOPED-PRESENTATION-1');reader.expect('1')
         for _ in range(3):reader.expect('p');reader.value(False)
         reader.expect('p');reader.expect('l');caps=int(reader.token())
         for _ in range(caps):

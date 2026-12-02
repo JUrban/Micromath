@@ -10,7 +10,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / 'build/four-color'
-BINARY=Path(os.environ.get('MM4CT_TEST_BINARY', str(BASE/'structure-certificate')))
+BINARY=Path(os.environ.get('UM4CT_TEST_BINARY', str(BASE/'structure-certificate')))
 spec = importlib.util.spec_from_file_location('source', ROOT / 'prover/four-color/experiment/structure-input.py')
 source = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(source)
@@ -31,13 +31,13 @@ with tempfile.TemporaryDirectory(prefix='lookup-check-', dir=BASE) as tmp:
     proved_inventories = []
     for numeric in (False, True):
         env = os.environ.copy()
-        for key in ('MM4CT_MIXED_TABLES', 'MM4CT_NUMERIC_LOOKUPS', 'MM4CT_PAIR_ADAPTERS', 'MM4CT_BULK_LOOKUPS', 'MM4CT_COUNT_MEMBERSHIP', 'MM4CT_GENERIC_MEMBERSHIP', 'MM4CT_SCAN_COUNTS', 'MM4CT_SCAN_SORTED', 'MM4CT_NO_SORTED_VIEWS', 'MM4CT_SCAN_ORDERED'):
+        for key in ('UM4CT_MIXED_TABLES', 'UM4CT_NUMERIC_LOOKUPS', 'UM4CT_PAIR_ADAPTERS', 'UM4CT_BULK_LOOKUPS', 'UM4CT_COUNT_MEMBERSHIP', 'UM4CT_GENERIC_MEMBERSHIP', 'UM4CT_SCAN_COUNTS', 'UM4CT_SCAN_SORTED', 'UM4CT_NO_SORTED_VIEWS', 'UM4CT_SCAN_ORDERED'):
             env.pop(key, None)
-        env['MM4CT_BULK_LOOKUPS'] = '1'
+        env['UM4CT_BULK_LOOKUPS'] = '1'
         if numeric:
-            env['MM4CT_NUMERIC_LOOKUPS'] = '1'
+            env['UM4CT_NUMERIC_LOOKUPS'] = '1'
         else:
-            env['MM4CT_PROFILE_DIRECT'] = env['MM4CT_PROFILE_ROUTING'] = '1'
+            env['UM4CT_PROFILE_DIRECT'] = env['UM4CT_PROFILE_ROUTING'] = '1'
         prefix = out / ('numeric' if numeric else 'pairs')
         run([BINARY, out/'input', prefix, '--indexed-orbits',
              '--with-encoding', '--lookup-benchmark', '128'], env=env)

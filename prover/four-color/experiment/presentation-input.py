@@ -68,7 +68,7 @@ def three_hubcaps(catalog):
     return tup(n,part,nodes,caps,matches),stats
 
 def write(path,cases):
-    path.write_text('MM4CT-PRESENTATION-1 '+str(len(cases))+'\n'+'\n'.join(g.p.encode(c) for c in cases)+'\n')
+    path.write_text('UM4CT-PRESENTATION-1 '+str(len(cases))+'\n'+'\n'.join(g.p.encode(c) for c in cases)+'\n')
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('output',type=Path)
     modes=p.add_mutually_exclusive_group();modes.add_argument('--sample',action='store_true');modes.add_argument('--three-hubcaps',action='store_true')

@@ -29,7 +29,7 @@ with tempfile.TemporaryDirectory(prefix='shared-source-',dir=BASE) as temporary:
              '--bound',bound,'--output',d/'checked','--seconds','20' if args.signed_bounds else '25','--memory-mib','1024']
     if args.signed_bounds:command+=['--signed-bounds']
     result=subprocess.run(list(map(str,command)),capture_output=True,timeout=60,
-                          env=dict(os.environ,MM4CT_SEMANTIC_BOUNDS='1'))
+                          env=dict(os.environ,UM4CT_SEMANTIC_BOUNDS='1'))
     assert result.returncode==0,(result.returncode,result.stdout[-1500:],result.stderr[-2000:])
     report=json.loads((d/'checked/summary.json').read_text())
     costs=report['cases'][0]['bound_sources']
@@ -39,7 +39,7 @@ with tempfile.TemporaryDirectory(prefix='shared-source-',dir=BASE) as temporary:
         baseline_command=list(command)
         baseline_command[baseline_command.index('--output')+1]=d/'baseline'
         baseline=subprocess.run(list(map(str,baseline_command)),capture_output=True,timeout=60,
-            env=dict(os.environ,MM4CT_SEMANTIC_BOUNDS='1',MM4CT_NO_SHARED_READBACKS='1'))
+            env=dict(os.environ,UM4CT_SEMANTIC_BOUNDS='1',UM4CT_NO_SHARED_READBACKS='1'))
         assert baseline.returncode==0,(baseline.returncode,baseline.stdout[-1500:],baseline.stderr[-2000:])
         before=json.loads((d/'baseline/summary.json').read_text())
         assert before['cases'][0]['inputs']==report['cases'][0]['inputs']

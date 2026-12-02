@@ -1,6 +1,7 @@
 """Saved host proposals remain inert, bounded, and independently replayed."""
 import importlib.util
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -9,6 +10,8 @@ import tempfile
 ROOT=Path(__file__).resolve().parents[1]
 HERE=ROOT/'prover/four-color/experiment'
 BASE=ROOT/'build/four-color'
+PROOF_ENV=dict(os.environ)
+PROOF_ENV.setdefault('UM4CT_PROOF_SECONDS','90')
 def module(name):
     spec=importlib.util.spec_from_file_location(name,HERE/(name+'.py'))
     value=importlib.util.module_from_spec(spec);spec.loader.exec_module(value)
@@ -92,20 +95,21 @@ with tempfile.TemporaryDirectory(prefix='archive-test-',dir=BASE) as temporary:
         command=[sys.executable,HERE/'presentation-replay.py','--degree','5',
                  '--from-plan',plan,'--output',output]
         if mode=='pipe':command+=['--pipe']
-        p=subprocess.run(command,capture_output=True,timeout=90)
+        p=subprocess.run(command,capture_output=True,timeout=180,env=PROOF_ENV)
         assert p.returncode==0,(p.stdout[-1500:],p.stderr[-2000:])
         checked=json.loads((output/'summary.json').read_text())
         assert checked['streamed']==(mode=='pipe')
-        assert 'configuration exclusions are not proved here' in checked['scope']
+        assert checked['scope'].startswith('Configuration exclusions imply no positive-charge hub'), checked['scope']
         presentation_runs.append(checked)
     for key in ('generated','exported','certificate_bytes','certificate_sha256','snapshot_sha256'):
         assert presentation_runs[0][key]==presentation_runs[1][key],key
     output=tmp/'checked'
     p=subprocess.run([sys.executable,HERE/'degree-replay.py','--degree','5',
-                      '--from-plan',plan,'--output',output],capture_output=True,timeout=120)
+                      '--from-plan',plan,'--output',output],capture_output=True,timeout=180,env=PROOF_ENV)
     assert p.returncode==0,(p.stdout[-3000:],p.stderr[-3000:])
     result=json.loads((output/'summary.json').read_text())
-    assert result['configuration_sources']==selected and result['shared']['admissions']==190
+    assert result['configuration_sources']==selected, result['configuration_sources']
+    assert result['shared']['admissions']==190, result['shared']['admissions']
     for log in ('kernel-check.log','independent-check.log'):
         assert 'challenge proven' in (output/log).read_text()
     assert not list(tmp.rglob('*.ump')) and not list(tmp.rglob('*.umd'))

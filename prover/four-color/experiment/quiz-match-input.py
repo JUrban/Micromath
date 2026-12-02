@@ -101,7 +101,7 @@ def compact_match(c,box,n,locs,prepared):
     return checked
 
 def propose(c,box,n,*,roots=None,prepared=None,navigation=None,compact=None):
-    if compact is None:compact=bool(os.getenv('MM4CT_SPARSE_MATCHES'))
+    if compact is None:compact=bool(os.getenv('UM4CT_SPARSE_MATCHES'))
     rows,lr,rr=prepare_match(c) if prepared is None else prepared
     at,move=navigation if navigation is not None else (lambda z:degree(box,n,z),lambda z,left:step(box,n,z,left))
     def visit(j,z,locs):
@@ -166,6 +166,6 @@ def self_case(c):
         try:return propose(c,box,hub)
         except ValueError:pass
     raise ValueError('no supported self match')
-def write(path,cases):path.write_text('MM4CT-QUIZ-MATCH-1 '+str(len(cases))+'\n'+'\n'.join(q.s.encode(c) for c in cases)+'\n')
+def write(path,cases):path.write_text('UM4CT-QUIZ-MATCH-1 '+str(len(cases))+'\n'+'\n'.join(q.s.encode(c) for c in cases)+'\n')
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('output',type=Path);a=p.parse_args();a.output.parent.mkdir(parents=True,exist_ok=True);write(a.output,[first_case()])

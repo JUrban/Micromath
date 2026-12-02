@@ -1253,7 +1253,7 @@ fresh totals or promise constant application cost before measuring it. A global
 lemma can be more expensive to prepare if it avoids repeated work; no hidden
 per-graph regeneration is acceptable. Fix runaway unfolding before raising a
 budget. Use `--debug --profile` and named-builder diagnostics; native structural
-diagnostics can be enabled with `MM4CT_PROFILE=1`.
+diagnostics can be enabled with `UM4CT_PROFILE=1`.
 
 Update Current.md with: exact completed consumer, checked report/state, next
 item, and any unresolved contract. Add implemented builders to the obligation

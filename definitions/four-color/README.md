@@ -3,7 +3,7 @@
 The new [finitary semantic definitions](Finitary.md) have a separate lightweight
 builder and a growing catalog of checked basic laws. They define combinatorial maps, minimal
 counterexamples, normalized colors/traces, matching covers and diagram goodness
-without universes. The geometric challenge described below is unchanged.
+without universes. The geometric challenge below uses the complex plane.
 
 Status: definitions implemented and tested; **no four-color proof yet**.
 The proof project and researched route are in
@@ -42,18 +42,12 @@ make check-four-color-definitions
 The last line of the dump is:
 
 ```
-def (challenge X) = ((finitePlanarGraphC X) => (exists (b0. fourColoring X b0)))
+def (challenge X) = ((finitePlanarGraphC X) => ((chromaticNumber X) ≤ⁱ 4))
 ```
 
-`four-color-embedded` is the equivalent supplied-witness interface:
-
-```
-(finiteGraph X && planeGraphEmbeddingC X Y)
-  => exists c. fourColoring X c
-```
-
-It is also a statement only. Equivalence of these two interfaces remains to be
-proved. Both builders support `-` for input/output, `--all`, `--list`, and help.
+The geometric dump uses `@` for graph application and the superscripts
+`ⁱ`, `𐞥`, `ʳ`, and `ᶜ` for integer, rational, real, and complex operators.
+Both builders support `-` for input/output, `--all`, `--list`, and help.
 They load either bare axioms or a developed compatible theory. Construction
 uses only the existing definition infrastructure and links no prover code.
 
@@ -73,10 +67,15 @@ The general reusable definitions are in [../graphs.h](../graphs.h) and
   library theorem, not an extra assumption in the definition.
 - `graphRelabel(G,f)` maps the vertex set and each unordered edge through f.
   Injectivity and domain hypotheses belong to its consumers.
-- `fourColors = succ(succ(two))` is the ordinal {0,1,2,3}.
-- `fourColoring(G,c)` requires `simpleGraph(G)`, a set function c with domain
-  exactly V and range contained in fourColors, and c(u) != c(v) whenever
-  {u,v} belongs to E. It does not require all four colors to occur.
+- `graphColoring(G,(S,c))` requires `simpleGraph(G)`, a set function c with
+  domain exactly V and range contained in the palette S, and c(u) != c(v)
+  whenever {u,v} belongs to E. The palette may be any set.
+- `chromaticNumber(G)` is the membership minimum among ordinals admitting
+  such a coloring. For a finite simple graph, an ordinal palette exists
+  because the vertices can be assigned distinct colors from their finite
+  cardinal.
+- The combinatorial certificates use the specialized `fourColoring(G,c)`
+  predicate with the ordinal palette {0,1,2,3}.
 
 V can be any finite set: vertex labels need not be naturals or plane points.
 The empty graph, isolated vertices, bridges and disconnected graphs are included.

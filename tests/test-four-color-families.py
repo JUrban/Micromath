@@ -134,7 +134,7 @@ with tempfile.TemporaryDirectory(prefix='family-regression-', dir=BASE) as tmp:
         print("wheel", n, "seeds", len(seeds), "derived", len(targets), flush=True)
         assert targets
         witness = td / 'input.witness'
-        text = f'MMFLIP1 {n} {len(records)}\n'
+        text = f'UMFLIP1 {n} {len(records)}\n'
         for w, (rank, d, k, moves) in records.items():
             text += f'{"".join(map(str,w))} {rank} {int(w in targets)} {d} {k} {len(moves)}\n'
             for mask, (perm, v) in (moves.items() if moves else []):

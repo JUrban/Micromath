@@ -102,7 +102,7 @@ def split_writes(records):
 
 def write(path, records):
     with path.open('w') as out:
-        out.write(f'MM4CT-TUPLE-PATCH-1 {len(records)}\n')
+        out.write(f'UM4CT-TUPLE-PATCH-1 {len(records)}\n')
         for kind, source, action, expected in records:
             depth = len(source).bit_length()-1
             assert 1 << depth == len(source)
@@ -115,7 +115,7 @@ def write(path, records):
 
 
 def main():
-    env = dict(os.environ, MM4CT_KERNEL_CALL_BUDGET='6000000')
+    env = dict(os.environ, UM4CT_KERNEL_CALL_BUDGET='6000000')
     report = {}
     with tempfile.TemporaryDirectory(prefix='tuple-patch-', dir=BASE) as temp:
         d = Path(temp)

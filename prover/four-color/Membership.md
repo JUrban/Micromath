@@ -73,15 +73,15 @@ returning the default value: the default is not accepted as a containment
 witness. The raw benchmark proof is independently checked, including the
 diagnostic derivations that an ordinary dependency-pruned export could discard.
 
-`MM4CT_COUNT_MEMBERSHIP=1` selects the old exact-count implementation.
-`MM4CT_GENERIC_MEMBERSHIP=1` uses the bounded-index lemma without the shared
+`UM4CT_COUNT_MEMBERSHIP=1` selects the old exact-count implementation.
+`UM4CT_GENERIC_MEMBERSHIP=1` uses the bounded-index lemma without the shared
 membership recipes. Both switches preserve the fixed schema inventory and helper vocabulary.
 The count baseline executes the original count expression; it does not add a
 new runtime folding adapter to inflate the comparison cost.
 
 ## Interpreting the query profile
 
-With `MM4CT_PROFILE_DIRECT=1`, `.queries.tsv` attributes all generated work inside
+With `UM4CT_PROFILE_DIRECT=1`, `.queries.tsv` attributes all generated work inside
 an **outermost** list query, including its subordinate comparisons, lookups and
 lazy preparation. Nested list queries belong to that outer query, so these rows
 do not overlap. Exact cached repeats contribute zero calls. This is complementary

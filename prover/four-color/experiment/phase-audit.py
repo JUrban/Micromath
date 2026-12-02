@@ -58,9 +58,9 @@ def main():
             directory, logs = root / mode, output / mode
             directory.mkdir(); logs.mkdir()
             prefix = directory / 'batch'
-            env = dict(os.environ, MM4CT_KERNEL_CALL_BUDGET=str(args.kernel_budget),
-                       MM4CT_COLLECT_TEMPORARIES='1', MICROMATH_EXPORT_PROFILE='1',
-                       MM4CT_PROFILE_GOODNESS='1')
+            env = dict(os.environ, UM4CT_KERNEL_CALL_BUDGET=str(args.kernel_budget),
+                       UM4CT_COLLECT_TEMPORARIES='1', MICROMATH_EXPORT_PROFILE='1',
+                       UM4CT_PROFILE_GOODNESS='1')
             env.pop('MICROMATH_PROOF_WINDOW_STEPS', None)
             env['MICROMATH_PROOF_WINDOW_FACTS'] = str(args.window_facts)
             command = [BASE / 'flip-certificate', '--batch-exclusions', manifest, prefix]

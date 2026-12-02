@@ -11,7 +11,7 @@ DRIVER=ROOT/'prover/four-color/experiment/diagram-batch.py'
 rows=[]
 with tempfile.TemporaryDirectory(prefix='window-integration-',dir=BASE) as tmp:
     root=Path(tmp);cache=root/'inputs'
-    env=dict(os.environ,MM4CT_KERNEL_CALL_BUDGET='6000000',MM4CT_COLLECT_TEMPORARIES='1')
+    env=dict(os.environ,UM4CT_KERNEL_CALL_BUDGET='6000000',UM4CT_COLLECT_TEMPORARIES='1')
     env.pop('MICROMATH_PROOF_WINDOW_STEPS',None)
     for window,facts in ((None,0),(4096,0),(65536,0),(262144,0),(262144,262144)):
         env['MICROMATH_PROOF_WINDOW_FACTS']=str(facts)

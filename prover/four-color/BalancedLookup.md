@@ -155,9 +155,9 @@ inventory with the ordinary numeric backend and removes its artifacts.
 
 Comparison switches:
 
-- `MM4CT_NUMERIC_LOOKUPS=1`: retain the numeric lookup backend;
-- `MM4CT_MIXED_TABLES=1`: restore short cons blocks at input-table leaves;
-- `MM4CT_BALANCED_INTERVALS=1`: also balance hubcap interval vectors, despite
+- `UM4CT_NUMERIC_LOOKUPS=1`: retain the numeric lookup backend;
+- `UM4CT_MIXED_TABLES=1`: restore short cons blocks at input-table leaves;
+- `UM4CT_BALANCED_INTERVALS=1`: also balance hubcap interval vectors, despite
   the measured regression in the current sequential consumer.
 
 Full-catalog reports and cost comparisons are linked from [Current.md](Current.md).

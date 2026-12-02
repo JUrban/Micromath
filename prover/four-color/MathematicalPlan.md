@@ -7,8 +7,9 @@ to those equations; none becomes mathematically established just by replaying it
 This plan supersedes the execution order in [AdmissionPlan.md](AdmissionPlan.md)
 and [EndToEndPlan.md](EndToEndPlan.md), while retaining their consumer contracts.
 
-The objective is the unchanged `challenge.fourcolor.four-color.v1`: every finite
-graph admitting the defined continuous planar drawing has a four-coloring.
+The geometric objective is `challenge.fourcolor.four-color.v2`: every finite
+graph admitting the defined continuous planar drawing has chromatic number
+at most four.
 First finish the combinatorial theorem from **finitary axioms**. Keep the
 geometric transport separate; it uses the real/complex and Jordan library and
 the universe strength of the existing geometric challenge.
@@ -299,23 +300,26 @@ not meet this gate.
 
 ## M9: Prove the drawing-to-map and coloring bridge
 
-1. From the existing finite continuous planar-drawing predicate, construct a
-   combinatorial embedding and prove its planarity. Use the Jordan/topology
-   library to justify local cyclic order and separation. If using a polygonal
-   replacement, prove that replacement; the challenge does not assume polygonal
-   edges. Establish finiteness of edges and handle arbitrary finite labels.
-2. Relate graph vertex coloring to dual-map face coloring. Supply the reduction
-   to the eligible plain/precubic maps of M8 (the reference's cubic expansion is
-   a guide), and prove coloring transport back. Include disconnected graphs,
-   isolated vertices and bridges, rather than excluding them from the target.
-3. Prove `drawing-color-transport` and the equivalence with the supplied-witness
-   challenge `four-color-embedded`. Apply it to M8 to obtain the unchanged public
-   challenge.
+Follow the [M9 implementation and server handoff](M9-Sol.md). Construct the
+rotation map on the original vertex-edge incidences. Grow each 2-connected
+block from a drawn cycle by adding paths from the original drawing. Each
+path splits one Jordan face by the crosscut theorem. This gives Euler's
+formula for the block. Splice maps at cut vertices and assemble components.
+Coning the faces and dualizing
+then gives the precise map eligibility required by M8, including for drawings
+with bridges or vertices of degree greater than four.
 
-**Gate:** the final geometric theorem, from ordinary axioms with the required
-universe strength. The reference's combinatorial theorem does not by itself
-prove this bridge to our continuous drawing definition. This is a separate
-major project and should be decomposed further after its argument audit in M0.
+The [three-arm obstruction, crosscut and general ear insertion](M9-Current.md#crosscut-and-ear-insertion)
+are checked. The [remaining local work](M9-Sol.md#4-retire-the-polygonal-access-experiment)
+starts with cleanup, then uses the insertion invariant to construct the map
+and transport its coloring.
+
+**Local gate:** prove the entire implication from the closed combinatorial
+theorem to the public chromatic-number bound on one universe.
+**Release gate:** replay one certificate from the clean geometric challenge
+through both C checkers, with the combinatorial antecedent discharged in the
+same recording. The handoff separates the locally checkable bridge from the
+server-only catalog and gives the checkpoint and evidence requirements.
 
 ## Verification and integration policy
 

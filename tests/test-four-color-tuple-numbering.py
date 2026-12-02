@@ -21,7 +21,7 @@ BASE, probe = pilot.BASE, pilot.probe
 
 def main():
     report = {}
-    env = dict(os.environ, MM4CT_KERNEL_CALL_BUDGET='6000000')
+    env = dict(os.environ, UM4CT_KERNEL_CALL_BUDGET='6000000')
     with tempfile.TemporaryDirectory(prefix='tuple-numbering-', dir=BASE) as temp:
         d = Path(temp)
 
@@ -67,9 +67,9 @@ def main():
                 for index in range(n+1):
                     want = source[index] if index < length else '0'
                     lines.append(' '.join(map(str, ['P', depth, *source, length, index, want])))
-        run('prefixes', text=f'MM4CT-TUPLE-PATCH-1 {len(lines)}\n'+'\n'.join(lines)+'\n')
-        run('single-outside', text='MM4CT-TUPLE-PATCH-1 1\nP 2 X Y X Y 3 3 0\n')
-        run('single-empty', text='MM4CT-TUPLE-PATCH-1 1\nP 1 X Y 0 1 0\n')
+        run('prefixes', text=f'UM4CT-TUPLE-PATCH-1 {len(lines)}\n'+'\n'.join(lines)+'\n')
+        run('single-outside', text='UM4CT-TUPLE-PATCH-1 1\nP 2 X Y X Y 3 3 0\n')
+        run('single-empty', text='UM4CT-TUPLE-PATCH-1 1\nP 1 X Y 0 1 0\n')
         patches=[]
         for depth in range(6):
             n=1<<depth
@@ -89,7 +89,7 @@ def main():
             'wrong-final-view': 'F 2 1 2 3 4 3 1 2 4',
             'wrong-final-order': 'F 2 1 2 3 4 4 1 3 2 4',
         }.items():
-            run(name, text=f'MM4CT-TUPLE-PATCH-1 1\n{text}\n', invalid=True)
+            run(name, text=f'UM4CT-TUPLE-PATCH-1 1\n{text}\n', invalid=True)
 
         combined, combined_final, instruction_batch = [], [], []
         for graph in ('cf001', 'cf110', 'cf219'):
@@ -112,13 +112,13 @@ def main():
             length=2+2*(len(writes)//3)
             for _, _, _, table in writes[-3:]:
                 body.append(' '.join(map(str, ['F', len(table).bit_length()-1, *table, length, *table[:length]])))
-            run(graph+'-final-views', text=f'MM4CT-TUPLE-PATCH-1 {len(body)}\n'+'\n'.join(body)+'\n')
+            run(graph+'-final-views', text=f'UM4CT-TUPLE-PATCH-1 {len(body)}\n'+'\n'.join(body)+'\n')
             combined_final.extend(body)
         run('three-graphs-raw', combined, numbered=False)
         shared = run('three-graphs-numbered', combined)
         assert shared['accessor_preparation'] < sum(report[g+'-numbered']['accessor_preparation'] for g in ('cf001', 'cf110', 'cf219'))
-        run('three-graphs-final-views', text=f'MM4CT-TUPLE-PATCH-1 {len(combined_final)}\n'+'\n'.join(combined_final)+'\n')
-        run('three-graphs-numeric-writes', text=f'MM4CT-TUPLE-PATCH-1 {len(combined_final)}\n'+'\n'.join(combined_final)+'\n',writes=True)
+        run('three-graphs-final-views', text=f'UM4CT-TUPLE-PATCH-1 {len(combined_final)}\n'+'\n'.join(combined_final)+'\n')
+        run('three-graphs-numeric-writes', text=f'UM4CT-TUPLE-PATCH-1 {len(combined_final)}\n'+'\n'.join(combined_final)+'\n',writes=True)
         run('three-graphs-instruction-writes',instruction_batch,writes=True)
         report['negative_cases'] = 7
         report['scope'] = 'Numbered reads, numeric sparse writes and final canonical list views; no H/Y preservation or full graph validation.'

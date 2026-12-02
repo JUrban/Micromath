@@ -25,8 +25,8 @@ catalog = module('catalog_test', ROOT/'tests/test-four-color-catalog-extraction.
 probe = catalog.probe
 source = module('source_input', ROOT/'prover/four-color/experiment/structure-input.py')
 
-SECONDS = int(os.getenv('MM4CT_PROOF_SECONDS', '180'))
-MEMORY_MIB = int(os.getenv('MM4CT_PROOF_MEMORY_MIB', '2800'))
+SECONDS = int(os.getenv('UM4CT_PROOF_SECONDS', '180'))
+MEMORY_MIB = int(os.getenv('UM4CT_PROOF_MEMORY_MIB', '2800'))
 
 def limits():
     resource.setrlimit(resource.RLIMIT_AS, (MEMORY_MIB*1024**2,)*2)
@@ -46,11 +46,11 @@ def main():
             'RUN_BOXES ROOT_FACTS BLOCK_PRUNING MODEL_GEOMETRY REFLEXIVE_BOXES '
             'PARAMETRIC_COUNTS ROOT_CREDIT SPARSE_SUBSETS SIGNED_COUNTS '
             'GUARDED_SCALAR FACE_RADIUS ALIGNMENT_READERS FUSED_PRUNING').split()):
-        env['MM4CT_'+name] = '1'
-    for key in ('MM4CT_ORBIT_COUNTS', 'MM4CT_VERIFY_ORBIT_COUNTS', 'MM4CT_SORTED_INDEX_COUNTS'):
+        env['UM4CT_'+name] = '1'
+    for key in ('UM4CT_ORBIT_COUNTS', 'UM4CT_VERIFY_ORBIT_COUNTS', 'UM4CT_SORTED_INDEX_COUNTS'):
         env.pop(key, None)
-    env['MM4CT_KERNEL_CALL_BUDGET'] = '6000000'
-    env['MM4CT_ORBIT_COUNTS'] = '0'
+    env['UM4CT_KERNEL_CALL_BUDGET'] = '6000000'
+    env['UM4CT_ORBIT_COUNTS'] = '0'
     first = catalog.read('scalar-degree7-branch-credit.txt')
     second = catalog.read('scalar-degree7-table-second.txt')
     reports = {}
@@ -125,7 +125,7 @@ def main():
 
         before = run('control-single', [first])
         pair_before = run('control-two', [first, second])
-        env['MM4CT_ORBIT_COUNTS'] = '1'
+        env['UM4CT_ORBIT_COUNTS'] = '1'
         after = run('orbit-single', [first])
         pair_after = run('orbit-two', [first, second])
         for a, b in ((before, after), (pair_before, pair_after)):
@@ -136,16 +136,16 @@ def main():
             assert b['orbit_counts']['queries'] > 0
             assert b['admissions'] == a['admissions']
             assert b['proved_schemas'] == a['proved_schemas'] + 1
-        del env['MM4CT_ORBIT_COUNTS']
+        del env['UM4CT_ORBIT_COUNTS']
         default = run('default-single', [first])
         for key in ('generated', 'exported', 'bytes'):
             assert default[key] == after[key]
-        env['MM4CT_ORBIT_COUNTS'] = '1'
+        env['UM4CT_ORBIT_COUNTS'] = '1'
         run('new-evaluator', [second], prime=first)
-        env['MM4CT_VERIFY_ORBIT_COUNTS'] = '1'
+        env['UM4CT_VERIFY_ORBIT_COUNTS'] = '1'
         diagnostic = run('raw-reference', [first], raw=True)
         assert diagnostic['orbit_counts']['verified'] == diagnostic['orbit_counts']['queries'] > 0
-        del env['MM4CT_VERIFY_ORBIT_COUNTS']
+        del env['UM4CT_VERIFY_ORBIT_COUNTS']
 
         # The native shortcut must not trust an incorrect position certificate.
         words = (ROOT/'prover/four-color/data/cf001.config').read_text().split()
@@ -160,7 +160,7 @@ def main():
                 '--indexed-orbits'], env=env, capture_output=True, timeout=SECONDS, preexec_fn=limits)
             assert rejected.returncode and b'orbit count table prerequisite rejected' in rejected.stderr
         # Full sorted encodings retain their old query route automatically.
-        del env['MM4CT_ORBIT_COUNTS']
+        del env['UM4CT_ORBIT_COUNTS']
         source.write(d/'input', fields)
         prefix = d/'sorted-default'
         checked_run([BASE/'structure-certificate', d/'input', prefix, '--indexed-orbits'], env=env)

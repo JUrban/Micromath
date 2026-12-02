@@ -26,7 +26,7 @@ probe = module('bound-sat-probe')  # 20 seconds, 1 GiB, 32 MiB per subprocess
 def main():
     reports = []
     base = ROOT / 'build/four-color'
-    report_path = Path(os.environ.get('MM4CT_TEST_REPORT', str(base / 'rearrangement-regression.json')))
+    report_path = Path(os.environ.get('UM4CT_TEST_REPORT', str(base / 'rearrangement-regression.json')))
     with tempfile.TemporaryDirectory(prefix='rearrangement-', dir=base) as tmp:
         d = Path(tmp)
         for name in ('cf001', 'cf110', 'cf328'):
@@ -38,14 +38,14 @@ def main():
             source.write(d / 'input', fields)
             for mode in ('permutation', 'rearranged', 'indexed-cover'):
                 print(name, mode, flush=True)
-                env = dict(os.environ, MM4CT_KERNEL_CALL_BUDGET='6000000')
-                for key in ('MM4CT_REARRANGED_VIEWS', 'MM4CT_INDEXED_COVER', 'MM4CT_NO_SORTED_VIEWS',
-                            'MM4CT_SCAN_SORTED', 'MM4CT_SCAN_ORDERED'):
+                env = dict(os.environ, UM4CT_KERNEL_CALL_BUDGET='6000000')
+                for key in ('UM4CT_REARRANGED_VIEWS', 'UM4CT_INDEXED_COVER', 'UM4CT_NO_SORTED_VIEWS',
+                            'UM4CT_SCAN_SORTED', 'UM4CT_SCAN_ORDERED'):
                     env.pop(key, None)
                 if mode == 'rearranged':
-                    env['MM4CT_REARRANGED_VIEWS'] = '1'
+                    env['UM4CT_REARRANGED_VIEWS'] = '1'
                 if mode == 'indexed-cover':
-                    env['MM4CT_INDEXED_COVER'] = '1'
+                    env['UM4CT_INDEXED_COVER'] = '1'
                 prefix = d / 'case'
                 command = [base / 'structure-certificate', d / 'input', prefix,
                            '--indexed-orbits']
@@ -73,8 +73,8 @@ def main():
         # keys, cons/concat layouts, cache hits, range ends and uneven trees.
         # The shared library alone makes raw output exceed the artifact limit;
         # stream it into gzip, never accumulating the uncompressed certificate.
-        env.pop('MM4CT_REARRANGED_VIEWS', None)
-        env['MM4CT_INDEXED_COVER'] = '1'
+        env.pop('UM4CT_REARRANGED_VIEWS', None)
+        env['UM4CT_INDEXED_COVER'] = '1'
         command += ['--with-encoding', '--lookup-benchmark', '16']
         os.mkfifo(proof)
         compressed = d / 'diagnostic.ump.gz'

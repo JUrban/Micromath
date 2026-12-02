@@ -153,7 +153,7 @@ def rotated_quizzes(c):
                 yield tup(structure,[tup(*row) for row in rs],l,r)
             t=c,a,b,w,u,v;root=edge[face[root]]
 
-def write(path,cases):path.write_text('MM4CT-QUIZ-1 '+str(len(cases))+'\n'+'\n'.join(s.encode(c) for c in cases)+'\n')
+def write(path,cases):path.write_text('UM4CT-QUIZ-1 '+str(len(cases))+'\n'+'\n'.join(s.encode(c) for c in cases)+'\n')
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('name');p.add_argument('output',type=Path)
     p.add_argument('--catalog',type=Path,default=ROOT/'build/four-color/reference/configurations.v')

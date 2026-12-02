@@ -1,13 +1,20 @@
 """Bounded, inert archives of untrusted presentation witnesses (never proofs)."""
 import gzip
 import hashlib
+import importlib.util
 import json
 from contextlib import nullcontext
 from pathlib import Path
 
-HEADER='MM4CT-SCOPED-PRESENTATION-1'
+HEADER='UM4CT-SCOPED-PRESENTATION-1'
+_spec=importlib.util.spec_from_file_location('archive_host',Path(__file__).with_name('host-preparation.py'))
+_host=importlib.util.module_from_spec(_spec);_spec.loader.exec_module(_host)
+_native=_host.load()
 
-def chunks(value):
+def chunks(value, *, native=True):
+    if native and _native is not None:
+        yield from _native.archive_chunks(value)
+        return
     stack=[value];pieces=[]
     while stack:
         v=stack.pop()

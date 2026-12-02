@@ -732,9 +732,9 @@ do not establish the composed presentation theorem.
 
 ```sh
 make -j2 build/four-color/structure-certificate
-MM4CT_PROFILE_DIRECT=1 python3 prover/four-color/experiment/structure-survey.py \
+UM4CT_PROFILE_DIRECT=1 python3 prover/four-color/experiment/structure-survey.py \
   --output build/four-color/NEW-STRUCTURES
-MM4CT_SCAN_ORDERED=1 MM4CT_PROFILE_DIRECT=1 \
+UM4CT_SCAN_ORDERED=1 UM4CT_PROFILE_DIRECT=1 \
   python3 prover/four-color/experiment/structure-survey.py \
   --output build/four-color/NEW-BASELINE
 ```
@@ -1665,7 +1665,7 @@ The nine conditional interfaces are eight bulk specializations and right
 sorted-view intersection. The isolated 29-equation query suite now has no
 experimental assumptions.
 
-Added optional `MM4CT_PROFILE_SCHEMAS=1`, which writes
+Added optional `UM4CT_PROFILE_SCHEMAS=1`, which writes
 `PREFIX.schema-profile.log` for fixed preparation. It exposed accidental
 unfolding in the empty-right helper: keeping comparison/list operations folded
 reduced its own calls from **85,728 to 2,782**. The full transitivity preparation
@@ -2691,7 +2691,7 @@ and snapshots; only compact reports remain.
   Rebase stored binder bodies with ctxKeep; lift already computed values whole.
 - Ordinary count/summary, list decomposition, bit-order and recipe interfaces
   are recorded in [StructuralLaws.md](StructuralLaws.md).
-- `MM4CT_PROFILE_SCHEMAS=1` emits PREFIX.schema-profile.log; sum named exclusive
+- `UM4CT_PROFILE_SCHEMAS=1` emits PREFIX.schema-profile.log; sum named exclusive
   costs, not overlapping inclusive costs. Preparation is not graph evaluation.
 
 
@@ -2717,7 +2717,7 @@ keep it below 5 GB. Large certificates stream to both checkers and are removed.
 
 ## Current redesign milestone
 
-**Latest checked change:** `MM4CT_SPARSE_SUBSETS=1` compiles positive source
+**Latest checked change:** `UM4CT_SPARSE_SUBSETS=1` compiles positive source
 containment once per aligned source, leaving the queried root free. Universal
 runs share proved templates. Querying another root consumes only its actual
 coordinate premises. The failed indexed compiler was removed; the retained
@@ -2751,7 +2751,7 @@ run a degree/catalog replay. This interface is a plan, **not implemented**.
 
 **Latest trial (2026-11-24):** keep the observation as free `Y` throughout
 count proofs; instantiate the chosen witness only at final closure.
-`MM4CT_PARAMETRIC_COUNTS=1` retains root pruning, shares actual table/count/
+`UM4CT_PARAMETRIC_COUNTS=1` retains root pruning, shares actual table/count/
 deficit theorems, and prepares group geometry only when its bound is consumed.
 The failed full-model partition compiler and its two additional schemas have
 been removed. The retained change introduces no additional mathematical schema.
@@ -2781,11 +2781,11 @@ full 10% result has been established. No degree/catalog replay is authorized by
 these samples. The attempted eleven-case probe hit the unchanged 32 MiB file
 cap; its temporary outputs were automatically removed. Workspace remains 2.6 GB.
 
-Add `MM4CT_PARAMETRIC_COUNTS=1` to the bounded test command below to reproduce
+Add `UM4CT_PARAMETRIC_COUNTS=1` to the bounded test command below to reproduce
 the new path. Cross-hubcap joint probes now accept `--also-case CAP:BOUND`;
 unlike priming, this requires each requested conclusion in the final challenge.
 
-**Next signed consumer, now selected and tested:** `MM4CT_ROOT_CREDIT=1`
+**Next signed consumer, now selected and tested:** `UM4CT_ROOT_CREDIT=1`
 certifies source contributions already forced at the root, increases the target
 allowance by that proved credit, and closes with the existing signed-arithmetic
 law. No new mathematical interface is admitted. Actual degree-7 cap 0 / bound 1
@@ -2822,7 +2822,7 @@ No concrete instance is admitted. See [ScalarCounts.md](ScalarCounts.md).
 This is **not yet an acceptable full-cost redesign**. The measured savings are
 modest in the complete certificate, and no necessary lower bound
 has been found. The 10% goal remains active. Do not run a degree/catalog job.
-`MM4CT_GUARDED_SCALAR=1` stays opt-in; root-only `--scalar` remains cheaper
+`UM4CT_GUARDED_SCALAR=1` stays opt-in; root-only `--scalar` remains cheaper
 where its single-cover proof suffices. Signed/negative-allowance coverage is
 not implemented in the new path.
 
@@ -2830,8 +2830,8 @@ The latest report is `build/four-color/block-final-check.json`:
 
 ```
 make -j2 build/four-color/guarded-bound-certificate
-MM4CT_INTERVAL_FACTS=1 MM4CT_QUIZ_KEYS=1 MM4CT_PREDICATE_GUARDS=1 MM4CT_RUN_BOXES=1 MM4CT_ROOT_FACTS=1 \
-MM4CT_BLOCK_PRUNING=1 MM4CT_MODEL_GEOMETRY=1 MM4CT_SEPARATION_TREES=1 MM4CT_REFLEXIVE_BOXES=1 \
+UM4CT_INTERVAL_FACTS=1 UM4CT_QUIZ_KEYS=1 UM4CT_PREDICATE_GUARDS=1 UM4CT_RUN_BOXES=1 UM4CT_ROOT_FACTS=1 \
+UM4CT_BLOCK_PRUNING=1 UM4CT_MODEL_GEOMETRY=1 UM4CT_SEPARATION_TREES=1 UM4CT_REFLEXIVE_BOXES=1 \
   python3 tests/test-four-color-guarded-scalar.py
 ```
 
@@ -2910,7 +2910,7 @@ sampled conclusion (`--also-bound`), not only a final result after priming.
 No expensive degree/catalog proof run is justified yet. Direct guards reject
 incompatible Boolean paths to the exact same state; no silent interpreter fallback.
 
-**Direct run constructors now checked:** `MM4CT_RUN_BOXES=1` builds wildcard
+**Direct run constructors now checked:** `UM4CT_RUN_BOXES=1` builds wildcard
 interval runs directly with the existing ordinary `localUniversalPrefix`, avoiding
 dense-to-prefix conversion proofs. Four fixed readback equations; total 144
 admitted / 190 proved schemas. Sparse bound 4 improves 2,301,808 -> 2,294,745
@@ -2926,7 +2926,7 @@ exclusions: 14 need the target alone; 21 need the target plus one original
 positive box; none needs two. Thus whole-positive-box construction is avoidable
 on this sample. ScalarCounts.md now records exact proposed offset-fit/coordinate
 consumer contracts. The resulting experiment has now been **rejected and removed**.
-Root-fact sharing from that investigation is retained behind `MM4CT_ROOT_FACTS`:
+Root-fact sharing from that investigation is retained behind `UM4CT_ROOT_FACTS`:
 sparse bound 4 uses 2,294,104 generated / 1,539,694 exported / 17,347,617 bytes;
 distinct 0->4 uses 397,881 continuation calls / 20,540,726 bytes. Nine positive
 fixtures pass both checkers and the two corrupt-input checks still fail.
@@ -2938,7 +2938,7 @@ amortize on distinct bounds. A free-observation experiment also added exported
 steps and found no cross-bound sharing in 0/4, so it was removed. A generic
 cache or common variable is not a replacement for changing the consumer.
 The general count-tree path remains necessary when more than one missing group
-is required; `MM4CT_FULL_GROUP_SUMS=1` selects it for matched comparisons.
+is required; `UM4CT_FULL_GROUP_SUMS=1` selects it for matched comparisons.
 
 Keep cold source/table import separate: table import costs 128,940 but drops to
 46 on same-input continuation (3,138 on the earlier distinct root). Match/source
@@ -2959,7 +2959,7 @@ found, rather than treating implementation overhead as a lower bound.
 The direct semantic-bound generator now exists; see
 [SemanticBounds.md](SemanticBounds.md). It proves arithmetic, target splits,
 coordinate splits and configuration-exclusion leaves and is wired into
-presentation/combined replay behind `MM4CT_SEMANTIC_BOUNDS=1`.
+presentation/combined replay behind `UM4CT_SEMANTIC_BOUNDS=1`.
 Small comparisons pass both checkers; the full-catalog target is not established.
 The checked 79-node local bound now drops **3,296,733 -> 2,261,747 exported
 steps**, **4,022,472 -> 3,021,772 generated calls**, and **45,919,886 ->
@@ -2969,10 +2969,10 @@ The new witness producer retains only 152 constrained match coordinates out of
 910 slots; this changes witnesses, not the bound or its configuration sources.
 Details and intermediate comparisons are in SemanticBounds.md.
 
-Implemented opt-in layers: `MM4CT_LAZY_BOXES`, `MM4CT_RESIDUAL_COUNTS`,
-`MM4CT_SYMBOLIC_STATES`, `MM4CT_SPARSE_MATCHES`,
-`MM4CT_SHARED_EMPTY_CONSTRAINTS`, `MM4CT_SKIP_CONSTRAINT_RUNS`,
-`MM4CT_EXCLUDED_TARGETS` (all set to 1).
+Implemented opt-in layers: `UM4CT_LAZY_BOXES`, `UM4CT_RESIDUAL_COUNTS`,
+`UM4CT_SYMBOLIC_STATES`, `UM4CT_SPARSE_MATCHES`,
+`UM4CT_SHARED_EMPTY_CONSTRAINTS`, `UM4CT_SKIP_CONSTRAINT_RUNS`,
+`UM4CT_EXCLUDED_TARGETS` (all set to 1).
 Fused table construction removes empty/skewed mapping overhead. Residual count
 equivalences preserve multiplicities and filter only surviving targets.
 Symbolic states construct both children from the actual parent term, keeping
@@ -3084,8 +3084,8 @@ records failure and resources (1,905,432 KiB exporter RSS).
 `degree7-normalized-stream`. Started after the normalized-query regressions and
 actual final-path fixture passed. It streams to both checkers, with a 7,200 s
 deadline and 2,560 MiB limit per process, using the archived input and
-`presentation-candidate`; `MM4CT_COLLECT_TEMPORARIES` and
-`MM4CT_TRACE_COMPONENTS` were enabled. It stopped with exporter signal 15 after
+`presentation-candidate`; `UM4CT_COLLECT_TEMPORARIES` and
+`UM4CT_TRACE_COMPONENTS` were enabled. It stopped with exporter signal 15 after
 2,694 seconds and 8,269,262,848 partial streamed bytes. It is not a checked root.
 
 **Second stopped run:** session **87663**, complete conditional degree 8, output
@@ -3102,13 +3102,13 @@ that optimization. Matched complete conditional degree-6 runs retain exactly
 **37,592,345 calls / 37,592,351 raw steps / 1,207,713 slots**, while exporter CPU
 falls **116.33 → 63.04 seconds** and RSS changes **217,132 → 225,128 KiB**.
 Both checkers pass. Reports: `incremental-trim-degree6-{before,after}`; the
-control uses `MM4CT_FULL_CACHE_TRIM=1`. This saves host work, not kernel steps.
+control uses `UM4CT_FULL_CACHE_TRIM=1`. This saves host work, not kernel steps.
 An exhaustive retention-policy check also passes complete degree 5
 (`incremental-trim-degree5-verified`), as do presentation regressions, prefix
 reload and the actual final-path fixture (`incremental-trim-integration.log`).
 See NativeConsumers.md for the bounded journal and fallback rules.
 
-Additional consumer regressions pass with `MM4CT_VERIFY_CACHE_TRIM=1`:
+Additional consumer regressions pass with `UM4CT_VERIFY_CACHE_TRIM=1`:
 183 typed-split ground cases (17 invalid cases rejected), scoped presentations
 (32 bad scopes/transforms and two warmed-cache corrupt batches rejected), and
 guarded bounds (20 corrupt witnesses, wrong reflection source and dropped
@@ -3134,12 +3134,12 @@ optimization now passes complete conditional degree 6: **37,592,345 calls /
 37,592,351 raw steps / 526,704,293 bytes**, 103.59 CPU seconds, 218,584 KiB RSS,
 1,207,713 slots. Previous implementation: 38,509,667 calls / 540,132,495 bytes,
 79.88 CPU seconds; do not claim a speed improvement from that comparison.
-Same new binary/input with `MM4CT_PREFIX_INDEX_COUNTS=1`: 37,997,993 calls /
+Same new binary/input with `UM4CT_PREFIX_INDEX_COUNTS=1`: 37,997,993 calls /
 532,384,276 bytes, 108.77 CPU seconds. Auxiliary compiled definitions differ
 between modes, so snapshot hashes differ; mathematical interfaces are identical.
 
 ```sh
-MM4CT_COLLECT_TEMPORARIES=1 MM4CT_PROOF_SECONDS=600 \
+UM4CT_COLLECT_TEMPORARIES=1 UM4CT_PROOF_SECONDS=600 \
 python3 prover/four-color/experiment/presentation-replay.py --degree 6 \
   --from-plan build/four-color/degree6-archive --pipe \
   --binary build/four-color/presentation-certificate \
@@ -3164,7 +3164,7 @@ zero-count expressions are compiled to absence once, and query/range facts
 survive row checkpoints within a bounded cache. The representative bound drops
 4,400,700 → 4,022,472 calls, including extra preparation. The first version
 regressed by eagerly importing the whole sorted/permutation library; it is now
-restricted to explicit `MM4CT_SORTED_INDEX_COUNTS` comparison mode. Do not
+restricted to explicit `UM4CT_SORTED_INDEX_COUNTS` comparison mode. Do not
 restore that eager theory preparation. See NativeConsumers.md for the full cost
 comparison and malformed/prefix/duplicate-query diagnostics.
 
@@ -3239,7 +3239,7 @@ configuration, fixed assumption bodies and result hashes. They discard obsolete
 search/CNF/untrimmed files after each graph. Memory/time options now propagate
 through preparation, export and both checkers. Limits are per process/stage,
 not aggregate RAM or whole-run deadlines. A separate-process workspace watchdog
-stops batches at 4 GiB, leaving local headroom; `MM4CT_WORKSPACE_MIB` explicitly
+stops batches at 4 GiB, leaving local headroom; `UM4CT_WORKSPACE_MIB` explicitly
 configures a server budget. It is a watchdog, not a filesystem quota.
 Resource, sharing and final tests pass (`limits-*-check.log`).
 
@@ -3255,25 +3255,25 @@ Resource, sharing and final tests pass (`limits-*-check.log`).
 - Native box intersection uses one prepared cons step plus tail reuse. The
   representative bound saves 133,132 calls and 2,337,017 bytes; three fixed list
   equations are admitted globally, no finite cases. Meet-result caches are
-  bounded at checkpoints. `MM4CT_INDEXED_MEETS=1` selects the control; balanced
+  bounded at checkpoints. `UM4CT_INDEXED_MEETS=1` selects the control; balanced
   box comparison mode also uses it. The guarded standalone and integrated
   families share `native-bound-family.h`. See NativeConsumers.md for costs.
 - `consumers.tsv` partitions actual calls by logical row/root; unlike inclusive
   operation totals, these costs can be summed. Lookup regressions verify this
-  partition. `MM4CT_KERNEL_CALL_BUDGET` bounds standalone diagnostics, with
+  partition. `UM4CT_KERNEL_CALL_BUDGET` bounds standalone diagnostics, with
   interrupted-stream rejection tests. GDB is unavailable (ptrace denied);
   native phase timing and gprof located the classification bottleneck.
 
 - Reuse up to 65,536 normalized-index count facts between row checkpoints.
   First degree-10 hubcap: 21,405,829 → 18,657,507 calls, same input/prefix/build;
-  `index-cache-comparison.json`. `MM4CT_DROP_INDEX_COUNTS=1` is the control.
-- `MM4CT_COLLECT_TEMPORARIES=1` enables opt-in strong definition collection at
+  `index-cache-comparison.json`. `UM4CT_DROP_INDEX_COUNTS=1` is the control.
+- `UM4CT_COLLECT_TEMPORARIES=1` enables opt-in strong definition collection at
   safe phase boundaries. Core lifetime tests and malformed/warm-cache tests
   pass. Future C-held vocabulary must be explicitly rooted; do not enable it
   in arbitrary callbacks. See `prover/ProofDevelopment.md`.
 - Coloring clients are retired before sequential structural evaluators under
   collection. The actual final fixture and two-degree run verify this lifetime.
-  `MM4CT_KEEP_COLOR_STATE=1` is the control; `color-retirement-comparison.json`.
+  `UM4CT_KEEP_COLOR_STATE=1` is the control; `color-retirement-comparison.json`.
 - Two alternative disjointness traversals were measured, regressed and removed.
   Do not repeat those speculative changes; FinalAssembly.md records the evidence.
 - Presentation cost is still large, chiefly local DAG validation. Collection

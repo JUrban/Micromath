@@ -18,7 +18,10 @@ class QuizCatalog(list):
         super().__init__(entries);self.by_arities={}
         self.prepared=[qm.prepare_match(c) for _,c in entries]
         self.root_arities=[]
-        self.cached_navigation=not os.getenv("MM4CT_LEGACY_MATCH_SEARCH")
+        self.cached_navigation=not os.getenv("UM4CT_LEGACY_MATCH_SEARCH")
+        native=qm.module('quiz-search')
+        self.native = (native.QuizSearch(self.prepared) if self.cached_navigation and
+                       not os.getenv('UM4CT_PYTHON_MATCH_SEARCH') and native.BINARY.is_file() else None)
         self.cache_size=cache_size;self.cache=OrderedDict();self.hits=0;self.probes=0
         for i,(_,c) in enumerate(entries):
             _,rows,l,r=qm.fields(c)
@@ -35,6 +38,13 @@ class QuizCatalog(list):
             if len(self.cache)>self.cache_size:self.cache.popitem(last=False)
         return result
     def uncached_match(self,box,n):
+        if self.native is not None:
+            found = self.native.match(box,n)
+            if found is None:return None
+            i, roots = found
+            name, c = self[i]
+            # Reconstruct the ordinary witness only for the selected candidate.
+            return name, qm.propose(c,box,n,roots=[roots],prepared=self.prepared[i])
         navigation=qm.match_navigation(box,n) if self.cached_navigation else None
         for roots in root_passes(box,n):
             by_arities={}
@@ -144,7 +154,7 @@ def last_case(catalog):
     quizzes=catalog_quizzes(catalog)
     rules,names=lb.d.load_catalog(ROOT/'definitions/four-color/discharge-catalog.c');full=lb.d.symmetrize([rules[n] for n in names])
     return search(lb.first_part(),[5,6],0,full,quizzes,split_ranges=True)
-def write(path,cases):path.write_text('MM4CT-GUARDED-BOUND-1 '+str(len(cases))+'\n'+'\n'.join(p.encode(c) for c in cases)+'\n')
+def write(path,cases):path.write_text('UM4CT-GUARDED-BOUND-1 '+str(len(cases))+'\n'+'\n'.join(p.encode(c) for c in cases)+'\n')
 if __name__=='__main__':
     ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('output',type=Path)
     ap.add_argument('--last-bound',action='store_true',help='Attempt the remaining sites-6+7 bound; fail with an open-branch diagnostic if incomplete')

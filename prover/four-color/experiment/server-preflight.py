@@ -30,9 +30,9 @@ def native_layout(paths):
             return stream.read(256).split()[:fields]
     witness_head = head(witness, 3)
     diagram_head = head(diagram, 7)
-    if len(witness_head) != 3 or witness_head[0] != b'MMFLIP1':
+    if len(witness_head) != 3 or witness_head[0] != b'UMFLIP1':
         raise ValueError('unsupported flip witness layout')
-    if len(diagram_head) != 7 or diagram_head[0] != b'MMDIAGRAM5':
+    if len(diagram_head) != 7 or diagram_head[0] != b'UMDIAGRAM5':
         raise ValueError('unsupported native diagram layout')
     width, count = map(int, witness_head[1:])
     vertices, ring, edges, contractions, families, inputs = map(int, diagram_head[1:])
@@ -42,7 +42,7 @@ def native_layout(paths):
         raise ValueError('diagram and witness dimensions are incompatible')
     # Production accepts dense inputs and can propose the sparse incidence
     # witness itself. The standalone sparse/indexed modes use other headers.
-    if head(structure, 1) != [b'MM4CT-STRUCTURE-1']:
+    if head(structure, 1) != [b'UM4CT-STRUCTURE-1']:
         raise ValueError('unsupported native structural layout')
     return width, vertices, edges, contractions
 

@@ -97,7 +97,7 @@ void BatchCheckpoint::save(CheckpointState&s,StructureSourceStore&sources,Exclus
   std::this_thread::sleep_for(std::chrono::milliseconds(20));
  }
  fprintf(stderr,"Checkpoint committed stage %u\n",s.stage);
- if(const char*stop=getenv("MM4CT_STOP_AFTER_CHECKPOINT"))if(std::stoul(stop)==s.stage)_exit(75);
+ if(const char*stop=getenv("UM4CT_STOP_AFTER_CHECKPOINT"))if(std::stoul(stop)==s.stage)_exit(75);
 }
 void BatchCheckpoint::load(const std::string&dir,CheckpointState&s,StructureSourceStore&sources,ExclusionCatalog&catalog){
  std::filesystem::path directory=dir;

@@ -11,7 +11,7 @@ import sys
 
 ROOT=Path(__file__).resolve().parents[1]
 BASE=ROOT/'build/four-color'
-BINARY=Path(os.environ.get('MM4CT_TEST_BINARY', str(BASE/'structure-certificate')))
+BINARY=Path(os.environ.get('UM4CT_TEST_BINARY', str(BASE/'structure-certificate')))
 indexed='--indexed-orbits' in sys.argv
 sparse='--sparse' in sys.argv or indexed
 options=['--indexed-orbits'] if indexed else ['--sparse'] if sparse else ['--direct'] if '--direct' in sys.argv else []
@@ -26,7 +26,7 @@ def run(args,**kw):
 
 
 def read(path):
-    words=iter(path.read_text().split());assert next(words)=='MM4CT-ENCODING-1'
+    words=iter(path.read_text().split());assert next(words)=='UM4CT-ENCODING-1'
     def value():
         tag=next(words)
         if tag=='n':return int(next(words))
@@ -44,7 +44,7 @@ def write(path,x):
         if isinstance(x,int):return 'n '+str(x)
         if isinstance(x,tuple):return 'p '+' '.join(map(value,x))
         return 'l '+str(len(x))+' '+' '.join(map(value,x))
-    path.write_text('MM4CT-ENCODING-1\n'+value(x)+'\n')
+    path.write_text('UM4CT-ENCODING-1\n'+value(x)+'\n')
 
 
 with tempfile.TemporaryDirectory(prefix='encoding-replay-',dir=BASE) as tmp:

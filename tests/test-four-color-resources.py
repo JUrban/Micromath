@@ -7,6 +7,7 @@ from pathlib import Path
 import sys
 import tempfile
 import time
+from types import SimpleNamespace
 from unittest.mock import patch
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -15,6 +16,36 @@ HERE=ROOT/'prover/four-color/experiment'
 def module(name):
     spec=importlib.util.spec_from_file_location(name,HERE/(name+'.py'))
     result=importlib.util.module_from_spec(spec);spec.loader.exec_module(result);return result
+
+def test_archive_workspace(root):
+    replay=module('full-replay');archive=module('proposal-archive')
+    plans=[root/f'degree{degree}' for degree in range(5,12)]
+    expanded=sum(archive.save(path,degree,(degree,[]),['cf001'],[])['input_bytes']
+                 for degree,path in enumerate(plans,5))
+    used=63*1024**3
+    inventory=SimpleNamespace(verify_reference=lambda: {}, workspace_usage=lambda _:used,
+                              workspace_limit=lambda:used+expanded)
+    source=SimpleNamespace(cases=lambda _: ([],[]),g=SimpleNamespace(p=SimpleNamespace(tup=lambda *args:args)),
+                           write_uniform=lambda path,_:path.touch())
+    modules={'run-inventory':inventory,'proposal-archive':archive,'source-bound-input':source}
+    arguments=[str(HERE/'full-replay.py'),'--plans',*map(str,plans),'--target','geometric',
+               '--prefix-only','--output',str(root/'unused')]
+
+    def prepared(command):
+        start=command.index('--four-color')+1
+        assert sum(path.stat().st_size for path in command[start:start+7])==expanded
+
+    with patch.object(replay,'module',side_effect=modules.__getitem__), patch.object(replay,'BASE',root), \
+         patch.object(sys,'argv',arguments), patch.object(replay.cli,'run',side_effect=prepared) as launch:
+        replay.main()
+        launch.assert_called_once()
+        inventory.workspace_limit=lambda:used+expanded-1
+        try:replay.main()
+        except RuntimeError as error:
+            assert 'workspace limit before replay' in str(error) and '--workspace-mib' in str(error),error
+        else:raise AssertionError('archive expansion exceeding the workspace limit was accepted')
+        launch.assert_called_once()
+        assert not list(root.glob('full-replay-*'))
 
 def test():
     inventory=module('run-inventory');runner=module('flip-survey')
@@ -42,6 +73,7 @@ def test():
         try:inventory.workspace_usage(root/'missing-root')
         except FileNotFoundError:pass
         else:raise AssertionError('missing workspace ignored')
+        test_archive_workspace(root)
         with inventory.workspace_guard(root,limit_bytes=1024**2,interval=.05):
             usage=runner.timed([sys.executable,__file__,'--exit20'],root/'success',128,5,expected=20)
         assert usage['exit']==20
@@ -80,7 +112,7 @@ def test():
             if not stat.exists() or stat.read_text().split(') ')[1].startswith('Z'):break
             time.sleep(.01)
         else:raise AssertionError('preparation child survived budget interruption')
-    print('Cleanup/du races, genuine disk errors, child memory limits, workspace watchdog, process-group cleanup, and expected SAT status passed.')
+    print('Cleanup/du races, disk errors, archive workspace accounting, child memory limits, workspace watchdog, process-group cleanup, and expected SAT status passed.')
 
 if __name__=='__main__':
     if len(sys.argv)==1:test()

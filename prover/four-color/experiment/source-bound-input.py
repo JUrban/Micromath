@@ -27,10 +27,10 @@ def cases(catalog):
     return result,reports
 
 def write(path,values):
-    path.write_text('MM4CT-SOURCE-BOUND-1 '+str(len(values))+'\n'+'\n'.join(g.p.encode(c) for c in values)+'\n')
+    path.write_text('UM4CT-SOURCE-BOUND-1 '+str(len(values))+'\n'+'\n'.join(g.p.encode(c) for c in values)+'\n')
 
 def write_uniform(path,value):
-    path.write_text('MM4CT-UNIFORM-BOUND-1 1\n'+g.p.encode(value)+'\n')
+    path.write_text('UM4CT-UNIFORM-BOUND-1 1\n'+g.p.encode(value)+'\n')
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('output',type=Path)

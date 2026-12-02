@@ -43,7 +43,7 @@ contract, connectivity, radius and encoding obligations remain.
 
 The input is `Q=(W,(nodePositions,facePositions))`, where W is the sparse
 incidence input and `D=p0(p0(Q))` is the unchanged original data. The text header
-is `MM4CT-STRUCTURE-ORBITS-1`: the original 18 fields, two sparse witness tables,
+is `UM4CT-STRUCTURE-ORBITS-1`: the original 18 fields, two sparse witness tables,
 then two position tables. The proposer only supplies candidate positions.
 
 ## Fixed interfaces and direct consumers

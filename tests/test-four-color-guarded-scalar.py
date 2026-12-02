@@ -23,13 +23,13 @@ def read(index):
 def read_file(name):
     with (ROOT/'tests/fixtures/four-color'/name).open() as stream:
         reader=probe.analysis.ArchiveReader(stream)
-        reader.expect('MM4CT-GUARDED-BOUND-1');reader.expect('1')
+        reader.expect('UM4CT-GUARDED-BOUND-1');reader.expect('1')
         return reader.value()
 
 def main():
-    env=dict(os.environ,**{'MM4CT_'+name:'1' for name in archive.FLAGS})
-    env['MM4CT_GUARDED_SCALAR']='1'
-    env['MM4CT_KERNEL_CALL_BUDGET']='6000000'
+    env=dict(os.environ,**{'UM4CT_'+name:'1' for name in archive.FLAGS})
+    env['UM4CT_GUARDED_SCALAR']='1'
+    env['UM4CT_KERNEL_CALL_BUDGET']='6000000'
     reports=[]
     dense=read(4);compact=archive.compact(dense)
     assert dense[0]==compact[0] and dense[1]!=compact[1]
@@ -60,10 +60,10 @@ def main():
         # counts prepare it only on demand. Compare the same runtime scope;
         # the whole-certificate ceiling above still includes all preparation.
         tally=r['components']['guard-scalar-tally'][1]
-        if env.get('MM4CT_PARAMETRIC_COUNTS'):
+        if env.get('UM4CT_PARAMETRIC_COUNTS'):
             tally-=r['components'].get('parametric-group-geometry',[0,0])[1]
         assert tally<22000
-        if env.get('MM4CT_PREDICATE_GUARDS'):
+        if env.get('UM4CT_PREDICATE_GUARDS'):
             assert sum(v[0] for k,v in r['components'].items() if k.startswith('predicate-zero-'))<60
             assert r['components']['predicate-target-split'][1]<600
         else:assert r['components']['guard-scalar-zero-witness'][0]<60
@@ -73,7 +73,7 @@ def main():
         assert r['components']['guard-scalar-sum-preparation'][0]<applications
         r=check('root-group-bound5',read(5))
         assert 'guard-scalar-split' not in r['components']
-        if env.get('MM4CT_ROOT_CREDIT'):
+        if env.get('UM4CT_ROOT_CREDIT'):
             signed=read_file('scalar-degree7-bound1.txt')
             r=check('root-source-credit-negative-allowance',signed)
             assert r['components']['semantic-lower-contained'][0]==2
@@ -85,27 +85,27 @@ def main():
                 '--semantic','--indexed-sources',str(bad),str(d/'excess-credit-proof')],
                 env=env,capture_output=True,timeout=20,preexec_fn=probe.limits)
             assert rejected.returncode and b'negative allowance unsupported' in rejected.stderr,rejected.stderr[-2000:]
-        env['MM4CT_VERIFY_RANGES']='1'
+        env['UM4CT_VERIFY_RANGES']='1'
         r=check('range-readback-edge-cases',read(5))
         assert r['components']['range-readback-regression'][0]==1
-        del env['MM4CT_VERIFY_RANGES']
-        if env.get('MM4CT_INTERVAL_FACTS') or env.get('MM4CT_QUIZ_KEYS'):
-            if env.get('MM4CT_INTERVAL_FACTS'):env['MM4CT_VERIFY_INTERVAL_FACTS']='1'
-            if env.get('MM4CT_QUIZ_KEYS'):env['MM4CT_VERIFY_QUIZ_KEYS']='1'
-            if env.get('MM4CT_PREDICATE_GUARDS'):env['MM4CT_VERIFY_PREDICATE_GUARDS']='1'
-            if env.get('MM4CT_RUN_BOXES'):env['MM4CT_VERIFY_RUN_BOXES']='1'
-            if env.get('MM4CT_BLOCK_PRUNING'):env['MM4CT_VERIFY_TABLE_BANDS']='1'
+        del env['UM4CT_VERIFY_RANGES']
+        if env.get('UM4CT_INTERVAL_FACTS') or env.get('UM4CT_QUIZ_KEYS'):
+            if env.get('UM4CT_INTERVAL_FACTS'):env['UM4CT_VERIFY_INTERVAL_FACTS']='1'
+            if env.get('UM4CT_QUIZ_KEYS'):env['UM4CT_VERIFY_QUIZ_KEYS']='1'
+            if env.get('UM4CT_PREDICATE_GUARDS'):env['UM4CT_VERIFY_PREDICATE_GUARDS']='1'
+            if env.get('UM4CT_RUN_BOXES'):env['UM4CT_VERIFY_RUN_BOXES']='1'
+            if env.get('UM4CT_BLOCK_PRUNING'):env['UM4CT_VERIFY_TABLE_BANDS']='1'
             r=check('folded-query-edge-cases',read(5))
-            if env.pop('MM4CT_VERIFY_INTERVAL_FACTS',None):
+            if env.pop('UM4CT_VERIFY_INTERVAL_FACTS',None):
                 assert r['components']['interval-fact-regression'][0]==1
                 assert r['components']['interval-fact-combined'][0]>0
-            if env.pop('MM4CT_VERIFY_QUIZ_KEYS',None):
+            if env.pop('UM4CT_VERIFY_QUIZ_KEYS',None):
                 assert r['components']['quiz-key-regression'][0]==1
-            if env.pop('MM4CT_VERIFY_PREDICATE_GUARDS',None):
+            if env.pop('UM4CT_VERIFY_PREDICATE_GUARDS',None):
                 assert r['components']['predicate-implication-regression'][0]==1
-            if env.pop('MM4CT_VERIFY_RUN_BOXES',None):
+            if env.pop('UM4CT_VERIFY_RUN_BOXES',None):
                 assert r['components']['run-box-regression'][0]==1
-            if env.pop('MM4CT_VERIFY_TABLE_BANDS',None):
+            if env.pop('UM4CT_VERIFY_TABLE_BANDS',None):
                 assert r['components']['table-band-regression'][0]==1
         fields=probe.gb.qm.fields(read(5)[0]);box=probe.gb.lb.box(fields[1])
         fields[2]=[];fields[3]=fields[4]=0
@@ -117,15 +117,15 @@ def main():
         # This distinct root reaches an impossible-state terminal, unlike
         # bound 4's successful count leaves. It caught an equality orientation
         # error in the predicate backend's False = guard conversion.
-        if env.get('MM4CT_PREDICATE_GUARDS'):
+        if env.get('UM4CT_PREDICATE_GUARDS'):
             # The direct hint walk normally skips this redundant split.
             # Retain a dedicated test of the impossible-guard conversion.
-            previous=env.get('MM4CT_REPLAY_REDUNDANT_SPLITS')
-            env['MM4CT_REPLAY_REDUNDANT_SPLITS']='1'
+            previous=env.get('UM4CT_REPLAY_REDUNDANT_SPLITS')
+            env['UM4CT_REPLAY_REDUNDANT_SPLITS']='1'
             r=check('impossible-terminal-bound0',read(0))
             assert r['components']['guard-scalar-impossible'][0]>0
-            if previous is None:del env['MM4CT_REPLAY_REDUNDANT_SPLITS']
-            else:env['MM4CT_REPLAY_REDUNDANT_SPLITS']=previous
+            if previous is None:del env['UM4CT_REPLAY_REDUNDANT_SPLITS']
+            else:env['UM4CT_REPLAY_REDUNDANT_SPLITS']=previous
         # Force a genuine coordinate split before the original bound DAG.
         # Both covered children reuse that DAG under narrower semantic guards.
         data,matches=compact;fields=probe.gb.qm.fields(data);nodes=list(fields[5])
@@ -134,7 +134,7 @@ def main():
         nodes.append(probe.gb.p.tup(box,[],4,(coordinate,box[coordinate][0]),len(nodes)-1,len(nodes)-1))
         fields[5]=nodes
         check('coordinate-cover', (probe.gb.p.tup(*fields),matches))
-        if env.get('MM4CT_QUIZ_KEYS'):
+        if env.get('UM4CT_QUIZ_KEYS'):
             # Source validity must still be checked: detaching the quiz roots
             # is not excused by its precomputed parent/face key lists.
             data,matches=compact;matches=list(matches)

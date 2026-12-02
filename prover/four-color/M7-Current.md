@@ -186,7 +186,7 @@ refer to the direct step use version 2. The certificate fields are unchanged.
   prefix inventory and exported import audit are empty.
 
 Reproduce the checked reference case with
-`MM4CT_PROOF_MEMORY_MIB=2800 MM4CT_PROOF_SECONDS=180 python3 prover/four-color/experiment/presentation-replay.py --first-similar --signed-bounds --optimized --output build/four-color/recheck-m7-similar`.
+`UM4CT_PROOF_MEMORY_MIB=2800 UM4CT_PROOF_SECONDS=180 python3 prover/four-color/experiment/presentation-replay.py --first-similar --signed-bounds --optimized --output build/four-color/recheck-m7-similar`.
 
 ## Admission-free replays
 
@@ -868,7 +868,7 @@ Newly written code is not marked proved merely because its builder is registered
   checks. Both guarded pruned mask profiles passed native replay and rejected
   missing match premises. These counts do not include the
   unproved geometric and discharge interfaces elsewhere in M7.
-- Combined integration with `MM4CT_SEMANTIC_BOUNDS=1` passes both C checkers.
+- Combined integration with `UM4CT_SEMANTIC_BOUNDS=1` passes both C checkers.
   Both `semantic-root` and `presentation semantic root` are absent from its
   admission inventory. The one scoped fixture generated 2,812,559 calls
   (2,668,665 schema preparation), exported 1,481,645 steps / 15,045,427 bytes,

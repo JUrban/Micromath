@@ -36,9 +36,9 @@ def main():
         manifest.write_text(''.join(' '.join(str(inputs/case/part) for part in ('witness','diagram','lrat','structure'))+'\n' for case in ('cf001','cf004')))
         for facts in (0,4096,262144):
             cp=root/f'checkpoint-{facts}'
-            env=dict(os.environ,MM4CT_COLLECT_TEMPORARIES='1',MICROMATH_PROOF_WINDOW_STEPS='8192',
-                     MICROMATH_PROOF_WINDOW_FACTS=str(facts),MM4CT_STOP_AFTER_CHECKPOINT='1')
-            if a.recursive_prefix:env['MM4CT_RECURSIVE_FOLDS']='1'
+            env=dict(os.environ,UM4CT_COLLECT_TEMPORARIES='1',MICROMATH_PROOF_WINDOW_STEPS='8192',
+                     MICROMATH_PROOF_WINDOW_FACTS=str(facts),UM4CT_STOP_AFTER_CHECKPOINT='1')
+            if a.recursive_prefix:env['UM4CT_RECURSIVE_FOLDS']='1'
             def run(label,resume=False):
                 out=root/label;out.mkdir();prefix=out/'batch'
                 cmd=[ROOT/'build/four-color/flip-certificate','--batch-exclusions',manifest,prefix,'--raw']
@@ -51,8 +51,8 @@ def main():
                 assert 'batch failed (75)' in str(error),error
             else:raise AssertionError('producer did not stop at checkpoint')
             latest=json.loads((cp/'latest.json').read_text());assert latest['stage']==1
-            env.pop('MM4CT_STOP_AFTER_CHECKPOINT')
-            if a.recursive_prefix:env.pop('MM4CT_RECURSIVE_FOLDS')
+            env.pop('UM4CT_STOP_AFTER_CHECKPOINT')
+            if a.recursive_prefix:env.pop('UM4CT_RECURSIVE_FOLDS')
             result=run(f'resumed-{facts}',True)
             assert result['checks']['kernel-check']['exit']==result['checks']['independent-check']['exit']==0
             log=(root/f'resumed-{facts}'/'batch.log').read_text()

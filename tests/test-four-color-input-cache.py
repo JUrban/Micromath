@@ -33,6 +33,15 @@ with tempfile.TemporaryDirectory(prefix='four-color-input-cache-') as tmp:
     assert selected['cf001']['identity']==identity
     result=cache.load(root/'cache',identity,'cf001',dest,expected=selected['cf001']['inputs'])
     assert all(p.read_text()==label+'\n' for label,p in zip(cache.FILES,result[0]))
+    audit_reference={**provenance['reference'], 'hypermap.v':'audit-pin', 'sew.v':'another-audit-pin'}
+    assert cache.reuse_manifest(old,dict(reference=audit_reference),['cf001'])==selected
+    rejected(lambda:cache.reuse_manifest(old,dict(reference={**audit_reference, 'present7.v':'new-pin'}),['cf001']),
+             'present7.v')
+    write(old/'run-inventory.json',dict(provenance,reference=audit_reference))
+    rejected(lambda:cache.reuse_manifest(old,dict(reference={**audit_reference, 'sew.v':'changed'}),['cf001']),
+             'sew.v')
+    rejected(lambda:cache.reuse_manifest(old,dict(reference={'configurations.v':'pinned'}),['cf001']),
+             'reference differs')
     # A reused run records the original identity even though its producer changed.
     write(old/'run-inventory.json',provenance)
     write(old/'prepared-inputs.json',[dict(row,cache_identity=identity)])
@@ -42,9 +51,11 @@ with tempfile.TemporaryDirectory(prefix='four-color-input-cache-') as tmp:
     rejected(lambda:cache.reuse_manifest(old,current,['cf001']),'duplicate')
     write(old/'prepared-inputs.json',[dict(row,cache_identity='../escape')])
     rejected(lambda:cache.reuse_manifest(old,current,['cf001']),'invalid cache identity')
+    write(old/'prepared-inputs.json',[dict(row,cache_identity=None)])
+    rejected(lambda:cache.reuse_manifest(old,current,['cf001']),'did not retain a prepared cache for cf001')
     write(old/'prepared-inputs.json',[dict(row,cache_identity=identity)])
     provenance['reference']={'configurations.v':'different'};write(current,provenance)
-    rejected(lambda:cache.reuse_manifest(old,current,['cf001']),'reference differs')
+    rejected(lambda:cache.reuse_manifest(old,current,['cf001']),'configurations.v')
     wrong=dict(expected);wrong['witness']=dict(bytes=0,sha256='wrong')
     rejected(lambda:cache.load(root/'cache',identity,'cf001',dest,expected=wrong),'prior run manifest')
     (root/'cache'/identity/'cf001'/'lrat').write_text('corrupt')

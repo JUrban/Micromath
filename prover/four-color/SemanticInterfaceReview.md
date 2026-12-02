@@ -40,7 +40,7 @@ certificate was regenerated.
    Local claim slots are released after the root is proved. Bound semantics and
    presentation semantics are separately enabled; neither implies the other.
 
-The default native presentation path is direct. `MM4CT_PRESENTATION_TABLE=1`
+The default native presentation path is direct. `UM4CT_PRESENTATION_TABLE=1`
 is an explicit comparison control for both standalone and integrated runs;
 `--legacy` retains the interpreter test path.
 

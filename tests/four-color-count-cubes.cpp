@@ -17,7 +17,7 @@ extern "C" {
 int main(int argc,char**argv){
  if(argc!=3){std::cerr<<"Usage: count-cubes INPUT PREFIX\n";return 2;}
  std::ifstream input(argv[1]);std::string header;unsigned n,m;
- input>>header>>n>>m;theory_require(input&&header=="MM4CT-COUNT-CUBES-1"&&n<=1024&&m&&m<=16384,"count cube input header");
+ input>>header>>n>>m;theory_require(input&&header=="UM4CT-COUNT-CUBES-1"&&n<=1024&&m&&m<=16384,"count cube input header");
  theory_require(init(),"kernel initialization");axioms_init_bool();proof_recipes_begin_standard(2048,false);
  std::map<int,Symbol> atoms;auto atom=[&](int i){auto it=atoms.find(i);if(it!=atoms.end())return it->second;
   theory_require(i>0&&i<=4096,"cube variable range");Symbol v=X;for(unsigned j=unsigned(i);j>1;j>>=1)v=unary((j&1)?boolean.P1:boolean.P0,v);

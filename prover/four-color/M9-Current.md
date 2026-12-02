@@ -230,7 +230,8 @@ finite sum proof. The preimage proof aligns its domain membership before
 applying the equality rewrite. The local inventory verified 39 pinned
 references and all seven input archives.
 The fresh server path rebuilds all seven degree archives and the 633-entry
-native input cache. The existing M8 input manifests support reuse.
+native input cache. Input manifests support reuse when their witnesses use
+the current `UM` headers.
 [Fresh server walkthrough](ServerRun.md#fresh-clone-through-checked-proof)
 
 A clean public clone with the setup changes applied fetched the pinned
@@ -249,6 +250,44 @@ two-worker wheel runs matched their shared certificate hashes. The
 parallel preparation test also matched the order and hashes of reflected
 inputs before and after cache reuse.
 [Parallel test](../../tests/test-four-color-parallel.py)
+
+Archive preparation now uses a compiled exact-arity quiz search. Python
+reconstructs the selected witness, and the proof consumers still validate it.
+On the same complete degree-6 input, Python preparation took 13.962 s and
+the compiled path took 4.855 s, with identical witness bytes and search
+statistics before the header rename. Peak RSS was 113,568 and 111,260 KiB.
+The differential test compares 102 reference and endpoint boxes, including
+inner roots, rotations and sparse witnesses.
+[Timing report](../../build/four-color/quiz-search-benchmark.json)
+[Search regression](../../tests/test-four-color-quiz-search.py)
+
+Micromath settings and witness headers now use `UM` exclusively. Earlier
+prepared inputs require regeneration. The [runbook](ServerRun.md) describes
+the fresh build and preparation steps.
+The rebuilt replay tools, server setup, clean challenge and proof extraction
+regressions passed. Both C checkers accepted the fresh topological fixture
+and its standalone certificate, preserving 60,740,453 generated calls,
+31,068,066 exported steps and 468,275,354 certificate bytes. The 11 direct
+quiz cases passed both checkers and rejected 15 mutations. A baseline
+recompilation confirmed that the quiz test's expected schema count was stale:
+both versions use 81 and produce identical challenges and proofs.
+
+Compiled preparation now handles map/audit and structural witnesses,
+interval classification, quiz navigation, and archive encoding. Python retains
+orchestration and search decisions. Rule tables are reused within a degree.
+The [runbook](ServerRun.md) includes the new Python development-header
+requirement and Python comparison switches. On the same complete degree-6
+input, preparation fell from 5.012 s to 2.138 s with identical bytes and
+search statistics; peak RSS changed from 111,260 to 116,348 KiB.
+[Measurements and validation](../../build/four-color/host-preparation-benchmark.json)
+[Native preparation regression](../../tests/test-four-color-host-preparation.py)
+
+Both C checkers accepted the degree-5 saved-archive presentation in file
+and streaming modes with identical certificates. The larger live-source
+archive regression still fails at `guarded equality transitivity`; Python
+preparation reproduces the identical failure. The archive test's stale scope
+expectation and proof budget were updated so it reaches this existing failure.
+[Python/native failure comparison](../../build/four-color/host-preparation-integration-baseline.json)
 
 ## Crosscut and ear insertion
 

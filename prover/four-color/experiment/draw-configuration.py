@@ -10,6 +10,9 @@ import importlib.util
 import json
 from pathlib import Path
 
+_host_spec=importlib.util.spec_from_file_location('configuration_host',Path(__file__).with_name('host-preparation.py'))
+_host=importlib.util.module_from_spec(_host_spec);_host_spec.loader.exec_module(_host)
+_native=_host.load()
 
 def cycles(p):
     ids = [-1] * len(p)
@@ -26,7 +29,7 @@ def cycles(p):
     return ids, count
 
 
-def configuration(program, indices, *, with_map=False):
+def _configuration_map(program):
     edge, node, face, root, refs = [1, 0], [1, 0], [0, 1], 1, []
 
     def extend(u):
@@ -66,6 +69,12 @@ def configuration(program, indices, *, with_map=False):
             refs = [face[root], nx, x] + refs
         elif i != len(program) - 1:
             refs = [nx] + refs
+    return edge,node,face,root,refs
+
+
+def configuration(program, indices, *, with_map=False):
+    edge,node,face,root,refs=(_native.configuration_map(program) if _native is not None
+                              else _configuration_map(program))
     fid, nv = cycles(face)
     start = node[node[root]]
     ring_darts = [start]

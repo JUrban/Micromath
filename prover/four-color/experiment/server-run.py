@@ -141,7 +141,7 @@ def main():
         else:
             print(f'Server inputs present; {count} prepared configurations checked. Content hashes are verified during replay. No output created.')
         return
-    env=dict(os.environ,MM4CT_WORKSPACE_MIB=str(a.workspace_mib),MM4CT_COLLECT_TEMPORARIES='1')
+    env=dict(os.environ,UM4CT_WORKSPACE_MIB=str(a.workspace_mib),UM4CT_COLLECT_TEMPORARIES='1')
     env.pop('MICROMATH_PROOF_WINDOW_STEPS',None)
     env['MICROMATH_PROOF_WINDOW_FACTS']=str(a.proof_window_facts)
     if a.mode=='prepare':

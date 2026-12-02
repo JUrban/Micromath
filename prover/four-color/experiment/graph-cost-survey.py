@@ -65,7 +65,7 @@ def main():
     modes=['structure','tuple'] if a.mode=='both' else [a.mode]
     result=dict(scope=__doc__,catalog_sha256=digest(catalog),selected=[e[0] for e in entries],
         batch_size=a.batch_size,all_633=len(entries)==633,workloads={},complete=False)
-    env=dict(os.environ,MM4CT_KERNEL_CALL_BUDGET='6000000')
+    env=dict(os.environ,UM4CT_KERNEL_CALL_BUDGET='6000000')
 
     def save():
         (a.output/'summary.json').write_text(json.dumps(result,indent=2)+'\n')
@@ -84,7 +84,7 @@ def main():
                         graph=source.source.maps.configuration(program,indices,with_map=True)
                         fields=source.orbit_witnesses(source.witnesses(graph))
                         path=d/f'input{j}';source.write(path,fields);paths.append(path)
-                    (d/'input').write_text(f'MM4CT-STRUCTURE-BATCH-1 {len(paths)}\n'+'\n'.join(map(str,paths))+'\n')
+                    (d/'input').write_text(f'UM4CT-STRUCTURE-BATCH-1 {len(paths)}\n'+'\n'.join(map(str,paths))+'\n')
                     command=[binary,d/'input',prefix,'--batch','--indexed-orbits','--with-encoding']
                 else:
                     finals=[]
@@ -100,7 +100,7 @@ def main():
                         for table in (state.edge,state.node,state.face):
                             tree=pilot.padded(table);depth=len(tree).bit_length()-1
                             finals.append(' '.join(map(str,['F',depth,*tree,n,*table])))
-                    (d/'input').write_text(f'MM4CT-TUPLE-PATCH-1 {len(finals)}\n'+'\n'.join(finals)+'\n')
+                    (d/'input').write_text(f'UM4CT-TUPLE-PATCH-1 {len(finals)}\n'+'\n'.join(finals)+'\n')
                     command=[binary,d/'input',prefix,'--numeric-writes']
                 _,generation=run(command,env=env)
                 dump,proof=prefix.with_suffix('.umd'),prefix.with_suffix('.ump')

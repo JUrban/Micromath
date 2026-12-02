@@ -23,7 +23,7 @@ int main(int argc,char**argv){try{
  if(argc>1&&(std::string(argv[1])=="--direct"||std::string(argv[1])=="--legacy")){direct=std::string(argv[1])!="--legacy";--argc;++argv;}
  bool sample=argc==4&&std::string(argv[1])=="--sample";
  if(argc!=3&&!sample){std::cerr<<"Usage: local-bound-certificate [--semantic] [--legacy|--direct] [--sample] INPUT PREFIX\n";return 2;}
- GroundCheckFamily family={"local-bound","MM4CT-LOCAL-BOUND-1",LB_OPS,LB_CHECK,LB_CONCLUSION,four_color_local_bound_require,four_color_local_bound_name,four_color_local_bound_fold};
+ GroundCheckFamily family={"local-bound","UM4CT-LOCAL-BOUND-1",LB_OPS,LB_CHECK,LB_CONCLUSION,four_color_local_bound_require,four_color_local_bound_name,four_color_local_bound_fold};
  if(semantic)family=semantic_bound_family();
  if(semantic&&sample)throw std::runtime_error("semantic mode is a bound prover, not a sample evaluator");
  if(sample){family.check=LB_SAMPLE;family.conclusion=LB_SAMPLE;}

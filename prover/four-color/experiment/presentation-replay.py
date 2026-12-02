@@ -23,7 +23,7 @@ source=module('presentation-input');runner=module('flip-survey')
 @contextmanager
 def proof_slot():
     """Bound simultaneous large artifacts while host proposal searches overlap."""
-    count=int(os.getenv('MM4CT_PROOF_SLOTS','0'))
+    count=int(os.getenv('UM4CT_PROOF_SLOTS','0'))
     if count<0:raise ValueError('negative proof slot count')
     if not count:
         yield
@@ -47,7 +47,7 @@ def check_cases(cases,search,out,a,*,reference_subtree=None,proposal_seconds=0):
 
 def check_cases_locked(cases,search,out,a,*,reference_subtree=None,proposal_seconds=0):
     """One bounded fresh recording; retain reports, remove dump/proof on exit."""
-    memory=int(os.getenv('MM4CT_PROOF_MEMORY_MIB','1536'));seconds=int(os.getenv('MM4CT_PROOF_SECONDS','30'))
+    memory=int(os.getenv('UM4CT_PROOF_MEMORY_MIB','1536'));seconds=int(os.getenv('UM4CT_PROOF_SECONDS','30'))
     if memory<=0 or seconds<=0:raise ValueError('positive proof resource limits required')
     with tempfile.TemporaryDirectory(prefix='presentation-',dir=BASE) as tmp:
         d=Path(tmp);prefix=d/'certificate'
@@ -70,16 +70,16 @@ def check_cases_locked(cases,search,out,a,*,reference_subtree=None,proposal_seco
         r.update(pivot_strategy=getattr(a,'pivot','terminal'),proposal_seconds=proposal_seconds,typed_ranges=a.typed_ranges,direct=not a.legacy,reference_base=a.reference_base,scoped=a.scoped,raw_export=not a.optimized,reference_subtree=reference_subtree,search=search,resources=usage,certificate_bytes=measured['certificate_bytes'],snapshot_bytes=prefix.with_suffix('.umd').stat().st_size,certificate_sha256=measured['certificate_sha256'],snapshot_sha256=runner.digest(prefix.with_suffix('.umd')),input_sha256=runner.digest(d/'input'),binary_sha256=binary_hash,streamed=streamed)
         r['resource_limits']=dict(memory_mib=memory,seconds=seconds)
         r['signed_bounds']=getattr(a,'signed_bounds',False)
-        r['native_only']=bool(os.getenv('MM4CT_STRICT_NATIVE'))
+        r['native_only']=bool(os.getenv('UM4CT_STRICT_NATIVE'))
         r['proof_window_steps']=getattr(a,'proof_window_steps',None)
         r['native_options']={name:bool(os.getenv(name)) for name in (
-            'MM4CT_PROFILE_DIRECT','MM4CT_VERIFY_LIST_RECIPES','MM4CT_BALANCED_BOXES',
-            'MM4CT_INDEXED_BOXES','MM4CT_INDEXED_COUNTS','MM4CT_PREFIX_INDEX_COUNTS','MM4CT_SORTED_INDEX_COUNTS','MM4CT_INDEXED_MEETS','MM4CT_LEGACY_APPLICATIONS',
-            'MM4CT_UNARY_NATURALS','MM4CT_GATED_BOOLEANS','MM4CT_SUBTRACT_LOOKUPS',
-            'MM4CT_INDEXED_LIST_COUNTS','MM4CT_INDEXED_LIST_EQUALITY',
-            'MM4CT_GENERAL_HEAD_EQUALITY','MM4CT_NUMERIC_LOOKUPS',
-            'MM4CT_MIXED_TABLES','MM4CT_BALANCED_INTERVALS','MM4CT_DROP_INDEX_COUNTS',
-            'MM4CT_COLLECT_TEMPORARIES','MM4CT_FULL_CACHE_TRIM','MM4CT_VERIFY_CACHE_TRIM')}
+            'UM4CT_PROFILE_DIRECT','UM4CT_VERIFY_LIST_RECIPES','UM4CT_BALANCED_BOXES',
+            'UM4CT_INDEXED_BOXES','UM4CT_INDEXED_COUNTS','UM4CT_PREFIX_INDEX_COUNTS','UM4CT_SORTED_INDEX_COUNTS','UM4CT_INDEXED_MEETS','UM4CT_LEGACY_APPLICATIONS',
+            'UM4CT_UNARY_NATURALS','UM4CT_GATED_BOOLEANS','UM4CT_SUBTRACT_LOOKUPS',
+            'UM4CT_INDEXED_LIST_COUNTS','UM4CT_INDEXED_LIST_EQUALITY',
+            'UM4CT_GENERAL_HEAD_EQUALITY','UM4CT_NUMERIC_LOOKUPS',
+            'UM4CT_MIXED_TABLES','UM4CT_BALANCED_INTERVALS','UM4CT_DROP_INDEX_COUNTS',
+            'UM4CT_COLLECT_TEMPORARIES','UM4CT_FULL_CACHE_TRIM','UM4CT_VERIFY_CACHE_TRIM')}
         for suffix,key in [('.sources.json','sources'),('.direct.json','recipes')]:
             if prefix.with_suffix(suffix).exists():r[key]=json.loads(prefix.with_suffix(suffix).read_text())
         if streamed:

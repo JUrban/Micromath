@@ -25,22 +25,22 @@ probe = archive.sat
 def read(name):
     with (ROOT/'tests/fixtures/four-color'/name).open() as stream:
         r = probe.analysis.ArchiveReader(stream)
-        r.expect('MM4CT-GUARDED-BOUND-1')
+        r.expect('UM4CT-GUARDED-BOUND-1')
         r.expect('1')
         return r.value()
 
 
 def main():
     env = dict(os.environ)
-    for key in ('MM4CT_FULL_SIGNED_SOURCES', 'MM4CT_REPLAY_REDUNDANT_SPLITS'):
+    for key in ('UM4CT_FULL_SIGNED_SOURCES', 'UM4CT_REPLAY_REDUNDANT_SPLITS'):
         env.pop(key, None)
     for name in (*archive.FLAGS, 'INTERVAL_FACTS', 'QUIZ_KEYS',
                  'PREDICATE_GUARDS', 'RUN_BOXES', 'ROOT_FACTS',
                  'BLOCK_PRUNING', 'MODEL_GEOMETRY', 'REFLEXIVE_BOXES',
                  'PARAMETRIC_COUNTS', 'ROOT_CREDIT', 'SPARSE_SUBSETS',
                  'SIGNED_COUNTS', 'GUARDED_SCALAR'):
-        env['MM4CT_'+name] = '1'
-    env['MM4CT_KERNEL_CALL_BUDGET'] = '6000000'
+        env['UM4CT_'+name] = '1'
+    env['UM4CT_KERNEL_CALL_BUDGET'] = '6000000'
     case = read('scalar-degree7-branch-credit.txt')
     reports = {}
     with tempfile.TemporaryDirectory(prefix='signed-counts-',
@@ -78,11 +78,11 @@ def main():
             dump.unlink()
             return result
 
-        env['MM4CT_FULL_SIGNED_SOURCES'] = '1'
-        env['MM4CT_REPLAY_REDUNDANT_SPLITS'] = '1'
+        env['UM4CT_FULL_SIGNED_SOURCES'] = '1'
+        env['UM4CT_REPLAY_REDUNDANT_SPLITS'] = '1'
         before = check('all-sources-all-splits', case)
-        del env['MM4CT_FULL_SIGNED_SOURCES']
-        del env['MM4CT_REPLAY_REDUNDANT_SPLITS']
+        del env['UM4CT_FULL_SIGNED_SOURCES']
+        del env['UM4CT_REPLAY_REDUNDANT_SPLITS']
         after = check('selected-sources-direct-hints', case)
         assert before['dump_sha256'] == after['dump_sha256']
         for key in ('generated', 'exported', 'bytes'):

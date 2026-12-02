@@ -25,11 +25,11 @@ static void components(StructureProof*p,Symbol data){
 }
 int main(int argc,char**argv){try{
  uint64_t call_limit=0;
- if(const char*limit=std::getenv("MM4CT_KERNEL_CALL_BUDGET")){
+ if(const char*limit=std::getenv("UM4CT_KERNEL_CALL_BUDGET")){
   char*end=nullptr;errno=0;
   unsigned long long calls=std::strtoull(limit,&end,10);
   theory_require(*limit>='0'&&*limit<='9'&&end&&!*end&&!errno&&calls,
-    "MM4CT_KERNEL_CALL_BUDGET must be a positive integer");
+    "UM4CT_KERNEL_CALL_BUDGET must be a positive integer");
   call_limit=calls;
  }
  bool direct=true;
@@ -42,13 +42,13 @@ int main(int argc,char**argv){try{
  bool raw=argc>1&&std::string(argv[1])=="--raw";
  if(raw){--argc;++argv;}
  if(argc!=3){std::cerr<<"Usage: presentation-certificate [--legacy|--direct] [--split-test|--root-test|--scoped|--closed-root] [--keep-cache] [--raw] INPUT PREFIX\n";return 2;}
- GroundCheckFamily family={"presentation","MM4CT-PRESENTATION-1",PP_OPS,PP_PREMISE,PP_CONCLUSION,four_color_presentation_require,four_color_presentation_name,four_color_presentation_fold};
- if(scoped)family={"scoped-presentation","MM4CT-SCOPED-PRESENTATION-1",PS_OPS,PS_PREMISE,PS_CONCLUSION,four_color_presentation_scope_require,four_color_presentation_scope_name,four_color_presentation_scope_fold};
- if(closed_root)family={"presentation-root","MM4CT-SCOPED-PRESENTATION-1",PR_OPS,PR_PREMISE,PR_CONCLUSION,four_color_presentation_root_require,four_color_presentation_root_name,four_color_presentation_root_fold};
+ GroundCheckFamily family={"presentation","UM4CT-PRESENTATION-1",PP_OPS,PP_PREMISE,PP_CONCLUSION,four_color_presentation_require,four_color_presentation_name,four_color_presentation_fold};
+ if(scoped)family={"scoped-presentation","UM4CT-SCOPED-PRESENTATION-1",PS_OPS,PS_PREMISE,PS_CONCLUSION,four_color_presentation_scope_require,four_color_presentation_scope_name,four_color_presentation_scope_fold};
+ if(closed_root)family={"presentation-root","UM4CT-SCOPED-PRESENTATION-1",PR_OPS,PR_PREMISE,PR_CONCLUSION,four_color_presentation_root_require,four_color_presentation_root_name,four_color_presentation_root_fold};
  std::vector<GroundCheckRule> rules(hubcap_component_rules,hubcap_component_rules+5);
- semantic_presentation=direct&&!std::getenv("MM4CT_PRESENTATION_TABLE");
+ semantic_presentation=direct&&!std::getenv("UM4CT_PRESENTATION_TABLE");
  if(closed_root&&!semantic_presentation)rules.push_back({"scoped-presentation-induction",PS_PREMISE,PS_CONCLUSION});
- if(std::getenv("MM4CT_SEMANTIC_BOUNDS")){
+ if(std::getenv("UM4CT_SEMANTIC_BOUNDS")){
   if(scoped&&!semantic_presentation)throw std::runtime_error("signed bounds require native presentation steps");
   rules.erase(rules.begin(),rules.begin()+2);semantic_bound_configure(family);
  }
@@ -56,9 +56,9 @@ int main(int argc,char**argv){try{
   if(!closed_root)family.check=PS_CONCLUSION;
  }
  family.rules=rules.data();family.rule_count=rules.size();family.prepare_case=components;
- if(split_test)family={"typed-split-test","MM4CT-TYPED-SPLIT-1",TS_OPS,TS_TEST,TS_TEST,four_color_part_split_require,four_color_part_split_name,four_color_part_split_fold};
+ if(split_test)family={"typed-split-test","UM4CT-TYPED-SPLIT-1",TS_OPS,TS_TEST,TS_TEST,four_color_part_split_require,four_color_part_split_name,four_color_part_split_fold};
  if(!split_test&&!root_test){family.source_check=GB_QM_BASE+QZ_CHECK;family.source_local=GB_QM_BASE+QZ_LOCAL;}
- if(root_test)family={"presentation-root-test","MM4CT-SCOPED-PRESENTATION-1",PR_OPS,PR_CHECK,PR_CHECK,four_color_presentation_root_require,four_color_presentation_root_name,four_color_presentation_root_fold};
+ if(root_test)family={"presentation-root-test","UM4CT-SCOPED-PRESENTATION-1",PR_OPS,PR_CHECK,PR_CHECK,four_color_presentation_root_require,four_color_presentation_root_name,four_color_presentation_root_fold};
  family.normalize_lists=family.normalize_lists||scoped||split_test||root_test;
  if(!split_test&&!root_test)native_bound_recipes(family);
  const char*input=argv[1];const char*output=argv[2];

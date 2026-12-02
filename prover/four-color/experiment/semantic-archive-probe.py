@@ -53,12 +53,12 @@ def main():
         requested.append((cap,bound))
     if a.write_input:
         sat.gb.write(a.write_input,batch);return
-    env=dict(os.environ,**{'MM4CT_'+name:'1' for name in FLAGS})
-    env['MM4CT_KERNEL_CALL_BUDGET']='6000000'
-    env['MM4CT_PROFILE_DIRECT']='1'
-    if a.routing:env['MM4CT_PROFILE_ROUTING']='1'
-    if a.scalar:env['MM4CT_SCALAR_BOUNDS']='1'
-    if a.guarded_scalar:env['MM4CT_GUARDED_SCALAR']='1'
+    env=dict(os.environ,**{'UM4CT_'+name:'1' for name in FLAGS})
+    env['UM4CT_KERNEL_CALL_BUDGET']='6000000'
+    env['UM4CT_PROFILE_DIRECT']='1'
+    if a.routing:env['UM4CT_PROFILE_ROUTING']='1'
+    if a.scalar:env['UM4CT_SCALAR_BOUNDS']='1'
+    if a.guarded_scalar:env['UM4CT_GUARDED_SCALAR']='1'
     reports={}
     with tempfile.TemporaryDirectory(prefix='semantic-archive-',dir=sat.ROOT/'build/four-color') as tmp:
         d=Path(tmp);source=d/'input'

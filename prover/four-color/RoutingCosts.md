@@ -1,7 +1,7 @@
 # Lookup and argument-routing attribution
 
 Follow-up to [OrderedTrees.md](OrderedTrees.md). Measured all 633 structural and
-encoding certificates with `MM4CT_PROFILE_DIRECT=1 MM4CT_PROFILE_ROUTING=1`.
+encoding certificates with `UM4CT_PROFILE_DIRECT=1 UM4CT_PROFILE_ROUTING=1`.
 Both checkers passed; every challenge hash, proof hash, generated count and
 exported count matched the preceding full-ordered survey. This adds profiling,
 not mathematical definitions, assumptions or proof operations.
@@ -146,7 +146,7 @@ consumer, numeric-accessor-preparation flag, misses, hits, own calls, inclusive
 calls and largest inclusive evaluation. Inclusive lookup totals are recursive
 and must not be summed as disjoint costs. `.lookup-phases.tsv` records phase,
 table length, calls per event and event count. The flag is optional and requires
-`MM4CT_PROFILE_DIRECT`; ordinary runs do not collect these detailed maps.
+`UM4CT_PROFILE_DIRECT`; ordinary runs do not collect these detailed maps.
 
 ## Where the 105,486 concrete lists come from
 

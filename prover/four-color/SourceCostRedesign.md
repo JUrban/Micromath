@@ -136,7 +136,7 @@ remain deferred. No per-instance assumption is added.
 Empty concat outputs are normalized with those same checked identities, so
 balanced filtering does not leave trees of empty lists in the scalar consumer.
 The default is enabled only with constructor catalog extraction;
-`MM4CT_BALANCED_CATALOG=0` restores the cons comparison.
+`UM4CT_BALANCED_CATALOG=0` restores the cons comparison.
 
 | Complete fixture | Generated | Exported | Bytes | Slots |
 |---|---:|---:|---:|---:|
@@ -203,7 +203,7 @@ fixed implication. Invalid replacement-check results are rejected explicitly;
 they cannot fall back recursively to the original checker.
 
 The native indexed/source path enables this by default;
-`MM4CT_CARDINAL_EULER=0` retains the previous comparison. The existing
+`UM4CT_CARDINAL_EULER=0` retains the previous comparison. The existing
 orbit-count optimization is enabled identically in both measurements.
 
 | Complete fixture | Generated calls | Exported steps | Certificate bytes |
@@ -235,7 +235,7 @@ temporary certificates and dumps are removed. Every subprocess is bounded.
 The indexed orbit checker already proves a finite partition, with a position
 for each dart. It was subsequently scanning those same cycles to count
 occurrences. The new default `orbit-count` interface reuses that certificate.
-`MM4CT_ORBIT_COUNTS=0` selects the old implementation. The default enables this
+`UM4CT_ORBIT_COUNTS=0` selects the old implementation. The default enables this
 only on the lightweight source-checking path, without the full sorting library.
 `=1` can force it for comparisons. The standalone sorted encodings already
 have cheaper count queries: forcing the new adapter adds up to 984 exported
@@ -333,7 +333,7 @@ Canonical balanced tables of size at least two prepare their view early, on
 their first length query. Indexed reads subsequently reuse exactly that view.
 Empty, singleton, open and noncanonical lists retain their previous handling.
 The templates have owned theorem slots; concrete views use the existing cache
-lifetime rules. Default is enabled; `MM4CT_TABLE_LENGTHS=0` selects the old
+lifetime rules. Default is enabled; `UM4CT_TABLE_LENGTHS=0` selects the old
 path. `lazy` reuses only already-present views; a numeric value >=2 sets an
 eager-size threshold for controlled experiments (`1` means the default 2).
 
@@ -408,7 +408,7 @@ These are **12 fixed experimental constructor schemas** (four operations,
 three constructors), not concrete catalog assumptions. Their mathematical
 proofs are deferred with the existing global computational interfaces.
 The experiment's admission count rises 165 → 177. No ordinary axioms changed.
-`MM4CT_INDEXED_CATALOG=1` selects the old indexed implementation for comparison.
+`UM4CT_INDEXED_CATALOG=1` selects the old indexed implementation for comparison.
 
 Same degree-7 cap6/b4 input, flags and full cold preparation, both checkers:
 
@@ -453,7 +453,7 @@ Validation: `make check-four-color-catalog-extraction` compares single and
 two-root costs, checks fresh-evaluator reuse, compares the constructor outputs
 against original indexed folds on empty/duplicate/concatenated inputs, and
 rejects a strengthened false bound. Every positive certificate passes both
-checkers. `MM4CT_VERIFY_CATALOG=1` enables the indexed-reference diagnostics;
+checkers. `UM4CT_VERIFY_CATALOG=1` enables the indexed-reference diagnostics;
 they are not part of the measured optimized proof. The existing signed-count
 regressions also pass with the new default. Reports:
 `build/four-color/catalog-extraction-{regression,signed}.json`.
@@ -471,7 +471,7 @@ it includes five source graph checks reused by other placements and roots.
 
 ## Structural rearrangement experiment (2026-11-24)
 
-`MM4CT_REARRANGED_VIEWS=1` is an opt-in alternative to permutation arrays.
+`UM4CT_REARRANGED_VIEWS=1` is an opt-in alternative to permutation arrays.
 `listCountSame(A,B)` is defined as equality of occurrence counts for every
 object. A stable partition of a concat tree is justified by fixed count
 preservation laws, then its two halves are sorted and assembled. Identical
@@ -509,7 +509,7 @@ On the same cap6/b4 fixture with constructor catalog extraction:
 | Mode | Generated | Exported | Bytes | Structural calls (5 graphs) |
 |---|---:|---:|---:|---:|
 | Default, without full sorted library | 2,303,750 | 1,550,362 | 17,435,449 | 356,687 |
-| `MM4CT_SORTED_INDEX_COUNTS=1` | 3,575,302 | 2,078,326 | 23,984,625 | 329,232 |
+| `UM4CT_SORTED_INDEX_COUNTS=1` | 3,575,302 | 2,078,326 | 23,984,625 | 329,232 |
 | Above + rearranged views | 2,796,252 | 1,583,901 | 17,916,680 | 332,642 |
 
 Reports: `structural-sorted-control.json`, `structural-rearranged-first.json`.
@@ -536,7 +536,7 @@ preserves the multiplicity of every original value. This direction needs no
 additional uniqueness check. The converse inclusion alone is insufficient:
 [(0,a),(0,a)] is included in [(0,a),(1,b)] and has equal length.
 
-`MM4CT_INDEXED_COVER=1` defines `indexedCover((offset,list),tags)` as the
+`UM4CT_INDEXED_COVER=1` defines `indexedCover((offset,list),tags)` as the
 universal assertion that each `(toNat(offset)+i,list[i])` occurs in tags, for
 i below the list length. `indexedValues(tags)` maps the second projection.
 The native proof folds over the original concat tree, using cached lengths
@@ -549,7 +549,7 @@ There are again eleven fixed experimental schemas: three cover constructor
 laws, three projection-map constructor laws, the finite containment/length
 theorem, reflexivity and three count/intersection transports. Mathematical
 proofs of these generic facts are deferred. No concrete rearrangement is
-admitted. This mode takes precedence over `MM4CT_REARRANGED_VIEWS` if both
+admitted. This mode takes precedence over `UM4CT_REARRANGED_VIEWS` if both
 are set.
 
 Measured sorting preparation includes tagging, the shared view, coverage,
@@ -620,7 +620,7 @@ Report: `build/four-color/source-redesign-before.json`.
 
 ## Retained bounded experiments
 
-`MM4CT_FACE_RADIUS=1` gives the radius expression explicit face/witness
+`UM4CT_FACE_RADIUS=1` gives the radius expression explicit face/witness
 arguments, rather than the original dart argument. Repeated darts can reuse
 the whole face test. The definition layer supplies the factored expression;
 the prover derives its equality with the exact original expression by kernel
@@ -628,7 +628,7 @@ substitution before installing it. An endpoint mismatch fails. No assumption
 is added, and the original indexed checker is unchanged. The generic factoring
 mechanism is limited to explicitly supplied, kernel-checked decompositions.
 
-`MM4CT_FUSED_PRUNING=1` uses one additional fixed experimental mathematical
+`UM4CT_FUSED_PRUNING=1` uses one additional fixed experimental mathematical
 schema. It combines a padded interval-separation witness and a tail count
 equivalence directly into a count equivalence after dropping the head. This
 avoids constructing and consuming a singleton upper-bound proposition. Its
@@ -712,7 +712,7 @@ length reuse these facts. `structureOrbitPositionRow` combines the result with
 the three remaining tests; a once-proved Boolean permutation connects it to
 the exact old `structureOrbitRow`. There are **no new admitted schemas**.
 The factorization interface validates the actual kernel equation before use;
-no expression is identified by a host claim. `MM4CT_ORBIT_POSITIONS=0` selects
+no expression is identified by a host claim. `UM4CT_ORBIT_POSITIONS=0` selects
 the previous compiler; the factored version is the default.
 
 | Complete fixture | Old generated | New generated | Old exported | New exported | New bytes |

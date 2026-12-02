@@ -201,7 +201,7 @@ theorems. Reuse `semantic-count-*`, refinement and exclusion APIs first.
 Wire R1 into both standalone `--source` and the cases consumed by `--uniform` /
 `--degree-cap`. `guarded-bound-certificate.cpp` currently rejects `--semantic`
 with `--source`; adding an internal source semantic mode is necessary, merely
-setting `MM4CT_SEMANTIC_BOUNDS` will not select it.
+setting `UM4CT_SEMANTIC_BOUNDS` will not select it.
 
 Reuse the existing proposal DAG and original indices as hints. Kernel proofs
 must establish each selected refinement/leaf/merge. If a shorter semantic proof
@@ -441,7 +441,7 @@ Prepare roundedness once at this boundary. Dispatch through ordinary named
 getters in `structural-laws.c`; remove `presentation semantic step` from imports.
 Keep `prove_presentation_claims` as the native topological traversal applying
 this equation to immediate children. Do not revive `scoped-presentation-induction`
-or switch on `MM4CT_PRESENTATION_TABLE` to escape a missing case.
+or switch on `UM4CT_PRESENTATION_TABLE` to escape a missing case.
 
 Gate: all nine node kinds are covered; the existing semantic root and checked
 initial-degree-root close the actual presentation, with exclusions still explicit.

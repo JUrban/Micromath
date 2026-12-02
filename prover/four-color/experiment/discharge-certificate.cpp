@@ -17,7 +17,7 @@ extern "C" {
 }
 int main(int argc,char**argv){try{
  if(argc!=3){std::cerr<<"Usage: discharge-certificate INPUT PREFIX\n";return 2;}
- GroundCheckFamily family={"discharge","MM4CT-DISCHARGE-1",DR_OPS,DR_CHECK,DR_CHECK,four_color_discharge_require,four_color_discharge_name,four_color_discharge_fold};
+ GroundCheckFamily family={"discharge","UM4CT-DISCHARGE-1",DR_OPS,DR_CHECK,DR_CHECK,four_color_discharge_require,four_color_discharge_name,four_color_discharge_fold};
  const char*input=argv[1];const char*output=argv[2];
  if(!init())throw std::runtime_error("kernel initialization");
  axioms_init();TheoremMetadata metadata{};

@@ -20,7 +20,7 @@ def verify(d,cubes,pairs):
     src=d/'input';prefix=d/'result'
     def write(pairs):
         with src.open('w') as f:
-            f.write(f'MM4CT-COUNT-CUBES-1 {len(cubes)} {len(pairs)}\n')
+            f.write(f'UM4CT-COUNT-CUBES-1 {len(cubes)} {len(pairs)}\n')
             for cube in cubes:f.write(str(len(cube))+' '+' '.join(map(str,cube))+'\n')
             for row in pairs:f.write(' '.join(map(str,row))+'\n')
     write(pairs)

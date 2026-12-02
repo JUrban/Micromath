@@ -64,10 +64,10 @@ fixed schemas. Their mathematical proofs remain outstanding; there are no
 per-list, per-permutation or per-graph admissions. Definitions are finitary.
 The ordinary axioms, kernel and independent implementation were not changed.
 
-`MM4CT_SCAN_SORTED=1` disables the sorted shortcut and summary-to-range path;
-`MM4CT_NO_SORTED_VIEWS=1` disables reordered views. Use both for the range-only
+`UM4CT_SCAN_SORTED=1` disables the sorted shortcut and summary-to-range path;
+`UM4CT_NO_SORTED_VIEWS=1` disables reordered views. Use both for the range-only
 baseline. The schema inventory is unchanged by these switches. The existing
-`MM4CT_SCAN_COUNTS=1` also disables range shortcuts and is a different baseline.
+`UM4CT_SCAN_COUNTS=1` also disables range shortcuts and is a different baseline.
 
 ## Complete catalog comparison
 
