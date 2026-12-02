@@ -48,7 +48,7 @@ static Symbol proper_ring(DefinitionState *s){
 GET(require_map_proper_ring,"mapProperRing",2,proper_ring)
 
 static Symbol ring_cyclic_successor(DefinitionState *s){
-  Operations o=operations(s);Symbol normal=require_to_list(s),len=require_list_length(s),
+  (void)operations(s);Symbol normal=require_to_list(s),len=require_list_length(s),
     conjugate=require_graph_conjugate(s),index=require_cyclic_index_graph(s);
   const DefinitionExpr *r=U(normal,R(X));
   return E(A(conjugate,r,U(index,U(len,r))));

@@ -307,6 +307,11 @@ check-four-color-sharing: four-color-replay-tools
 .PHONY: check-four-color-sharing
 check: check-four-color-sharing
 
+check-four-color-parallel: four-color-replay-tools
+	python3 tests/test-four-color-parallel.py
+.PHONY: check-four-color-parallel
+check: check-four-color-parallel
+
 check-four-color-diagram-selection: build/four-color/flip-certificate build/four-color/independent-check check-solution sat/cadical/build/cadical
 	python3 tests/test-four-color-diagram-selection.py
 .PHONY: check-four-color-diagram-selection
@@ -913,7 +918,11 @@ check-four-color-extract-proof:
 check-four-color-fold-stack: build/four-color/structure-certificate check-solution build/four-color/independent-check
 	python3 tests/test-four-color-fold-stack.py
 
-# Includes host witness preparation, not just the proof exporter/checkers.
+sat/cadical/build/cadical: sat/cadical/configure
+	cd sat/cadical && ./configure
+	$(MAKE) -C sat/cadical/build cadical
+
+# Build the witness generators, proof exporter and both checkers.
 four-color-replay-tools: build/four-color/bulk build/four-color/swap-cost build/four-color/family-blocks build/four-color/flip-certificate build/four-color/independent-check check-solution definitions/build-four-color-finitary-challenge sat/cadical/build/cadical
 four-color-topological-replay-tools: four-color-replay-tools definitions/four-color/build-challenge build-axioms print-dump
 check-four-color-topological-export: four-color-topological-replay-tools definitions/build-jordan-challenge

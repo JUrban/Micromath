@@ -109,10 +109,11 @@ static Theorem sew_seam_range(const SewBoundary *c){
 static Theorem sew_patch_build(DefinitionState *s,Theorem guard){
   Symbol g=get_thm(guard)->x,b=context.Bvar0,im=require_function_image(s),fn=require_function_graph(s);
   SewMatch m=sew_match_data(s,X,Y,guard);
-  const DiskRegion *d=&m.disk.v,*r=&m.rem.v;
+  const DiskRegion *d=&m.disk.v;
   Symbol H=unary(im,m.hd),J=unary(im,m.hr),Q=unary(im,term(fn,m.rem.core,pair(boolean.True,b)));
   Symbol S=unary(im,term(fn,d->rim,pair(boolean.False,b))),D=set_union2(H,Q);
-  Symbol ambient=term(require_map_sew_map(s),X,Y),carrier=unary(require_map_darts(s),ambient);
+  Symbol ambient=term(require_map_sew_map(s),X,Y);
+  (void)unary(require_map_darts(s),ambient);
   Theorem injections=apply(fact(s,"map-sew-injections",X,Y,g),guard);
   Theorem geometry=apply(fact(s,"map-sew-field-laws",X,Y,g),guard),info=logic_and_right(geometry);
   Theorem partitions=apply(fact(s,"map-sew-carrier-partitions",X,Y,g),guard);

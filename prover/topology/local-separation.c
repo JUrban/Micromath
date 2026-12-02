@@ -451,7 +451,8 @@ static Theorem jordan_common_boundary(void) {
 /* The second affine traversal may be degenerate. Its two projections are the
  * projections of the center, which suffices for the totalized distance. */
 static Theorem constant_affine_distance(Symbol z, Symbol center, Symbol t) {
-  Symbol dist = require_plane_distance(topology_state), abs = require_real_abs(topology_state),
+  (void)require_plane_distance(topology_state);
+  Symbol abs = require_real_abs(topology_state),
          sub = require_real_sub(topology_state), max = require_real_max(topology_state),
          tn = unary(require_to_real(topology_state), t);
   Theorem form = topology_affine_coordinates(term(boolean.Pair, center, center), t);

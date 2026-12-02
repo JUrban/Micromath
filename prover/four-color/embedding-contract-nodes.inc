@@ -15,7 +15,7 @@ static Theorem contract_node_source_step(const ContractNodes *v,Symbol x,Theorem
 
 static Theorem contract_node_transport_row(const ContractNodes *v,Symbol x,Theorem in) {
   const OccurrencePatch *p=&v->base;
-  Symbol g=get_thm(in)->x,b=context.Bvar0,n=term(p->at,p->source[1],x),hx=contract_node_image(v,x);
+  Symbol b=context.Bvar0,n=term(p->at,p->source[1],x),hx=contract_node_image(v,x);
   Theorem next=contract_node_source_step(v,x,in);
   Theorem evaluate=extension_read(p,x,in),step=extension_read(p,n,next);
   Theorem actual=occurrence_extension(p,"embedding-occurs-extension-node",x,in);

@@ -1,5 +1,9 @@
 # Four-color theorem project
 
+Generate the one-universe `challenge.umd` and `four-color.ump` from a public
+`four-color` clone and check the proof with both C checkers.
+[Fresh server walkthrough](ServerRun.md#fresh-clone-through-checked-proof)
+
 The full computational certificate has now completed on the server and the
 user reports successful checking against its experimental prefix (2026-11-26).
 That run assumes **613 fixed mathematical equations**. M1 has since replaced

@@ -28,7 +28,7 @@ static Symbol instance(DefinitionState*s){COMMON;DATA(X);Symbol minimal=require_
 static Symbol conclusion(DefinitionState*s){COMMON;DATA(X);Symbol safe=G(UB_SAFE_ALL),inst=G(UB_INSTANCE);return E(IMP(A(safe,LEN(R(cases)),R(X)),AI(ONE,A(inst,L(R(X)),B))));}
 static Symbol number(DefinitionState*s,unsigned n){Symbol v=definition_symbol(s,"bool.False"),su=require_natural_successor(s);while(n--)v=definition_unary(s,su,v);return v;}
 /* The unbounded degree range is a theorem, not another finite sample. */
-static Symbol range(DefinitionState*s){Operations o=operations(s);Symbol five=number(s,5),twelve=number(s,12),outside=require_excluded_degree_outside(s);
+static Symbol range(DefinitionState*s){(void)operations(s);Symbol five=number(s,5),twelve=number(s,12),outside=require_excluded_degree_outside(s);
  /* The final assembly consumes this exact node; no binder/numeral adapter. */
  return E(A(outside,R(five),R(twelve)));
 }

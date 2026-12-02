@@ -59,7 +59,6 @@ static Theorem curve_outside_prefix_joined(void) {
   fol_unfold_begin(&uf, require_real_unit_interval(topology_state));
   ThmBody law = ac_law("curve-outside-prefix-joined");
   Symbol g = law.x, f = boolean.P0, c = boolean.P1, p = Y,
-         unit = require_real_unit_interval(topology_state),
          out = unary(require_plane_complement(topology_state), c),
          mul = require_real_mul(topology_state),
          le = require_real_le(topology_state);

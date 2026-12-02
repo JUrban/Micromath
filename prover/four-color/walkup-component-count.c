@@ -300,7 +300,6 @@ static Theorem image_on_equal_set(const ComponentAccounting *v,Theorem equal){
 }
 
 static Theorem seed_image(const ComponentAccounting *v,Symbol seed,Theorem inOld){
-  DefinitionState *s=v->s;
   Symbol g=v->g,test=eq_value(seed,Y),yes=both(g,test),no=both(g,neg(test));
   Symbol c=comp(v,1,seed),single=set_singleton(c);
   Theorem fixed=logic_and_right(logic_assume(yes)),distinct=logic_and_right(logic_assume(no));

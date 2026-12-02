@@ -11,7 +11,7 @@ static Symbol contact_parameters(DefinitionState *s) {
 GET(require_curve_contact_parameters, "curveContactParameters", 2,
     contact_parameters)
 static Symbol first_contact_parameter(DefinitionState *s) {
-  Operations o = operations(s);
+  (void)operations(s);
   Symbol contact = require_curve_contact_parameters(s),
          minimum = require_real_set_minimum(s);
   return E(U(minimum, A(contact, R(X), R(Y))));

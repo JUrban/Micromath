@@ -34,7 +34,7 @@ static Symbol map_walkup_edge(DefinitionState *s){
 }
 GET(require_map_walkup_edge,"mapWalkupEdge",2,map_walkup_edge)
 static Symbol suppress_two(DefinitionState *s){
-  Operations o=operations(s);Symbol walk=require_map_walkup_edge(s),node=require_map_node(s),at=require_graph_apply(s);
+  (void)operations(s);Symbol walk=require_map_walkup_edge(s),node=require_map_node(s),at=require_graph_apply(s);
   const DefinitionExpr *m=R(X),*x=R(Y),*z=A(at,U(node,m),x);
   return E(A(walk,A(walk,m,x),z));
 }
@@ -55,19 +55,19 @@ static Symbol map_cycle_once(DefinitionState *s){
 GET(require_map_cycle_once,"mapCycleOnce",1,map_cycle_once)
 
 static Symbol map_walkup_node(DefinitionState *s){
-  Operations o=operations(s);Symbol cycle=require_map_cycle_once(s),walkup=require_map_walkup_edge(s);
+  (void)operations(s);Symbol cycle=require_map_cycle_once(s),walkup=require_map_walkup_edge(s);
   return E(U(cycle,U(cycle,A(walkup,U(cycle,R(X)),R(Y)))));
 }
 GET(require_map_walkup_node,"mapWalkupNode",2,map_walkup_node)
 
 static Symbol map_walkup_face(DefinitionState *s){
-  Operations o=operations(s);Symbol cycle=require_map_cycle_once(s),walkup=require_map_walkup_edge(s);
+  (void)operations(s);Symbol cycle=require_map_cycle_once(s),walkup=require_map_walkup_edge(s);
   return E(U(cycle,A(walkup,U(cycle,U(cycle,R(X))),R(Y))));
 }
 GET(require_map_walkup_face,"mapWalkupFace",2,map_walkup_face)
 
 static Symbol map_paired_walkup(DefinitionState *s){
-  Operations o=operations(s);Symbol node=require_map_walkup_node(s),edge=require_map_walkup_edge(s),
+  (void)operations(s);Symbol node=require_map_walkup_node(s),edge=require_map_walkup_edge(s),
     at=require_graph_apply(s),edgeField=require_map_edge(s);
   const DefinitionExpr *m=R(X),*z=R(Y),*ez=A(at,U(edgeField,m),z);
   return E(A(edge,A(node,m,z),ez));
@@ -209,7 +209,7 @@ static Symbol walkup_barb(DefinitionState *s){
 GET(require_walkup_barb,"walkupBarb",2,walkup_barb)
 
 static Symbol affected_region(DefinitionState *s){
-  Operations o=operations(s);Symbol comp=require_map_component(s),drop=require_delete_dart_carrier(s);
+  (void)operations(s);Symbol comp=require_map_component(s),drop=require_delete_dart_carrier(s);
   return E(A(drop,A(comp,R(X),R(Y)),R(Y)));
 }
 GET(require_walkup_affected_region,"walkupAffectedRegion",2,affected_region)
@@ -229,7 +229,7 @@ static Symbol walkup_disconnected(DefinitionState *s){
 GET(require_walkup_disconnected,"walkupDisconnected",2,walkup_disconnected)
 
 static Symbol map_euler_left(DefinitionState *s){
-  Operations o=operations(s);Symbol darts=require_map_darts(s),components=require_map_components(s),
+  (void)operations(s);Symbol darts=require_map_darts(s),components=require_map_components(s),
     card=require_nat_cardinality(s),add=require_integer_add(s);
   const DefinitionExpr *d=U(card,U(darts,R(X))),*k=U(card,U(components,R(X)));
   return E(A(add,d,A(add,k,k)));
@@ -237,7 +237,7 @@ static Symbol map_euler_left(DefinitionState *s){
 GET(require_map_euler_left,"mapEulerLeft",1,map_euler_left)
 
 static Symbol map_euler_right(DefinitionState *s){
-  Operations o=operations(s);Symbol darts=require_map_darts(s),family=require_orbit_family(s),
+  (void)operations(s);Symbol darts=require_map_darts(s),family=require_orbit_family(s),
     edge=require_map_edge(s),node=require_map_node(s),face=require_map_face(s),
     card=require_nat_cardinality(s),add=require_integer_add(s);
   const DefinitionExpr *m=R(X),*d=U(darts,m);

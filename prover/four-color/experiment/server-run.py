@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""Server entry point: inventory, conditional bounds, prefix, or full replay.
+"""Prepare untrusted server inputs or run the selected proof replay.
 
 The selected challenge is replayed through both C checkers.
 """
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
 import sys
 import importlib.util
+import tempfile
 
 HERE=Path(__file__).resolve().parent;ROOT=HERE.parents[2];BASE=ROOT/'build/four-color'
 
@@ -18,15 +20,45 @@ def module(name):
 
 cli=module('cli-errors')
 
+
+def prepare(args, env):
+    archive = module('proposal-archive')
+    inventory = module('run-inventory')
+    runner = module('flip-survey')
+    with inventory.workspace_guard(limit_bytes=args.workspace_mib * 1024**2):
+        remaining = 2048 * 1024**2
+        for degree in range(5, 12):
+            destination = BASE / f'degree{degree}-archive'
+            if destination.exists():
+                plan = archive.load(destination, degree, None, max_bytes=remaining)
+            else:
+                print(f'Preparing the degree {degree} input archive', flush=True)
+                with tempfile.TemporaryDirectory(prefix=f'prepare-degree{degree}-', dir=BASE) as temp:
+                    candidate = Path(temp) / 'archive'
+                    command = [sys.executable, HERE / 'degree-replay.py', '--plan-only',
+                               '--degree', degree, '--search-seconds', args.seconds, '--output', candidate]
+                    runner.timed(command, BASE / f'prepare-degree{degree}', args.memory_mib, args.seconds, env=env)
+                    plan = archive.load(candidate, degree, None, max_bytes=remaining)
+                    candidate.rename(destination)
+            remaining -= plan['input_bytes']
+            print(f'Degree {degree} input archive verified', flush=True)
+    configurations = [f'cf{i:03}' for i in range(1, 634)]
+    cli.run([sys.executable, HERE / 'diagram-batch.py', '--prepare-inputs-only',
+             '--configurations', *configurations, '--input-cache', args.input_cache,
+             '--output', args.output, '--jobs', args.jobs, '--seconds', args.seconds,
+             '--memory-mib', args.memory_mib], env=env, cwd=ROOT)
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('mode',choices=('inventory','bounds','prefix','prove'))
+    p.add_argument('mode',choices=('prepare','inventory','bounds','prefix','prove'))
     p.add_argument('--output',type=Path,required=True)
     p.add_argument('--target',choices=('combinatorial','topological','geometric'))
     p.add_argument('--challenge',type=Path,help='supplied definitions-only ordinary challenge')
     p.add_argument('--load-prefix',type=Path)
     p.add_argument('--memory-mib',type=int,default=16384,help='per child, not total machine memory')
     p.add_argument('--seconds',type=int,default=86400,help='per preparation/replay subprocess')
+    p.add_argument('--jobs',type=int,default=1,help='parallel input preparation or independent bounds proofs')
     p.add_argument('--workspace-mib',type=int,default=32768,help='watchdog for sources, cached inputs and temporary files')
     p.add_argument('--proof-window-steps',type=int,default=262144,help='0 for unpruned streaming')
     p.add_argument('--proof-window-facts',type=int,default=262144,help='bounded cross-window fact sharing')
@@ -38,11 +70,13 @@ def main():
     p.add_argument('--input-cache',type=Path,default=BASE/'server-input-cache')
     p.add_argument('--reuse-inputs',type=Path,help='reuse all hash-checked untrusted inputs from this run, even after code fixes; never regenerate missing inputs')
     a=p.parse_args()
+    if a.mode=='prepare' and (a.target or a.challenge or a.check_inputs):
+        p.error('prepare takes an output directory, cache path and resource options')
     ordinary=a.target in ('combinatorial','topological')
     if a.mode in ('prefix','prove') and not a.target:p.error('select a four-color target')
     if ordinary!=bool(a.challenge):p.error('ordinary replay requires --challenge FILE')
     if ordinary and (a.load_prefix or a.mode=='bounds'):p.error('ordinary replay takes a clean challenge')
-    if min(a.memory_mib,a.seconds,a.workspace_mib)<=0 or a.proof_window_steps<0:p.error('invalid resource limit')
+    if min(a.memory_mib,a.seconds,a.workspace_mib,a.jobs)<=0 or a.proof_window_steps<0:p.error('invalid resource limit')
     if a.load_prefix and a.mode!='prove':p.error('--load-prefix requires prove')
     if a.reuse_inputs and a.mode not in ('prefix','prove'):p.error('--reuse-inputs requires prefix or prove')
     if a.proof_window_facts<0:p.error('invalid fact cache limit')
@@ -81,18 +115,30 @@ def main():
     env=dict(os.environ,MM4CT_WORKSPACE_MIB=str(a.workspace_mib),MM4CT_COLLECT_TEMPORARIES='1')
     env.pop('MICROMATH_PROOF_WINDOW_STEPS',None)
     env['MICROMATH_PROOF_WINDOW_FACTS']=str(a.proof_window_facts)
+    if a.mode=='prepare':
+        prepare(a,env)
+        return
     common=['--signed-bounds','--memory-mib',str(a.memory_mib),'--seconds',str(a.seconds)]
     if a.proof_window_steps:common+=['--proof-window-steps',str(a.proof_window_steps)]
     plans=[BASE/f'degree{n}-archive' for n in range(5,12)]
     if a.mode=='bounds':
         a.output.mkdir(parents=True,exist_ok=False)
-        for n,plan in enumerate(plans,5):
+        def prove_bound(task):
+            n,plan=task
             cmd=[sys.executable,HERE/'presentation-replay.py','--degree',str(n),'--from-plan',plan,
                  '--pipe','--output',a.output/f'degree{n}',*common]
             cli.run(cmd,env=env,cwd=ROOT)
+        if a.jobs==1:
+            for task in enumerate(plans,5):prove_bound(task)
+        else:
+            pool=ThreadPoolExecutor(max_workers=min(a.jobs,len(plans)))
+            try:
+                for _ in pool.map(prove_bound,enumerate(plans,5)):pass
+            finally:
+                pool.shutdown(cancel_futures=True)
         return
     cmd=[sys.executable,HERE/'full-replay.py','--plans',*plans,'--output',a.output,
-         '--input-cache',a.input_cache,*common]
+         '--input-cache',a.input_cache,'--jobs',str(a.jobs),*common]
     if a.mode=='inventory':cmd+=['--plan-only']
     if a.mode=='prefix':cmd+=['--prefix-only']
     if a.target:cmd+=['--target',a.target]

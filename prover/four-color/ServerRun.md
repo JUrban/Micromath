@@ -2,12 +2,91 @@
 
 ## M9.8 Topological four-color theorem
 
-Use the M9 sources and the prepared M8 inputs. Copy the pinned references,
-all seven degree archives, the prepared cache and the old run's
-`prepared-inputs.json` and `run-inventory.json`. The old finitary proof
-journal has a different challenge identity. Start a new journal with input
-reuse. Build CaDiCaL first if the checkout needs it, following the
-[server layout instructions below](#updating-through-git-or-using-a-fresh-clone).
+### Fresh clone through checked proof
+
+Use Linux with Git, curl, Python 3, GCC/G++, GNU Make, GMP development
+headers, GNU `timeout`, and `zstd`. Run the following from the server.
+
+**1. Clone and download the pinned inputs**
+
+```sh
+git clone --branch four-color --single-branch https://git.olsak.net/mirek/Micromath.git um-four-color
+cd um-four-color
+python3 prover/four-color/data/fetch-server-dependencies.py
+```
+
+The downloader fetches CaDiCaL 3.0.1 at its pinned Git revision and checks
+each Rocq reference file against the committed SHA-256 manifest.
+[CaDiCaL release](https://github.com/arminbiere/cadical/releases/tag/rel-3.0.1)
+[Reference pins](data/reference.sha256)
+
+**2. Build the tools**
+
+```sh
+make -j4 four-color-topological-replay-tools
+```
+
+This builds CaDiCaL, the challenge builder, the proof generator, and both
+C checkers.
+
+**3. Generate and print the challenge**
+
+```sh
+work=build/four-color
+mkdir -p "$work/result"
+./build-axioms --universes 1 "$work/one-universe.umd"
+./definitions/four-color/build-challenge four-color \
+  "$work/one-universe.umd" "$work/result/challenge.umd"
+./print-dump --math "$work/result/challenge.umd"
+```
+
+**4. Prepare the computational witnesses**
+
+```sh
+python3 prover/four-color/experiment/server-run.py prepare \
+  --jobs 4 --memory-mib 16384 --workspace-mib 262144 \
+  --output "$work/prepared"
+```
+
+This generates the seven degree archives and the native witnesses for all
+633 configurations from the downloaded sources. It records input hashes in
+`prepared/run-inventory.json` and `prepared/prepared-inputs.json`. The
+configuration cache defaults to `build/four-color/server-input-cache`.
+If preparation stops, rerun with a fresh `--output` directory. Verified
+archives and cache entries from the same build are reused automatically.
+
+**5. Generate and extract the proof**
+
+```sh
+python3 prover/four-color/experiment/server-run.py prove --target topological \
+  --challenge "$work/result/challenge.umd" --reuse-inputs "$work/prepared" \
+  --jobs 4 --checkpoints --memory-mib 32768 --workspace-mib 262144 \
+  --output "$work/run"
+
+python3 prover/four-color/experiment/extract-proof.py "$work/run/checkpoints" \
+  --output "$work/result/four-color.ump"
+```
+
+The runner audits the challenge and inputs before generation, then streams
+the certificate through both C checkers. Size `--memory-mib` per process and
+`--workspace-mib` for the whole checkout. Extraction writes the uncompressed
+proof alongside the compressed journal, so allow disk space for both.
+
+**6. Check the standalone proof**
+
+```sh
+./check-solution "$work/result/challenge.umd" "$work/result/four-color.ump"
+(cd "$work/result" && ../independent-check < four-color.ump)
+```
+
+Both checkers should report `challenge proven`.
+
+### Reuse existing inputs or resume
+
+If you already have the prepared M8 inputs, use those in place of step 4.
+The run needs the seven degree archives, the prepared cache, and the old
+run's `prepared-inputs.json` and `run-inventory.json`. Start a fresh
+topological journal using `--reuse-inputs`.
 
 ```sh
 make -j4 four-color-topological-replay-tools
@@ -42,6 +121,13 @@ the challenge and proof hashes, generated and exported steps, streamed and
 compressed bytes, elapsed time and peak child RSS. `fixed.assumptions` and the
 consumer admission inventories must be empty. Use `extract-proof.py` on the
 topological checkpoint directory if a standalone certificate is needed.
+
+Use `--jobs N` to load and verify presentation archives and prepare or copy
+configuration inputs concurrently. The final certificate uses a single
+recording, with stable configuration order and shared native proofs. The
+`bounds` mode runs independent degree proofs concurrently with `--jobs N`.
+Each active proof and checker has its own `--memory-mib` limit, so choose the
+worker count and workspace budget for the machine. The default is one worker.
 
 ## M8 Finitary combinatorial four-color theorem
 

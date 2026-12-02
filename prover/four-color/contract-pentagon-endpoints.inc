@@ -111,7 +111,8 @@ static ContractBand contract_band(DefinitionState *s,Theorem input,Theorem norma
   Theorem rootsTyped=contract_roots_typed(&v);
   Theorem premise=bool_implications_conjoin(p.plain,bool_implications_conjoin(rootsTyped,contract));
   Theorem exists=apply(fact(s,"map-contract-ring-tail-injection",X,Y,g),premise);
-  Symbol j=fol_witness(get_thm(exists)->y,true),image=unary(range,j),dom=unary(require_function_domain(s),j);
+  Symbol j=fol_witness(get_thm(exists)->y,true),image=unary(range,j);
+  (void)unary(require_function_domain(s),j);
   Theorem graph=fol_exists_eliminate(exists),inj=logic_and_left(graph),after=logic_and_right(graph);
   Theorem domain=logic_and_left(after),rangeBound=logic_and_left(logic_and_right(after)),rows=logic_and_right(logic_and_right(after));
   Theorem function=logic_and_left(fol_rewrite(inj,opened(require_injective_function(s),j,j)));

@@ -38,7 +38,7 @@ static Symbol cell_boundary_walk(DefinitionState *s) {
 }
 GET(require_cell_boundary_walk, "cellBoundaryWalkC", 1, cell_boundary_walk)
 static Symbol cell_edge_family(DefinitionState *s) {
-  Operations o = operations(s);
+  (void)operations(s);
   Symbol walk = require_cell_boundary_walk(s),
          edges = require_polygon_edge_set(s);
   return E(U(edges, U(walk, R(X))));

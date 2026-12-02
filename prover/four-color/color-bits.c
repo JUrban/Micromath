@@ -441,7 +441,8 @@ static Theorem support_edge_case(DefinitionState*s,unsigned c,Symbol g,Symbol a,
 }
 static Theorem support_edge_build(void*data){
  DefinitionState*s=data;Symbol op=require_diagram_support_color(s),at=require_diagram_bit_at(s),a=term(op,boolean.P0,Y),b=term(op,boolean.P1,Y),g=support_edge_guard(s),h=both(g,eq_value(a,b));
- for(unsigned c=0;c<4;++c)(void)four_color_support_codec(s,c);Theorem cases=support_cases(s,boolean.P0,Y);
+ for(unsigned c=0;c<4;++c)(void)four_color_support_codec(s,c);
+ Theorem cases=support_cases(s,boolean.P0,Y);
  FolOperator ops[]={{at,0,2},{op,0,2}};FolFold folds[2];fol_operators_begin(folds,2,ops);Symbol ds[4],atoms[4];digits(s,a,ds,atoms);Theorem halves[2];
  for(unsigned k=0;k<2;++k){Symbol part=term(boolean.Or,atoms[2*k],atoms[2*k+1]),hg=both(h,part);Theorem branches[2];
   for(unsigned j=0;j<2;++j){Symbol guard=both(hg,atoms[2*k+j]);branches[j]=support_edge_case(s,2*k+j,guard,a,b,logic_and_right(logic_assume(guard)));}
@@ -459,7 +460,8 @@ static Symbol support_boundary_guard(DefinitionState*s){
 }
 static Theorem support_boundary_build(void*data){
  DefinitionState*s=data;Symbol at=require_diagram_bit_at(s),op=require_diagram_support_color(s),decoded=require_diagram_code_color(s),m=unary(boolean.P0,Y),bits=unary(boolean.P1,Y),lo=term(at,boolean.P0,bits),hi=term(at,boolean.P1,bits),g=support_boundary_guard(s),d[4];
- for(unsigned c=0;c<4;++c)d[c]=four_color_digit(s,c);Theorem law=boolean_support_rounded();
+ for(unsigned c=0;c<4;++c)d[c]=four_color_digit(s,c);
+ Theorem law=boolean_support_rounded();
  FolOperator ops[]={{at,0,2}};FolFold folds[1];fol_operators_begin(folds,1,ops);Theorem mapped[2];Symbol raw[2]={lo,hi};
  for(unsigned i=0;i<2;++i){Theorem t=proof_equation(proof_template_instantiate(law,m,raw[i]));mapped[i]=support_use(t,bool_implications_conjoin(logic_extract(g,unary(boolean.Not,eq_value(m,boolean.False))),logic_extract(g,eq_value(raw[i],unary(conditional.RoundBool,raw[i])))));}
  Symbol bh=support_truth(m,hi),bl=support_truth(m,lo),expanded=ite(bh,ite(bl,d[3],d[2]),ite(bl,d[1],d[0]));
@@ -511,7 +513,8 @@ static Theorem support_disjoint_case(DefinitionState*s,unsigned c,Symbol g,Symbo
 }
 static Theorem support_disjoint_build(void*data){
  DefinitionState*s=data;Symbol op=require_diagram_support_color(s),at=require_diagram_bit_at(s),m=unary(boolean.P0,Y),bits=unary(boolean.P1,Y),input=term(boolean.Pair,m,unary(boolean.P0,bits)),a=term(op,boolean.P0,input),b=term(op,boolean.P1,term(boolean.Pair,m,unary(boolean.P1,bits))),g=support_disjoint_guard(s),h=both(g,eq_value(a,b));
- for(unsigned c=0;c<4;++c)(void)four_color_support_codec(s,c);Theorem cases=support_cases(s,boolean.P0,input);
+ for(unsigned c=0;c<4;++c)(void)four_color_support_codec(s,c);
+ Theorem cases=support_cases(s,boolean.P0,input);
  FolOperator ops[]={{at,0,2},{op,0,2}};FolFold folds[2];fol_operators_begin(folds,2,ops);Symbol ds[4],atoms[4];digits(s,a,ds,atoms);Theorem halves[2];
  for(unsigned k=0;k<2;++k){Symbol part=term(boolean.Or,atoms[2*k],atoms[2*k+1]),hg=both(h,part);Theorem branches[2];
   for(unsigned j=0;j<2;++j){Symbol guard=both(hg,atoms[2*k+j]);branches[j]=support_disjoint_case(s,2*k+j,guard,a,b,logic_and_right(logic_assume(guard)));}
@@ -562,7 +565,8 @@ static Theorem bits_codec_build(void*data){
  Symbol atoms[]={ite_round(X),ite_round(Y)};
  t=proof_trans(t,boolean_equation(get_thm(t)->f,both(c&1?atoms[0]:unary(boolean.Not,atoms[0]),c&2?atoms[1]:unary(boolean.Not,atoms[1])),2,atoms));
  Theorem a=proof_symm(ite_round_definition(X)),b=proof_symm(ite_round_definition(Y));
- if(!(c&1))a=proof_diagonal_congruence(boolean.Not,a);if(!(c&2))b=proof_diagonal_congruence(boolean.Not,b);
+ if(!(c&1))a=proof_diagonal_congruence(boolean.Not,a);
+ if(!(c&2))b=proof_diagonal_congruence(boolean.Not,b);
  return proof_trans(t,proof_congruence(boolean.And,a,b));
 }
 static Theorem bits_codec(DefinitionState*s,unsigned c,Symbol lo,Symbol hi){

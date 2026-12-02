@@ -2390,13 +2390,13 @@ static Symbol orbit_representative_cardinality(DefinitionState*s){
   *invariant=AI(IN(B,L(V0)),EQ(A(at,L(R(Y)),A(at,L(V1),B)),hx));
  return E(IMP(AND(U(fin,V0),AND(A(perm,V0,V1),AND(member,invariant))),EQ(U(card,A(fam,V0,V1)),U(card,representatives))));
 }
-static Symbol map_empty_valid(DefinitionState*s){Operations o=operations(s);Symbol valid=require_is_finite_map(s),empty=require_empty_finite_map(s);return E(U(valid,R(empty)));}
+static Symbol map_empty_valid(DefinitionState*s){(void)operations(s);Symbol valid=require_is_finite_map(s),empty=require_empty_finite_map(s);return E(U(valid,R(empty)));}
 static Symbol map_empty_carrier_colorable(DefinitionState *s){
   Operations o=operations(s);Symbol darts=require_map_darts(s),colorable=require_map_colorable(s);
   return E(IMP(EQ(U(darts,R(X)),ZERO),U(colorable,R(X))));
 }
 static Symbol map_empty_colorable(DefinitionState *s){
-  Operations o=operations(s);Symbol empty=require_empty_finite_map(s),colorable=require_map_colorable(s);
+  (void)operations(s);Symbol empty=require_empty_finite_map(s),colorable=require_map_colorable(s);
   return E(U(colorable,R(empty)));
 }
 static Symbol map_counterexample_valid(DefinitionState *s){
@@ -2424,7 +2424,7 @@ static Symbol minimal_counterexample_reduction(DefinitionState *s){
   Operations o=operations(s);Symbol none=require_no_minimal_map(s),color=require_combinatorial_four_color(s);
   return E(IMP(R(none),R(color)));
 }
-static Symbol map_normal_valid(DefinitionState*s){Operations o=operations(s);Symbol valid=require_is_finite_map(s),normal=require_to_finite_map(s);return E(U(valid,U(normal,R(X))));}
+static Symbol map_normal_valid(DefinitionState*s){(void)operations(s);Symbol valid=require_is_finite_map(s),normal=require_to_finite_map(s);return E(U(valid,U(normal,R(X))));}
 static Symbol map_restriction_valid(DefinitionState *s){
   Operations o=operations(s);Symbol on=require_map_restriction_on(s),restrictMap=require_map_restriction(s),
     valid=require_is_finite_map(s),darts=require_map_darts(s),restrictGraph=require_graph_restrict(s),
@@ -2742,7 +2742,7 @@ static Symbol support_boundary(DefinitionState*s){
  const DefinitionExpr *m=P0(R(Y)),*bits=P1(R(Y)),*lo=A(at,V0,bits),*hi=A(at,V1,bits);
  return E(IMP(AND(NOT(EQ(m,ZERO)),AND(EQ(lo,U(round,lo)),EQ(hi,U(round,hi)))),EQ(A(support,R(X),R(Y)),A(decode,R(X),bits))));
 }
-static Symbol vertices_finite(DefinitionState*s){Operations o=operations(s);return E(U(require_finite(s),U(require_diagram_code_vertices(s),R(X))));}
+static Symbol vertices_finite(DefinitionState*s){(void)operations(s);return E(U(require_finite(s),U(require_diagram_code_vertices(s),R(X))));}
 static Symbol support_exists(DefinitionState*s){
  Operations o=operations(s);Symbol values=require_diagram_support_values(s),support=require_boolean_support(s);const DefinitionExpr*m=P0(R(Y)),*bits=P1(R(Y));
  return E(IMP(NOT(EQ(m,ZERO)),EA(A(support,L(A(values,R(X),bits)),B),EQ(AND(B,L(m)),B))));
@@ -2909,7 +2909,7 @@ static Symbol color_member(DefinitionState*s){Operations o=operations(s);return 
 static Symbol color_word_empty(DefinitionState*s){Operations o=operations(s);return E(U(require_is_color_word(s),ZERO));}
 static Symbol color_word_cons(DefinitionState*s){Operations o=operations(s);Symbol word=require_is_color_word(s);return E(IMP(U(word,R(Y)),U(word,A(require_list_cons(s),U(require_to_four_color(s),R(X)),R(Y)))));}
 static Symbol weighted_word_empty(DefinitionState*s){Operations o=operations(s);return E(A(require_diagram_weighted_word(s),ZERO,PAIR(ZERO,R(X))));}
-static Symbol scan_witness(DefinitionState*s){Operations o=operations(s);return E(A(require_diagram_scan_claim(s),R(X),R(Y)));}
+static Symbol scan_witness(DefinitionState*s){(void)operations(s);return E(A(require_diagram_scan_claim(s),R(X),R(Y)));}
 static Symbol weight_rows_shape(DefinitionState*s,unsigned kind){
  Operations o=operations(s);Symbol op=kind?require_diagram_observation_weights(s):require_diagram_compatibility_weights(s),len=require_list_length(s),valid=require_is_list(s);
  const DefinitionExpr*r=A(op,R(X),R(Y));return E(AND(U(valid,r),EQ(U(len,r),U(len,R(X)))));
@@ -3106,7 +3106,7 @@ static Symbol weighted_word_refine(DefinitionState*s){
  const DefinitionExpr*w=P0(R(Y)),*m=P0(P1(R(Y))),*n=P1(P1(R(Y)));
  return E(IMP(AND(A(op,R(X),PAIR(w,m)),EQ(AND(n,m),n)),A(op,R(X),PAIR(w,n))));
 }
-static Symbol color_trace_list(DefinitionState*s){Operations o=operations(s);Symbol trace=require_color_trace(s),list=require_is_list(s);return E(U(list,U(trace,R(X))));}
+static Symbol color_trace_list(DefinitionState*s){(void)operations(s);Symbol trace=require_color_trace(s),list=require_is_list(s);return E(U(list,U(trace,R(X))));}
 static Symbol color_trace_value(DefinitionState *s){
   Operations o=operations(s);Symbol word=require_is_color_word(s),trace=require_color_trace(s),
     len=require_list_length(s),at=require_graph_apply(s),succ=require_natural_successor(s),xor=require_four_color_xor(s);
@@ -3117,7 +3117,7 @@ static Symbol color_trace_value(DefinitionState *s){
 static Symbol word_space(DefinitionState*s){Operations o=operations(s);Symbol word=require_is_color_word(s),words=require_color_words(s),len=require_list_length(s);return E(IMP(U(word,R(X)),IN(R(X),U(words,U(len,R(X))))));}
 static Symbol trace_space_intro(DefinitionState*s){Operations o=operations(s);Symbol word=require_is_color_word(s),trace=require_color_trace(s),space=require_trace_space(s),len=require_list_length(s),image=require_function_image(s),nz=require_nonzero_colors(s);const DefinitionExpr*t=U(trace,R(X));return E(IMP(AND(U(word,R(X)),SUBSET(U(image,t),R(nz))),IN(t,U(space,U(len,R(X))))));}
 static Symbol trace_space_finite(DefinitionState *s){
-  Operations o=operations(s);Symbol finite=require_finite(s),space=require_trace_space(s);
+  (void)operations(s);Symbol finite=require_finite(s),space=require_trace_space(s);
   return E(U(finite,U(space,R(X))));
 }
 static Symbol color_nonzero_xor_third(DefinitionState *s){
@@ -3601,7 +3601,7 @@ static Symbol conjugate_domain(DefinitionState *s) {
   return E(EQ(U(dom,A(conj,R(X),R(Y))),U(im,R(X))));
 }
 static Symbol conjugate_function(DefinitionState *s) {
-  Operations o=operations(s);Symbol conj=require_graph_conjugate(s),fn=require_function(s);
+  (void)operations(s);Symbol conj=require_graph_conjugate(s),fn=require_function(s);
   return E(U(fn,A(conj,R(X),R(Y))));
 }
 static Symbol relabel_map_challenge(DefinitionState *s,bool values) {

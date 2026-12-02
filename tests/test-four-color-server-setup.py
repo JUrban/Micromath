@@ -64,6 +64,9 @@ with tempfile.TemporaryDirectory(prefix='four-color-server-setup-') as temporary
                    ('flip-certificate', 'bulk', 'swap-cost', 'family-blocks', 'independent-check'))):
         path = root / name; path.parent.mkdir(parents=True, exist_ok=True)
         path.touch(); path.chmod(0o755)
+    pins.write_text(f'{hashlib.sha256(b"").hexdigest()} configurations.v\n')
+    assert preflight.check(root, 'prepare') == 0  # Archive search comes after this preflight.
+    pins.write_text('pinned configurations.v\n')
     old = base / 'old-run'; cache = base / 'copied-cache'
     rejected(lambda: preflight.check(root, 'prove', reuse=old, cache=cache),
              'run-inventory.json', 'prepared-inputs.json')

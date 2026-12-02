@@ -27,7 +27,8 @@ static Theorem snip_opposite_trace_glue(const DiskRegion *v,Theorem inputs,Symbo
   Theorem removeBack=fol_object_congruence(inverse,term(family,ctx_lift(rem),b));
   Theorem inRemainder=move_set(u,image,chain(rotates,removeBack));
   Theorem seam=fol_object_congruence(logic_and_right(logic_and_right(traces)),unary(rotate,b));
-  Symbol disk=term(require_map_snip_disk(s),m,q),dq=term(family,disk,q);
+  Symbol disk=term(require_map_snip_disk(s),m,q);
+  (void)term(family,disk,q);
   Theorem inDisk=move_set(y,logic_and_left(logic_and_right(traces)),fact(s,"map-trace-family-normalized",disk,q,g));
   Theorem patchValid=apply(fact(s,"map-snip-patch-valid",opposite,Y,g),cut);
 

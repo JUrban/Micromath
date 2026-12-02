@@ -386,7 +386,7 @@ Symbol four_color_discharge_mirror_field_pairs_body(DefinitionState *s){
 }
 
 static Symbol mirror_block_outgoing_site(DefinitionState *s,Symbol m,Symbol x){
- Operations o=operations(s);Symbol at=require_graph_apply(s),face=require_map_face(s),inverse=require_inverse(s);
+ (void)operations(s);Symbol at=require_graph_apply(s),face=require_map_face(s),inverse=require_inverse(s);
  const DefinitionExpr *back=U(inverse,U(face,R(m)));
  return E(A(at,back,A(at,back,R(x))));
 }

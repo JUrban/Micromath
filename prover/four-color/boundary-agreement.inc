@@ -84,7 +84,7 @@ static Theorem agreement_group_row(const BoundaryAgreement *v,Symbol group,Theor
   return fol_rewrite(at,opened(v->row,agreement_p0(group),Y));
 }
 
-static Theorem agreement_rounded_bit(Symbol name,Theorem equal){
+static Theorem agreement_rounded_bit(Theorem equal){
   Symbol g=get_thm(equal)->x;
   Symbol q=view(get_thm(equal)->y,equality_axioms.Eq).y,value=view(q,conditional.RoundBool).x;
   Theorem raw=agreement_chain(equal,agreement_exact(g,ite_round_definition(value)));
@@ -101,8 +101,9 @@ static Theorem agreement_boundary_rounded(const BoundaryAgreement *v){
   ThmBody present=view(get_thm(fol_evaluate(z,fol_body(all,false)))->f,boolean.Impl);
   Symbol h=both(g,present.x);
   Theorem data=agreement_group_row(v,z,logic_and_right(logic_assume(h)));
-  Symbol a=term(v->bit,agreement_p0(descriptor),v->bits),b=term(v->bit,agreement_p1(descriptor),v->bits);
-  Theorem first=agreement_rounded_bit(a,logic_and_left(data)),last=agreement_rounded_bit(b,logic_and_right(data));
+  (void)term(v->bit,agreement_p0(descriptor),v->bits);
+  (void)term(v->bit,agreement_p1(descriptor),v->bits);
+  Theorem first=agreement_rounded_bit(logic_and_left(data)),last=agreement_rounded_bit(logic_and_right(data));
   Theorem rows=fol_all_intro(all,logic_curry(fol_align_conclusion(bool_implications_conjoin(first,last),present.y)));
   return fol_rewrite_reverse(rows,def);
 }

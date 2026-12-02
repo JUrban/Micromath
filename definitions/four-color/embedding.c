@@ -218,7 +218,7 @@ static Symbol occurrence_patch(DefinitionState *s){
 }
 GET(require_map_occurrence_patch,"mapOccurrencePatch",1,occurrence_patch)
 static Symbol occurrence_exterior(DefinitionState *s,bool cotrace){
-  Operations o=operations(s);Symbol patch=require_map_occurrence_patch(s),family=require_map_trace_family(s),
+  (void)operations(s);Symbol patch=require_map_occurrence_patch(s),family=require_map_trace_family(s),
     map=four_color_patch_require(s,PATCH_REMAINDER_MAP),rim=four_color_patch_require(s,PATCH_REMAINDER_BOUNDARY);
   const DefinitionExpr *p=U(patch,R(X)),*m=U(map,p),*r=U(rim,p);
   if(cotrace)return E(A(family,m,U(require_ring_rotate_back(s),r)));

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Resumable full CNF/FOF campaign: single-core CASC, checked Isinglass, raw UM.
+"""Resumable full CNF/FOF campaign: single-core CASC, checked Isinglass, raw uM.
 
 A basic Vampire strategy is attempted ONLY after Isinglass fails on a CASC
 refutation. Individual results/stages are atomic; events are append-only.

@@ -87,7 +87,7 @@ static Symbol no_contract_ring(DefinitionState *s) {
 }
 GET(require_map_no_contract_ring,"mapNoContractRing",2,no_contract_ring)
 static Symbol contract_edge(DefinitionState *s) {
-  Operations o=operations(s);
+  (void)operations(s);
   Symbol walk=require_map_walkup_face(s),edge=require_map_edge(s),at=require_graph_apply(s);
   return E(A(walk,A(walk,R(X),R(Y)),A(at,U(edge,R(X)),R(Y))));
 }

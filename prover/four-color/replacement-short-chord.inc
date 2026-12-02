@@ -33,7 +33,7 @@ static void replacement_short_parent_rows(ShortChord *v,Symbol g){
     v->parentOn[i]=list_index_range(s,v->w,j,normal,in[i]);
     v->parentLive[i]=replacement_short_subset_member(x,v->rim,v->D,rimSubset,v->parentOn[i]);
     Theorem next=apply(fol_all_eliminate(rows,j),in[i]);
-    Theorem label=replacement_short_cyclic_literal(p,v->w,v->n,i,v->length);
+    Theorem label=replacement_short_cyclic_literal(p,v->n,i,v->length);
     v->successorRow[i]=chain(next,replacement_read_argument(p,v->w,label));
     Theorem face=apply(truth(g,four_color_finitary_fact(s,"map-rlink-ring-next-face",X,x)),
       bool_implications_conjoin(v->simple,v->parentOn[i]));
@@ -137,7 +137,7 @@ static void replacement_short_child_word(ShortChordChild *c,const ShortChord *v,
 }
 
 static void replacement_short_child_links(ShortChordChild *c,Theorem otherRead,Symbol g){
-  const ShortChord *v=c->parent;const ReplacementNumbers *p=v->p;
+  const ShortChord *v=c->parent;
   Symbol b=context.Bvar0,face=term(v->face,ctx_lift(v->m),b);
   unsigned side=c->side;
   Theorem target=fol_object_congruence(otherRead,face);
@@ -154,7 +154,6 @@ static void replacement_short_child_links(ShortChordChild *c,Theorem otherRead,S
 
 static Theorem replacement_short_arcs_disjoint(const ShortChord *v,const ShortChordChild *left,
                                                const ShortChordChild *right,Symbol g){
-  const ReplacementNumbers *p=v->p;
   Symbol l=replacement_short_set_value(&left->arc),r=replacement_short_set_value(&right->arc);
   Theorem rule=set_disjoint_definition(l,r);
   Symbol all=get_thm(rule)->f,x=fol_witness(all,false);

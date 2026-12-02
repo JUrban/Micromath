@@ -229,8 +229,26 @@ The checkpoint fixture exposed a preparation-order difference in the
 finite sum proof. The preimage proof aligns its domain membership before
 applying the equality rewrite. The local inventory verified 39 pinned
 references and all seven input archives.
-The full prepared-input check and unconditional replay require the server's
-633-entry cache and M8 input manifests.
+The fresh server path rebuilds all seven degree archives and the 633-entry
+native input cache. The existing M8 input manifests support reuse.
+[Fresh server walkthrough](ServerRun.md#fresh-clone-through-checked-proof)
+
+A clean public clone with the setup changes applied fetched the pinned
+references and CaDiCaL, built the replay tools, and reproduced the audited
+public challenge and the degree-5 proposal. It generated the `cf001`
+witnesses and extracted the bounded fixture as a standalone `.ump`. Both C
+checkers accepted that file and the resumed stream. The full catalog run
+remains the server verification gate.
+[Clean-clone test log](../../build/four-color/m9-server-readiness/fresh-clone-tests.log)
+
+The presentation cleanup passed a clean `-Werror` build of `all` and the
+topological replay tools. The separately built independent checker reports
+two unused parameters. Both C checkers accepted the bounded topological
+fixture again with the same certificate hash and counts. Serial and
+two-worker wheel runs matched their shared certificate hashes. The
+parallel preparation test also matched the order and hashes of reflected
+inputs before and after cache reuse.
+[Parallel test](../../tests/test-four-color-parallel.py)
 
 ## Crosscut and ear insertion
 

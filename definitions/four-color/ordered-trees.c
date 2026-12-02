@@ -79,7 +79,7 @@ Symbol four_color_ordered_require(DefinitionState*s,unsigned i){
 static Symbol order(DefinitionState*s,unsigned kind){return kind==OK_NAT?four_color_structure_require(s,SC_LT):G(kind==OK_EDGE?OT_EDGE_LESS:OT_NAME_LESS);}
 static Symbol join(DefinitionState*s,unsigned kind){Operations o=operations(s);Symbol less=order(s,kind);return E(PAIR(AND(P0(R(X)),AND(P0(R(Y)),A(less,P1(P1(R(X))),P0(P1(R(Y)))))),PAIR(P0(P1(R(X))),P1(P1(R(Y))))));}
 static Symbol summary(DefinitionState*s,unsigned kind){
- Operations o=operations(s);Symbol fold=four_color_summary_require(s,GS_FOLD),model=four_color_summary_model(s,kind);
+ (void)operations(s);Symbol fold=four_color_summary_require(s,GS_FOLD),model=four_color_summary_model(s,kind);
  return E(A(fold,R(X),R(model)));
 }
 

@@ -30,7 +30,7 @@ static Symbol positive(DefinitionState*s){
 GET(require_minimal_positive_charge,"minimalPositiveCharge",0,positive)
 
 Symbol four_color_empty_degree_interval_body(DefinitionState*s){
- Operations o=operations(s);Symbol op=require_excluded_degree_interval(s);
+ (void)operations(s);Symbol op=require_excluded_degree_interval(s);
  return E(A(op,R(X),R(X)));
 }
 Symbol four_color_extend_degree_interval_body(DefinitionState*s){

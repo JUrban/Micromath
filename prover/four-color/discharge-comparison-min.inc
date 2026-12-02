@@ -35,7 +35,7 @@ static Theorem comparison_order_case(unsigned code,Theorem at,void *request){
 static Theorem comparison_minimum(DefinitionState *s,Symbol target){
  DischargeOrdinals n={.s=s,.next=require_natural_successor(s),.normal=require_to_nat(s),.natural=require_natural(s),
   .succ=require_successor(s),.identity=arithmetic_template(s,"to-nat-identity")};
- Symbol lt=four_color_structure_require(s,SC_LT),b=context.Bvar0,z=boolean.False;
+ Symbol lt=four_color_structure_require(s,SC_LT),b=context.Bvar0;
  Theorem irreflexive=discharge_set_template(s,"membership-irreflexive"),asymmetric=discharge_set_template(s,"membership-asymmetric");
  FolOperator ops[]={{lt,0,2},{n.next,0,1},{n.normal,0,1},{n.natural,0,1},{n.succ,0,1}};
  FolFold folds[sizeof ops/sizeof *ops];fol_operators_begin(folds,sizeof folds/sizeof *folds,ops);

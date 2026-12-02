@@ -29,7 +29,7 @@ static Symbol face_cycle(DefinitionState *s){
 GET(require_map_face_cycle,"mapFaceCycle",2,face_cycle)
 
 static Symbol spoke(DefinitionState *s){
-  Operations o=operations(s);
+  (void)operations(s);
   Symbol at=require_graph_apply(s),face=require_map_face(s),edge=require_map_edge(s);
   const DefinitionExpr *m=R(X),*x=R(Y);
   return E(A(at,U(face,m),A(at,U(edge,m),x)));

@@ -462,7 +462,9 @@ static Symbol word_cross_statement(DefinitionState*s){
  return term(boolean.Impl,guard,term(quantifiers.AllImpl,set_in(set_upair(a,b),ctx_lift(unary(require_diagram_code_cross_edges(s),X))),unary(boolean.Not,eq_value(term(at,ctx_lift(f),a),term(at,ctx_lift(f),b)))));
 }
 static Theorem word_cross_build(void*data){
- DefinitionState*s=data;Symbol op=require_diagram_code_cross_edges(s),vertices=require_diagram_code_vertices(s),at=require_graph_apply(s),len=require_list_length(s),weights=require_diagram_compatibility_weights(s),weighted=require_diagram_weighted_word(s),weight=require_diagram_color_weight(s),ringop=require_diagram_code_ring(s),supportColor=require_diagram_support_color(s);
+ DefinitionState*s=data;Symbol op=require_diagram_code_cross_edges(s),vertices=require_diagram_code_vertices(s),at=require_graph_apply(s);
+ (void)require_list_length(s);
+ Symbol weights=require_diagram_compatibility_weights(s),weighted=require_diagram_weighted_word(s),weight=require_diagram_color_weight(s),ringop=require_diagram_code_ring(s),supportColor=require_diagram_support_color(s);
  ThmBody statement=view(word_cross_statement(s),boolean.Impl);Symbol q=statement.y,w=fol_witness(q,false),u=unary(boolean.P0,w),v=unary(boolean.P1,w),edge=set_upair(u,v),g=both(statement.x,set_in(edge,unary(op,X))),m=unary(boolean.P0,Y),bits=unary(boolean.P1,Y),inside=unary(boolean.P0,bits),word=unary(boolean.P1,bits),groups=unary(boolean.P0,unary(boolean.P1,X)),rows=term(weights,groups,inside),f=term(require_diagram_word_coloring(s),X,Y),ring=unary(ringop,X);
  Theorem def=opened(op,X,X);ThmBody un=view(get_thm(def)->f,sets.Iunion);
  Theorem ex=fol_rewrite(logic_and_right(logic_assume(g)),proof_congruence(sets.In,proof_refl(edge),def));ex=fol_rewrite(ex,set_iunion_membership(edge,un.x,un.y));Symbol group=fol_witness(get_thm(ex)->y,true);Theorem parts=fol_exists_eliminate(ex),groupIn=logic_and_left(parts),member=logic_and_right(parts);

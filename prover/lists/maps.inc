@@ -47,7 +47,8 @@ static Theorem mapped_at(Symbol a,Symbol body,Symbol k,Theorem member) {
 }
 static Theorem map_image(void) {
   Symbol old=norm(X),new=mapped(X,Y),range=fun_image(new),source=fun_image(old);
-  Symbol image=set_image(source,Y),length=len(X);
+  Symbol image=set_image(source,Y);
+  (void)len(X);
   Theorem oldValid=logic_from_truth(boolean.True,truth("to-list-valid",X,Y));
   Theorem newValid=logic_from_truth(boolean.True,truth("list-map-valid",X,Y));
   Theorem leftFunction=logic_and_left(list_parts(old,oldValid));

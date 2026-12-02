@@ -67,7 +67,8 @@ static Theorem snip_euler_degree_formula(const EulerArithmetic *p,Symbol E,Symbo
   DefinitionState *s=p->s;
   Symbol g=p->g,add=p->add,mul=p->mul,b=context.Bvar0,one=p->one,two=p->two,three=p->three;
   Symbol ee=term(add,E,E),qq=term(add,Q,Q),qqq=term(add,qq,Q),ff=term(add,F,F);
-  Symbol twoOne=term(add,one,one),twoN=term(add,n,n),six=term(mul,two,three);
+  Symbol twoOne=term(add,one,one),twoN=term(add,n,n);
+  (void)term(mul,two,three);
   Theorem Dedge=chain(edges,snip_euler_multiple(p,E,false));
   Theorem Dnode=chain(darts,fol_object_congruence(snip_euler_multiple(p,Q,true),term(add,ctx_lift(n),b)));
   Symbol a=term(add,Q,F),c=term(add,E,one),an=term(add,one,a),cn=term(add,one,c);

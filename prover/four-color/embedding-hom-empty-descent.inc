@@ -480,7 +480,7 @@ static Theorem hom_empty_close_original(const EmptyHomDescent *d,const EmptyHomA
 static Theorem hom_empty_second_attachment(const EmptyHomDescent *d,const EmptyHomAttachment *first,Theorem link){
   const OccurrenceHomRing *c=d->c;const OccurrenceFaces *v=c->v;DefinitionState *s=v->s;
   Symbol g=get_thm(link)->x,b=context.Bvar0,m=v->source,at=v->at,z=d->z,u=first->point,E=d->edges.edge[0],e=d->edges.edge[1];
-  Symbol hu=first->mapped,eu=term(at,E,u),ny=term(at,d->nodes.node,d->y),face=require_map_face_orbit(s);
+  Symbol eu=term(at,E,u),ny=term(at,d->nodes.node,d->y),face=require_map_face_orbit(s);
   Theorem fields=bool_implications_conjoin(logic_weaken(g,first->in),bool_implications_conjoin(logic_weaken(g,d->zIn),link));
   Theorem guard=bool_implications_conjoin(logic_weaken(g,v->occurs),bool_implications_conjoin(logic_weaken(g,d->minimal),fields));
   Theorem ends=apply(fact(s,"embedding-occurs-kernel-rlink",X,pair(u,z),g),guard);

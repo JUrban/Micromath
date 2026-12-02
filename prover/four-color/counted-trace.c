@@ -607,8 +607,9 @@ static Theorem count_head_change(DefinitionState*s,Symbol word,Symbol data,Theor
  return fol_object_congruence(equal,term(require_color_counted_trace(s),term(require_list_cons(s),context.Bvar0,tail),ctx_lift(data)));
 }
 PROFILE_STATIC_PROOF(count_positive_build,(void*data),(data)){
- DefinitionState*s=data;Symbol op=require_color_counted_trace(s),params=positive_data(s,Y),lhs=term(op,X,params),rhs=positive_cases(s,X,params),head=count_head(s,X),tail=unary(require_list_tail(s),X),
-  ne=neg(empty_test(s,X)),letters[3],branches[3];
+ DefinitionState*s=data;Symbol op=require_color_counted_trace(s),params=positive_data(s,Y),lhs=term(op,X,params),rhs=positive_cases(s,X,params),head=count_head(s,X),tail=unary(require_list_tail(s),X);
+ (void)neg(empty_test(s,X));
+ Symbol letters[3],branches[3];
  (void)count_normalized(s);(void)four_color_count_cons_components(s);(void)list_truth(s,"list-nonempty-decomposition",X,Y);
  FolOperator ops[]={{op,0,2},{require_list_cons(s),0,2},{require_list_length(s),0,1},{require_list_tail(s),0,1},{require_to_list(s),0,1},{require_graph_apply(s),0,2}};
  FolFold f[6];fol_operators_begin(f,6,ops);

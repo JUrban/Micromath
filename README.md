@@ -2,6 +2,8 @@
 
 # Micromath
 
+The official abbreviation for Micromath is **uM**.
+
 Do you think that Lean's kernel is small? That is a lie.
 
 HOL Light, or Metamath Zero are simpler but still far from minimal.
@@ -74,7 +76,7 @@ Both challenge builders accept `-` for input or output. For example:
 **A.** Kernel is just minimal first-order logic. The theory on top of it is set theory with second-order functions modeled with debruijn indices. For more details, check out [Mathematics.md](Mathematics.md)
 
 **Q.** What is the language for proofs, or at least statements?
-**A.** Currently, there is no code for parsing the proofs, or statements. Prover's state can be dumped to a straightforward binary format (`.umd` -- MicroMath Dump), and proofs can be exported into a binary proof format (`.ump` -- MicroMath Proof) as well. More on the formats in [Formats.md](Formats.md). To be able to understand the output of `print-dump`, read Mathematics.md.
+**A.** The prover saves its state as a binary uM dump (`.umd`) and exports proofs as binary uM proof files (`.ump`). See [Formats.md](Formats.md) for the layouts and [Mathematics.md](Mathematics.md) for the notation used by `print-dump`.
 
 **Q.** How to get gist of the code / basic implementation?
 **A.** Check out [implementations](implementations/README.md). They contain standalone implementation of the checker (without integration to the rest of the codebase), and the exporter of the default axioms with the challenge of proving Cantor-Bernstein theorem.

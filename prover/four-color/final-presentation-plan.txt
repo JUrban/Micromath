@@ -1,0 +1,16 @@
+* Add attribution & links to the reference proofs in README: Gonthier's Rocq prof & Hales' proof of Jordan Curve theorem
+* Let's measure the resource usage, and add it to the README, so people who would want to run it know what to expect. I will do the measurement in a fresh server run.
+
+Done:
+* Prepared the fresh server walkthrough in ServerRun.md. It starts with a four-color clone, fetches the pinned dependencies, builds the tools, generates and prints the challenge, prepares the witnesses, and generates, extracts and checks the proof. A bounded clean-clone run verified the path through both checkers.
+* Fixed warnings in the maintained build. The independent checker in implementations/check.c still reports two unused parameters.
+* Made uM the official abbreviation for Micromath in the documentation and website.
+* Added optional parallel workers for independent proof runs and shared-run input preparation.
+* Prepare website with the challenge statement, it should contain:
+  1. Explanation what it is, a link to the branch four-color in Micromath (https://git.olsak.net/mirek/Micromath/), pointing to the four color README about how to build the proof
+  2. A little improved `./print-dump` of the challenge. with the following
+  3. Color-paired parentheses, similarly as in VS Code
+  4. Clickable functions / symbols jumping to their definition
+  5. Short explanatory hovers for the functions & symbols.
+  6. For larger definitions (such as planar graph embedding), some newlines & explanatory comments ("each edge is an arc", "edges & nodes are disjoint", ...)
+  7. Prepare a config file for it, so the main data are still extracted from the challenge, and only enriched by these

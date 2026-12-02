@@ -44,7 +44,8 @@ static Theorem disk_color_word_entry(Symbol i,Symbol g,void *payload){
 static Theorem source_disk_colors(const EmbeddingPerimeter *p,Symbol k,Theorem colorRows){
   DefinitionState *s=p->s;Symbol g=get_thm(colorRows)->x,b=context.Bvar0,r=p->r,m=p->m;
   Symbol colors=four_color_patch_require(s,PATCH_BOUNDARY_COLORS),back=require_ring_rotate_back(s),q=term(require_map_embedding_disk_rim(s),m,r);
-  Symbol norm=require_to_list(s),colorWord=require_is_color_word(s),trace=require_color_trace(s),rot=require_list_rotate_once(s);
+  (void)require_to_list(s);
+  Symbol colorWord=require_is_color_word(s),trace=require_color_trace(s),rot=require_list_rotate_once(s);
   Symbol left=term(colors,q,k),right=term(colors,r,k),rightRot=unary(back,right),len=require_list_length(s);
   Theorem rim=exact(g,opened(require_map_embedding_disk_rim(s),m,r));
   EmbeddingEdgeWord w=embedding_edge_word(p);

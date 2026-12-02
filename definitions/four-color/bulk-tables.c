@@ -176,7 +176,7 @@ static Symbol ns_join(DefinitionState*s) {
   PAIR(P0(P1(R(X))),P1(P1(R(Y))))));
 }
 static Symbol ns_summary(DefinitionState*s) {
- Operations o=operations(s);Symbol fold=four_color_summary_require(s,GS_FOLD),model=four_color_summary_model(s,OK_NAT);
+ (void)operations(s);Symbol fold=four_color_summary_require(s,GS_FOLD),model=four_color_summary_model(s,OK_NAT);
  return E(A(fold,R(X),R(model)));
 }
 

@@ -60,7 +60,8 @@ static Theorem mirror_block_contains(const MirrorBlockCount *v,unsigned side,The
  Symbol premise=v->fit[0][side],h=both(g,premise),p=v->part[0];
  Theorem old=logic_extract(h,premise);
  Theorem live=logic_weaken(h,v->live[side]);
- Symbol orbit=term(v->orbit,m,a),space=score_pair(unary(v->darts,m),unary(v->face,m));
+ (void)term(v->orbit,m,a);
+ Symbol space=score_pair(unary(v->darts,m),unary(v->face,m));
  Theorem within=use(four_color_finitary_fact(s,"orbit-self",space,a),live);
  within=fol_rewrite_reverse(within,proof_congruence(sets.In,proof_refl(a),opened(v->orbit,m,a)));
  Theorem coordinate=use(four_color_finitary_fact(s,"map-face-cycle-coordinate",m,score_pair(a,a)),

@@ -75,7 +75,9 @@ static Theorem graph_cons(void) {
 /* Reuse graph-cons and pointwise function extensionality. No list traversal. */
 static Theorem tail_prefix_graph(void){
  Symbol a=boolean.P0,l=boolean.P1,n=Y,g=both(nat(n),set_subset(n,len(l))),
-  cons=require_list_cons(state),graph=require_function_graph(state),word=term(cons,a,l),
+  cons=require_list_cons(state);
+  (void)require_function_graph(state);
+  Symbol word=term(cons,a,l),
   left=at(ctx_lift(norm(word)),add(boolean.True,context.Bvar0)),
   right=at(ctx_lift(norm(l)),context.Bvar0),
   all=term(quantifiers.AllImpl,set_in(context.Bvar0,ctx_lift(n)),eq_value(left,right)),

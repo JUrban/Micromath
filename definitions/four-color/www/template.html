@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Explore Micromath’s formal statement of the four-color theorem, with linked definitions and annotated formulas.">
+  <title>The four-color theorem · Micromath</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="definition-jump.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#statement">Skip to the statement</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="$repository"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Micromath</a>
+      <nav aria-label="Main navigation">
+        <a href="#statement">Statement</a>
+        <a href="#definitions">Definitions</a>
+        <a href="$proof_commands">Proof instructions</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="hero">
+      <div>
+        <p class="eyebrow">Formal challenge</p>
+        <h1>The four-color theorem</h1>
+        <p class="lead">Every finite planar graph has a proper vertex coloring using at most four colors.</p>
+        <p class="intro">Micromath (uM) states this for graphs that admit an embedding in the complex plane. Explore the exact statement and its definitions from the ordinary one-universe challenge.</p>
+        <div class="source-links">
+          <a class="button" href="$proof_readme">Four-color README</a>
+          <a class="text-link" href="$repository">Browse the four-color branch</a>
+        </div>
+      </div>
+      <figure class="drawing">
+        <div class="graph" role="img" aria-label="A triangle with a fourth vertex inside it. All six edges are drawn without crossings and all four vertices have different colors.">
+          <div class="vertex-top" aria-hidden="true">
+            <span class="edge" style="--length: 51.446%; --angle: 126.437deg"></span>
+            <span class="edge" style="--length: 51.446%; --angle: 53.563deg"></span>
+            <span class="edge" style="--length: 27.083%; --angle: 90deg"></span>
+            <span class="vertex"></span>
+          </div>
+          <div class="vertex-left" aria-hidden="true">
+            <span class="edge" style="--length: 61.111%; --angle: 0deg"></span>
+            <span class="vertex"></span>
+          </div>
+          <div class="vertex-right" aria-hidden="true"><span class="vertex"></span></div>
+          <div class="vertex-center" aria-hidden="true">
+            <span class="edge" style="--length: 33.739%; --angle: 154.912deg"></span>
+            <span class="edge" style="--length: 33.739%; --angle: 25.088deg"></span>
+            <span class="vertex"></span>
+          </div>
+        </div>
+        <figcaption><span>Complete graph K₄</span><span>A planar graph that needs four colors.</span></figcaption>
+      </figure>
+    </div>
+
+    <section id="statement" class="statement" aria-labelledby="statement-title">
+      <div class="statement-header">
+        <h2 id="statement-title">Micromath statement</h2>
+        <div class="statement-files">
+          <a href="challenge.txt">Raw <code>print-dump</code> text</a>
+          <a href="challenge.umd" download>Download <code>.umd</code></a>
+        </div>
+      </div>
+      <div id="symbol-challenge" tabindex="-1">$statement</div>
+    </section>
+
+    <section id="definitions" class="definitions" aria-labelledby="definitions-title">
+      <h2 id="definitions-title">Explore the definitions</h2>
+      <p class="guidance">Hover over or focus a symbol for an explanation. Select it to jump to its definition or declaration. <code>X</code> and <code>Y</code> are inputs. A form such as <code>b0.</code> binds a variable, and suffixes such as <code>_0</code> select pair components.</p>
+
+      <div id="featured">$featured</div>
+      <details id="supporting">
+        <summary>Supporting definitions</summary>
+        $supporting
+      </details>
+      <details id="foundations">
+        <summary>Axioms, declarations, and foundational definitions</summary>
+        $foundations
+      </details>
+    </section>
+  </main>
+
+  <footer class="wrap site-footer">
+    <a href="$repository">Micromath · four-color branch</a>
+    <a href="$proof_commands">Build and check the proof</a>
+  </footer>
+
+</body>
+</html>

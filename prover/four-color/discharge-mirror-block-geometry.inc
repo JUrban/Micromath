@@ -61,7 +61,7 @@ static Symbol mirror_block_step(const MirrorBlockAnchor *v,Symbol start,unsigned
 
 static Theorem mirror_block_anchor(const MirrorBlockAnchor *v,Symbol x,Theorem normalize){
  DefinitionState *s=v->s;
- Symbol g=get_thm(v->live)->x,b=context.Bvar0,f=unary(v->face,v->map),other=unary(v->face,v->mirror);
+ Symbol b=context.Bvar0,f=unary(v->face,v->map),other=unary(v->face,v->mirror);
  const char *const face_back="map-discharge-face-back",*const face_step="map-discharge-face-step";
  Symbol once=mirror_block_step(v,x,1,true);
  Theorem back=use(four_color_finitary_fact(s,face_back,v->map,x),bool_implications_conjoin(v->valid,v->live));

@@ -332,7 +332,7 @@ static Theorem raw_node_face_at_z(const PairedWalkup *v,Symbol g){
 
 static Theorem first_node_at(const PairedWalkup *v,Symbol x,Theorem live,Theorem nNotFixed,
     Theorem toEdge,bool edgeHit,Theorem toZ,bool zHit){
-  Symbol g=get_thm(live)->x,z=v->z,ez=v->ez,nx=field(v,0,NODE,x);
+  Symbol g=get_thm(live)->x,z=v->z,nx=field(v,0,NODE,x);
   Theorem equation=logic_and_left(logic_and_right(first_values(v,x,live)));
   Theorem nZ=as_raw_value(v,0,NODE,z,g);
   equation=selected_formula(equation,raw_test_value(nZ,z,nNotFixed,false),false);

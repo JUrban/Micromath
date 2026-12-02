@@ -31,8 +31,9 @@ static Theorem presentation_hubcap_terminal(const PresentationTerminal *v){
  DefinitionState *s=v->s;
  Symbol g=get_thm(v->valid)->x,b=context.Bvar0,m=p0(v->point),a=p1(v->point);
  Symbol valid=four_color_presentation_scope_require(s,PS_VALID),fit=four_color_presentation_scope_require(s,PS_FIT),
-  decode=four_color_discharge_require(s,DR_BOX),len=require_list_length(s),
-  norm=require_to_discharge_part(s),map_fit=require_discharge_map_fit(s),part_fit=require_part_map_fit(s),
+  decode=four_color_discharge_require(s,DR_BOX),len=require_list_length(s);
+ (void)require_to_discharge_part(s);
+ Symbol map_fit=require_discharge_map_fit(s),part_fit=require_part_map_fit(s),
   add=four_color_structure_require(s,SC_ADD),card=require_nat_cardinality(s),orbit=require_map_face_orbit(s);
  Symbol part=p0(p1(v->row)),box=unary(decode,part),n=unary(card,term(orbit,m,a)),info=pair(v->hub,v->point);
  Theorem well=logic_and_left(v->shape),width=logic_and_right(v->shape);
@@ -91,8 +92,9 @@ static Theorem presentation_hubcap_terminal(const PresentationTerminal *v){
 static Theorem presentation_match_terminal(const PresentationTerminal *v){
  DefinitionState *s=v->s;
  Symbol g=get_thm(v->valid)->x,b=context.Bvar0,m=p0(v->point),a=p1(v->point);
- Symbol valid=four_color_presentation_scope_require(s,PS_VALID),fit=four_color_presentation_scope_require(s,PS_FIT),
-  norm=require_to_nat(s),part_fit=require_part_map_fit(s),exact_fit=require_part_map_exact_fit(s),
+ Symbol valid=four_color_presentation_scope_require(s,PS_VALID),fit=four_color_presentation_scope_require(s,PS_FIT);
+ (void)require_to_nat(s);
+ Symbol part_fit=require_part_map_fit(s),exact_fit=require_part_map_exact_fit(s),
   add=four_color_structure_require(s,SC_ADD),check=four_color_quiz_match_require(s,QM_CHECK),
   box=p0(p1(p1(v->row))),mh=p0(p1(v->row)),info=pair(v->hub,v->point);
  Theorem facts=fol_rewrite(v->valid,opened(valid,v->hub,v->point));

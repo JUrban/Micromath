@@ -93,9 +93,10 @@ def main():
             inputs = args.inputs.resolve()
         else:
             cache = root / 'inputs'
-            run(sys.executable, EXPERIMENT / 'diagram-batch.py', '--shared-only', '--prefix-only',
+            run(sys.executable, EXPERIMENT / 'diagram-batch.py', '--prepare-inputs-only',
                 '--configurations', 'cf001', '--input-cache', cache, '--output', root / 'prepare')
             inputs = next(cache.glob('*/cf001'))
+            assert not (root / 'prepare/challenge.umd').exists()
         manifest = root / 'manifest'
         manifest.write_text(' '.join(str(inputs / part) for part in ('witness', 'diagram', 'lrat', 'structure')) + '\n')
         stream = module('stream-check')
@@ -140,9 +141,18 @@ def main():
         reject_stage_prefix(journal, conditional, identity, root)
         result = replay('resume', resume=True)
         assert result['resumed_stage'] == 10 and result['certificate_bytes'] > result['replayed_certificate_bytes'] > 0
+        proof = root / 'four-color.ump'
+        extracted = module('extract-proof').extract(journal, proof)
+        assert extracted['sha256'] == result['certificate_sha256']
+        assert proof.stat().st_size == result['certificate_bytes']
+        assert b'challenge proven' in run(ROOT / 'check-solution', conditional, proof).stdout
+        with proof.open('rb') as stream:
+            independent = subprocess.run([BASE / 'independent-check'], cwd=root, stdin=stream,
+                                         capture_output=True, check=True, timeout=60)
+        assert b'challenge proven' in independent.stdout
         result['producer_phases'] = dict(phases, resume=result['resources'])
         (BASE / 'm9-topological-fixture.json').write_text(json.dumps(result, indent=2) + '\n')
-    print('Both C checkers accepted the resumed conditional topological fixture and rejected the missing tail.')
+    print('Both C checkers accepted the resumed stream and standalone .ump and rejected the missing tail.')
 
 
 if __name__ == '__main__':

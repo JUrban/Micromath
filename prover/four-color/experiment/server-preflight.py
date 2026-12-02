@@ -99,10 +99,11 @@ def check(root, mode, *, reuse=None, cache=None, checkpoint=None, resume=False,
     reference = {name: digest for digest, name in
                  (line.split() for line in pins.read_text().splitlines())}
     ref_ok = require([base / 'reference' / name for name in reference],
-            'Copy build/four-color/reference/ from the old checkout. Missing:')
-    archive_ok = require([base / f'degree{n}-archive' / name for n in range(5, 12)
-             for name in ('plan.json', 'presentation.gz')],
-            'Copy build/four-color/degree5-archive/ through degree11-archive/. Missing:')
+            'Run prover/four-color/data/fetch-server-dependencies.py or copy build/four-color/reference/. Missing:')
+    archive_ok = mode != 'prepare' and require(
+        [base / f'degree{n}-archive' / name for n in range(5, 12)
+         for name in ('plan.json', 'presentation.gz')],
+        'Run server-run.py prepare or copy build/four-color/degree5-archive/ through degree11-archive/. Missing:')
     if mode != 'inventory':
         binaries = [root / 'check-solution', base / 'independent-check']
         if mode == 'bounds':
@@ -117,6 +118,8 @@ def check(root, mode, *, reuse=None, cache=None, checkpoint=None, resume=False,
     if load_prefix:
         require([Path(load_prefix)], '--load-prefix file is missing:')
     layouts = None
+    if mode == 'prepare' and ref_ok:
+        module('run-inventory').verify_reference(base / 'reference', pins)
     if ordinary:
         build, flag = (('definitions/four-color/build-challenge', '--audit-topological')
                        if target == 'topological' else

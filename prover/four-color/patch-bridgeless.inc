@@ -1,5 +1,4 @@
 static Theorem patch_bridge_step_member(const PatchFaces *c,unsigned role,Symbol x,Theorem live){
-  const Patch *p=c->p;
   Symbol g=get_thm(live)->x,area=patch_face_class(c,role,x);
   return patch_face_step(c,area,c->graph[role],x,patch_face_closed(c,role,x,g),patch_face_self(c,role,x,live));
 }

@@ -1,4 +1,4 @@
-static Theorem replacement_short_cyclic_literal(const ReplacementNumbers *p,Symbol w,unsigned length,unsigned i,Theorem size){
+static Theorem replacement_short_cyclic_literal(const ReplacementNumbers *p,unsigned length,unsigned i,Theorem size){
   DefinitionState *s=p->s;
   Symbol g=get_thm(size)->x,b=context.Bvar0,j=p->num[i];
   Theorem change=fol_object_congruence(size,replacement_next_index(s,b,ctx_lift(j)));
@@ -63,7 +63,7 @@ static Theorem replacement_rlink_word_row(unsigned i,Theorem equal,void *raw){
   Symbol size=unary(p->len,c->normalized),jTerm=replacement_next_index(s,size,iTerm),link=require_map_rlink(s);
   unsigned j=(i+1)%c->word.size;
   Theorem position=fol_object_congruence(equal,replacement_next_index(s,ctx_lift(size),b));
-  Theorem next=replacement_short_cyclic_literal(p,c->normalized,c->word.size,i,with_guard(g,c->size));
+  Theorem next=replacement_short_cyclic_literal(p,c->word.size,i,with_guard(g,c->size));
   Theorem first=replacement_rlink_word_value(c,iTerm,i,equal);
   Theorem second=replacement_rlink_word_value(c,jTerm,j,chain(position,next));
   Symbol x=term(p->at,c->normalized,iTerm);

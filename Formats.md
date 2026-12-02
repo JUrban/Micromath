@@ -2,8 +2,8 @@
 
 Micromath uses two binary formats:
 
-- **`.umd` — Micromath dump:** the kernel state, followed by symbol names and other metadata. An axiom dump supplies the starting theory; a challenge dump also contains the statement to prove.
-- **`.ump` — Micromath proof:** instructions replayed against a particular dump. The same format represents a proof, a disproof, or a proof of inconsistency.
+- **`.umd` — uM dump.** It contains the kernel state followed by symbol names and other metadata. An axiom dump supplies the starting theory. A challenge dump also contains the statement to prove.
+- **`.ump` — uM proof.** It contains instructions replayed against a particular dump. The same format represents a proof, a disproof, or a proof of inconsistency.
 
 Both formats have a mandatory eight-byte header at the beginning. File extensions are conventions; the header determines whether the contents have the expected format. Neither format contains a checksum or a cryptographic identifier for its corresponding file.
 

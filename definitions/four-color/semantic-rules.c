@@ -339,7 +339,7 @@ Symbol four_color_source_subtable_empty_body(DefinitionState *s) {
 }
 
 Symbol four_color_source_subtable_identity_body(DefinitionState *s) {
-  Operations o=operations(s);
+  (void)operations(s);
   return E(A(require_local_pattern_count_below(s),R(X),R(X)));
 }
 

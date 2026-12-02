@@ -7,6 +7,7 @@ uniform bounds and all seven presentations share one recording. This is the
 large-run entry point; the full catalog run has not yet been validated locally.
 """
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import importlib.util
 import json
 from pathlib import Path
@@ -30,6 +31,7 @@ def main():
     p.add_argument('--challenge',type=Path)
     p.add_argument('--memory-mib',type=int,default=1536)
     p.add_argument('--seconds',type=int,default=3600)
+    p.add_argument('--jobs',type=int,default=1,help='parallel archive and configuration input preparation')
     p.add_argument('--input-budget-mib',type=int,default=2048,help='maximum total expanded presentation bytes (actual saved set needs about 1112 MiB)')
     p.add_argument('--plan-only',action='store_true',help='validate archives and report required sources; do not export proofs')
     p.add_argument('--prefix-only',action='store_true',help='build challenge.umd for later review/replay; no computational proof')
@@ -53,7 +55,7 @@ def main():
                           if a.target=='topological' else
                           ('definitions/build-four-color-finitary-challenge', '--audit-combinatorial'))
         cli.run([ROOT/builder,audit,a.challenge])
-    if min(a.memory_mib,a.seconds,a.input_budget_mib)<=0:p.error('limits must be positive')
+    if min(a.memory_mib,a.seconds,a.input_budget_mib,a.jobs)<=0:p.error('limits and jobs must be positive')
     if a.reuse_inputs and (not a.input_cache or a.plan_only):p.error('--reuse-inputs needs --input-cache and a replay/prefix run')
     if sum((a.plan_only,a.prefix_only,bool(a.load_prefix)))>1:p.error('choose only one of --plan-only, --prefix-only, --load-prefix')
     if a.proof_window_steps is not None and a.proof_window_steps<=0:p.error('positive proof window required')
@@ -74,11 +76,15 @@ def main():
                                'Move old proof artifacts out of the checkout or increase --workspace-mib if disk space allows.')
     selected=set();plans=[]
     with tempfile.TemporaryDirectory(prefix='full-replay-',dir=BASE) as temporary:
-        tmp=Path(temporary);inputs=[]
-        for degree,directory,size in archives:
-            path=tmp/f'degree{degree}'
-            plan=archive.load(directory,degree,None if a.plan_only else path,max_bytes=size)
-            inputs.append(path)
+        tmp=Path(temporary);inputs=[tmp/f'degree{degree}' for degree,_,_ in archives]
+
+        def verify(task):
+            (degree,directory,size),path=task
+            return archive.load(directory,degree,None if a.plan_only else path,max_bytes=size)
+
+        with ThreadPoolExecutor(max_workers=min(a.jobs,len(archives))) as pool:
+            verified=list(pool.map(verify,zip(archives,inputs)))
+        for plan in verified:
             names=plan['configuration_sources']
             if not names or any(not isinstance(v,str) or re.fullmatch(r'cf\d{3}(?:/mirror)?(?:/rotation-\d+)?',v) is None for v in names):
                 raise ValueError(f'invalid source manifest for degree {degree}')
@@ -106,7 +112,7 @@ def main():
         uniform=tmp/'uniform';source.write_uniform(uniform,source.g.p.tup(5,9,5,cases))
         command=[sys.executable,HERE/'diagram-batch.py','--four-color',*inputs,
                  '--uniform-bound',uniform,'--configurations',*originals,
-                 '--seconds',str(a.seconds),'--memory-mib',str(a.memory_mib),'--output',a.output]
+                 '--seconds',str(a.seconds),'--memory-mib',str(a.memory_mib),'--jobs',str(a.jobs),'--output',a.output]
         command+=['--prefix-only'] if a.prefix_only else ['--pipe']
         if a.signed_bounds:command+=['--signed-bounds']
         if a.proof_window_steps:command+=['--proof-window-steps',str(a.proof_window_steps)]

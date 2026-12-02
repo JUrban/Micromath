@@ -285,7 +285,6 @@ static Theorem distinct_from_partner(const Suppression *v,Symbol y,Theorem in,Th
 
 static Theorem suppress_node(const Suppression *v,Symbol y,Theorem member){
   const EdgeCut *a=&v->cut[0],*b=&v->cut[1];
-  Symbol g=get_thm(member)->x;
   Theorem data=read_member(b,y,member),atFirst=logic_and_left(data);
   Theorem old=read_member(a,y,atFirst),in=logic_and_left(old);
   Theorem notX=distinct_from_partner(v,y,in,logic_and_right(data),true);

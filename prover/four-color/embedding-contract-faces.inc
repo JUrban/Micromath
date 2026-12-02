@@ -24,7 +24,6 @@ static Theorem occurrence_kernel_to_disk(const OccurrenceFaces *v,Symbol x,Theor
 
 static Theorem occurrence_kernel_graph_value(const OccurrenceFaces *v,Symbol x,Theorem kernel){
   const OccurrencePatch *p=&v->patch;
-  DefinitionState *s=p->s;
   Theorem in=occurrence_kernel_to_disk(v,x,kernel);
   Theorem steps=logic_and_right(occurrence_extension(p,"embedding-occurs-extension-values",x,in));
   Theorem original=apply(logic_and_left(steps),kernel);

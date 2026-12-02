@@ -69,7 +69,7 @@ static Theorem plane_unit_ray(void) {
          unscale = require_plane_unscale(topology_state), sim = require_plane_similarity(topology_state),
          pair = require_complex_pair(topology_state),
          mul = require_real_mul(topology_state), inv = require_real_inv(topology_state),
-         zero = boolean.False, one = boolean.True,
+         zero = boolean.False,
          r = term(d, Y, X), data = term(boolean.Pair, X, r), v = term(unscale, data, Y),
          rv = term(d, v, zero);
   FolOperator operators[] = {{unscale, 0, 2}, {sim, 0, 2}, {pair, 0, 2},
@@ -326,8 +326,9 @@ static Theorem plane_segment_value(void) {
          constant = require_constant_curve(topology_state), scaled = require_scaled_curve(topology_state),
          offset = require_plane_line_offset(topology_state), pair = require_complex_pair(topology_state),
          distance = require_plane_distance(topology_state), at = require_graph_apply(topology_state),
-         add = require_real_add(topology_state), mul = require_real_mul(topology_state),
-         sub = require_real_sub(topology_state), to = require_to_real(topology_state);
+         add = require_real_add(topology_state), mul = require_real_mul(topology_state);
+  (void)require_real_sub(topology_state);
+  Symbol to = require_to_real(topology_state);
   FolOperator operators[] = {{seg, 0, 2}, {unscale, 0, 2}, {sim, 0, 2}, {constant, 0, 1}, {scaled, 0, 2},
                              {offset, 0, 2}, {pair, 0, 2}, {to, 0, 1}, {mul, 0, 2},
                              {require_complex_real_part(topology_state), 0, 1},

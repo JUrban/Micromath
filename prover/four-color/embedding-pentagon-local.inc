@@ -19,7 +19,7 @@ static Theorem occurrence_rotation_node_face(const OccurrenceNodes *n,const Cent
 }
 
 static Theorem occurrence_cubic_face_edge(const OccurrenceNodes *n,const CentralEdge *edges,Symbol x,Theorem in){
-  const OccurrenceFaces *v=n->faces;DefinitionState *s=v->s;
+  const OccurrenceFaces *v=n->faces;
   Symbol g=get_thm(in)->x,b=context.Bvar0,N=n->node,E=edges->edge[0],at=v->at,nx=term(at,N,x),nnx=term(at,N,nx);
   Theorem live=occurrence_subset_member(v->kernel,v->old.darts,x,v->kernelSubset,in);
   Theorem second=occurrence_field_live(&v->old,1,nx,occurrence_field_live(&v->old,1,x,live));

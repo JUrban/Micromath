@@ -39,7 +39,7 @@ static Theorem discharge_typed_promotion_range(DefinitionState *s,Symbol target)
  DischargeOrdinals n={.s=s,.native=four_color_structure_require(s,SC_ADD),.integer=require_integer_add(s),
   .normal=require_to_nat(s),.next=require_natural_successor(s),.natural=require_natural(s),
   .succ=require_successor(s),.identity=arithmetic_template(s,"to-nat-identity"),.commute=arithmetic_template(s,"int-add-comm")};
- Symbol sub=four_color_structure_require(s,SC_SUB),lt=four_color_structure_require(s,SC_LT),p0=boolean.P0,p1=boolean.P1,
+ Symbol sub=four_color_structure_require(s,SC_SUB),lt=four_color_structure_require(s,SC_LT),p0=boolean.P0,
   add=n.integer,z=boolean.False,b=context.Bvar0;
  FolOperator ops[]={{sub,0,2},{lt,0,2},{add,0,2},{n.native,0,2},{n.normal,0,1},{n.next,0,1},{n.natural,0,1},{n.succ,0,1},
   {require_to_int(s),0,1},{require_integer(s),0,1}};

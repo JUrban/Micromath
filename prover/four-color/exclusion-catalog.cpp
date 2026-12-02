@@ -1,6 +1,7 @@
 #include "exclusion-catalog.h"
 #include <algorithm>
 #include <functional>
+#include <cinttypes>
 #include <cstdio>
 #include <unordered_set>
 #include <vector>
@@ -89,10 +90,10 @@ Theorem ExclusionCatalog::get(Symbol source)const{
    for(size_t i=0;i<std::min(have.size(),wanted.size());++i)same+=have[i]==wanted[i];
    if(same>best){best=same;closest=entry.first;}
   }
-  std::fprintf(stderr,"Missing exclusion source %u (%zu fields); closest %u shares %zu fields; catalog has %zu sources\n",source,wanted.size(),closest,best,facts.size());
+  std::fprintf(stderr,"Missing exclusion source %" PRIu64 " (%zu fields); closest %" PRIu64 " shares %zu fields; catalog has %zu sources\n",source,wanted.size(),closest,best,facts.size());
   if(closest){auto have=fields(closest);
    for(size_t i=0;i<std::min(have.size(),wanted.size());++i)if(have[i]!=wanted[i])
-    std::fprintf(stderr," source field %zu: requested %u, closest %u\n",i,wanted[i],have[i]);
+    std::fprintf(stderr," source field %zu: requested %" PRIu64 ", closest %" PRIu64 "\n",i,wanted[i],have[i]);
   }
  }
  theory_require(it!=facts.end(),"missing proved configuration exclusion for actual source");

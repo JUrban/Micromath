@@ -229,7 +229,7 @@ static Symbol matching_smooth_interval(DefinitionState *s){
 }
 GET(require_matching_smooth_interval,"matchingSmoothInterval",2,matching_smooth_interval)
 static Symbol matching_smooth_leading(DefinitionState *s){
-  Operations o=operations(s);Symbol shift=require_natural_shift(s),inverse=require_inverse(s),conj=require_graph_conjugate(s),
+  (void)operations(s);Symbol shift=require_natural_shift(s),inverse=require_inverse(s),conj=require_graph_conjugate(s),
     two=definition_symbol(s,"set.Two"),add=require_integer_add(s),smooth=require_matching_smooth_interval(s);
   const DefinitionExpr *n=R(X),*f=A(shift,n,R(two)),*interval=A(smooth,A(add,R(two),n),R(Y));
   return E(A(conj,U(inverse,f),interval));

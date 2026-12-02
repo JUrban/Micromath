@@ -88,7 +88,7 @@ static Theorem orbit_image_source_subset(const OrbitImageTransport *v,Symbol x,S
 }
 
 static Theorem orbit_image_transport(DefinitionState *s,Theorem input){
-  Symbol g=get_thm(input)->x,b=context.Bvar0,F=p0(X),G=p1(X),h=p0(Y),x=p1(Y);
+  Symbol b=context.Bvar0,F=p0(X),G=p1(X),h=p0(Y),x=p1(Y);
   Symbol at=require_graph_apply(s),orb=require_finite_orbit(s),closed=require_closed_under(s);
   Theorem tail=logic_and_right(input),rest=logic_and_right(tail);
   OrbitImageTransport v={.s=s,.carrier={p0(F),p0(G)},.step={p1(F),p1(G)},.data={F,G},.closed=closed,.at=at,.map=h,

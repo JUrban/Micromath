@@ -33,6 +33,7 @@
 
 # Generated statements, proofs, logs, and Python caches.
 *.umd
+!/definitions/four-color/www/challenge.umd
 *.ump
 *.umd.zst
 *.ump.zst

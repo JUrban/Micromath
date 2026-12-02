@@ -32,7 +32,9 @@ static Theorem kernel_injection_lift(const KernelInjection *p,Theorem different)
   const OccurrenceFaces *v=p->v;DefinitionState *s=v->s;
   Symbol g=get_thm(different)->x,b=context.Bvar0,zero=boolean.False,z=p->z,x=p->x,y=p->y,m=v->source,a=v->target;
   Symbol at=v->at,F=p->face,E=p->edges.edge[0],E1=p->edges.edge[1],normal=unary(require_to_list(s),p->w),j=unary(require_successor(s),zero);
-  Symbol next=term(at,normal,j),ez=term(at,E,z),h=v->graph,hx=term(at,h,x),hy=term(at,h,y),hz=term(at,h,z),hez=term(at,h,ez);
+  Symbol next=term(at,normal,j),ez=term(at,E,z),h=v->graph,hx=term(at,h,x);
+  (void)term(at,h,y);
+  Symbol hz=term(at,h,z),hez=term(at,h,ez);
   Theorem successor=hom_empty_list_rule(s,"list-path-value-successor",pair(p->w,zero),p->body,g);
   Theorem fields=bool_implications_conjoin(logic_weaken(g,p->path),bool_implications_conjoin(logic_weaken(g,p->nonempty),different));
   Theorem row=apply(successor,fields);

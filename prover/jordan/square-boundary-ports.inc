@@ -285,7 +285,11 @@ static Theorem square_boundary_ports(void) {
 }
 static Theorem square_port_frame(void) {
   const char *deps[]={"square-boundary-ports"};sb_prepare(deps,1);
-  SubarcScopes scope;subarc_begin(&scope);RationalCalculator *c=rational_calculator_begin(topology_state);SquareNumbers numbers={.calculator=c};Theorem halves[3],ordered[2];Symbol ps=require_square_port_parameters(topology_state),u[]={unary(boolean.P0,ps),unary(boolean.P0,unary(boolean.P1,ps)),unary(boolean.P1,unary(boolean.P1,ps))};
+  SubarcScopes scope;subarc_begin(&scope);RationalCalculator *c=rational_calculator_begin(topology_state);SquareNumbers numbers={.calculator=c};Theorem halves[3],ordered[2];Symbol ps=require_square_port_parameters(topology_state);
+  (void)unary(boolean.P0,ps);
+  Symbol tail=unary(boolean.P1,ps);
+  (void)unary(boolean.P0,tail);
+  (void)unary(boolean.P1,tail);
   Theorem def=topology_opened(ps,X,Y),aliases[3];Symbol rest=get_thm(def)->f;
   aliases[0]=proof_diagonal_congruence(boolean.P0,def);aliases[1]=proof_diagonal_congruence(boolean.P0,proof_diagonal_congruence(boolean.P1,def));aliases[2]=proof_diagonal_congruence(boolean.P1,proof_diagonal_congruence(boolean.P1,def));
   Symbol v[3];for(unsigned i=0;i<3;++i){RationalNumber n={definition_numeral_u64(topology_state,2*i+1),definition_numeral_u64(topology_state,8)};v[i]=rational_number_value(c,n);aliases[i]=topology_chain(aliases[i],fol_equal(get_thm(aliases[i])->f,v[i]));

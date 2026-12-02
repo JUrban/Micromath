@@ -85,8 +85,9 @@ static Theorem protected_rectilinear_joining(void) {
   JoiningScopes sc;
   joining_begin(&sc);
   ThmBody law = joining_law("protected-rectilinear-joining");
-  Symbol g = law.x, a = boolean.P0, b = boolean.P1, m = unary(boolean.P0, Y),
-         u = unary(boolean.P1, Y), start = require_walk_start(topology_state),
+  Symbol g = law.x, a = boolean.P0, b = boolean.P1;
+  (void)unary(boolean.P0, Y);
+  Symbol u = unary(boolean.P1, Y), start = require_walk_start(topology_state),
          end = require_walk_end(topology_state),
          trace = require_walk_trace(topology_state),
          concat = require_concat_walk(topology_state),

@@ -206,7 +206,6 @@ static Theorem cancel_shift(const XorColoring *c,Symbol x,Symbol g){
 
 static Theorem preserve_xor_coloring(const XorColoring *c,Symbol g){
   const ColoringTransport *r=&c->map;
-  DefinitionState *s=r->s;
   Symbol map=r->map[0],d=r->darts[0],op=r->coloring;
   Theorem old=fol_rewrite(logic_assume(g),opened(op,map,c->input));
   Theorem target=opened(op,map,c->output);

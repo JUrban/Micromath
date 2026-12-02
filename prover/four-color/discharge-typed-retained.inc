@@ -53,7 +53,8 @@ static Theorem typed_valid_at(unsigned field,Theorem ordinal,void *data){
  DefinitionState *s=n->s;
  Symbol g=get_thm(ordinal)->x,k=n->raw[field],b=context.Bvar0,z=boolean.False,two=n->raw[2];
  Symbol old_word=unary(boolean.P1,v->before),new_word=unary(boolean.P1,v->after);
- Symbol old=term(v->at,old_word,k),fresh=term(v->at,new_word,k),free=term(boolean.Pair,n->raw[5],z);
+ (void)term(v->at,old_word,k);
+ Symbol fresh=term(v->at,new_word,k),free=term(boolean.Pair,n->raw[5],z);
  Symbol same_interval=term(v->same,fresh,free);
  Theorem inside=logic_from_truth(g,four_color_ordinal_literal_member(s,field,5));
  inside=fol_rewrite_reverse(inside,proof_congruence(sets.In,n->literal[field],n->literal[5]));
@@ -148,7 +149,7 @@ static Theorem typed_retained_spoke(const TypedSectorUpdate *v,Theorem old,Theor
 
 static Theorem typed_promoted_spoke(const TypedSectorUpdate *v,Theorem checked,Symbol expected){
  const DischargeOrdinals *n=v->n;
- Symbol g=get_thm(checked)->x,z=boolean.False,b=context.Bvar0,p1=boolean.P1;
+ Symbol z=boolean.False,b=context.Bvar0,p1=boolean.P1;
  Theorem exact=logic_and_left(checked),off_spoke=logic_and_right(checked);
  Theorem first=typed_field_from_list(v->reads,0);
  ThmBody read=view(get_thm(first)->y,equality_axioms.Eq);

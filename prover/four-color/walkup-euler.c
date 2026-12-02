@@ -73,7 +73,8 @@ static Theorem math_law(DefinitionState *s,const char *name,Symbol a,Symbol b,Sy
 }
 
 static Theorem dart_count(DefinitionState *s,Symbol walkup,const char *validLaw,Theorem base){
-  Symbol g=get_thm(base)->x,d=p0(X),walk=term(walkup,X,Y);
+  Symbol g=get_thm(base)->x,d=p0(X);
+  (void)term(walkup,X,Y);
   Symbol dart=require_map_darts(s),nc=require_nat_cardinality(s),succ=require_successor(s);
   Theorem valid=logic_and_left(base),zIn=logic_and_right(base);
   Theorem rule=four_color_normalization_identity(require_to_finite_map(s),X);
