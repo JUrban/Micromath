@@ -94,7 +94,7 @@ Inspect the axioms, definitions and challenge in the dump.
 
 Run the checker on a streamed binary proof from the Internet.
 The download progress bar goes to the terminal while the proof bytes go to the checker.
-When tested, it took us approximately 50 minutes, bottleneck being the download time.
+When tested, it took approximately 50 minutes, bottleneck being the download time.
 
 ```bash
 (
