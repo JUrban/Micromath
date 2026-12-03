@@ -38,7 +38,7 @@ exported proof steps**. [Explore the challenge and its definitions](https://olsa
 
 ## Check the proof by streaming
 
-The compressed proof takes **about 21 GB** to download. Use a fast, reliable
+The compressed proof takes **about 20 GB** to download. Use a fast, reliable
 connection. The pipeline decompresses and checks the proof as it arrives,
 without saving the proof file. The checker used 2.54 GiB peak RSS in the
 server run. Allow about 4 GiB of available RAM for the pipeline.
@@ -94,6 +94,7 @@ Inspect the axioms, definitions and challenge in the dump.
 
 Run the checker on a streamed binary proof from the Internet.
 The download progress bar goes to the terminal while the proof bytes go to the checker.
+When tested, it took us approximately 50 minutes, bottleneck being the download time.
 
 ```bash
 (
@@ -198,15 +199,20 @@ for future checks.
 
 ### Measured server run
 
+Checking the extracted, uncompressed `four-color.ump` with `check-solution`
+took **8 min 36.15 s** of wall time, with 497.87 s of user CPU time and
+18.21 s of system CPU time. Peak RSS was **2.54 GiB** (2,662,060 KiB).
+
 The proof pipeline finished in **3 h 23 min 15 s**. That period covers proof
 generation, overlapping checks and checkpoint journaling. Preparation,
-input loading and extraction are outside that measurement.
+input loading and extraction are outside that measurement. The generator
+used 11,447.5 s of CPU time.
 
-| Process | CPU time | Peak RSS |
-| --- | ---: | ---: |
-| Proof generator (`flip-certificate`) | 11,447.5 s | 13.24 GiB |
-| `check-solution` | 770.3 s | 2.54 GiB |
-| Independent C checker | 741.6 s | 2.54 GiB |
+| Process during the proof pipeline | Peak RSS |
+| --- | ---: |
+| Proof generator (`flip-certificate`) | 13.24 GiB |
+| `check-solution` | 2.54 GiB |
+| Independent C checker | 2.54 GiB |
 
 The memory figures are per-process peaks. Whole-machine peak RAM and workspace
 usage were unmeasured.
