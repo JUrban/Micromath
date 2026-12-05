@@ -97,9 +97,14 @@ The download progress bar goes to the terminal while the proof bytes go to the c
 When tested, it took approximately 50 minutes, bottleneck being the download time.
 
 ```bash
+# choose one of the mirrors
+MIRROR='https://storage.olsak.net/four-color.ump.xz'
+MIRROR='https://ar-1.tailfe8a95.ts.net/~mirek/four-color.ump.xz'
+
+# run the checker on the streamed compressed file
 (
   set -o pipefail
-  curl --fail --location --progress-bar 'https://ar-1.tailfe8a95.ts.net/~mirek/four-color.ump.xz' |
+  curl --fail --location --progress-bar $MIRROR |
     xz -dc |
     ./check-solution challenge.umd -
 )
