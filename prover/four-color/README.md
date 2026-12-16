@@ -3,13 +3,23 @@
 Every finite simple graph that can be drawn in the complex plane with edges
 meeting only at common endpoints has a vertex coloring with at most four
 colors. The Micromath (uM) proof uses the standard axioms with one universe.
-Both C checkers accepted the original **2,636,235,353-step** proof and the
-**599,155,587-step** certificate included in this branch. [Explore the challenge and its definitions](https://olsak.net/mirek/micromath-4-color/).
+Both C checkers accepted the **599,155,587-step certificate in this branch**
+for the same public challenge as the original proof. It saves 2,037,079,766
+instructions (77.27%). [Explore the challenge and its definitions](https://olsak.net/mirek/micromath-4-color/).
+
+| Metric | Original certificate | Compact certificate |
+| --- | ---: | ---: |
+| Configurations used by the producer | 633 | 647 |
+| Generated kernel calls | 3,911,039,530 | 1,340,964,236 |
+| Exported instructions (excluding END) | 2,636,235,353 | 599,155,587 |
+| Native proof size | 50,031,235,713 bytes (46.60 GiB) | 10,485,894,858 bytes (9.77 GiB) |
+| Compressed proof payload | 20,176,836,640 bytes (XZ) | 3,675,545,862 bytes (Zstandard) |
 
 - [Check the 599-million-step certificate](#check-the-599-million-step-certificate)
-- [Check the proof by streaming](#check-the-proof-by-streaming)
-- [Build and check the proof](#build-and-check-the-proof)
-- [Measured server run](#measured-server-run)
+- [Compact certificate timings](#compact-certificate-timings)
+- [Stream the original proof from a mirror](#stream-the-original-proof-from-a-mirror)
+- [Rebuild the original proof](#rebuild-the-original-proof)
+- [Original server measurements](#original-server-measurements)
 
 ## Acknowledgements
 
@@ -26,11 +36,12 @@ Both C checkers accepted the original **2,636,235,353-step** proof and the
   · [From drawings to maps](M9-Sol.md)
 - **Four-color theorem.** The combinatorial proof follows Georges Gonthier and
   collaborators' Coq development, now maintained for Rocq. It uses their
-  catalog of 633 configurations, discharging rules and unavoidability case
-  splits. Micromath starts from a vertex-coloring problem for graphs drawn by
-  continuous arcs. It builds an Euler-planar map from the drawing, triangulates
-  and dualizes the map, then pulls back a face coloring to the original
-  vertices. Gonthier verifies the finite cases by computational reflection
+  discharging rules and unavoidability case splits. The original Micromath
+  certificate uses their catalog of 633 configurations. Micromath starts from
+  a vertex-coloring problem for graphs drawn by continuous arcs. It builds an
+  Euler-planar map from the drawing, triangulates and dualizes the map, then
+  pulls back a face coloring to the original vertices. Gonthier verifies the
+  finite cases by computational reflection
   in Coq. Micromath replays explicit coloring and Kempe-chain witnesses and
   LRAT certificates for SAT refutations as kernel inferences.
   [Gonthier's proof account](https://www.microsoft.com/en-us/research/wp-content/uploads/2012/10/4colproof.pdf)
@@ -39,13 +50,19 @@ Both C checkers accepted the original **2,636,235,353-step** proof and the
 
 ## Check the 599-million-step certificate
 
-The compact certificate proves the same public challenge with zero admissions.
-It saves 2,037,079,766 instructions (77.27%). Its 157 consecutive Zstandard
-frames occupy 3,675,545,862 bytes and decode to 10,485,894,858 native proof
-bytes. The two frame directories are in stream order.
+Use Git, GNU Make, a C compiler, Bash, tar and Zstandard. To get the compact
+proof, clone this branch from GitHub. The sparse checkout keeps the 3.68 GB
+compressed payload in Git and skips writing a second copy into the working tree.
 
-From the repository root, run the following in Bash. Both checks should print
-`challenge proven`. The proof streams directly from the committed Git objects.
+```sh
+git clone --branch four-color --single-branch --sparse https://github.com/JUrban/Micromath.git um-four-color
+cd um-four-color
+git sparse-checkout set --no-cone '/*' '!/prover/four-color/certificates/599155587/frames/'
+```
+
+From the repository root, run the following in Bash. The 157 Zstandard frames
+stream from Git in order. Both checkers use the committed public challenge
+and should print `challenge proven`. The compact proof uses zero admissions.
 
 ```bash
 set -o pipefail
@@ -61,18 +78,43 @@ proof | ./check-solution "$challenge_dir/challenge.umd" -
 proof | (cd "$challenge_dir" && "$root/build/four-color/independent-check")
 ```
 
+To keep a standalone proof file, run `proof > four-color-compact.ump`.
+Allow 9.77 GiB for that file.
+
 | SHA-256 | Digest |
 | --- | --- |
 | Public challenge | `5d09e0b08ebd1b2378d0f4221a9f8b5cbd2e676a8ac06746f5f70df3a55d052c` |
 | Native proof (`proof \| sha256sum`) | `bfcde34691c7f25f0673870ecb1d3134d923b0af2a8c620693fd5cfdcad10528` |
 | Concatenated compressed frames | `2749356ad0ef8f22d275299ccd4bb6875ccb732bc81b3dd6f65a6be36247f626` |
 
-## Check the proof by streaming
+### Compact certificate timings
 
-The compressed proof takes **about 20 GB** to download. Use a fast, reliable
-connection. The pipeline decompresses and checks the proof as it arrives,
-without saving the proof file. The checker used 2.54 GiB peak RSS in the
-server run. Allow about 4 GiB of available RAM for the pipeline.
+Each checker ran separately on a Linux x86-64 host with an Intel Xeon Platinum
+8173M (2.00 GHz). The Git timings cover the commands above, including tar,
+decompression and checking, after cloning and building. The standalone timings
+start with the decoded proof already in RAM. Peak RSS is for the checker
+process during the Git run.
+
+| Checker | Wall time from local Git | Wall time from decoded proof | Peak checker RSS |
+| --- | ---: | ---: | ---: |
+| `check-solution` | 1 min 23.01 s | 1 min 14.31 s | 526,892 KiB (515 MiB) |
+| Independent C checker | 1 min 17.56 s | 1 min 08.43 s | 526,892 KiB (515 MiB) |
+
+The compact producer first exported 1,017,691,073 instructions. Generating
+that stream and checking it concurrently took **1 h 13 min 02 s**, with
+7.72 GiB peak RSS recorded for the producer. A subsequent pass merged duplicate
+declarations and removed unused steps to reach 599,155,587. The timing covers
+the initial export and checks only. End-to-end time including input preparation
+and final compaction was unmeasured.
+
+<a name="check-the-proof-by-streaming"></a>
+
+## Stream the original proof from a mirror
+
+The archive below serves the original **2,636,235,353-step** proof as a
+20.18 GB XZ file. The pipeline decompresses and checks it as it arrives.
+The original server run recorded 2.54 GiB peak RSS for the checker. Allow
+about 4 GiB of available RAM for this pipeline.
 
 ### Get the checker
 
@@ -125,17 +167,13 @@ Inspect the axioms, definitions and challenge in the dump.
 
 Run the checker on a streamed binary proof from the Internet.
 The download progress bar goes to the terminal while the proof bytes go to the checker.
-When tested, it took approximately 50 minutes, bottleneck being the download time.
+The original mirror test took approximately 50 minutes including the download,
+which accounted for most of the elapsed time.
 
 ```bash
-# choose one of the mirrors
-MIRROR='https://storage.olsak.net/four-color.ump.xz'
-MIRROR='https://ar-1.tailfe8a95.ts.net/~mirek/four-color.ump.xz'
-
-# run the checker on the streamed compressed file
 (
   set -o pipefail
-  curl --fail --location --progress-bar $MIRROR |
+  curl --fail --location --progress-bar https://storage.olsak.net/four-color.ump.xz |
     xz -dc |
     ./check-solution challenge.umd -
 )
@@ -143,11 +181,15 @@ MIRROR='https://ar-1.tailfe8a95.ts.net/~mirek/four-color.ump.xz'
 
 A successful run exits with status zero and prints `challenge proven`.
 
-## Build and check the proof
+<a name="build-and-check-the-proof"></a>
 
-Use a 64-bit Linux server. The extracted proof and compressed checkpoint
-frames occupied **76.09 GiB (81.70 GB)** together in the measured run. Allow
-additional disk space for checkpoint state, prepared inputs and the checkout.
+## Rebuild the original proof
+
+This walkthrough regenerates the original 633-configuration certificate
+with the upstream producer. Use a 64-bit Linux server. The extracted proof
+and compressed checkpoint frames occupied **76.09 GiB (81.70 GB)** together
+in the measured run. Allow additional disk space for checkpoint state,
+prepared inputs and the checkout.
 The example below sets a 100 GiB workspace cap for preparation and generation.
 Adjust it to suit your filesystem.
 
@@ -165,6 +207,7 @@ Install Git, curl, GCC/G++, GNU Make, GMP development headers, GNU `timeout`,
 ```sh
 git clone --branch four-color --single-branch https://git.olsak.net/mirek/Micromath.git um-four-color
 cd um-four-color
+git checkout --detach a0be60c64bb4f63d30dc090b81d2820c3cb2d764
 python3 prover/four-color/data/fetch-server-dependencies.py
 jobs=$(nproc)
 make -j"$jobs" four-color-topological-replay-tools
@@ -233,9 +276,11 @@ Both checkers should print `challenge proven`. Keep the result files
 `build/four-color/result/challenge.umd` and `build/four-color/result/four-color.ump`
 for future checks.
 
-### Measured server run
+<a name="measured-server-run"></a>
 
-Checking the extracted, uncompressed `four-color.ump` with `check-solution`
+### Original server measurements
+
+Checking the original, extracted `four-color.ump` with `check-solution`
 took **8 min 36.15 s** of wall time, with 497.87 s of user CPU time and
 18.21 s of system CPU time. Peak RSS was **2.54 GiB** (2,662,060 KiB).
 
@@ -253,12 +298,8 @@ used 11,447.5 s of CPU time.
 The memory figures are per-process peaks. Whole-machine peak RAM and workspace
 usage were unmeasured.
 
-| Proof metric | Measured value |
-| --- | ---: |
-| Generated kernel calls | 3,911,039,530 |
-| Exported proof steps | 2,636,235,353 |
-| Standalone `.ump` | 50,031,235,713 bytes (46.60 GiB) |
-| Compressed checkpoint proof frames | 31,673,502,969 bytes (29.50 GiB) |
+Generation wrote 31,673,502,969 bytes (29.50 GiB) of compressed checkpoint
+proof frames. The original proof was distributed separately as the 20.18 GB XZ file.
 
 The runner records proof counts, hashes and resource figures in
 `build/four-color/run/summary.json` under `shared`.
