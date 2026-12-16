@@ -16,6 +16,7 @@ instructions (77.27%). [Explore the challenge and its definitions](https://olsak
 | Compressed proof payload | 20,176,836,640 bytes (XZ) | 3,675,545,862 bytes (Zstandard) |
 
 - [Check the 599-million-step certificate](#check-the-599-million-step-certificate)
+- [How the proof was reduced to 599,155,587 instructions](Compression.md)
 - [Compact certificate timings](#compact-certificate-timings)
 - [Stream the original proof from a mirror](#stream-the-original-proof-from-a-mirror)
 - [Rebuild the original proof](#rebuild-the-original-proof)
