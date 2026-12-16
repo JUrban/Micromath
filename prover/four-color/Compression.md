@@ -9,6 +9,8 @@ challenge, zero admissions and no fixed assumptions. The independent count
 excludes the end marker. Zstandard compression came afterwards and affects
 only the download size. [Replay the published certificate](README.md#check-the-599-million-step-certificate).
 
+For the illustrated preprint with worked examples and an independent count of each native instruction type, see the [paper (PDF)](paper/four-color-compression.pdf) or its [LaTeX source](paper/four-color-compression.tex).
+
 ## What there was to shorten
 
 Suppose a smallest counterexample to the four-color theorem exists. The proof
