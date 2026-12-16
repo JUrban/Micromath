@@ -3,9 +3,10 @@
 Every finite simple graph that can be drawn in the complex plane with edges
 meeting only at common endpoints has a vertex coloring with at most four
 colors. The Micromath (uM) proof uses the standard axioms with one universe.
-Both C checkers accepted the full proof, which contains **2,636,235,353
-exported proof steps**. [Explore the challenge and its definitions](https://olsak.net/mirek/micromath-4-color/).
+Both C checkers accepted the original **2,636,235,353-step** proof and the
+**599,155,587-step** certificate included in this branch. [Explore the challenge and its definitions](https://olsak.net/mirek/micromath-4-color/).
 
+- [Check the 599-million-step certificate](#check-the-599-million-step-certificate)
 - [Check the proof by streaming](#check-the-proof-by-streaming)
 - [Build and check the proof](#build-and-check-the-proof)
 - [Measured server run](#measured-server-run)
@@ -35,6 +36,36 @@ exported proof steps**. [Explore the challenge and its definitions](https://olsa
   [Gonthier's proof account](https://www.microsoft.com/en-us/research/wp-content/uploads/2012/10/4colproof.pdf)
   · [Rocq formalization](https://github.com/rocq-community/fourcolor)
   · [Reference data and license](data/NOTICE.md)
+
+## Check the 599-million-step certificate
+
+The compact certificate proves the same public challenge with zero admissions.
+It saves 2,037,079,766 instructions (77.27%). Its 157 consecutive Zstandard
+frames occupy 3,675,545,862 bytes and decode to 10,485,894,858 native proof
+bytes. The two frame directories are in stream order.
+
+From the repository root, run the following in Bash. Both checks should print
+`challenge proven`. The proof streams directly from the committed Git objects.
+
+```bash
+set -o pipefail
+make -j4 check-solution build/four-color/independent-check
+root=$(pwd)
+challenge_dir=definitions/four-color/www
+proof() {
+  git archive HEAD prover/four-color/certificates/599155587/frames |
+    tar -xO | zstd -qdc
+}
+
+proof | ./check-solution "$challenge_dir/challenge.umd" -
+proof | (cd "$challenge_dir" && "$root/build/four-color/independent-check")
+```
+
+| SHA-256 | Digest |
+| --- | --- |
+| Public challenge | `5d09e0b08ebd1b2378d0f4221a9f8b5cbd2e676a8ac06746f5f70df3a55d052c` |
+| Native proof (`proof \| sha256sum`) | `bfcde34691c7f25f0673870ecb1d3134d923b0af2a8c620693fd5cfdcad10528` |
+| Concatenated compressed frames | `2749356ad0ef8f22d275299ccd4bb6875ccb732bc81b3dd6f65a6be36247f626` |
 
 ## Check the proof by streaming
 
